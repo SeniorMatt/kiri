@@ -154,14 +154,56 @@
         inside(c, right(), "the second output is not touched");
     });
 
+    tests.register("Multi-monitor: columns out of view stay parked during and after a swipe, and kiri_swipe is told the offset", 5, () => {
+        const config = getDefaultConfig();
+        config.gestureScroll = true;
+        config.gestureSettleDuration = 0;
+        const { workspaceMock, world } = setup(config);
+        const clients = workspaceMock.createClientsWithWidths(500, 500, 500, 500);
+        workspaceMock.activeWindow = clients[0];
+        const parked = (client: MockKwinClient) => client.getActualFrameGeometry().y >= 600;
+        const outOfView = (client: MockKwinClient) => client.getActualFrameGeometry().x >= rectRight(tilingArea) || rectRight(client.getActualFrameGeometry()) <= tilingArea.x;
+        const check = (message: string) => {
+            for (const client of clients) {
+                Assert.equal(parked(client), outOfView(client), { message: message });
+            }
+        };
+        const desktop = (world as any).desktopManager.getCurrentDesktop() as Desktop;
+        Assert.assert(parked(clients[3]), { message: "the last column is parked before the swipe" });
+        Assert.equal(desktop.getRawVisual().park, desktop.getParkOffset(), { message: "the payload carries the park offset" });
+        Assert.assert((desktop.getRawVisual().park ?? 0) > 0, { message: "which is set with two outputs" });
+
+        world.gestureRaw(JSON.stringify({ id: 1, phase: "h", end: false, ev: [[1000, 20], [1010, 20]] }));
+        check("during the swipe, exactly the columns out of the view are parked");
+        world.gestureRaw(JSON.stringify({ id: 1, phase: "h", end: true, ev: [] }));
+        check("after the release too");
+    });
+
+    tests.register("Multi-monitor: a scroll by keys parks the columns out of view right away", 5, () => {
+        const { qtMock, workspaceMock } = setup();
+        const clients = workspaceMock.createClientsWithWidths(500, 500, 500, 500);
+        workspaceMock.activeWindow = clients[0];
+        const parked = (client: MockKwinClient) => client.getActualFrameGeometry().y >= 600;
+        const outOfView = (client: MockKwinClient) => client.getActualFrameGeometry().x >= rectRight(tilingArea) || rectRight(client.getActualFrameGeometry()) <= tilingArea.x;
+        for (const shortcut of ["focus-start", "focus-end", "focus-start", "focus-end"]) {
+            qtMock.fireShortcut(shortcut);
+            Assert.assert(clients.some(outOfView), { message: "the scroll leaves some column out of the view" });
+            for (const client of clients) {
+                Assert.equal(parked(client), outOfView(client), { message: "after " + shortcut + ", exactly the columns out of the view are parked" });
+            }
+        }
+    });
+
     tests.register("Multi-monitor: one output only parks nothing", 3, () => {
-        const { qtMock, workspaceMock } = init(getDefaultConfig());
+        const { qtMock, workspaceMock, world } = init(getDefaultConfig());
         const clients = workspaceMock.createClientsWithWidths(500, 500, 500);
         workspaceMock.activeWindow = clients[0];
         qtMock.fireShortcut("focus-start");
         for (const client of clients) {
             Assert.assert(client.getActualFrameGeometry().y < screen.height);
         }
+        const desktop = (world as any).desktopManager.getCurrentDesktop() as Desktop;
+        Assert.equal(desktop.getRawVisual().park, null, { message: "kiri_swipe is told there is no parking" });
     });
 
     tests.register("Multi-monitor: an unplugged output hands its columns over and gets them back", 5, () => {

@@ -401,6 +401,16 @@ double SwipeEffect::windowOffset(EffectWindow *w) const
     return it.value() + shift() - paintedX(w);
 }
 
+// a window the script parked below the screens is painted at its height in view, clipped to its output by kiri_decorations
+double SwipeEffect::parkLift(EffectWindow *w) const
+{
+    if (m_park <= 0.0 || !m_g0.contains(w) || !scrolls(w)) {
+        return 0.0;
+    }
+    const auto screens = effects->virtualScreenGeometry();
+    return w->frameGeometry().top() >= screens.y() + screens.height() ? m_park : 0.0;
+}
+
 bool SwipeEffect::command(const QString &json)
 {
     const QJsonObject o = QJsonDocument::fromJson(json.toUtf8()).object();
@@ -412,6 +422,7 @@ bool SwipeEffect::command(const QString &json)
         }
         m_bridgeSince = 0.0;
         m_scale = o.value(QStringLiteral("scale")).toDouble();
+        m_park = o.value(QStringLiteral("park")).toDouble(0.0);
         m_ids.clear();
         for (const QJsonValue &v : o.value(QStringLiteral("ids")).toArray()) {
             m_ids.insert(plainId(v.toString()));
@@ -480,7 +491,7 @@ void SwipeEffect::prePaintScreen(ScreenPrePaintData &data)
 
 void SwipeEffect::prePaintWindow(RenderView *view, EffectWindow *w, WindowPrePaintData &data)
 {
-    if (m_visual != Visual::Off && m_began && windowOffset(w) != 0.0) {
+    if (m_visual != Visual::Off && m_began && (windowOffset(w) != 0.0 || parkLift(w) != 0.0)) {
         data.setTransformed();
     }
     effects->prePaintWindow(view, w, data);
@@ -491,6 +502,7 @@ KIRI_PAINT_RET SwipeEffect::paintWindow(const RenderTarget &renderTarget, const 
 {
     if (m_visual != Visual::Off && m_began) {
         data.setXTranslation(data.xTranslation() + windowOffset(w));
+        data.setYTranslation(data.yTranslation() - parkLift(w));
     }
     return effects->paintWindow(renderTarget, viewport, w, mask, deviceRegion, data);
 }

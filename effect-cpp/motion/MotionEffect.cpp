@@ -120,6 +120,14 @@ static bool offScreen(const KWin::RectF &frame)
     return frame.right() <= screens.left() || frame.left() >= screens.right() + 1 || frame.bottom() <= screens.top() || frame.top() >= screens.bottom() + 1;
 }
 
+// Kiri parks the columns that are out of view below all screens when there is more than one (Desktop.updateParking)
+static bool parked(const KWin::RectF &frame)
+{
+    // y + height: KWin 6.8's Rect::bottom() is that already, 6.7's QRect::bottom() is one less
+    const auto screens = KWin::effects->virtualScreenGeometry();
+    return frame.top() >= screens.y() + screens.height();
+}
+
 bool Effect::animatable(KWin::EffectWindow *w) const
 {
     if (!w->isManaged() || w->isPopupWindow() || w->isLockScreen() || w->isOutline() || w->isSpecialWindow()) {
@@ -309,7 +317,7 @@ QPointF Effect::moveOffset(const WindowState &s, double t) const
         return QPointF();
     }
     const double k = (s.viewMove ? NiriAnim::viewMoveSpring() : NiriAnim::moveSpring()).value((t - s.moveStart) * m_speed);
-    return s.moveFrom * k;
+    return s.moveFrom * k - QPointF(0, s.parkLift);
 }
 
 QSizeF Effect::paintedSize(const WindowState &s, const KWin::RectF &frame, double t) const
@@ -382,9 +390,22 @@ void Effect::onGeometryChanged(KWin::EffectWindow *w, const KWin::RectF &old)
     }
     const QSizeF visualSize = s.resizing ? paintedSize(s, old, t) : old.size();
 
-    const QPointF newOffset = old.topLeft() - frame.topLeft() + offset;
+    QPointF newOffset = old.topLeft() - frame.topLeft() + offset;
+    // a move into or out of the parking place is the view moving: it only slides sideways. A column coming back is painted
+    // at its height in view from the start; one leaving is painted at that height (parkLift) until the slide is over
+    const bool lifted = s.moving && s.parkLift > 0;
+    const bool parkMove = old.size() == frame.size() && (parked(frame) ? !parked(old) || lifted : parked(old));
+    s.parkLift = 0;
+    if (parkMove) {
+        if (parked(frame)) {
+            s.parkLift = -newOffset.y();
+            newOffset.setY(0);
+        } else if (!lifted) {
+            newOffset.setY(0);
+        }
+    }
     // a move that is only horizontal and keeps the size is the view moving: horizontal-view-movement; any other is window-movement
-    const bool horizontalOnly = std::fabs(old.y() - frame.y()) < 0.5 && old.size() == frame.size();
+    const bool horizontalOnly = parkMove || (std::fabs(old.y() - frame.y()) < 0.5 && old.size() == frame.size());
     const NiriAnim::Anim &moveAnim = horizontalOnly ? NiriAnim::viewMoveSpring() : NiriAnim::moveSpring();
     if ((std::fabs(newOffset.x()) >= 0.5 || std::fabs(newOffset.y()) >= 0.5) && !moveAnim.isOff()) {
         s.moving = true;
@@ -393,6 +414,7 @@ void Effect::onGeometryChanged(KWin::EffectWindow *w, const KWin::RectF &old)
         s.moveStart = t;
     } else {
         s.moving = false;
+        s.parkLift = 0;
     }
 
     const double change = std::max(std::fabs(frame.width() - visualSize.width()), std::fabs(frame.height() - visualSize.height()));

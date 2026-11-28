@@ -33,6 +33,7 @@ struct WindowState
     bool viewMove = false; // a pure horizontal move: niri's horizontal-view-movement, not window-movement
     double moveStart = 0; // seconds on the effect's clock
     bool moving = false;
+    double parkLift = 0; // a column sliding out of view into the parking place is painted this much higher until the slide ends
 
     // resize: the painted size goes from sizeFrom to the real size with spring(0 -> 1); the old contents are
     // cross-faded into the new ones with the same progress

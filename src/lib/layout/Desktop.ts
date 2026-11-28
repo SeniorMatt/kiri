@@ -286,7 +286,8 @@ class Desktop {
                 ids.push(String(window.client.kwinClient.internalId));
             }
         }
-        return { scale: this.getRawScale(), ids: ids };
+        // park: how far below its place a parked window is, which kiri_swipe takes off to paint it in view
+        return { scale: this.getRawScale(), ids: ids, park: this.getParkOffset() };
     }
 
     private getRawScale() {

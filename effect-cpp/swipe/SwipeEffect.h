@@ -81,6 +81,7 @@ private:
     void stopVisual();
     double shift() const;
     double windowOffset(EffectWindow *w) const;
+    double parkLift(EffectWindow *w) const;
     bool scrolls(EffectWindow *w) const;
     static double nowSeconds();
 
@@ -90,6 +91,7 @@ private:
     bool m_began = false; // the script's begin arrived
     double m_bridgeSince = 0.0; // a new swipe locked on a painted picture and waits for the script's begin since then
     double m_scale = 0.0;
+    double m_park = 0.0; // how far below its place the script parks a window out of view (0: none)
     double m_pos = 0.0; // travel since the lock
     double m_s0 = 0.0;  // the shift when the swipe locked (a swipe that lands on a settling view)
     double m_sEnd = 0.0;
