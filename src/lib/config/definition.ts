@@ -432,7 +432,8 @@ const configDef = [
     {
         // the wheel and mouse button binds of the compiled effect, one per line (";" works too, older configs have it):
         // "Meta+WheelScrollDown=desktop-next@150", each "<modifiers>+<trigger>=<Kiri action>[@<cooldown ms>]" like
-        // niri's binds (the default is niri's default wheel binds)
+        // niri's binds (the default is niri's default wheel binds); a mouse button among the modifiers of a wheel trigger,
+        // "MouseBack+WheelScrollDown=focus-right", is held as the modifier (the effect's PointerChordFilter)
         name: "pointerBinds",
         type: "String",
         default: [

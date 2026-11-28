@@ -16,6 +16,7 @@
 #include <QStringList>
 #include <memory>
 #include <vector>
+#include <effect/globals.h>
 #include <effect/offscreeneffect.h>
 #if __has_include(<scene/borderradius.h>)
 #include <scene/borderradius.h>
@@ -129,6 +130,19 @@ struct ExpandedState
     bool known = false;
 };
 
+// a `pointerBinds` entry with a held mouse button as the modifier of the wheel, like "MouseBack+WheelScrollDown=focus-right"
+struct PointerChord
+{
+    Qt::MouseButton button = Qt::NoButton;
+    Qt::KeyboardModifiers modifiers;
+    KWin::PointerAxisDirection direction = KWin::PointerAxisUp;
+    QString shortcut;
+    int cooldownMs = 0;
+    QElapsedTimer cooldown;
+};
+
+class PointerChordFilter;
+
 class Effect final : public KWin::OffscreenEffect
 {
     Q_OBJECT
@@ -139,6 +153,10 @@ public:
     ~Effect() override;
 
     static bool supported();
+
+    // for PointerChordFilter: whether a press of this button is held back as a possible chord, and running a chord
+    bool isChordButton(Qt::MouseButton button) const;
+    void runChord(Qt::MouseButton button, Qt::KeyboardModifiers modifiers, KWin::PointerAxisDirection direction);
 
     void reconfigure(ReconfigureFlags flags) override;
     void prePaintScreen(KWin::ScreenPrePaintData &data) override;
@@ -280,6 +298,8 @@ private:
     void warmShaders();
     std::vector<std::unique_ptr<QAction>> m_wheelActions;
     bool m_pointerBindsRegistered = false;
+    std::vector<PointerChord> m_chords;
+    std::unique_ptr<PointerChordFilter> m_chordFilter;
 };
 
 } // namespace KiriDecorations

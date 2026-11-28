@@ -7,6 +7,7 @@
 
 #include <core/output.h>
 #include <input.h>
+#include <input_event.h>
 #include <pointer_input.h>
 #include <virtualdesktops.h>
 #include <window.h>
@@ -24,6 +25,7 @@
 
 
 #include <QDateTime>
+#include <QPointer>
 #include <QDBusConnection>
 #include <QDBusMessage>
 #include <QDBusPendingCall>
@@ -544,6 +546,104 @@ void Effect::postPaintScreen()
     KWin::OffscreenEffect::postPaintScreen();
 }
 
+// "MouseBack+WheelScrollDown=focus-right": a held mouse button as the modifier of the wheel. KWin's axis shortcuts take
+// keyboard modifiers only, so this filter does it. The press of a button used that way is held back until it is known
+// what it was for: if the wheel turned while the button was down, neither the press nor the release reaches anything;
+// if it did not, both are sent on as a plain click when the button comes up, so Back and Forward still work in apps
+// (KWin's own ButtonRebindsFilter sends events from inside a filter the same way).
+class PointerChordFilter : public KWin::InputEventFilter
+{
+public:
+    explicit PointerChordFilter(Effect *effect)
+        : KWin::InputEventFilter(KWin::InputFilterOrder::Effects)
+        , m_effect(effect)
+    {
+    }
+
+    bool pointerButton(KWin::PointerButtonEvent *event) override
+    {
+        if (m_replaying) {
+            return false;
+        }
+        if (m_held != Qt::NoButton && event->button == m_held) {
+            if (event->state == KWin::PointerButtonState::Pressed) {
+                // the release went to a filter before this one (the lock screen): start over
+                hold(event);
+                return true;
+            }
+            m_held = Qt::NoButton;
+            if (!m_used) {
+                replay(event);
+            }
+            return true;
+        }
+        if (m_held == Qt::NoButton && event->state == KWin::PointerButtonState::Pressed && m_effect->isChordButton(event->button)) {
+            hold(event);
+            return true;
+        }
+        return false;
+    }
+
+    bool pointerAxis(KWin::PointerAxisEvent *event) override
+    {
+        if (m_held == Qt::NoButton || m_replaying) {
+            return false;
+        }
+        // any scrolling makes the press a chord, so it is not sent on as a click afterwards
+        m_used = true;
+        if ((event->source != KWin::PointerAxisSource::Wheel && event->source != KWin::PointerAxisSource::WheelTilt) || event->deltaV120 == 0) {
+            return true;
+        }
+        // one step per notch (120), also for high-resolution wheels that send parts of one; a positive delta is down
+        // or right, as for KWin's wheel shortcuts
+        const bool vertical = event->orientation == Qt::Vertical;
+        int &sum = vertical ? m_sumV : m_sumH;
+        sum += event->deltaV120;
+        while (std::abs(sum) >= 120) {
+            const bool positive = sum > 0;
+            sum -= positive ? 120 : -120;
+            const KWin::PointerAxisDirection direction = vertical ? (positive ? KWin::PointerAxisDown : KWin::PointerAxisUp)
+                                                                  : (positive ? KWin::PointerAxisRight : KWin::PointerAxisLeft);
+            m_effect->runChord(m_held, event->modifiers, direction);
+        }
+        return true;
+    }
+
+private:
+    void hold(KWin::PointerButtonEvent *event)
+    {
+        m_held = event->button;
+        m_native = event->nativeButton;
+        m_pressTime = event->timestamp;
+        m_device = event->device;
+        m_used = false;
+        m_sumV = 0;
+        m_sumH = 0;
+    }
+
+    void replay(KWin::PointerButtonEvent *release)
+    {
+        KWin::PointerInputRedirection *pointer = KWin::input() ? KWin::input()->pointer() : nullptr;
+        if (!pointer) {
+            return;
+        }
+        m_replaying = true;
+        pointer->processButton(m_native, KWin::PointerButtonState::Pressed, m_pressTime, m_device.data());
+        pointer->processButton(m_native, KWin::PointerButtonState::Released, release->timestamp, m_device.data());
+        m_replaying = false;
+    }
+
+    Effect *m_effect;
+    Qt::MouseButton m_held = Qt::NoButton;
+    quint32 m_native = 0;
+    std::chrono::microseconds m_pressTime{0};
+    QPointer<KWin::InputDevice> m_device;
+    bool m_used = false;
+    bool m_replaying = false;
+    int m_sumV = 0;
+    int m_sumH = 0;
+};
+
 Effect::Effect()
 {
     m_cornerShader = KWin::ShaderManager::instance()->generateShaderFromFile(
@@ -682,6 +782,8 @@ Effect::Effect()
         m_ownRadius.remove(w->internalId());
 #endif
     });
+    m_chordFilter = std::make_unique<PointerChordFilter>(this);
+    KWin::input()->installInputEventFilter(m_chordFilter.get());
 }
 
 bool Effect::blurredBehind(KWin::EffectWindow *w)
@@ -736,6 +838,9 @@ Effect::~Effect()
             w->setData(KWin::WindowForceBlurRole, QVariant());
         }
     }
+    if (m_chordFilter) {
+        KWin::input()->uninstallInputEventFilter(m_chordFilter.get());
+    }
     QDBusConnection::sessionBus().unregisterObject(QStringLiteral("/KiriDecorations"));
 }
 
@@ -755,16 +860,28 @@ void Effect::invokeShortcut(const QString &shortcut)
 }
 
 // mouse wheel and button binds like niri's; KWin scripts can't bind them, so this effect does and runs Kiri's shortcuts, with a cooldown per bind like `cooldown-ms`
-void Effect::bind(Qt::KeyboardModifiers modifiers, const QString &trigger, const QString &shortcut, int cooldownMs)
+static const QHash<QString, KWin::PointerAxisDirection> &bindAxes()
 {
     static const QHash<QString, KWin::PointerAxisDirection> axes = {
         {QStringLiteral("WheelScrollDown"), KWin::PointerAxisDown}, {QStringLiteral("WheelScrollUp"), KWin::PointerAxisUp},
         {QStringLiteral("WheelScrollLeft"), KWin::PointerAxisLeft}, {QStringLiteral("WheelScrollRight"), KWin::PointerAxisRight},
     };
+    return axes;
+}
+
+static const QHash<QString, Qt::MouseButton> &bindButtons()
+{
     static const QHash<QString, Qt::MouseButton> buttons = {
         {QStringLiteral("MouseLeft"), Qt::LeftButton}, {QStringLiteral("MouseRight"), Qt::RightButton}, {QStringLiteral("MouseMiddle"), Qt::MiddleButton},
         {QStringLiteral("MouseBack"), Qt::BackButton}, {QStringLiteral("MouseForward"), Qt::ForwardButton},
     };
+    return buttons;
+}
+
+void Effect::bind(Qt::KeyboardModifiers modifiers, const QString &trigger, const QString &shortcut, int cooldownMs)
+{
+    const auto &axes = bindAxes();
+    const auto &buttons = bindButtons();
     if (!axes.contains(trigger) && !buttons.contains(trigger)) {
         qCWarning(KIRI_DECO) << "pointerBinds: unknown trigger" << trigger;
         return;
@@ -794,10 +911,12 @@ void Effect::debugWheel(int i)
     }
 }
 
-// the binds are the `pointerBinds` setting: "<modifiers>+<trigger>=<Kiri shortcut>[@<cooldown ms>]", separated by ; or new lines
+// the binds are the `pointerBinds` setting: "<modifiers>+<trigger>=<Kiri shortcut>[@<cooldown ms>]", separated by ; or new lines;
+// a mouse button among the modifiers of a wheel trigger ("MouseBack+WheelScrollDown") makes a chord for PointerChordFilter
 void Effect::registerPointerBinds()
 {
     m_wheelActions.clear();
+    m_chords.clear();
     m_pointerBindsRegistered = true;
     if (!m_settings.kiriEnabled) {
         return;
@@ -816,8 +935,10 @@ void Effect::registerPointerBinds()
         }
         const QString trigger = keys.takeLast().trimmed();
         Qt::KeyboardModifiers modifiers;
+        Qt::MouseButton heldButton = Qt::NoButton;
         bool valid = !shortcut.isEmpty();
-        for (const QString &key : std::as_const(keys)) {
+        for (QString key : std::as_const(keys)) {
+            key = key.trimmed();
             if (key == QLatin1String("Meta")) {
                 modifiers |= Qt::MetaModifier;
             } else if (key == QLatin1String("Ctrl")) {
@@ -826,15 +947,57 @@ void Effect::registerPointerBinds()
                 modifiers |= Qt::AltModifier;
             } else if (key == QLatin1String("Shift")) {
                 modifiers |= Qt::ShiftModifier;
+            } else if (bindButtons().contains(key) && heldButton == Qt::NoButton) {
+                heldButton = bindButtons().value(key);
             } else {
                 valid = false;
             }
         }
-        if (valid) {
+        if (valid && heldButton != Qt::NoButton) {
+            // the held button has to wait for its release to become a click, which the left button can't do
+            if (heldButton == Qt::LeftButton || !bindAxes().contains(trigger)) {
+                qCWarning(KIRI_DECO) << "pointerBinds: a held mouse button (not MouseLeft) can only be the modifier of a wheel trigger:" << entry;
+                continue;
+            }
+            PointerChord chord;
+            chord.button = heldButton;
+            chord.modifiers = modifiers;
+            chord.direction = bindAxes().value(trigger);
+            chord.shortcut = shortcut;
+            chord.cooldownMs = cooldown;
+            m_chords.push_back(std::move(chord));
+        } else if (valid) {
             bind(modifiers, trigger, shortcut, cooldown);
         } else {
             qCWarning(KIRI_DECO) << "pointerBinds: cannot read" << entry;
         }
+    }
+}
+
+bool Effect::isChordButton(Qt::MouseButton button) const
+{
+    if (!m_settings.kiriEnabled) {
+        return false;
+    }
+    return std::any_of(m_chords.begin(), m_chords.end(), [button](const PointerChord &chord) {
+        return chord.button == button;
+    });
+}
+
+void Effect::runChord(Qt::MouseButton button, Qt::KeyboardModifiers modifiers, KWin::PointerAxisDirection direction)
+{
+    modifiers &= Qt::MetaModifier | Qt::ControlModifier | Qt::AltModifier | Qt::ShiftModifier;
+    for (PointerChord &chord : m_chords) {
+        if (chord.button != button || chord.modifiers != modifiers || chord.direction != direction) {
+            continue;
+        }
+        if (chord.cooldownMs > 0 && chord.cooldown.isValid() && chord.cooldown.elapsed() < chord.cooldownMs) {
+            return;
+        }
+        chord.cooldown.start();
+        qCDebug(KIRI_DECO) << "pointer chord" << chord.shortcut;
+        invokeShortcut(chord.shortcut);
+        return;
     }
 }
 
