@@ -24,7 +24,12 @@ function isDesktopShownAnywhere(desktop: KwinDesktop) {
     return Workspace.screens.some(output => currentDesktopOn(output) === desktop);
 }
 
-// the window is on the desktop its own output shows now (a window on all desktops always is)
+// the window is on the current activity (a window on all activities always is)
+function isOnCurrentActivity(kwinClient: KwinClient) {
+    return kwinClient.activities.length === 0 || kwinClient.activities.includes(Workspace.currentActivity);
+}
+
+// the window is on the desktop its own output shows now (a window on all desktops always is) and on the current activity
 function isOnShownDesktop(kwinClient: KwinClient) {
-    return kwinClient.desktops.length === 0 || kwinClient.desktops.includes(currentDesktopOn(kwinClient.output));
+    return isOnCurrentActivity(kwinClient) && (kwinClient.desktops.length === 0 || kwinClient.desktops.includes(currentDesktopOn(kwinClient.output)));
 }

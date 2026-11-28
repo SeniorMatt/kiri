@@ -100,7 +100,7 @@ tests.register("Focus follows mouse: the pointer leaving cancels the focus", 1, 
     qmlBase = { queryPointerButtons: (callback: (buttons: number) => void) => pending.push(callback) } as any;
     try {
         workspaceMock.activeWindow = client1;
-        const f2 = client2.getActualFrameGeometry();
+        const f2 = client2.frameGeometry.clone();
         ffmTestHover(workspaceMock, f2.x + 5, f2.y + 5);
         // the pointer leaves the window (into the gap above everything) before the answer arrives
         ffmTestHover(workspaceMock, f2.x + 5, f2.y - 3000);
@@ -122,7 +122,7 @@ tests.register("Focus follows mouse: a late answer does not take away a newer fo
     qmlBase = { queryPointerButtons: (callback: (buttons: number) => void) => pending.push(callback) } as any;
     try {
         workspaceMock.activeWindow = client1;
-        const f2 = client2.getActualFrameGeometry();
+        const f2 = client2.frameGeometry.clone();
         ffmTestHover(workspaceMock, f2.x + 5, f2.y + 5);
         workspaceMock.activeWindow = client3; // a new window opens and takes the focus (or a key moves it)
         pending.forEach(callback => callback(0));
@@ -179,7 +179,7 @@ tests.register("Focus follows mouse stops when Kiri is destroyed (the script is 
     try {
         const kiri = new Kiri(config, world);
         workspaceMock.activeWindow = client1;
-        const f2 = client2.getActualFrameGeometry();
+        const f2 = client2.frameGeometry.clone();
         ffmTestHover(workspaceMock, f2.x + 50, f2.y + 50);
         Assert.assert(workspaceMock.activeWindow === client2, { message: "hover focuses while Kiri runs" });
 
@@ -280,6 +280,36 @@ tests.register("Focus follows mouse: nothing happens in Plasma's edit mode", 1, 
         Assert.assert(workspaceMock.activeWindow === client2);
     } finally {
         setPlasmaEditModeForTests(false);
+        ffm.destroy();
+    }
+});
+
+tests.register("Focus follows mouse skips a window of another activity under the pointer", 1, () => {
+    // KWin switches the activity when such a window is activated; only Plasma's activity switcher may do that
+    const { workspaceMock } = init(getDefaultConfig());
+    const [client1, client2, client3] = workspaceMock.createClientsWithWidths(600, 600, 600);
+    // the other-activity window sits exactly over client2, higher in the stacking order
+    const other = new MockKwinClient(new MockQmlRect(0, 0, 10, 10));
+    other.activities = ["another-activity"];
+    workspaceMock.stackingOrder.push(client1, client2, client3, other);
+    const ffm = new FocusFollowsMouse(() => false, 100);
+    const originalQmlBase = qmlBase;
+    qmlBase = { queryPointerButtons: (callback: (buttons: number) => void) => callback(0) } as any;
+    try {
+        workspaceMock.activeWindow = client1;
+        const f2 = client2.frameGeometry.clone();
+        other.frameGeometry = f2.clone();
+        const x = Math.floor(f2.x + f2.width / 2);
+        const y = Math.floor(f2.y + f2.height / 2);
+        const point = new MockQmlPoint(x, y);
+        const expected = [client3, client2, client1].find(c => rectContainsPoint(c.frameGeometry, point));
+        Assert.assert(expected !== undefined && rectContainsPoint(other.frameGeometry, point), { message: "invalid test setup" });
+        Assert.assert(FocusFollowsMouse.topWindowAt({ x, y }) === (expected as any), { message: "the other activity's window is looked through" });
+        ffmTestHover(workspaceMock, x, y);
+        Assert.assert(workspaceMock.activeWindow === (expected as any), { message: "the window below the other activity's one gets the focus" });
+        Assert.assert(workspaceMock.activeWindow !== other);
+    } finally {
+        qmlBase = originalQmlBase;
         ffm.destroy();
     }
 });

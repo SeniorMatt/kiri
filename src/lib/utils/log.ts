@@ -49,6 +49,11 @@ function gotoDesktop(desktop: KwinDesktop, cause: string, output: Output = Works
 // Workspace.activeWindow = ..., logged when the window is on another desktop: KWin then switches to that desktop,
 // which can undo a desktop switch that is still running
 function activateWindow(kwinClient: KwinClient, cause: string) {
+    if (!isOnCurrentActivity(kwinClient)) {
+        // KWin would switch the activity to show it; only Plasma's activity switcher does that
+        log("not activating a window of another activity:", cause);
+        return;
+    }
     if (!isOnShownDesktop(kwinClient)) {
         log("activating a window of another desktop:", cause, "desktop", desktopLabel(kwinClient.desktops[0]), "now on", desktopLabel(currentDesktopOn(kwinClient.output)));
     }

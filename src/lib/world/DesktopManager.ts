@@ -253,7 +253,7 @@ class DesktopManager {
             }
         }
         if (active !== null && Workspace.activeWindow !== active && !active.minimized) {
-            Workspace.activeWindow = active;
+            activateWindow(active, "screens-changed");
         }
         if (active !== null) {
             this.keepInView(active);
