@@ -9,10 +9,11 @@ namespace Clients {
     }
 
     // Plasma's own windows (notifications, OSDs, KRunner, the launcher and other popups) put themselves where they
-    // belong, e.g. next to the panel, and the default window rules make them float, so Kiri must not move them
+    // belong, e.g. next to the panel, and the default window rules make them float, so Kiri must not move them.
+    // So are windows hidden from the task bar (drop-down terminals like Yakuake): they sit where they chose.
     export function placesItself(kwinClient: KwinClient) {
-        return !(kwinClient.normalWindow || kwinClient.dialog) || !kwinClient.moveable ||
-            /^(org\.kde\.)?(plasmashell|krunner)$/.test(kwinClient.resourceClass);
+        return !(kwinClient.normalWindow || kwinClient.dialog) || !kwinClient.moveable || kwinClient.skipTaskbar ||
+            /^(org\.kde\.)?(plasmashell|krunner|yakuake)$/.test(kwinClient.resourceClass);
     }
 
     // Plasma's shell and other transient UI (panels and their popups, the launcher, KRunner, notifications, OSDs, menus,

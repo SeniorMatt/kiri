@@ -70,6 +70,18 @@ tests.register("Plasma's own windows keep the place plasmashell gives them", 3, 
     }
 });
 
+tests.register("A floating window hidden from the task bar keeps its place (Yakuake)", 3, () => {
+    const { workspaceMock, world } = init(getDefaultConfig());
+    const frame = new MockQmlRect(100, 0, 600, 300); // top edge of the screen
+    const yakuake = createClassClient("org.kde.yakuake", frame);
+    (yakuake as any).skipTaskbar = true;
+    workspaceMock.createWindows(yakuake);
+    world.do((clientManager, desktopManager) => {
+        Assert.notTiledClient(clientManager, yakuake);
+    });
+    Assert.equalRects(yakuake.getActualFrameGeometry(), frame);
+});
+
 tests.register("default-window-height for a tiled window", 3, () => {
     const config = getDefaultConfig();
     config.windowRules = '[{ "class": "short", "height": "50%" }]';

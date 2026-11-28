@@ -95,6 +95,7 @@ interface KwinClient {
     readonly demandsAttention: boolean;
     activities: string[]; // empty array means all activities
     skipSwitcher: boolean;
+    readonly skipTaskbar: boolean;
     noBorder: boolean; // no title bar and frame (server-side decorations); KWin ignores changes while full-screen
     keepAbove: boolean;
     keepBelow: boolean;
