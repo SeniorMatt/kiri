@@ -56,8 +56,8 @@
         workspaceMock.activeWindow = left;
         qtMock.fireShortcut("window-toggle-floating");
         qtMock.fireShortcut("desktop-2");
-        workspaceMock.activeWindow = left;
         left.desktops = [d2];
+        workspaceMock.activeWindow = left;
         qtMock.fireShortcut("window-move-to-monitor-right");
         Assert.equalArrays(left.desktops, [d1]);
         Assert.assert(onOutput(left, right()), { message: "on the second output" });
@@ -285,5 +285,69 @@
         const moved = other.getActualFrameGeometry();
         Assert.assert(moved.x < 800, { message: "floating window moved to the left output, x=" + moved.x });
         Assert.assert(Math.abs(moved.width - size.width) < 1 && Math.abs(moved.height - size.height) < 1, { message: "same size" });
+    });
+
+    // The left strip is on desktop 2 with three columns; the third is out of view, parked, and its frame is over the right
+    // output, so KWin says that window is on the right output. The right output shows desktop 1 with a window of its own.
+    function setupParkedNeighbour(outputs: boolean) {
+        const config = getDefaultConfig();
+        const result = init(config);
+        const { workspaceMock, qtMock } = result;
+        if (outputs) {
+            workspaceMock.setOutputs(["DP-1", screen], ["DP-2", new MockQmlRect(800, 0, 800, 600)]);
+            workspaceMock.setPerScreenDesktops(true);
+        }
+        const [d1, d2] = workspaceMock.desktops;
+        const strip = workspaceMock.createClientsWithFrames(...[0, 1, 2].map(() => new MockQmlRect(100, 100, 600, 300)));
+        workspaceMock.activeWindow = strip[0];
+        qtMock.fireShortcut("desktop-2");
+        strip.forEach(client => client.desktops = [d2]);
+        workspaceMock.activeWindow = strip[0];
+        const [other] = workspaceMock.createClientsWithFrames(new MockQmlRect(900, 100, 300, 300));
+        return { ...result, strip, other, d1, d2 };
+    }
+
+    // the column that is out of view
+    function parkedOf(strip: MockKwinClient[]) {
+        return strip.find(client => client.getActualFrameGeometry().y >= 600) ?? strip[2];
+    }
+
+    tests.register("Per-screen desktops: activating a parked window over the neighbour does not switch the neighbour", 3, () => {
+        const { workspaceMock, strip, other, d1, d2 } = setupParkedNeighbour(true);
+        const parked = parkedOf(strip);
+        Assert.assert(parked.getActualFrameGeometry().y >= 600, { message: "the third column is parked" });
+        Assert.equal(parked.output.name, "DP-2", { message: "KWin puts it on the right output" });
+        Assert.equalArrays(shown(workspaceMock), [d2, d1]);
+        workspaceMock.activeWindow = parked; // the task manager
+        Assert.equalArrays(shown(workspaceMock), [d2, d1], { message: "the right output stays on desktop 1" });
+        Assert.equal(workspaceMock.activeWindow, parked);
+        Assert.assert(rectRight(parked.getActualFrameGeometry()) <= screen.width, { message: "scrolled into view on its own output" });
+        Assert.assert(other.getActualFrameGeometry().x >= 800, { message: "the neighbour keeps its window" });
+    });
+
+    tests.register("Per-screen desktops: switching the focused output keeps the focus on it when KWin picks a parked window", 3, () => {
+        const { qtMock, workspaceMock, strip, other, d1, d2 } = setupParkedNeighbour(true);
+        workspaceMock.activeWindow = other;
+        qtMock.fireShortcut("desktop-next");
+        Assert.equalArrays(shown(workspaceMock), [d2, d2]);
+        qtMock.fireShortcut("desktop-previous");
+        Assert.equalArrays(shown(workspaceMock), [d2, d1], { message: "the second scroll is for the same output" });
+        qtMock.fireShortcut("desktop-next");
+        Assert.equalArrays(shown(workspaceMock), [d2, d2], { message: "and the third" });
+        Assert.assert(parkedOf(strip).getActualFrameGeometry().y >= 600, { message: "the left strip did not scroll" });
+        qtMock.fireShortcut("desktop-previous");
+        Assert.equal(workspaceMock.activeWindow, other, { message: "back on its desktop, the output has its own window again" });
+    });
+
+    tests.register("Per-screen desktops: one output changes nothing for a window that is activated or a desktop switch", 3, () => {
+        const { qtMock, workspaceMock, strip, d1, d2 } = setupParkedNeighbour(false);
+        Assert.equal(workspaceMock.screens.length, 1);
+        workspaceMock.activeWindow = strip[2];
+        Assert.equal(workspaceMock.activeWindow, strip[2]);
+        Assert.equalArrays(strip[2].desktops, [d2]);
+        qtMock.fireShortcut("desktop-1");
+        Assert.equal(workspaceMock.currentDesktop, d1);
+        qtMock.fireShortcut("desktop-next");
+        Assert.equal(workspaceMock.currentDesktop, d2);
     });
 }

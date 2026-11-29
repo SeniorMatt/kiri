@@ -310,6 +310,7 @@ class MockWorkspace {
             if (old !== desktop) {
                 this.outputDesktops.set(output.name, desktop);
                 this.currentDesktopChanged.fire(old, desktop, output);
+                this.focusAfterSwitch(output, desktop);
             }
             return;
         }
@@ -317,6 +318,27 @@ class MockWorkspace {
         this._currentDesktop = desktop;
         this.fireDesktopChanged(old, desktop);
     }
+
+    private get hasSeveralOutputs() {
+        return this.perScreenDesktops && this.outputRects.size > 1;
+    }
+
+    // like KWin: when the focus is not on the output's new desktop, a window that is on that desktop and output gets it
+    private focusAfterSwitch(output: Output, desktop: KwinDesktop) {
+        if (!this.hasSeveralOutputs || this.activating) {
+            return;
+        }
+        const active = this._activeWindow;
+        if (active !== null && (active.output !== output || active.desktops.includes(desktop))) {
+            return;
+        }
+        const pick = this.windows.filter(w => w.desktops.includes(desktop) && w.output === output && !w.minimized).pop();
+        if (pick !== undefined) {
+            this.activeWindow = pick;
+        }
+    }
+
+    private activating = false;
 
     private fireDesktopChanged(old: KwinDesktop, desktop: KwinDesktop) {
         for (const output of this.screens) {
@@ -339,6 +361,19 @@ class MockWorkspace {
     public set activeWindow(activeWindow: KwinClient|null) {
         if (this.ignoreSameActivation && activeWindow !== null && activeWindow === this._activeWindow) {
             return;
+        }
+        // like KWin's Workspace::activateWindow: a window that is not on the desktop its output shows switches that output
+        if (this.hasSeveralOutputs && activeWindow !== null && activeWindow.desktops.length > 0) {
+            const output = activeWindow.output;
+            const desktop = activeWindow.desktops[activeWindow.desktops.length - 1];
+            if (!activeWindow.desktops.includes(this.currentDesktopForScreen(output))) {
+                this.activating = true;
+                try {
+                    this.setCurrentDesktopForScreen(desktop, output);
+                } finally {
+                    this.activating = false;
+                }
+            }
         }
         this._activeWindow = activeWindow;
         this.windowActivated.fire(activeWindow);

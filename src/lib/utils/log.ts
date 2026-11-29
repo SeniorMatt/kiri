@@ -19,6 +19,9 @@ function runShortcutEvent(name: string, kind: string, action: () => void) {
         shortcutEvent = null;
     }
 }
+// the output Kiri is switching right now, and the last switch that KWin made on its own (see workspace.ts)
+let kiriSwitchOutput: string|null = null;
+let kwinSwitch: { output: Output, from: KwinDesktop|undefined, to: KwinDesktop|undefined }|null = null;
 // the desktop each output showed at the last logged change
 const lastDesktopLabels = new Map<string, string>();
 
@@ -39,10 +42,13 @@ function gotoDesktop(desktop: KwinDesktop, cause: string, output: Output = Works
         return;
     }
     desktopCause = cause;
+    kiriSwitchOutput = output.name;
+    kwinSwitch = null;
     try {
         setCurrentDesktopOn(desktop, output);
     } finally {
         desktopCause = null;
+        kiriSwitchOutput = null;
     }
 }
 
