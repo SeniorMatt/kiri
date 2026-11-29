@@ -1,0 +1,170 @@
+# Kiri: the KWin script, the compiled effects (kiri_decorations, kiri_desktop_switch, kiri_motion, kiri_swipe,
+# kiri_overview), the settings page kcm_kiri, the shaders, kiri-mode and niri2kiri.
+# Built like nixpkgs' kde-rounded-corners (effects) and karousel (script). Use it through the flake's overlay or
+# module, so the effects are built against the KWin of your own nixpkgs: an effect built for another KWin can crash it.
+{
+  lib,
+  stdenv,
+  cmake,
+  makeWrapper,
+  nodejs,
+  typescript,
+  # the TypeScript the repo's pnpm-lock.yaml pins (5.9); nixpkgs' `typescript` is 7 now
+  typescript_5 ? typescript,
+  python3,
+  kdePackages,
+  libepoxy,
+  libdrm,
+  libxcb,
+  vulkan-headers,
+  wayland,
+  dbus,
+  gawk,
+  gnused,
+  gnugrep,
+  coreutils,
+  util-linux,
+  libnotify,
+}:
+
+let
+  metadata = builtins.fromJSON (builtins.readFile ../package/metadata.json);
+  plugins = kdePackages.qtbase.qtPluginPrefix;
+in
+stdenv.mkDerivation {
+  pname = "kiri";
+  version = metadata.KPlugin.Version;
+
+  src = lib.fileset.toSource {
+    root = ../.;
+    fileset = lib.fileset.difference (lib.fileset.unions [
+      ../effect-cpp
+      ../package
+      ../src
+      ../tools/kiri-mode
+      ../tools/kiri-update
+      ../tools/niri2kiri.py
+      ../LICENSE
+    ]) (lib.fileset.unions [
+      (lib.fileset.maybeMissing ../effect-cpp/build)
+      (lib.fileset.maybeMissing ../package/contents/code)
+      (lib.fileset.maybeMissing ../package/contents/config)
+      ../src/tests
+    ]);
+  };
+
+  # cmake builds effect-cpp; the script is compiled with tsc in postBuild
+  cmakeDir = "../effect-cpp";
+
+  nativeBuildInputs = [
+    cmake
+    kdePackages.extra-cmake-modules
+    makeWrapper
+    nodejs
+    typescript_5
+  ];
+
+  buildInputs = [
+    kdePackages.kwin
+    kdePackages.kdecoration
+    kdePackages.kconfig
+    kdePackages.kconfigwidgets
+    kdePackages.kcmutils
+    kdePackages.kcoreaddons
+    kdePackages.kglobalaccel
+    kdePackages.kwindowsystem
+    kdePackages.qtbase
+    kdePackages.qtdeclarative
+    kdePackages.qttools
+    libepoxy
+    libdrm
+    libxcb
+    vulkan-headers
+    wayland
+    python3
+  ];
+
+  # ECM's setup hook already points these at $out; set here too so effect-cpp never asks qmake (which names
+  # qtbase's read-only store folder)
+  cmakeFlags = [
+    (lib.cmakeFeature "KDE_INSTALL_QTPLUGINDIR" "${placeholder "out"}/${plugins}")
+    (lib.cmakeFeature "KDE_INSTALL_PLUGINDIR" "${placeholder "out"}/${plugins}")
+  ];
+
+  # only plugins and shell scripts: nothing to wrap for Qt
+  dontWrapQtApps = true;
+
+  postBuild = ''
+    pushd ..
+    tsc -p ./src/main --outFile ./package/contents/code/main.js
+    mkdir -p ./package/contents/config
+    tsc -p ./src/generators/config --outFile ./config-gen.js
+    node ./config-gen.js > ./package/contents/config/main.xml
+    popd
+  '';
+
+  postInstall = ''
+    pushd ..
+
+    # the script, where KWin looks for it in XDG_DATA_DIRS (/run/current-system/sw/share on NixOS)
+    script=$out/share/kwin/scripts/kiri
+    mkdir -p "$script"
+    cp -r package/. "$script/"
+    # the settings page by its full path, as install.sh does, so System Settings finds it whatever QT_PLUGIN_PATH is
+    substituteInPlace "$script/metadata.json" \
+      --replace-fail '"kwin/effects/configs/kcm_kiri"' "\"$out/${plugins}/kwin/effects/configs/kcm_kiri\""
+
+    # kiri-mode loads the effects by name over D-Bus; the tools it runs come after the user's own PATH
+    install -Dm755 tools/kiri-mode $out/bin/kiri-mode
+    wrapProgram $out/bin/kiri-mode --suffix PATH : ${
+      lib.makeBinPath [
+        dbus
+        kdePackages.kconfig
+        kdePackages.qttools
+        gawk
+        gnused
+        gnugrep
+        coreutils
+        util-linux
+        libnotify
+      ]
+    }
+    # kiri-update only says to update through the flake here (it never builds into the store)
+    install -Dm755 tools/kiri-update $out/bin/kiri-update
+    wrapProgram $out/bin/kiri-update --set KIRI_NIX 1
+    install -Dm755 tools/niri2kiri.py $out/bin/niri2kiri
+    patchShebangs $out/bin/niri2kiri
+
+    # the "Switch Kiri / Plasma" shortcut (Meta+Ctrl+Shift+K), as install.sh writes it
+    mkdir -p $out/share/applications
+    cat > $out/share/applications/kiri-mode.desktop <<EOF
+    [Desktop Entry]
+    Type=Application
+    Name=Switch Kiri / Plasma
+    Comment=Switch between Kiri mode and Plasma mode
+    Icon=kiri
+    Exec=$out/bin/kiri-mode toggle
+    Terminal=false
+    StartupNotify=false
+    Categories=Utility;
+    X-KDE-GlobalAccel-CommandShortcut=true
+    X-KDE-Shortcuts=Meta+Ctrl+Shift+K
+    EOF
+
+    popd
+
+    # the settings page is optional in effect-cpp: fail here rather than ship a package without it
+    for f in plugins/kiri_decorations plugins/kiri_desktop_switch plugins/kiri_motion plugins/kiri_swipe \
+        plugins/kiri_overview configs/kcm_kiri; do
+      test -f "$out/${plugins}/kwin/effects/$f.so" || { echo "missing $f.so" >&2; exit 1; }
+    done
+  '';
+
+  meta = {
+    description = "niri's scrolling tiling for KDE Plasma 6 (KWin script and effects)";
+    homepage = "https://github.com/SeniorMatt/kiri";
+    license = lib.licenses.gpl3Only;
+    platforms = lib.platforms.linux;
+    mainProgram = "kiri-mode";
+  };
+}

@@ -11,6 +11,30 @@
       forAllSystems = nixpkgs.lib.genAttrs systems;
     in
     {
+      # the full Kiri: script, compiled effects, settings page, shaders, kiri-mode, niri2kiri. These are built
+      # against the KWin of this flake's nixpkgs; on NixOS use the overlay or the module instead, so they are
+      # built against your system's KWin and rebuilt with it
+      packages = forAllSystems (system:
+        let
+          kiri = nixpkgs.legacyPackages.${system}.callPackage ./nix/package.nix { };
+        in
+        {
+          inherit kiri;
+          default = kiri;
+        });
+
+      overlays.default = final: prev: {
+        kiri = final.callPackage ./nix/package.nix { };
+      };
+
+      # programs.kiri.enable = true;
+      nixosModules.default = ./nix/module.nix;
+      nixosModules.kiri = ./nix/module.nix;
+
+      checks = forAllSystems (system: {
+        kiri = self.packages.${system}.kiri;
+      });
+
       devShells = forAllSystems (system:
         let
           pkgs = nixpkgs.legacyPackages.${system};
@@ -39,6 +63,7 @@
               kde.kconfigwidgets
               kde.kcmutils
               kde.kcoreaddons
+              kde.kglobalaccel
               kde.kwindowsystem
               kde.kpackage
             ];

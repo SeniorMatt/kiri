@@ -25,6 +25,7 @@ pkgs.mkShell {
     kde.kconfigwidgets
     kde.kcmutils
     kde.kcoreaddons
+    kde.kglobalaccel
     kde.kwindowsystem
     kde.kpackage
   ];
