@@ -568,11 +568,11 @@ class World {
     // runs `f` for a tiled focused window, `floating` for a floating one
     public doIfTiledFocusedOrFloating(
         f: (clientManager: ClientManager, desktopManager: DesktopManager, window: Window, column: Column, grid: Grid) => void,
-        floating: (clientManager: ClientManager, active: KwinClient) => void,
+        floating: (clientManager: ClientManager, active: KwinClient, desktopManager: DesktopManager) => void,
     ) {
         const active = Workspace.activeWindow;
         if (active !== null && this.clientManager.isUserFloating(active)) {
-            this.do(clientManager => floating(clientManager, active));
+            this.do((clientManager, desktopManager) => floating(clientManager, active, desktopManager));
             return;
         }
         this.doIfTiledFocused(f);

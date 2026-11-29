@@ -1092,6 +1092,44 @@ class Actions {
         }
     };
 
+    // niri moves a floating window to the other workspace as it does a column: it stays floating where it is;
+    // `follow` false is focus=false
+    public readonly floatingMoveToDesktop = (desktopIndex: number, follow: boolean, cm: ClientManager, active: KwinClient, dm: DesktopManager) => {
+        const target = Workspace.desktops[this.config.clampDesktopIndex(desktopIndex)];
+        if (target === undefined || (active.desktops.length === 1 && active.desktops[0] === target)) {
+            return;
+        }
+        const wasFocused = Workspace.activeWindow === active;
+        const output = active.output;
+        const oldDesktop = Clients.getKwinDesktopApprox(active);
+        active.desktops = [target];
+        if (!wasFocused) {
+            return;
+        }
+        if (follow) {
+            gotoDesktop(target, "move-window-follow", output);
+            activateWindow(active, "move-window-follow");
+        } else if (oldDesktop === currentDesktopOn(output)) {
+            dm.getCurrentDesktop()?.grid.getLastFocusedWindow()?.focus();
+        }
+    };
+
+    public readonly floatingMoveToAdjacentDesktop = (step: number, follow: boolean, cm: ClientManager, active: KwinClient, dm: DesktopManager) => {
+        const index = Workspace.desktops.indexOf(Clients.getKwinDesktopApprox(active));
+        const target = index + step;
+        if (index >= 0 && target >= 0 && target < Workspace.desktops.length) {
+            this.floatingMoveToDesktop(target, follow, cm, active, dm);
+        }
+    };
+
+    public readonly floatingMoveToNewDesktop = (below: boolean, follow: boolean, cm: ClientManager, active: KwinClient, dm: DesktopManager) => {
+        const target = this.config.emptyDesktopNextToCurrent(below);
+        if (target !== null) {
+            this.floatingMoveToDesktop(target, follow, cm, active, dm);
+            this.config.releaseNewDesktop();
+        }
+    };
+
     public readonly tailMoveToDesktop = (desktopIndex: number, cm: ClientManager, dm: DesktopManager, window: Window, column: Column, oldGrid: Grid) => {
         desktopIndex = this.config.clampDesktopIndex(desktopIndex);
         const kwinDesktop = Workspace.desktops[desktopIndex];

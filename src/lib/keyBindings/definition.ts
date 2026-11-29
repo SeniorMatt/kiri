@@ -383,45 +383,45 @@ function getKeyBindings(world: World, actions: Actions): KeyBinding[] {
             name: "column-move-to-next-desktop",
             description: "Desktop: move column to next",
             defaultKeys: ["Meta+Ctrl+PgDown", "Meta+Ctrl+U"],
-            action: () => world.doIfTiledFocused(actions.columnMoveToNextDesktop),
+            action: () => world.doIfTiledFocusedOrFloating(actions.columnMoveToNextDesktop, actions.floatingMoveToAdjacentDesktop.partial(1, true)),
         },
         {
             name: "column-move-to-previous-desktop",
             description: "Desktop: move column to previous",
             defaultKeys: ["Meta+Ctrl+PgUp", "Meta+Ctrl+I"],
-            action: () => world.doIfTiledFocused(actions.columnMoveToPreviousDesktop),
+            action: () => world.doIfTiledFocusedOrFloating(actions.columnMoveToPreviousDesktop, actions.floatingMoveToAdjacentDesktop.partial(-1, true)),
         },
         {
             name: "column-move-to-next-desktop-no-focus",
             description: "Desktop: move column to next, stay on this one",
-            action: () => world.doIfTiledFocused((cm, dm, window, column, grid) => actions.columnMoveToNextDesktop(cm, dm, window, column, grid, false)),
+            action: () => world.doIfTiledFocusedOrFloating((cm, dm, window, column, grid) => actions.columnMoveToNextDesktop(cm, dm, window, column, grid, false), actions.floatingMoveToAdjacentDesktop.partial(1, false)),
         },
         {
             name: "column-move-to-previous-desktop-no-focus",
             description: "Desktop: move column to previous, stay on this one",
-            action: () => world.doIfTiledFocused((cm, dm, window, column, grid) => actions.columnMoveToPreviousDesktop(cm, dm, window, column, grid, false)),
+            action: () => world.doIfTiledFocusedOrFloating((cm, dm, window, column, grid) => actions.columnMoveToPreviousDesktop(cm, dm, window, column, grid, false), actions.floatingMoveToAdjacentDesktop.partial(-1, false)),
         },
         {
             name: "window-move-to-next-desktop",
             description: "Desktop: move window to next",
             defaultKeys: [],
-            action: () => world.doIfTiledFocused(actions.windowMoveToNextDesktop),
+            action: () => world.doIfTiledFocusedOrFloating(actions.windowMoveToNextDesktop, actions.floatingMoveToAdjacentDesktop.partial(1, true)),
         },
         {
             name: "window-move-to-previous-desktop",
             description: "Desktop: move window to previous",
             defaultKeys: [],
-            action: () => world.doIfTiledFocused(actions.windowMoveToPreviousDesktop),
+            action: () => world.doIfTiledFocusedOrFloating(actions.windowMoveToPreviousDesktop, actions.floatingMoveToAdjacentDesktop.partial(-1, true)),
         },
         {
             name: "window-move-to-next-desktop-no-focus",
             description: "Desktop: move window to next, stay on this one",
-            action: () => world.doIfTiledFocused((cm, dm, window, column, grid) => actions.windowMoveToNextDesktop(cm, dm, window, column, grid, false)),
+            action: () => world.doIfTiledFocusedOrFloating((cm, dm, window, column, grid) => actions.windowMoveToNextDesktop(cm, dm, window, column, grid, false), actions.floatingMoveToAdjacentDesktop.partial(1, false)),
         },
         {
             name: "window-move-to-previous-desktop-no-focus",
             description: "Desktop: move window to previous, stay on this one",
-            action: () => world.doIfTiledFocused((cm, dm, window, column, grid) => actions.windowMoveToPreviousDesktop(cm, dm, window, column, grid, false)),
+            action: () => world.doIfTiledFocusedOrFloating((cm, dm, window, column, grid) => actions.windowMoveToPreviousDesktop(cm, dm, window, column, grid, false), actions.floatingMoveToAdjacentDesktop.partial(-1, false)),
         },
         {
             name: "column-width-increase",
@@ -707,43 +707,43 @@ function getKeyBindings(world: World, actions: Actions): KeyBinding[] {
             name: "column-move-to-new-desktop-below",
             description: "Move column to a new desktop below this one",
             defaultKeys: ["Meta+Ctrl+Shift+PgDown", "Meta+Ctrl+Shift+U"],
-            action: () => world.doIfTiledFocused(actions.columnMoveToNewDesktop.partial(true, true)),
+            action: () => world.doIfTiledFocusedOrFloating(actions.columnMoveToNewDesktop.partial(true, true), actions.floatingMoveToNewDesktop.partial(true, true)),
         },
         {
             name: "column-move-to-new-desktop-above",
             description: "Move column to a new desktop above this one",
             defaultKeys: ["Meta+Ctrl+Shift+PgUp", "Meta+Ctrl+Shift+I"],
-            action: () => world.doIfTiledFocused(actions.columnMoveToNewDesktop.partial(false, true)),
+            action: () => world.doIfTiledFocusedOrFloating(actions.columnMoveToNewDesktop.partial(false, true), actions.floatingMoveToNewDesktop.partial(false, true)),
         },
         {
             name: "window-move-to-new-desktop-below",
             description: "Move window to a new desktop below this one",
-            action: () => world.doIfTiledFocused(actions.windowMoveToNewDesktop.partial(true, true)),
+            action: () => world.doIfTiledFocusedOrFloating(actions.windowMoveToNewDesktop.partial(true, true), actions.floatingMoveToNewDesktop.partial(true, true)),
         },
         {
             name: "window-move-to-new-desktop-above",
             description: "Move window to a new desktop above this one",
-            action: () => world.doIfTiledFocused(actions.windowMoveToNewDesktop.partial(false, true)),
+            action: () => world.doIfTiledFocusedOrFloating(actions.windowMoveToNewDesktop.partial(false, true), actions.floatingMoveToNewDesktop.partial(false, true)),
         },
         {
             name: "column-move-to-new-desktop-below-no-focus",
             description: "Desktop: move column to new below, stay on this one",
-            action: () => world.doIfTiledFocused(actions.columnMoveToNewDesktop.partial(true, false)),
+            action: () => world.doIfTiledFocusedOrFloating(actions.columnMoveToNewDesktop.partial(true, false), actions.floatingMoveToNewDesktop.partial(true, false)),
         },
         {
             name: "column-move-to-new-desktop-above-no-focus",
             description: "Desktop: move column to new above, stay on this one",
-            action: () => world.doIfTiledFocused(actions.columnMoveToNewDesktop.partial(false, false)),
+            action: () => world.doIfTiledFocusedOrFloating(actions.columnMoveToNewDesktop.partial(false, false), actions.floatingMoveToNewDesktop.partial(false, false)),
         },
         {
             name: "window-move-to-new-desktop-below-no-focus",
             description: "Desktop: move window to new below, stay on this one",
-            action: () => world.doIfTiledFocused(actions.windowMoveToNewDesktop.partial(true, false)),
+            action: () => world.doIfTiledFocusedOrFloating(actions.windowMoveToNewDesktop.partial(true, false), actions.floatingMoveToNewDesktop.partial(true, false)),
         },
         {
             name: "window-move-to-new-desktop-above-no-focus",
             description: "Desktop: move window to new above, stay on this one",
-            action: () => world.doIfTiledFocused(actions.windowMoveToNewDesktop.partial(false, false)),
+            action: () => world.doIfTiledFocusedOrFloating(actions.windowMoveToNewDesktop.partial(false, false), actions.floatingMoveToNewDesktop.partial(false, false)),
         },
         {
             name: "unset-desktop-name",
@@ -939,12 +939,12 @@ function getNumKeyBindings(world: World, actions: Actions): NumKeyBinding[] {
             name: "column-move-to-desktop-{}",
             defaultModifiers: "Meta+Ctrl",
             description: "Desktop: move column to {}",
-            action: (i: number) => world.doIfTiledFocused(actions.columnMoveToDesktop.partial(i)),
+            action: (i: number) => world.doIfTiledFocusedOrFloating(actions.columnMoveToDesktop.partial(i), actions.floatingMoveToDesktop.partial(i, true)),
         },
         {
             name: "window-move-to-desktop-{}",
             description: "Desktop: move window to {}",
-            action: (i: number) => world.doIfTiledFocused(actions.windowMoveToDesktop.partial(i)),
+            action: (i: number) => world.doIfTiledFocusedOrFloating(actions.windowMoveToDesktop.partial(i), actions.floatingMoveToDesktop.partial(i, true)),
         },
         {
             name: "column-width-set-{}",
@@ -974,12 +974,12 @@ function getNumKeyBindings(world: World, actions: Actions): NumKeyBinding[] {
         {
             name: "column-move-to-desktop-no-focus-{}",
             description: "Desktop: move column to {}, stay on this one",
-            action: (i: number) => world.doIfTiledFocused((cm, dm, window, column, grid) => actions.columnMoveToDesktop(i, cm, dm, window, column, grid, false)),
+            action: (i: number) => world.doIfTiledFocusedOrFloating((cm, dm, window, column, grid) => actions.columnMoveToDesktop(i, cm, dm, window, column, grid, false), actions.floatingMoveToDesktop.partial(i, false)),
         },
         {
             name: "window-move-to-desktop-no-focus-{}",
             description: "Desktop: move window to {}, stay on this one",
-            action: (i: number) => world.doIfTiledFocused((cm, dm, window, column, grid) => actions.windowMoveToDesktop(i, cm, dm, window, column, grid, false)),
+            action: (i: number) => world.doIfTiledFocusedOrFloating((cm, dm, window, column, grid) => actions.windowMoveToDesktop(i, cm, dm, window, column, grid, false), actions.floatingMoveToDesktop.partial(i, false)),
         },
         {
             name: "tail-move-to-desktop-{}",
@@ -1007,7 +1007,7 @@ function getNumKeyBindings(world: World, actions: Actions): NumKeyBinding[] {
             action: (i: number) => {
                 const index = boundDesktopIndex(world, i);
                 if (index >= 0) {
-                    world.doIfTiledFocused(actions.columnMoveToDesktop.partial(index));
+                    world.doIfTiledFocusedOrFloating(actions.columnMoveToDesktop.partial(index), actions.floatingMoveToDesktop.partial(index, true));
                 }
             },
         },
@@ -1017,7 +1017,7 @@ function getNumKeyBindings(world: World, actions: Actions): NumKeyBinding[] {
             action: (i: number) => {
                 const index = boundDesktopIndex(world, i);
                 if (index >= 0) {
-                    world.doIfTiledFocused(actions.windowMoveToDesktop.partial(index));
+                    world.doIfTiledFocusedOrFloating(actions.windowMoveToDesktop.partial(index), actions.floatingMoveToDesktop.partial(index, true));
                 }
             },
         },
