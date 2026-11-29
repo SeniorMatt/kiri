@@ -886,7 +886,10 @@ FocusScope {
             y: baseY + offY
             width: aw * root.zm
             height: ah * root.zm
-            z: held ? 100 : (floating ? 10 : 0)
+            // the window as KWin stacks it: above the panels when it is (an active full-screen window is)
+            readonly property QtObject kwinWindow: root.windowById[tile.wid] || null
+            readonly property bool overDocks: kwinWindow !== null && root.dockTop >= 0 && kwinWindow.stackingOrder > root.dockTop
+            z: held ? 100 : (overDocks ? 45 : (floating ? 10 : 0))
             // the held window is drawn by the overlay; this one stays (opacity, never visible) so its place and handlers live on
             opacity: dragging || root.pressWid === wid ? 0 : (held && !floating ? root.moveAlpha : 1)
                 * (root.query === "" || title.toLowerCase().indexOf(root.query) !== -1 || cls.toLowerCase().indexOf(root.query) !== -1 ? 1 : 0.2)
@@ -1167,7 +1170,11 @@ FocusScope {
         z: 50
     }
 
+    // the panels, fading out as the overview opens. Over the tiles, like over windows in the normal view, but under the
+    // windows KWin stacks above them (an active full-screen window), so such a window covers them as it grows back.
+    // A panel under a full-screen window is not on screen before or after the overview, so it does not fade in at all
     Repeater {
+        id: docks
         model: KWinComponents.WindowFilterModel {
             desktop: root.currentDesktop
             screenName: root.targetScreen ? root.targetScreen.name : ""
@@ -1175,17 +1182,68 @@ FocusScope {
             windowType: KWinComponents.WindowFilterModel.Dock
         }
         KWinComponents.WindowThumbnail {
+            readonly property int order: model.window.stackingOrder
             visible: !model.window.hidden && opacity > 0
             wId: model.window.internalId
             x: model.window.x - root.targetScreen.geometry.x
             y: model.window.y - root.targetScreen.geometry.y
-            z: model.window.stackingOrder
+            z: 40 + order / 10000
             width: model.window.width
             height: model.window.height
-            opacity: 1 - Math.min(1, root.pc * 2)
+            opacity: order < root.fullScreenTop ? 0 : 1 - Math.min(1, root.pc * 2)
         }
     }
     KWinComponents.WindowModel { id: stackModel }
+    // KWin's windows by id, kept up to date through the model (Workspace.windows has no change signal for bindings)
+    Instantiator {
+        id: allWindows
+        model: stackModel
+        delegate: QtObject {
+            readonly property QtObject window: model.window
+        }
+    }
+    readonly property var windowById: {
+        const m = {};
+        for (let i = 0; i < allWindows.count; i++) {
+            const o = allWindows.objectAt(i);
+            if (o && o.window) {
+                m[String(o.window.internalId)] = o.window;
+            }
+        }
+        return m;
+    }
+    Instantiator {
+        id: fullScreens
+        model: KWinComponents.WindowFilterModel {
+            desktop: root.currentDesktop
+            screenName: root.targetScreen ? root.targetScreen.name : ""
+            windowModel: stackModel
+        }
+        delegate: QtObject {
+            readonly property int order: model.window.fullScreen && !model.window.minimized ? model.window.stackingOrder : -1
+        }
+    }
+    // the stacking order of the topmost full-screen window on this screen's current desktop, -1 without one
+    readonly property int fullScreenTop: {
+        let top = -1;
+        for (let i = 0; i < fullScreens.count; i++) {
+            const f = fullScreens.objectAt(i);
+            if (f) {
+                top = Math.max(top, f.order);
+            }
+        }
+        return top;
+    }
+    readonly property int dockTop: {
+        let top = -1;
+        for (let i = 0; i < docks.count; i++) {
+            const d = docks.itemAt(i);
+            if (d) {
+                top = Math.max(top, d.order);
+            }
+        }
+        return top;
+    }
 
     PlasmaExtras.SearchField {
         id: searchField
