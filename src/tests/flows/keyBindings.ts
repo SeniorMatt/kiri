@@ -231,3 +231,19 @@ tests.register("No Kiri action takes the kiri-mode switch key", 1, () => {
     const stored = twinInit(accel => accel.call("", "", "setShortcut", [], [["kiri", "column-move-to-monitor-up"], [code("Meta+Ctrl+Shift+Up"), modeSwitch], 4], () => {}));
     Assert.equalArrays(stored.registered.get("column-move-to-monitor-up")!, [code("Meta+Ctrl+Shift+Up")]);
 });
+
+tests.register("Stopping lets go only of the shortcuts that hold keys", 1, () => {
+    const { world } = init(getDefaultConfig());
+    const accel = kglobalaccel as MockKGlobalAccel;
+    const keyed = Array.from(accel.registered).filter(([, keys]) => keys.length > 0).map(([name]) => name);
+    const keyless = Array.from(accel.registered).filter(([, keys]) => keys.length === 0).map(([name]) => name);
+    Assert.assert(keyed.length > 0 && keyless.length > 1);
+    // a key given to one in the Shortcuts settings while Kiri runs
+    accel.onChanged?.("kiri", keyless[0]);
+    world.destroy();
+    for (const name of keyed) {
+        Assert.assert(accel.inactive.has("kiri/" + name), { message: name + " still active" });
+    }
+    Assert.equal(accel.inactive.has("kiri/" + keyless[0]), true);
+    Assert.equal(accel.inactive.has("kiri/" + keyless[1]), false);
+});

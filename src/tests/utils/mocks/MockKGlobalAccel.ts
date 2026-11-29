@@ -2,6 +2,7 @@ class MockKGlobalAccel {
     public onPressed: ((name: string) => void)|null = null;
     public onRepeated: ((name: string) => void)|null = null;
     public onReleased: ((name: string) => void)|null = null;
+    public onChanged: ((component: string, name: string) => void)|null = null;
     public readonly registered = new Map<string, number[]>();
     public readonly lastFlags = new Map<string, number>();
     // KWin's own actions (component "kwin"), as kglobalaccel keeps them: keys and default keys

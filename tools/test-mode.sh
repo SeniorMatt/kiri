@@ -108,8 +108,7 @@ plasma_now() {
     script_off && not_loaded kiri_decorations && not_loaded kiri_motion && not_loaded kiri_overview && is_loaded slide &&
         is_loaded fade && is_loaded overview && eq "$(rk Windows FocusPolicy)" FocusUnderMouse
 }
-max_kiri_ms=700
-max_plasma_ms=2000
+max_ms=700
 sleep 3
 for round in 1 2 3; do
     t0=$(ms); kiri-mode plasma --no-osd; t1=$(ms)
@@ -121,8 +120,8 @@ for round in 1 2 3; do
     sleep 3
     check "timing $round: still Kiri mode 3 s later" kiri_now
     echo "     round $round: to Plasma $((t1 - t0)) ms, to Kiri $((t3 - t2)) ms"
-    check "timing $round: to Plasma within $max_plasma_ms ms" test $((t1 - t0)) -lt $max_plasma_ms
-    check "timing $round: to Kiri within $max_kiri_ms ms" test $((t3 - t2)) -lt $max_kiri_ms
+    check "timing $round: to Plasma within $max_ms ms" test $((t1 - t0)) -lt $max_ms
+    check "timing $round: to Kiri within $max_ms ms" test $((t3 - t2)) -lt $max_ms
 done
 echo "-- a kiri effect unloaded and loaded again while Kiri runs gets its state from the script within a few seconds"
 state_of() { qdbus6 org.kde.KWin "$1" "$2.debugState" 2>/dev/null; }

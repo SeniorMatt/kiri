@@ -10,6 +10,8 @@ QtObject {
     // key auto-repeat of a held shortcut: KWin (6.5+) sends it to kglobalacceld, which emits globalShortcutRepeated
     property var onRepeated: null
     property var onReleased: null
+    // keys of one of Kiri's actions changed from outside (the Shortcuts settings): (component, action)
+    property var onChanged: null
 
     function wrap(type, value) {
         switch (type) {
@@ -73,6 +75,29 @@ QtObject {
             if (bridge.onReleased !== null) {
                 bridge.onReleased(String(shortcut));
             }
+        }
+    }
+
+    property DBus.SignalWatcher changeWatcher: DBus.SignalWatcher {
+        busType: DBus.BusType.Session
+        service: "org.kde.kglobalaccel"
+        path: "/kglobalaccel"
+        iface: "org.kde.KGlobalAccel"
+
+        function changed(actionId) {
+            if (bridge.onChanged === null || actionId === undefined || actionId === null || actionId.length < 2) {
+                return;
+            }
+            const text = (v) => String(v !== null && typeof v === "object" && "value" in v ? v.value : v);
+            bridge.onChanged(text(actionId[0]), text(actionId[1]));
+        }
+
+        function dbusyourShortcutGotChanged(actionId, keys) {
+            changed(actionId);
+        }
+
+        function dbusyourShortcutsChanged(actionId, keys) {
+            changed(actionId);
         }
     }
 }

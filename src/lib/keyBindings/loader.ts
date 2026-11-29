@@ -182,6 +182,8 @@ class KeyBindings {
     private readonly activeKeys = new Set<number>();
     private readonly borrowed = new Map<string, string[]>();
     private readonly kiriKeys = new Map<string, number[]>();
+    // actions kglobalacceld said have no keys: nothing to let go of when Kiri stops
+    private readonly keyless = new Set<string>();
     private readonly priorityDelayer: Delayer;
     private destroyed = false;
     private registerDelayer: Delayer | null = null;
@@ -246,10 +248,16 @@ class KeyBindings {
                     for (const key of newKeys ?? []) {
                         this.activeKeys.add(key);
                     }
+                    if (plainKeys(newKeys).length > 0) {
+                        this.keyless.delete(shortcut.name);
+                    }
                 });
             }
             for (const key of keys) {
                 this.activeKeys.add(key);
+            }
+            if (storedKeys !== undefined && keys.length === 0) {
+                this.keyless.add(shortcut.name);
             }
             this.kiriKeys.set(shortcut.name, keys);
             registered();
@@ -272,6 +280,12 @@ class KeyBindings {
         kglobalaccel.onReleased = (name: string) => {
             if (name.startsWith("desktop-")) {
                 log("shortcut", name, "release");
+            }
+        };
+        // keys set from outside (the Shortcuts settings): what Kiri knew of that action's keys is no longer true
+        kglobalaccel.onChanged = (component: string, name: string) => {
+            if (component === KGlobalAccel.component) {
+                this.keyless.delete(name);
             }
         };
         return shortcuts;
@@ -318,8 +332,14 @@ class KeyBindings {
         kglobalaccel.onPressed = null;
         kglobalaccel.onRepeated = null;
         kglobalaccel.onReleased = null;
+        kglobalaccel.onChanged = null;
+        // kglobalacceld runs inside KWin and every call holds KWin's main thread for a moment (~1 ms, more after many
+        // starts): only the actions that hold keys, or whose keys are not known, let them go. Most of Kiri's ~360
+        // actions have none, and a switch to Plasma mode waits for this
         for (const name of this.actions.keys()) {
-            KGlobalAccel.call("setInactive", ["as"], [[KGlobalAccel.component, name, "", ""]]);
+            if (!this.keyless.has(name)) {
+                KGlobalAccel.call("setInactive", ["as"], [[KGlobalAccel.component, name, "", ""]]);
+            }
         }
         for (const actionId of this.borrowed.values()) {
             KGlobalAccel.call("setShortcut", ["as", "ai", "u"], [actionId, [], KGlobalAccel.setPresent]);
