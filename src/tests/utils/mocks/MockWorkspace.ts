@@ -105,6 +105,7 @@ class MockWorkspace {
     public warpPointerTo(x: number, y: number) {
         this.warps.push({ x, y });
         this.cursorPos = new MockQmlPoint(x, y);
+        this.activeScreen = this.outputAt(x, y); // KWin's active output follows the pointer
         this.cursorPosChanged.fire();
     }
 

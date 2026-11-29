@@ -266,4 +266,24 @@
         Assert.equalArrays(shown(workspaceMock), [d2, d2]);
     });
 
+    tests.register("Overview: a window dropped on the other output's desktop moves there", 3, () => {
+        const { qtMock, workspaceMock, world, left, other, d1 } = setup(false);
+        qtMock.fireShortcut("overview");
+        // tiled: into the other output's grid
+        pollEvents(world, [{ t: "drop", w: String(left.internalId), d: d1.id, c: 0, i: -1, o: "DP-2" }]);
+        Assert.assert(left.getActualFrameGeometry().x >= 800, { message: "left moved to the right output" });
+        const layout = overviewLastLayout();
+        const ids = (one: any) => one.desktops.flatMap((d: any) => d.cols.flatMap((c: any) => c.wins.map((w: any) => w.id)));
+        Assert.equal(ids(layout.screens[0]).length, 0);
+        Assert.equal(ids(layout.screens[1]).length, 2);
+        // floating: keeps its size, lands where it was dropped (area of the target output)
+        qtMock.fireShortcut("overview");
+        workspaceMock.activeWindow = other;
+        qtMock.fireShortcut("window-move-to-floating");
+        const size = other.getActualFrameGeometry();
+        pollEvents(world, [{ t: "dropf", w: String(other.internalId), d: d1.id, x: 20, y: 30, o: "DP-1" }]);
+        const moved = other.getActualFrameGeometry();
+        Assert.assert(moved.x < 800, { message: "floating window moved to the left output, x=" + moved.x });
+        Assert.assert(Math.abs(moved.width - size.width) < 1 && Math.abs(moved.height - size.height) < 1, { message: "same size" });
+    });
 }

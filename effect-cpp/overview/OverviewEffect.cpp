@@ -366,6 +366,22 @@ OverviewEffect::~OverviewEffect()
     QDBusConnection::sessionBus().unregisterObject(QStringLiteral("/KiriOverview"));
 }
 
+void OverviewEffect::setDrag(const QVariantMap &drag)
+{
+    if (drag != m_drag) {
+        m_drag = drag;
+        if (drag.isEmpty()) {
+            m_dropTarget.clear();
+        }
+        Q_EMIT dragChanged();
+    }
+}
+
+void OverviewEffect::setDropTarget(const QVariantMap &target)
+{
+    m_dropTarget = target;
+}
+
 void OverviewEffect::setSearchText(const QString &text)
 {
     if (text != m_searchText) {

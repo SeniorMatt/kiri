@@ -70,6 +70,8 @@ class OverviewEffect : public QuickSceneEffect
     Q_PROPERTY(QVariantMap startRects READ startRects NOTIFY startRectsChanged)
     // KWin's seat has a drag-and-drop going on (a file, text, ... dragged between clients)
     Q_PROPERTY(bool seatDrag READ seatDrag NOTIFY seatDragChanged)
+    // the window being dragged, for the scenes of the other outputs: {out, wid, floating, x, y (pointer), tx, ty (tile), all global}
+    Q_PROPERTY(QVariantMap drag READ drag NOTIFY dragChanged)
     Q_PROPERTY(QString searchText MEMBER m_searchText WRITE setSearchText NOTIFY searchTextChanged)
 
 public:
@@ -110,6 +112,7 @@ public:
     QVariantMap startRects() const { return m_startRects; }
     void setSearchText(const QString &text);
     bool seatDrag() const { return m_seatDrag; }
+    QVariantMap drag() const { return m_drag; }
 
     void prePaintScreen(ScreenPrePaintData &data) override;
     bool blocksDirectScanout() const override;
@@ -160,9 +163,14 @@ public Q_SLOTS:
     void dndEdgeEnd(const QString &output);
     // the pointer in global logical coordinates (the QML scene polls it during a drag-and-drop, which sends it no events)
     QPointF cursorPosition() const;
+    // the scene of the dragged window publishes it; the scene under the pointer on another output publishes where a drop would go
+    void setDrag(const QVariantMap &drag);
+    void setDropTarget(const QVariantMap &target);
+    QVariantMap dropTarget() const { return m_dropTarget; }
 
 Q_SIGNALS:
     void seatDragChanged();
+    void dragChanged();
     void layoutChanged();
     void progressChanged();
     void wsIndexChanged();
@@ -195,6 +203,8 @@ private:
     void setSeatDrag(bool on);
     void dndHoldTick();
     bool m_seatDrag = false;
+    QVariantMap m_drag;
+    QVariantMap m_dropTarget;
     QTimer m_dndHoldTimer;
     QString m_dndHoldTarget;
     qint64 m_dndHoldSince = 0;

@@ -1507,12 +1507,12 @@ class ClientManager {
     }
 
     // niri's InsertPosition::Floating: it stays floating on the desktop under the pointer and takes the focus
-    public overviewDropFloating(kwinClient: KwinClient, kwinDesktop: KwinDesktop, x: number, y: number) {
+    public overviewDropFloating(kwinClient: KwinClient, kwinDesktop: KwinDesktop, x: number, y: number, output?: Output) {
         const client = this.clientMap.get(kwinClient);
         if (client === undefined || !this.isFloating(kwinClient) || !Number.isFinite(x) || !Number.isFinite(y)) {
             return;
         }
-        const area = Workspace.clientArea(ClientAreaOption.PlacementArea, kwinClient.output, kwinDesktop);
+        const area = Workspace.clientArea(ClientAreaOption.PlacementArea, output ?? kwinClient.output, kwinDesktop);
         const g = kwinClient.frameGeometry;
         const nx = Math.max(area.x, Math.min(x, area.x + area.width - g.width));
         const ny = Math.max(area.y, Math.min(y, area.y + area.height - g.height));

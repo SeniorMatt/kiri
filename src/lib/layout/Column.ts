@@ -24,6 +24,8 @@ class Column {
     private beyondView = false;
     // the width was set by the user (shortcut, preset, equalize, pointer): maximizeSingleColumn leaves such a column alone
     private widthSetByUser = false;
+    // the width is in logical pixels (set-column-width 400, pointer resize), not a share of the working area
+    public fixedWidth = false;
     private static readonly minWidth = 40;
     private static readonly maxWidthBeyondView = 4;
     private static readonly minHeight = 40;
@@ -42,9 +44,11 @@ class Column {
         if (targetGrid === this.grid) {
             this.grid.moveColumn(this, leftColumn);
         } else {
+            const fromArea = this.grid.desktop.tilingArea;
             this.grid.onColumnRemoved(this, passFocus);
             this.grid = targetGrid;
             targetGrid.onColumnAdded(this, leftColumn);
+            this.refitToArea(fromArea.width, this.width, this.fixedWidth, fromArea.height);
             for (const window of this.windows.iterator()) {
                 window.client.kwinClient.desktops = [targetGrid.desktop.kwinDesktop];
             }
@@ -53,6 +57,23 @@ class Column {
             if (focused !== undefined) {
                 this.onWindowFocused(focused);
             }
+        }
+    }
+
+    // like niri on another output: a share of the working area stays the same share, a fixed width keeps its pixels; heights stay shares
+    public refitToArea(fromAreaWidth: number, fromWidth: number, fixed: boolean, fromAreaHeight: number) {
+        const area = this.grid.desktop.tilingArea;
+        const gap = this.grid.config.gapsInnerHorizontal;
+        if (fromAreaWidth !== area.width && fromWidth > 0) {
+            const width = fixed ? fromWidth : Math.round((fromWidth + gap) / (fromAreaWidth + gap) * (area.width + gap) - gap);
+            this.setWidth(width, true, true);
+            this.presetIndex = undefined;
+            this.presetWidth = undefined;
+            this.fixedWidth = fixed;
+        }
+        if (fromAreaHeight !== area.height && this.windows.length() > 0) {
+            this.convertHeightsToAuto();
+            this.resizeWindows();
         }
     }
 
@@ -194,6 +215,7 @@ class Column {
         if (setPreferred && !keepPreset) {
             // every width the user asks for; keepPreset is only used by the client adopting its own frame width
             this.widthSetByUser = true;
+            this.fixedWidth = false;
         }
         const viewMax = this.getMaxWidth();
         if (beyondView) {
@@ -274,6 +296,7 @@ class Column {
     ) {
         const oldColumnWidth = this.getWidth();
         this.setWidth(startWidth + currentDelta, true);
+        this.fixedWidth = true;
         const actualDelta = this.getWidth() - startWidth;
 
         let leftEdgeDeltaStep = resizingLeftSide ? oldColumnWidth - this.getWidth() : 0;

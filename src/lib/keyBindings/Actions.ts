@@ -508,6 +508,7 @@ class Actions {
         const full = grid.desktop.tilingArea.width + gap;
         column.widthBeforeMaximize = undefined;
         column.setWidth(change.resolve(column.getWidth(), full, gap), true, false, true);
+        column.fixedWidth = !change.percent;
     };
 
     public readonly windowHeightSet = (change: SizeChange, cm: ClientManager, dm: DesktopManager, window: Window, column: Column, grid: Grid) => {
@@ -900,7 +901,14 @@ class Actions {
         }
         const window = dm.getDesktopInCurrentActivity(currentDesktopOn(output), output.name)?.grid.getLastFocusedWindow() ?? null;
         if (window !== null) {
-            window.focus();
+            if (Workspace.activeWindow === window.client.kwinClient) {
+                // the window is active already, so only the pointer can bring the active output back
+                dm.setForcedOutput(null);
+                const frame = window.client.kwinClient.frameGeometry;
+                warpPointerTo(Math.round(frame.x + frame.width / 2), Math.round(frame.y + frame.height / 2));
+            } else {
+                window.focus();
+            }
             return;
         }
         const floating = cm.getTopFloatingOnOutput(output);
@@ -909,6 +917,7 @@ class Actions {
             return;
         }
         dm.setForcedOutput(output.name);
+        cancelCursorWarp(); // else the pending warp to the active window undoes this one
         const area = Workspace.clientArea(ClientAreaOption.ScreenArea, output, currentDesktopOn(output));
         warpPointerTo(Math.round(area.x + area.width / 2), Math.round(area.y + area.height / 2));
     };
@@ -945,8 +954,12 @@ class Actions {
             return;
         }
         const wasFocused = window.isFocused();
+        const fromArea = oldGrid.desktop.tilingArea;
         const newColumn = new Column(newGrid, newGrid.getLastFocusedColumn() ?? newGrid.getLastColumn());
+        const fromWidth = column.getRegularWidth();
+        const fixed = column.fixedWidth;
         window.moveToColumn(newColumn, true, wasFocused ? FocusPassing.Type.Immediate : FocusPassing.Type.None);
+        newColumn.refitToArea(fromArea.width, fromWidth, fixed, fromArea.height);
         if (wasFocused) {
             window.focus();
         }

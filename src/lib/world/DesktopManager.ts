@@ -257,8 +257,23 @@ class DesktopManager {
         }
         if (active !== null) {
             this.keepInView(active);
+            this.followActiveOutput(active);
         }
         this.forcedOutputName = null;
+    }
+
+    // KWin's active output only follows the pointer, so it goes to the output of the focused window
+    private followActiveOutput(kwinClient: KwinClient) {
+        for (const desktop of this.desktops.values()) {
+            if (desktop.grid.getColumns().some(column => column.getWindows().some(w => w.client.kwinClient === kwinClient))) {
+                const output = Workspace.screens.find(screen => screen.name === desktop.outputName);
+                if (output !== undefined && output !== Workspace.activeScreen) {
+                    const area = Workspace.clientArea(ClientAreaOption.ScreenArea, output, currentDesktopOn(output));
+                    warpPointerTo(Math.round(area.x + area.width / 2), Math.round(area.y + area.height / 2));
+                }
+                return;
+            }
+        }
     }
 
     private keepInView(kwinClient: KwinClient) {

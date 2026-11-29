@@ -178,6 +178,7 @@ FocusScope {
             if (!root.effect.closing) {
                 root.dragWid = "";
                 root.hint = null;
+                root.effect.setDrag({});
                 root.forceActiveFocus();
             }
         }
@@ -304,6 +305,24 @@ FocusScope {
         }
     }
     property bool dragFloating: false
+    // Escape during a drag: the window goes back and the rest of the drag does nothing
+    property bool dragCancelled: false
+    function cancelDrag() {
+        const wid = dragWid;
+        const t = tileOf(wid);
+        dragWid = "";
+        hint = null;
+        dragCancelled = true;
+        effect.setDrag({});
+        if (!dragFloating) {
+            effect.dragCancelled(wid, outName);
+        }
+        if (t) {
+            t.settleAnim = true;
+            t.offX = 0;
+            t.offY = 0;
+        }
+    }
     property real dragX: 0
     property real dragY: 0
     property var hint: null
@@ -316,22 +335,45 @@ FocusScope {
         }
         return -1;
     }
+    readonly property bool dragInside: dragX >= 0 && dragX < width && dragY >= 0 && dragY < height
+    // another output's window is dragged over this one (pointer and tile in global coordinates)
+    readonly property var foreignDrag: { const d = effect.drag; return d.wid !== undefined && d.out !== outName && dragWid === "" ? d : null; }
+    onForeignDragChanged: updateHint()
     function updateHint() {
-        if (dragWid === "" || (tileOf(dragWid) && tileOf(dragWid).floating)) {
+        const fd = foreignDrag;
+        const own = dragWid !== "" && dragInside;
+        const floating = fd ? fd.floating : (dragWid !== "" && tileOf(dragWid) && tileOf(dragWid).floating);
+        const g = targetScreen ? targetScreen.geometry : null;
+        const px = fd ? fd.x - g.x : dragX;
+        const py = fd ? fd.y - g.y : dragY;
+        const di = (own || (fd && mine && px >= 0 && px < width && py >= 0 && py < height)) ? desktopAt(py) : -1;
+        const target = di < 0 ? {} : { out: outName, did: lay.desktops[di].id, floating: floating };
+        if (di >= 0 && floating) {
+            if (fd) {
+                target.x = (fd.tx - g.x - x0) / zm + lay.screen.x;
+                target.y = (fd.ty - g.y - wsY(di)) / zm + lay.screen.y;
+            }
             hint = null;
-            return;
-        }
-        const di = desktopAt(dragY);
-        if (di < 0) {
+        } else if (di < 0) {
             hint = null;
-            return;
+        } else {
+            const d = lay.desktops[di];
+            const shift = d.scroll - offsetOf(d.id, d.scroll);
+            const cur = { x: (px - x0) / zm - shift, y: (py - wsY(di)) / zm };
+            const t = insertTarget(d, cur, fd ? fd.wid : dragWid);
+            hint = { di: di, did: d.id, col: t.col, tile: t.tile, rect: t.rect, shift: shift };
+            target.col = t.col;
+            target.tile = t.tile;
         }
-        const d = lay.desktops[di];
-        const shift = d.scroll - offsetOf(d.id, d.scroll);
-        const cur = { x: (dragX - x0) / zm - shift, y: (dragY - wsY(di)) / zm };
-        const t = insertTarget(d, cur, dragWid);
-        hint = { di: di, did: d.id, col: t.col, tile: t.tile, rect: t.rect, shift: shift };
+        if (fd) {
+            effect.setDropTarget(target);
+        } else if (dragWid !== "") {
+            const t = tileOf(dragWid);
+            const gs = targetScreen.geometry;
+            effect.setDrag(t ? { out: outName, wid: dragWid, floating: dragFloating, x: gs.x + dragX, y: gs.y + dragY, tx: gs.x + t.x, ty: gs.y + t.y, tw: t.width, th: t.height, sw: width } : {});
+        }
     }
+    onWsIndexChanged: updateHint()
     onDragXChanged: updateHint()
     onDragYChanged: updateHint()
 
@@ -563,7 +605,11 @@ FocusScope {
             readonly property bool shaded: rad > 0 || blurOn
 
             property bool ready: false
-            Component.onCompleted: Qt.callLater(() => { ready = true; })
+            Component.onCompleted: {
+                lastBX = baseX;
+                lastBY = baseY;
+                Qt.callLater(() => { ready = true; });
+            }
             // layout-driven changes animate; zoom and scrolling do not, the effect's offset spring moves the tiles on a scroll
             readonly property real lsc: floating ? 0 : lscroll
             property real ax: rx + lsc
@@ -631,14 +677,35 @@ FocusScope {
             Behavior on closeUp { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
 
             readonly property real shift: floating ? 0 : -root.offsetOf(did, lscroll)
-            x: root.x0 + (ax + shift + closeUp) * root.zm + offX
-            y: root.wsY(di) + ay * root.zm + offY
+            // where the tile is without the drag offset; a switch of the desktops or a scroll moves it, the offset takes that back
+            readonly property real baseX: root.x0 + (ax + shift + closeUp) * root.zm
+            readonly property real baseY: root.wsY(di) + ay * root.zm
+            property real lastBX: 0
+            property real lastBY: 0
+            property real compX: 0
+            property real compY: 0
+            onBaseXChanged: {
+                if (dragging) {
+                    offX -= baseX - lastBX;
+                    compX -= baseX - lastBX;
+                }
+                lastBX = baseX;
+            }
+            onBaseYChanged: {
+                if (dragging) {
+                    offY -= baseY - lastBY;
+                    compY -= baseY - lastBY;
+                }
+                lastBY = baseY;
+            }
+            x: baseX + offX
+            y: baseY + offY
             width: aw * root.zm
             height: ah * root.zm
             z: dragging || held ? 100 : (floating ? 10 : 0)
             opacity: ((dragging || held) && !floating ? root.moveAlpha : 1)
                 * (root.query === "" || title.toLowerCase().indexOf(root.query) !== -1 || cls.toLowerCase().indexOf(root.query) !== -1 ? 1 : 0.2)
-            visible: root.mine && (shown || dragging || held) && x < root.width && x + width > 0 && y < root.height && y + height > 0
+            visible: root.mine && (shown || dragging || held) && !(dragging && !root.dragInside) && x < root.width && x + width > 0 && y < root.height && y + height > 0
 
             KWinComponents.WindowThumbnail {
                 id: thumb
@@ -692,7 +759,9 @@ FocusScope {
                     const dist = Math.hypot(translation.x, translation.y);
                     const thr = tile.floating ? 0 : root.moveThreshold * root.effect.zoom;
                     tile.settleAnim = false;
-                    if (root.dragWid === "" && dist >= thr) {
+                    if (root.dragWid === "" && dist >= thr && !root.dragCancelled) {
+                        tile.compX = 0;
+                        tile.compY = 0;
                         root.dragWid = tile.wid;
                         root.dragFloating = tile.floating;
                         if (!tile.floating) {
@@ -700,8 +769,8 @@ FocusScope {
                         }
                     }
                     const f = thr === 0 ? 1 : 0.5 + 0.5 * Math.min(1, dist / thr);
-                    tile.offX = translation.x * f;
-                    tile.offY = translation.y * f;
+                    tile.offX = translation.x * f + tile.compX;
+                    tile.offY = translation.y * f + tile.compY;
                     if (root.dragWid === tile.wid) {
                         const sp = root.mapFromItem(null, centroid.scenePosition.x, centroid.scenePosition.y);
                         root.dragX = sp.x;
@@ -712,12 +781,22 @@ FocusScope {
                     if (active) {
                         return;
                     }
+                    root.dragCancelled = false;
                     if (root.dragWid === tile.wid) {
                         const h = root.hint;
-                        const fdi = tile.floating ? root.desktopAt(root.dragY) : -1;
+                        const fdi = tile.floating && root.dragInside ? root.desktopAt(root.dragY) : -1;
+                        // let go over another output: its scene has published where the drop goes
+                        const away = root.dragInside ? {} : root.effect.dropTarget();
                         root.dragWid = "";
                         root.hint = null;
-                        if (tile.floating) {
+                        root.effect.setDrag({});
+                        if (tile.floating && away.did !== undefined) {
+                            root.dropHold = tile.wid;
+                            root.dropPending = true;
+                            root.effect.dropFloating(tile.wid, away.did, away.x, away.y, away.out);
+                            holdTimer.interval = 700;
+                            holdTimer.restart();
+                        } else if (tile.floating) {
                             if (fdi >= 0) {
                                 const fd = root.lay.desktops[fdi];
                                 root.dropHold = tile.wid;
@@ -736,6 +815,12 @@ FocusScope {
                             root.dropHold = tile.wid;
                             root.dropPending = true;
                             root.effect.dropWindow(tile.wid, h.did, h.col, h.tile, root.outName);
+                            holdTimer.interval = 700;
+                            holdTimer.restart();
+                        } else if (away.did !== undefined) {
+                            root.dropHold = tile.wid;
+                            root.dropPending = true;
+                            root.effect.dropWindow(tile.wid, away.did, away.col, away.tile, away.out);
                             holdTimer.interval = 700;
                             holdTimer.restart();
                         } else {
@@ -784,7 +869,7 @@ FocusScope {
                 const y = Math.max(0, Math.min(h, root.dragY));
                 const trig = Math.max(0, Math.min(o.wsHeight, h / 2));
                 let d = 0;
-                if (x < 0 || x >= strip) {
+                if (!root.dragInside || x < 0 || x >= strip) {
                     d = 0;
                 } else if (y < trig) {
                     d = -(trig - y);
@@ -805,7 +890,7 @@ FocusScope {
                 }
             }
             const di = root.desktopAt(root.dragY);
-            if (!root.dragFloating && di >= 0) {
+            if (!root.dragFloating && di >= 0 && root.dragInside) {
                 const w = root.width;
                 const x = Math.max(0, Math.min(w, root.dragX));
                 const trig = Math.max(0, Math.min(o.viewWidth, w / 2));
@@ -883,6 +968,26 @@ FocusScope {
                     root.effect.activateDesktop(root.desktopAt(py), root.outName);
                 }
             }
+        }
+    }
+
+    // the window dragged from another output, drawn under the pointer while it is over this one
+    Item {
+        id: ghost
+        readonly property var fd: root.foreignDrag
+        readonly property real k: fd ? root.width / fd.sw : 1
+        readonly property real px: fd ? fd.x - root.targetScreen.geometry.x : 0
+        readonly property real py: fd ? fd.y - root.targetScreen.geometry.y : 0
+        visible: fd !== null && root.mine && px >= 0 && px < root.width && py >= 0 && py < root.height
+        x: px - (fd ? fd.x - fd.tx : 0) * k
+        y: py - (fd ? fd.y - fd.ty : 0) * k
+        width: fd ? fd.tw * k : 0
+        height: fd ? fd.th * k : 0
+        opacity: fd && !fd.floating ? root.moveAlpha : 1
+        z: 100
+        KWinComponents.WindowThumbnail {
+            anchors.fill: parent
+            wId: ghost.fd ? ghost.fd.wid : ""
         }
     }
 
@@ -997,7 +1102,9 @@ FocusScope {
     Keys.priority: Keys.BeforeItem
     Keys.onPressed: event => {
         if (event.key === Qt.Key_Escape) {
-            if (root.effect.searchText !== "") {
+            if (root.dragWid !== "") {
+                root.cancelDrag();
+            } else if (root.effect.searchText !== "") {
                 root.effect.searchText = "";
             } else {
                 root.effect.requestClose();

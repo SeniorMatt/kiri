@@ -354,6 +354,11 @@ function requestCursorWarp(both = false) {
     }
 }
 
+function cancelCursorWarp() {
+    warpPending = false;
+    warpBoth = false;
+}
+
 // niri's move_cursor_to_rect: only the coordinate that is outside the window is moved to its middle
 function cursorWarpTarget(cursor: { x: number, y: number }, rect: { x: number, y: number, width: number, height: number }, both: boolean) {
     const xIn = cursor.x >= rect.x && cursor.x <= rect.x + rect.width;

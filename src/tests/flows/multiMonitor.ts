@@ -114,6 +114,24 @@
         inside(b, right(), "the window is on the second output");
     });
 
+    for (const follows of [false, true]) {
+        tests.register("Multi-monitor: focus-monitor to an empty output and back" + (follows ? " (cursor follows focus)" : ""), 5, () => {
+            const config = getDefaultConfig();
+            config.cursorFollowsFocus = follows;
+            const { qtMock, workspaceMock } = setup(config);
+            const [a, b] = workspaceMock.createClientsWithWidths(300, 300);
+            workspaceMock.activeWindow = b;
+            qtMock.fireShortcut("focus-monitor-right");
+            Assert.equal(workspaceMock.activeScreen.name, "DP-2", { message: "the empty output is the active one" });
+            qtMock.fireShortcut("focus-monitor-left");
+            Assert.equal(workspaceMock.activeScreen.name, "DP-1", { message: "back on the first output with the first press" });
+            Assert.equal(workspaceMock.activeWindow, b);
+            const [c] = workspaceMock.createClientsWithFrames(new MockQmlRect(100, 100, 300, 300));
+            inside(c, screen, "a new window opens on the first output");
+            Assert.assert(a !== null);
+        });
+    }
+
     tests.register("Multi-monitor: move-to-monitor counts from the window's own monitor (#89)", 5, () => {
         const { qtMock, workspaceMock } = setup();
         const [a, b] = workspaceMock.createClientsWithWidths(300, 300);
@@ -233,6 +251,50 @@
         inside(d, right(), "the other one too");
         Assert.equal(workspaceMock.activeWindow, d, { message: "the focus is kept" });
     });
+
+    tests.register("Multi-monitor: the active output follows the focused window when an output comes back", 5, () => {
+        const { workspaceMock } = setup();
+        workspaceMock.createClientsWithWidths(200);
+        openOnRight(workspaceMock, 200);
+        const d = openOnRight(workspaceMock, 200);
+        workspaceMock.activeWindow = d;
+        workspaceMock.removeOutput("DP-2");
+        workspaceMock.screensChanged.fire();
+        workspaceMock.addOutput("DP-2", right());
+        workspaceMock.screensChanged.fire();
+        Assert.equal(d.output.name, "DP-2");
+        Assert.equal(workspaceMock.activeScreen.name, "DP-2", { message: "the output of the focused window is the active one" });
+    });
+
+    // an output of another size: a share of the working area stays the same share, a fixed width keeps its pixels
+    for (const fixed of [false, true]) {
+        for (const viaWindow of [false, true]) {
+            tests.register("Multi-monitor: a moved " + (viaWindow ? "window" : "column") + " is refit to the other output" + (fixed ? " (fixed width)" : ""), 5, () => {
+                const config = getDefaultConfig();
+                config.columnWidthSet = "50%, 300";
+                const { qtMock, workspaceMock } = init(config);
+                const small = new MockQmlRect(800, 0, 400, 300);
+                workspaceMock.setOutputs(["DP-1", screen], ["DP-2", small]);
+                const [a, b] = workspaceMock.createClientsWithWidths(300, 300);
+                workspaceMock.activeWindow = a;
+                qtMock.fireShortcut(fixed ? "column-width-set-2" : "column-width-set-1");
+                if (viaWindow) {
+                    workspaceMock.activeWindow = b;
+                    qtMock.fireShortcut("window-move-left"); // a and b share a column
+                    workspaceMock.activeWindow = a;
+                }
+                const before = a.getActualFrameGeometry().width;
+                qtMock.fireShortcut(viaWindow ? "window-move-to-monitor-right" : "column-move-to-monitor-right");
+                const frame = a.getActualFrameGeometry();
+                inside(a, small, "on the small output");
+                const expected = fixed ? 300 : Math.round((before + 16) / (screen.width + 16) * (small.width + 16) - 16);
+                Assert.assert(Math.abs(frame.width - Math.min(expected, small.width)) <= 8, { message: "width " + frame.width + " expected about " + expected });
+                Assert.assert(frame.height <= small.height && frame.height > small.height - 100, { message: "the height fits the output: " + frame.height });
+                qtMock.fireShortcut(viaWindow ? "window-move-to-monitor-left" : "column-move-to-monitor-left");
+                Assert.assert(a.getActualFrameGeometry().height > 400, { message: "and back to the tall one" });
+            });
+        }
+    }
 
     tests.register("Multi-monitor: every output can come and go while windows open and close", 3, () => {
         const { workspaceMock } = setup();

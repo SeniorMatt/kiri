@@ -301,7 +301,7 @@ class Overview {
                 return false;
             }
             this.lastLayout = "";
-            this.world.do(clientManager => clientManager.overviewDropFloating(kwinClient, kwinDesktop, event.x, event.y));
+            this.world.do(clientManager => clientManager.overviewDropFloating(kwinClient, kwinDesktop, event.x, event.y, output));
             return true;
         }
         }
