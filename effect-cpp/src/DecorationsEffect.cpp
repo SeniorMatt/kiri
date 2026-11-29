@@ -775,6 +775,7 @@ Effect::Effect()
         }
         m_park.remove(w->internalId());
         m_windowOutputs.remove(w->internalId());
+        m_windowOpacities.remove(w->internalId());
         m_parkPainted.remove(w->internalId());
         m_painted.remove(w);
         m_alpha.remove(w->internalId());
@@ -1562,6 +1563,22 @@ void Effect::setWindowOutputs(const QString &json)
     }
 }
 
+void Effect::setWindowOpacities(const QString &json)
+{
+    QHash<QUuid, double> opacities;
+    const QJsonObject object = QJsonDocument::fromJson(json.toUtf8()).object();
+    for (auto it = object.begin(); it != object.end(); ++it) {
+        const QUuid uuid(it.key());
+        if (!uuid.isNull() && it.value().isDouble()) {
+            opacities.insert(uuid, std::clamp(it.value().toDouble(), 0.0, 1.0));
+        }
+    }
+    if (opacities != m_windowOpacities) {
+        m_windowOpacities = opacities;
+        KWin::effects->addRepaintFull();
+    }
+}
+
 void Effect::setParkedPositions(const QString &json)
 {
     const QJsonObject object = QJsonDocument::fromJson(json.toUtf8()).object();
@@ -1749,7 +1766,7 @@ void Effect::prePaintWindow(KWin::RenderView *view, KWin::EffectWindow *w, KWin:
     if (m_visualPositions.contains(w->internalId()) || m_releasing.contains(w->internalId()) || m_park.contains(w->internalId())) {
         data.setTransformed();
     }
-    if (m_alpha.contains(w->internalId())) {
+    if (m_alpha.contains(w->internalId()) || m_windowOpacities.contains(w->internalId())) {
         data.setTranslucent();
     }
     if (m_anyBaba && babaOffset(w) != 0) {
@@ -1887,7 +1904,17 @@ KIRI_PAINT_RET Effect::drawWindow(const KWin::RenderTarget &renderTarget, const 
             drawRing(renderTarget, viewport, w, visual, deviceRegion, data.opacity() * (1.0 - expandedProgress(w)), true);
         }
     }
+    // Kiri's dimming of the window itself, after KWin's blur (which runs before this effect) and without the ring or shadow,
+    // like KWin's own window opacity, which would fade the blur too
+    const double dim = m_windowOpacities.value(w->internalId(), 1.0);
+    const double opacity = data.opacity();
+    if (dim < 1.0) {
+        data.multiplyOpacity(dim);
+    }
     const bool result = KIRI_CALL(OffscreenEffect::drawWindow(renderTarget, viewport, w, mask, deviceRegion, data));
+    if (dim < 1.0) {
+        data.setOpacity(opacity);
+    }
     if (w->data(CaptureRole).toBool()) {
         KIRI_RET(result);
     }

@@ -1549,6 +1549,12 @@ class ClientManager {
         }
     }
 
+    public reapplyOpacities() {
+        for (const client of this.clientMap.values()) {
+            client.reapplyOpacity();
+        }
+    }
+
     public destroy() {
         this.remapTimer.destroy();
         this.startupTimer?.destroy();

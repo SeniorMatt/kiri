@@ -125,6 +125,7 @@ class ClientWrapper {
     private ruleOpacity: number | null = null;
     private ignoreRuleOpacity = false;
     private baseOpacity = 1;
+    private opacityApplied = false;
 
     public setRuleOpacity(opacity: number | null) {
         if (opacity === this.ruleOpacity) {
@@ -151,11 +152,23 @@ class ClientWrapper {
         this.applyOpacity();
     }
 
+    // the decorations effect was loaded or unloaded; a window whose opacity Kiri never set keeps KWin's
+    public reapplyOpacity() {
+        if (this.opacityApplied) {
+            this.applyOpacity();
+        }
+    }
+
     private applyOpacity() {
+        this.opacityApplied = true;
         const rule = this.ruleOpacity === null || this.ignoreRuleOpacity ? 1 : Math.min(Math.max(this.ruleOpacity, 0), 1);
         const opacity = this.baseOpacity * rule;
-        if (this.kwinClient.opacity !== opacity) {
-            this.kwinClient.opacity = opacity;
+        // with the decorations effect the window is dimmed over its blur, KWin's opacity would fade the blur too
+        const byEffect = opacityByEffect();
+        setWindowOpacity(String(this.kwinClient.internalId), byEffect ? opacity : null);
+        const kwinOpacity = byEffect ? 1 : opacity;
+        if (this.kwinClient.opacity !== kwinOpacity) {
+            this.kwinClient.opacity = kwinOpacity;
         }
     }
 
@@ -476,6 +489,7 @@ class ClientWrapper {
         Clients.setOwnNoBorder(this.kwinClient, null);
         setParkedPosition(String(this.kwinClient.internalId), null);
         setWindowOutput(String(this.kwinClient.internalId), null);
+        setWindowOpacity(String(this.kwinClient.internalId), null);
         setWindowUrgent(String(this.kwinClient.internalId), false);
         setWindowDecorations(String(this.kwinClient.internalId), null);
         this.stateManager.destroy(passFocus);

@@ -181,6 +181,9 @@ public Q_SLOTS:
     Q_SCRIPTABLE void setParkedPositions(const QString &json);
     // the output each tiled window's strip is on (only sent with more than one output): {"{uuid}": "DP-3"}; the window is clipped to it when painted
     Q_SCRIPTABLE void setWindowOutputs(const QString &json);
+    // how much Kiri dims windows (off-screen opacity, opacity rules): {"{uuid}": 0.7}; painted after KWin's blur, which a
+    // window opacity set in KWin would fade as well
+    Q_SCRIPTABLE void setWindowOpacities(const QString &json);
     // Kiri's resolved appearance settings as JSON; until the first call the effect reads kwinrc itself
     Q_SCRIPTABLE void setConfig(const QString &json);
     // per-window overrides from niri's window rules, by window id; a missing field keeps the global setting; see WindowDecorationRule in src/lib/Kiri.ts
@@ -280,6 +283,7 @@ private:
     };
     QHash<QUuid, ParkAnim> m_park;
     QHash<QUuid, QString> m_windowOutputs;
+    QHash<QUuid, double> m_windowOpacities;
     QHash<QUuid, QPointF> m_parkPainted;
     QPointF parkedPosition(KWin::EffectWindow *w, const ParkAnim &anim) const;
     bool isParked(KWin::EffectWindow *w) const;

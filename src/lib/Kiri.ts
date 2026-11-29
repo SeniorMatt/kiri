@@ -218,6 +218,36 @@ function setWindowOutput(id: string, name: string | null) {
     }
 }
 
+// how much Kiri dims a window (id -> opacity below 1: the off-screen opacity times an opacity rule), painted by the
+// decorations effect after KWin's blur: KWin's own window opacity fades the blur behind the window as well
+const windowOpacities = new Map<string, number>();
+let lastWindowOpacitiesJson = "{}";
+
+function opacityByEffect() {
+    return typeof qmlBase !== "undefined" && (qmlBase as any).decorationsEffect === true;
+}
+
+function setWindowOpacity(id: string, opacity: number | null) {
+    if (opacity === null || opacity >= 1 ? !windowOpacities.has(id) : windowOpacities.get(id) === opacity) {
+        return;
+    }
+    if (opacity === null || opacity >= 1) {
+        windowOpacities.delete(id);
+    } else {
+        windowOpacities.set(id, opacity);
+    }
+    if (typeof qmlBase === "undefined") {
+        return;
+    }
+    const obj: Record<string, number> = {};
+    windowOpacities.forEach((v, k) => { obj[k] = v; });
+    const json = JSON.stringify(obj);
+    if (json !== lastWindowOpacitiesJson) {
+        lastWindowOpacitiesJson = json;
+        (qmlBase as any).windowOpacities = json;
+    }
+}
+
 function canParkWindows() {
     return typeof qmlBase === "undefined" || (qmlBase as any).decorationsEffect === true;
 }
@@ -513,6 +543,11 @@ class Kiri {
 
     public overviewWarm() {
         this.world.overviewWarm();
+    }
+
+    // the decorations effect was loaded or unloaded: the window opacities move between it and KWin
+    public decorationsEffectChanged() {
+        this.world.reapplyOpacities();
     }
 
     public overviewPoll(json: string) {

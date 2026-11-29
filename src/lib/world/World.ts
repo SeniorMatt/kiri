@@ -734,6 +734,10 @@ class World {
         }
     }
 
+    public reapplyOpacities() {
+        this.clientManager.reapplyOpacities();
+    }
+
     public overviewWarm() {
         this.overview.warm();
     }

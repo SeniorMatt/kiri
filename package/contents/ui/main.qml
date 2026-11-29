@@ -24,6 +24,7 @@ Item {
     property string visualPositions: "{}"
     property string parkedPositions: "{}"
     property string windowOutputs: "{}"
+    property string windowOpacities: "{}"
     property string insertHint: "null"
     // JSON for the compiled effect: every appearance setting as the script resolves it (niri import included), the per-window
     // overrides of niri's window rules, and the ids of the windows that ask for attention
@@ -556,8 +557,24 @@ Item {
         );
     }
 
+    function sendWindowOpacities() {
+        DBus.SessionBus.asyncCall(
+            {
+                service: "org.kde.KWin",
+                path: "/KiriDecorations",
+                iface: "org.kde.kiri.Decorations",
+                member: "setWindowOpacities",
+                arguments: [new DBus.string(qmlBase.windowOpacities)],
+                signature: "(s)",
+            },
+            () => {},
+            (error) => {},
+        );
+    }
+
     onParkedPositionsChanged: if (decorationsEffect) sendParkedPositions()
     onWindowOutputsChanged: if (decorationsEffect) sendWindowOutputs()
+    onWindowOpacitiesChanged: if (decorationsEffect) sendWindowOpacities()
     onTabGroupsChanged: if (decorationsEffect) sendTabGroups()
     onVisualPositionsChanged: if (decorationsEffect) sendVisualPositions()
     onInsertHintChanged: if (decorationsEffect) sendInsertHint()
@@ -575,14 +592,18 @@ Item {
     onUrgentWindowsChanged: if (decorationsEffect) sendToDecorations("setUrgentWindows", urgentWindows)
     // everything the effect is told, for an effect that has just loaded (also a second instance between two checks)
     function sendDecorationsState() {
-        sendTabGroups(); sendVisualPositions(); sendParkedPositions(); sendWindowOutputs();
+        sendTabGroups(); sendVisualPositions(); sendParkedPositions(); sendWindowOutputs(); sendWindowOpacities();
         if (decorationsConfig !== "") sendToDecorations("setConfig", decorationsConfig);
         sendToDecorations("setWindowDecorations", windowDecorations);
         sendToDecorations("setUrgentWindows", urgentWindows);
         sendInsertHint();
         if (desktopRows !== "") setDesktopRows(desktopRows);
     }
-    onDecorationsEffectChanged: if (decorationsEffect) sendDecorationsState()
+    onDecorationsEffectChanged: {
+        if (decorationsEffect) sendDecorationsState();
+        // the window opacities move between the effect and KWin
+        if (qmlBase.karouselInstance) qmlBase.karouselInstance.decorationsEffectChanged();
+    }
 
     Timer {
         interval: 3000
