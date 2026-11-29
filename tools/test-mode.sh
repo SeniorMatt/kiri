@@ -97,6 +97,33 @@ for round in 1 2 3 4 5 6; do
     check "fast $round: kiri_swipe loaded" is_loaded kiri_swipe
     check "fast $round: script loaded" script_on
 done
+echo "-- timing: a switch is done when kiri-mode returns (no waiting after it), quickly, and stays done"
+ms() { echo $(($(date +%s%N) / 1000000)); }
+kiri_now() {
+    script_on && is_loaded kiri_decorations && is_loaded kiri_motion && is_loaded kiri_swipe && is_loaded kiri_overview &&
+        is_loaded kiri_desktop_switch && not_loaded slide && not_loaded fade && not_loaded overview && not_loaded scale &&
+        eq "$(rk Windows FocusPolicy)" ClickToFocus
+}
+plasma_now() {
+    script_off && not_loaded kiri_decorations && not_loaded kiri_motion && not_loaded kiri_overview && is_loaded slide &&
+        is_loaded fade && is_loaded overview && eq "$(rk Windows FocusPolicy)" FocusUnderMouse
+}
+max_kiri_ms=700
+max_plasma_ms=2000
+sleep 3
+for round in 1 2 3; do
+    t0=$(ms); kiri-mode plasma --no-osd; t1=$(ms)
+    check "timing $round: Plasma mode when kiri-mode plasma returns" plasma_now
+    sleep 3
+    check "timing $round: still Plasma mode 3 s later" plasma_now
+    t2=$(ms); kiri-mode kiri --no-osd; t3=$(ms)
+    check "timing $round: Kiri mode when kiri-mode kiri returns" kiri_now
+    sleep 3
+    check "timing $round: still Kiri mode 3 s later" kiri_now
+    echo "     round $round: to Plasma $((t1 - t0)) ms, to Kiri $((t3 - t2)) ms"
+    check "timing $round: to Plasma within $max_plasma_ms ms" test $((t1 - t0)) -lt $max_plasma_ms
+    check "timing $round: to Kiri within $max_kiri_ms ms" test $((t3 - t2)) -lt $max_kiri_ms
+done
 echo "-- a kiri effect unloaded and loaded again while Kiri runs gets its state from the script within a few seconds"
 state_of() { qdbus6 org.kde.KWin "$1" "$2.debugState" 2>/dev/null; }
 wait_state() { for _ in $(seq 1 12); do [ "$(state_of "$1" "$2")" = "$3" ] && return 0; sleep 0.5; done; return 1; }
