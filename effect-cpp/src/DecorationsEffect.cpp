@@ -2172,7 +2172,7 @@ void Effect::drawShadow(const KWin::RenderTarget &renderTarget, const KWin::Rend
     KWin::ShaderManager::instance()->popShader();
 }
 
-// niri's fullscreen-backdrop-color: a solid rectangle behind a full-screen window, the size of the window's own tile
+// niri's fullscreen-backdrop-color: a solid rectangle around a full-screen window, the size of the window's own tile
 void Effect::drawBackdrop(const KWin::RenderTarget &renderTarget, const KWin::RenderViewport &viewport, KWin::EffectWindow *w, const KWin::RectF &painted, const KWin::Region &deviceRegion, double opacity)
 {
     const QColor &color = lookOf(w).fullscreenBackdrop.isValid() ? lookOf(w).fullscreenBackdrop : m_settings.fullscreenBackdrop;
@@ -2188,7 +2188,24 @@ void Effect::drawBackdrop(const KWin::RenderTarget &renderTarget, const KWin::Re
     const KWin::RectF tile(painted.x() + painted.width() / 2 - tw / 2, painted.y() + painted.height() / 2 - th / 2, tw, th);
     const auto mix = [progress](double a, double b) { return a + (b - a) * progress; };
     const KWin::RectF rect(mix(painted.x(), tile.x()), mix(painted.y(), tile.y()), mix(painted.width(), tile.width()), mix(painted.height(), tile.height()));
-    fillRect(renderTarget, viewport, rect, color, deviceRegion, opacity * progress);
+    // only around the window, not under it: a translucent full-screen window shows the wallpaper and its blur, like in
+    // Plasma, instead of the solid backdrop
+    const KWin::RectF window = painted.intersected(rect);
+    if (window.isEmpty()) {
+        fillRect(renderTarget, viewport, rect, color, deviceRegion, opacity * progress);
+        return;
+    }
+    const KWin::RectF strips[] = {
+        KWin::RectF(rect.left(), rect.top(), rect.width(), window.top() - rect.top()),
+        KWin::RectF(rect.left(), window.bottom(), rect.width(), rect.bottom() - window.bottom()),
+        KWin::RectF(rect.left(), window.top(), window.left() - rect.left(), window.height()),
+        KWin::RectF(window.right(), window.top(), rect.right() - window.right(), window.height()),
+    };
+    for (const KWin::RectF &strip : strips) {
+        if (strip.width() > 0 && strip.height() > 0) {
+            fillRect(renderTarget, viewport, strip, color, deviceRegion, opacity * progress);
+        }
+    }
 }
 
 } // namespace KiriDecorations
