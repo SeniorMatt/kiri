@@ -784,6 +784,55 @@ Item {
         }
     }
 
+    // The settings kiri-mode switches in kwinrc (focus policy, wrap-around, snapping, edge tiling) are set in KWin here:
+    // Kiri's values when the script starts, the user's when it stops in Plasma mode. KWin's full reconfigure would do it
+    // too, but it holds the compositor for a second and loads every effect of kwinrc again. Starting, only keys that are
+    // there and differ from KWin's value are set (a start at login changes nothing); stopping, a key that is not there
+    // is KWin's default (kwin.kcfg).
+    QC.Settings {
+        id: kwinrcWindows
+        category: "Windows"
+        location: QC.StandardPaths.writableLocation(QC.StandardPaths.GenericConfigLocation) + "/kwinrc"
+    }
+    function applyWindowSettings(stopping) {
+        if (typeof Options === "undefined" || Options === null) {
+            return;
+        }
+        const bool = (v) => v === "true" ? true : v === "false" ? false : undefined;
+        const int = (v) => /^[0-9]+$/.test(v) ? Number(v) : undefined;
+        const focusPolicies = { ClickToFocus: 0, FocusFollowsMouse: 1, FocusUnderMouse: 2, FocusStrictlyUnderMouse: 3 };
+        // [key, property, parse, KWin's default]; the focus policy first: click to focus switches auto raise and the focus delay off
+        const keys = [
+            ["FocusPolicy", "focusPolicy", (v) => focusPolicies[v], 0],
+            ["NextFocusPrefersMouse", "nextFocusPrefersMouse", bool, false],
+            ["RollOverDesktops", "rollOverDesktops", bool, false],
+            ["BorderSnapZone", "borderSnapZone", int, 10],
+            ["WindowSnapZone", "windowSnapZone", int, 10],
+            ["CenterSnapZone", "centerSnapZone", int, 0],
+            ["ElectricBorderMaximize", "electricBorderMaximize", bool, true],
+            ["ElectricBorderTiling", "electricBorderTiling", bool, true],
+        ];
+        if (stopping) {
+            keys.push(["AutoRaise", "autoRaise", bool, false], ["AutoRaiseInterval", "autoRaiseInterval", int, 750],
+                ["DelayFocusInterval", "delayFocusInterval", int, 300], ["ClickRaise", "clickRaise", bool, true]);
+        }
+        try {
+            kwinrcWindows.sync();
+            for (const [key, property, parse, fallback] of keys) {
+                const raw = kwinrcWindows.value(key);
+                let value = raw === undefined || raw === null ? undefined : parse(String(raw));
+                if (value === undefined && stopping) {
+                    value = fallback;
+                }
+                if (value !== undefined && Options[property] !== undefined && Options[property] !== value) {
+                    Options[property] = value;
+                }
+            }
+        } catch (error) {
+            console.log("Kiri: could not apply the window settings:", error);
+        }
+    }
+
     function leaveKiriMode() {
         // A script that is stopped while Kiri mode is still on (a reload, a stop that came late after a switch to Plasma
         // mode and back) must not unload the effects of the script that is running or about to: they would stay off.
@@ -797,6 +846,7 @@ Item {
             effectCall("loadEffect", name, null);
         }
         unloadedPlasmaEffects = [];
+        applyWindowSettings(true);
     }
 
     // What Kiri keeps of its layout between two runs of the script (Kiri mode off and on again): floating
@@ -844,6 +894,9 @@ Item {
     }
 
     Component.onCompleted: {
+        if (qmlBase.kiriModeWanted()) {
+            qmlBase.applyWindowSettings(false);
+        }
         qmlBase.karouselInstance = Karousel.init(stateStore.state);
         qmlBase.enterKiriMode();
     }

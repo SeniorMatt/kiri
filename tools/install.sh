@@ -615,6 +615,11 @@ if qd org.kde.KWin /KWin org.kde.KWin.reconfigure >/dev/null 2>&1; then
     done
     # a new version of the script: stop the running one, kiri-mode starts it again
     qd org.kde.KWin /Scripting org.kde.kwin.Scripting.unloadScript kiri >/dev/null 2>&1 || true
+    # KWin deletes it a moment later: until then kiri-mode would take it for the running one
+    for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30; do
+        [ "$(qd org.kde.KWin /Scripting org.kde.kwin.Scripting.isScriptLoaded kiri 2>/dev/null)" = true ] || break
+        sleep 0.1
+    done
     q "$bin/kiri-mode" kiri || true
 else
     w Plugins kiriEnabled true
