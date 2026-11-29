@@ -72,6 +72,10 @@ class OverviewEffect : public QuickSceneEffect
     Q_PROPERTY(bool seatDrag READ seatDrag NOTIFY seatDragChanged)
     // the window being dragged, for the scenes of the other outputs: {out, wid, floating, x, y (pointer), tx, ty (tile), all global}
     Q_PROPERTY(QVariantMap drag READ drag NOTIFY dragChanged)
+    // the pointer as KWin reports it, so a drag does not depend on Qt's pointer grabs
+    Q_PROPERTY(QPointF pointerPos READ pointerPos NOTIFY pointerChanged)
+    Q_PROPERTY(bool leftHeld READ leftHeld NOTIFY leftHeldChanged)
+    Q_PROPERTY(bool debugDrag READ debugDrag CONSTANT)
     Q_PROPERTY(QString searchText MEMBER m_searchText WRITE setSearchText NOTIFY searchTextChanged)
 
 public:
@@ -163,12 +167,17 @@ public Q_SLOTS:
     void dndEdgeEnd(const QString &output);
     // the pointer in global logical coordinates (the QML scene polls it during a drag-and-drop, which sends it no events)
     QPointF cursorPosition() const;
+    QPointF pointerPos() const { return m_pointerPos; }
+    bool leftHeld() const { return m_leftHeld; }
+    bool debugDrag() const { return qEnvironmentVariableIsSet("KIRI_OVERVIEW_DEBUG"); }
     // the scene of the dragged window publishes it; the scene under the pointer on another output publishes where a drop would go
     void setDrag(const QVariantMap &drag);
     void setDropTarget(const QVariantMap &target);
     QVariantMap dropTarget() const { return m_dropTarget; }
 
 Q_SIGNALS:
+    void pointerChanged();
+    void leftHeldChanged();
     void seatDragChanged();
     void dragChanged();
     void layoutChanged();
@@ -254,6 +263,8 @@ private:
     KConfigWatcher::Ptr m_colorWatcher;
     bool m_hotCorner = true;
     bool m_insideCorner = false;
+    QPointF m_pointerPos;
+    bool m_leftHeld = false;
     void holdWindow(EffectWindow *w);
     std::unordered_map<EffectWindow *, std::unique_ptr<EffectWindowVisibleRef>> m_visibleRefs;
 

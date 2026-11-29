@@ -256,6 +256,15 @@ bool OverviewEffect::inHotCorner(const QPointF &pos) const
 
 void OverviewEffect::pointerMoved(const QPointF &pos, const QPointF &, Qt::MouseButtons buttons, Qt::MouseButtons, Qt::KeyboardModifiers, Qt::KeyboardModifiers)
 {
+    const bool held = buttons.testFlag(Qt::LeftButton);
+    if (pos != m_pointerPos) {
+        m_pointerPos = pos;
+        Q_EMIT pointerChanged();
+    }
+    if (held != m_leftHeld) {
+        m_leftHeld = held;
+        Q_EMIT leftHeldChanged();
+    }
     if (!m_hotCorner) {
         return;
     }

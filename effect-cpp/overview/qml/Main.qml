@@ -179,6 +179,9 @@ FocusScope {
             }
             lay = l;
             syncModel();
+            if (dragWid !== "") {
+                updateHint();
+            }
         } catch (e) {
             console.warn("kiri overview: bad layout", e);
         }
@@ -199,12 +202,42 @@ FocusScope {
         target: root.effect
         function onLayoutChanged() { root.reload(); }
         function onStartRectsChanged() { Qt.callLater(root.applyStartRects); }
+        // only a real open or close touches a drag: gesture frames emit this signal too
         function onClosingChanged() {
-            if (!root.effect.closing) {
-                root.dragWid = "";
-                root.hint = null;
-                root.effect.setDrag({});
+            const closing = root.effect.closing;
+            if (closing === root.lastClosing) {
+                return;
+            }
+            root.lastClosing = closing;
+            if (root.dragWid !== "") {
+                root.dlog("end: overview " + (closing ? "closing" : "opened"));
+                root.abandonDrag();
+            }
+            if (!closing) {
                 root.forceActiveFocus();
+            }
+        }
+        // the drag follows the pointer and the left button as KWin reports them, not a Qt pointer grab
+        function onPointerChanged() {
+            if ((root.dragWid !== "" || root.pressWid !== "") && root.targetScreen) {
+                const g = root.targetScreen.geometry, p = root.effect.pointerPos;
+                root.dragX = p.x - g.x;
+                root.dragY = p.y - g.y;
+                if (root.pressWid !== "" && root.dragWid === "") {
+                    root.pressMoved();
+                }
+            }
+        }
+        function onLeftHeldChanged() {
+            if (root.effect.leftHeld) {
+                return;
+            }
+            root.dragCancelled = false;
+            root.pressWid = "";
+            root.pressTile = null;
+            if (root.dragWid !== "") {
+                root.dlog("end: left button up");
+                root.dropHeld();
             }
         }
     }
@@ -330,11 +363,163 @@ FocusScope {
         }
     }
     property bool dragFloating: false
+    property bool lastClosing: effect.closing
+    function dlog(msg) {
+        if (effect.debugDrag) {
+            console.warn("kiri overview " + outName + " drag: " + msg + " (ws " + wsIndex.toFixed(2) + ", pointer " + dragX.toFixed(0) + "," + dragY.toFixed(0) + ")");
+        }
+    }
+    // the drag ends without a drop (the overview closed or opened again): the window goes back
+    function abandonDrag() {
+        const wid = dragWid;
+        const t = tileOf(wid);
+        dragWid = "";
+        hint = null;
+        effect.setDrag({});
+        if (!dragFloating) {
+            effect.dragCancelled(wid, outName);
+        }
+        if (t) {
+            t.settleAnim = false;
+            t.offX = 0;
+            t.offY = 0;
+        }
+    }
+    // a press on a tile: the window is lifted off its desktop at once, so a desktop switch cannot take it along; the drag proper
+    // (script side, drop targets) starts when the pointer has moved the move threshold or a desktop switches
+    property string pressWid: ""
+    property Item pressTile: null
+    property real pressX0: 0
+    property real pressY0: 0
+    property real pressPX: 0
+    property real pressPY: 0
+    property real pressOffX: 0
+    property real pressOffY: 0
+    function pointerHere() {
+        const g = targetScreen.geometry, p = effect.cursorPosition();
+        return Qt.point(p.x - g.x, p.y - g.y);
+    }
+    function pressOn(tile) {
+        if (dragCancelled || dragWid !== "" || !mine) {
+            return;
+        }
+        const p = pointerHere();
+        pressTile = tile;
+        pressX0 = tile.x;
+        pressY0 = tile.y;
+        pressPX = p.x;
+        pressPY = p.y;
+        pressOffX = 0;
+        pressOffY = 0;
+        dragX = p.x;
+        dragY = p.y;
+        grabbed.width = tile.width;
+        grabbed.height = tile.height;
+        dragFloating = tile.floating;
+        pressWid = tile.wid;
+        dlog("press " + tile.wid);
+    }
+    function pressMoved() {
+        const dx = dragX - pressPX, dy = dragY - pressPY;
+        const dist = Math.hypot(dx, dy);
+        const thr = pressTile.floating ? 0 : moveThreshold * effect.zoom;
+        const f = thr === 0 ? 1 : 0.5 + 0.5 * Math.min(1, dist / thr);
+        pressOffX = dx * f;
+        pressOffY = dy * f;
+        if (dist >= thr) {
+            startDrag();
+        }
+    }
+    function startDrag() {
+        const tile = pressTile;
+        if (!tile) {
+            return;
+        }
+        const p = pointerHere();
+        dragX = p.x;
+        dragY = p.y;
+        grabbed.grabX = p.x - (pressX0 + pressOffX);
+        grabbed.grabY = p.y - (pressY0 + pressOffY);
+        dragWid = tile.wid;
+        pressWid = "";
+        pressTile = null;
+        dlog("start " + tile.wid);
+        if (!tile.floating) {
+            effect.dragStarted(tile.wid, outName);
+        }
+    }
+    onWsIndexChanged: {
+        updateHint();
+        if (pressWid !== "" && dragWid === "") {
+            dlog("desktop switch while pressed");
+            startDrag();
+        }
+    }
+    // the left button went up: the window lands where the pointer is now, recomputed from the current desktops
+    function dropHeld() {
+        const wid = dragWid;
+        const tile = tileOf(wid);
+        if (!tile) {
+            dlog("end: held window is gone");
+            abandonDrag();
+            return;
+        }
+        updateHint();
+        const h = hint;
+        const floating = dragFloating;
+        const ox = dragX - grabbed.grabX, oy = dragY - grabbed.grabY;
+        const fdi = floating && dragInside ? desktopAt(dragY) : -1;
+        // let go over another output: its scene has published where the drop goes
+        const away = dragInside ? {} : effect.dropTarget();
+        tile.settleAnim = false;
+        tile.offX = ox - tile.baseX;
+        tile.offY = oy - tile.baseY;
+        dragWid = "";
+        hint = null;
+        effect.setDrag({});
+        const hold = () => {
+            dropHold = wid;
+            dropPending = true;
+            holdTimer.interval = 700;
+            holdTimer.restart();
+        };
+        const back = () => {
+            tile.settleAnim = true;
+            tile.offX = 0;
+            tile.offY = 0;
+        };
+        if (floating && away.did !== undefined) {
+            hold();
+            effect.dropFloating(wid, away.did, away.x, away.y, away.out);
+        } else if (floating) {
+            if (fdi >= 0) {
+                hold();
+                effect.dropFloating(wid, lay.desktops[fdi].id, (ox - x0) / zm + lay.screen.x, (oy - wsY(fdi)) / zm + lay.screen.y, outName);
+            } else {
+                back();
+            }
+        } else if (h !== null) {
+            hold();
+            effect.dropWindow(wid, h.did, h.col, h.tile, outName);
+        } else if (away.did !== undefined) {
+            hold();
+            effect.dropWindow(wid, away.did, away.col, away.tile, away.out);
+        } else {
+            effect.dragCancelled(wid, outName);
+            back();
+        }
+    }
     // Escape during a drag: the window goes back and the rest of the drag does nothing
     property bool dragCancelled: false
     function cancelDrag() {
         const wid = dragWid;
         const t = tileOf(wid);
+        dlog("end: cancelled");
+        if (t) {
+            t.settleAnim = false;
+            t.offX = dragX - grabbed.grabX - t.baseX;
+            t.offY = dragY - grabbed.grabY - t.baseY;
+        }
         dragWid = "";
         hint = null;
         dragCancelled = true;
@@ -367,7 +552,7 @@ FocusScope {
     function updateHint() {
         const fd = foreignDrag;
         const own = dragWid !== "" && dragInside;
-        const floating = fd ? fd.floating : (dragWid !== "" && tileOf(dragWid) && tileOf(dragWid).floating);
+        const floating = fd ? fd.floating : (dragWid !== "" && dragFloating);
         const g = targetScreen ? targetScreen.geometry : null;
         const px = fd ? fd.x - g.x : dragX;
         const py = fd ? fd.y - g.y : dragY;
@@ -393,12 +578,10 @@ FocusScope {
         if (fd) {
             effect.setDropTarget(target);
         } else if (dragWid !== "") {
-            const t = tileOf(dragWid);
             const gs = targetScreen.geometry;
-            effect.setDrag(t ? { out: outName, wid: dragWid, floating: dragFloating, x: gs.x + dragX, y: gs.y + dragY, tx: gs.x + t.x, ty: gs.y + t.y, tw: t.width, th: t.height, sw: width } : {});
+            effect.setDrag({ out: outName, wid: dragWid, floating: dragFloating, x: gs.x + dragX, y: gs.y + dragY, tx: gs.x + dragX - grabbed.grabX, ty: gs.y + dragY - grabbed.grabY, tw: grabbed.width, th: grabbed.height, sw: width });
         }
     }
-    onWsIndexChanged: updateHint()
     onDragXChanged: updateHint()
     onDragYChanged: updateHint()
 
@@ -627,8 +810,6 @@ FocusScope {
 
             property bool ready: false
             Component.onCompleted: {
-                lastBX = baseX;
-                lastBY = baseY;
                 Qt.callLater(() => { ready = true; });
             }
             // layout-driven changes animate; zoom and scrolling do not, the effect's offset spring moves the tiles on a scroll
@@ -698,35 +879,18 @@ FocusScope {
             Behavior on closeUp { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
 
             readonly property real shift: floating ? 0 : -root.offsetOf(did, lscroll)
-            // where the tile is without the drag offset; a switch of the desktops or a scroll moves it, the offset takes that back
+            // where the tile is without the drop offset, which eases away after a drop
             readonly property real baseX: root.x0 + (ax + shift + closeUp) * root.zm
             readonly property real baseY: root.wsY(di) + ay * root.zm
-            property real lastBX: 0
-            property real lastBY: 0
-            property real compX: 0
-            property real compY: 0
-            onBaseXChanged: {
-                if (dragging) {
-                    offX -= baseX - lastBX;
-                    compX -= baseX - lastBX;
-                }
-                lastBX = baseX;
-            }
-            onBaseYChanged: {
-                if (dragging) {
-                    offY -= baseY - lastBY;
-                    compY -= baseY - lastBY;
-                }
-                lastBY = baseY;
-            }
             x: baseX + offX
             y: baseY + offY
             width: aw * root.zm
             height: ah * root.zm
-            z: dragging || held ? 100 : (floating ? 10 : 0)
-            opacity: ((dragging || held) && !floating ? root.moveAlpha : 1)
+            z: held ? 100 : (floating ? 10 : 0)
+            // the held window is drawn by the overlay; this one stays (opacity, never visible) so its place and handlers live on
+            opacity: dragging || root.pressWid === wid ? 0 : (held && !floating ? root.moveAlpha : 1)
                 * (root.query === "" || title.toLowerCase().indexOf(root.query) !== -1 || cls.toLowerCase().indexOf(root.query) !== -1 ? 1 : 0.2)
-            visible: root.mine && (shown || dragging || held) && !(dragging && !root.dragInside) && x < root.width && x + width > 0 && y < root.height && y + height > 0
+            visible: root.mine && (shown || dragging || held) && x < root.width && x + width > 0 && y < root.height && y + height > 0
 
             KWinComponents.WindowThumbnail {
                 id: thumb
@@ -755,7 +919,7 @@ FocusScope {
             }
             Rectangle {
                 // niri: the ring belongs to the focused window and goes with it while it is dragged and dropped
-                visible: effect.ringOn && (tile.active || tile.dragging || tile.held)
+                visible: effect.ringOn && (tile.active || tile.held)
                 anchors.fill: parent
                 anchors.margins: -border.width
                 radius: tile.rad > 0 ? tile.rad + border.width : 0
@@ -767,94 +931,17 @@ FocusScope {
             TapHandler {
                 gesturePolicy: TapHandler.ReleaseWithinBounds
                 acceptedButtons: Qt.LeftButton
+                onPressedChanged: {
+                    if (pressed) {
+                        root.pressOn(tile);
+                    }
+                }
                 onTapped: root.effect.activateWindow(tile.wid, tile.did, tile.di, root.outName)
             }
+            // only takes the grab so that a drag is not also a click; the drag itself follows KWin's pointer
             DragHandler {
-                id: dh
                 target: null
                 acceptedButtons: Qt.LeftButton
-                onTranslationChanged: {
-                    if (!active) {
-                        return;
-                    }
-                    const dist = Math.hypot(translation.x, translation.y);
-                    const thr = tile.floating ? 0 : root.moveThreshold * root.effect.zoom;
-                    tile.settleAnim = false;
-                    if (root.dragWid === "" && dist >= thr && !root.dragCancelled) {
-                        tile.compX = 0;
-                        tile.compY = 0;
-                        root.dragWid = tile.wid;
-                        root.dragFloating = tile.floating;
-                        if (!tile.floating) {
-                            root.effect.dragStarted(tile.wid, root.outName);
-                        }
-                    }
-                    const f = thr === 0 ? 1 : 0.5 + 0.5 * Math.min(1, dist / thr);
-                    tile.offX = translation.x * f + tile.compX;
-                    tile.offY = translation.y * f + tile.compY;
-                    if (root.dragWid === tile.wid) {
-                        const sp = root.mapFromItem(null, centroid.scenePosition.x, centroid.scenePosition.y);
-                        root.dragX = sp.x;
-                        root.dragY = sp.y;
-                    }
-                }
-                onActiveChanged: {
-                    if (active) {
-                        return;
-                    }
-                    root.dragCancelled = false;
-                    if (root.dragWid === tile.wid) {
-                        const h = root.hint;
-                        const fdi = tile.floating && root.dragInside ? root.desktopAt(root.dragY) : -1;
-                        // let go over another output: its scene has published where the drop goes
-                        const away = root.dragInside ? {} : root.effect.dropTarget();
-                        root.dragWid = "";
-                        root.hint = null;
-                        root.effect.setDrag({});
-                        if (tile.floating && away.did !== undefined) {
-                            root.dropHold = tile.wid;
-                            root.dropPending = true;
-                            root.effect.dropFloating(tile.wid, away.did, away.x, away.y, away.out);
-                            holdTimer.interval = 700;
-                            holdTimer.restart();
-                        } else if (tile.floating) {
-                            if (fdi >= 0) {
-                                const fd = root.lay.desktops[fdi];
-                                root.dropHold = tile.wid;
-                                root.dropPending = true;
-                                root.effect.dropFloating(tile.wid, fd.id,
-                                    (tile.x - root.x0) / root.zm + root.lay.screen.x,
-                                    (tile.y - root.wsY(fdi)) / root.zm + root.lay.screen.y, root.outName);
-                                holdTimer.interval = 700;
-                                holdTimer.restart();
-                            } else {
-                                tile.settleAnim = true;
-                                tile.offX = 0;
-                                tile.offY = 0;
-                            }
-                        } else if (h !== null) {
-                            root.dropHold = tile.wid;
-                            root.dropPending = true;
-                            root.effect.dropWindow(tile.wid, h.did, h.col, h.tile, root.outName);
-                            holdTimer.interval = 700;
-                            holdTimer.restart();
-                        } else if (away.did !== undefined) {
-                            root.dropHold = tile.wid;
-                            root.dropPending = true;
-                            root.effect.dropWindow(tile.wid, away.did, away.col, away.tile, away.out);
-                            holdTimer.interval = 700;
-                            holdTimer.restart();
-                        } else {
-                            root.effect.dragCancelled(tile.wid, root.outName);
-                            tile.settleAnim = true;
-                            tile.offX = 0;
-                            tile.offY = 0;
-                        }
-                    } else {
-                        tile.offX = 0;
-                        tile.offY = 0;
-                    }
-                }
             }
         }
     }
@@ -992,18 +1079,75 @@ FocusScope {
         }
     }
 
+    // the window held in a drag: one item above everything, pinned to the pointer by its grab offset
+    Item {
+        id: grabbed
+        property real grabX: 0
+        property real grabY: 0
+        readonly property string wid: root.dragWid !== "" ? root.dragWid : root.pressWid
+        readonly property Item src: { tiles.count; return wid !== "" ? root.tileOf(wid) : null; }
+        readonly property bool shaded: src !== null && src.shaded
+        x: root.dragWid !== "" ? root.dragX - grabX : root.pressX0 + root.pressOffX
+        y: root.dragWid !== "" ? root.dragY - grabY : root.pressY0 + root.pressOffY
+        visible: wid !== "" && root.mine && x < root.width && x + width > 0 && y < root.height && y + height > 0
+        opacity: root.dragFloating || root.dragWid === "" ? 1 : root.moveAlpha
+        z: 1000
+        // built afresh for every press, so a thumbnail never keeps the previous window
+        Loader {
+            anchors.fill: parent
+            active: grabbed.wid !== ""
+            sourceComponent: Item {
+                KWinComponents.WindowThumbnail {
+                    id: heldThumb
+                    anchors.fill: parent
+                    wId: grabbed.wid
+                    visible: !grabbed.shaded
+                }
+                Loader {
+                    anchors.fill: parent
+                    active: grabbed.shaded
+                    sourceComponent: ShaderEffect {
+                        property var source: heldThumb
+                        property var blurred: grabbed.src && grabbed.src.blurOn ? grabbed.src.wsRow.blurTex : null
+                        property vector2d tileSize: Qt.vector2d(width, height)
+                        property real radius: grabbed.src ? grabbed.src.rad : 0
+                        property real blurMix: grabbed.src && grabbed.src.blurOn ? 1 : 0
+                        property vector4d blurRect: grabbed.src && grabbed.src.blurOn
+                            ? Qt.vector4d((grabbed.x - grabbed.src.wsRow.x) / grabbed.src.wsRow.width, (grabbed.y - grabbed.src.wsRow.y) / grabbed.src.wsRow.height,
+                                          grabbed.width / grabbed.src.wsRow.width, grabbed.height / grabbed.src.wsRow.height)
+                            : Qt.vector4d(0, 0, 1, 1)
+                        property vector4d crop: grabbed.src ? Qt.vector4d(grabbed.src.cx, grabbed.src.cy, grabbed.src.cw, grabbed.src.ch) : Qt.vector4d(0, 0, 1, 1)
+                        fragmentShader: "tile.frag.qsb"
+                    }
+                }
+                Rectangle {
+                    visible: effect.ringOn && grabbed.src !== null && (root.dragWid !== "" || grabbed.src.active)
+                    anchors.fill: parent
+                    anchors.margins: -border.width
+                    radius: grabbed.src && grabbed.src.rad > 0 ? grabbed.src.rad + border.width : 0
+                    color: "transparent"
+                    border.width: Math.max(1, effect.ringWidth * root.zm)
+                    border.color: root.ringColor
+                }
+            }
+        }
+    }
+
     // the window dragged from another output, drawn under the pointer while it is over this one
     Item {
         id: ghost
         readonly property var fd: root.foreignDrag
         readonly property real k: fd ? root.width / fd.sw : 1
+        // the tile grows from its size on the other output to this one's instead of jumping
+        property real kk: k
+        Behavior on kk { enabled: ghost.fd !== null; NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
         readonly property real px: fd ? fd.x - root.targetScreen.geometry.x : 0
         readonly property real py: fd ? fd.y - root.targetScreen.geometry.y : 0
         visible: fd !== null && root.mine && px >= 0 && px < root.width && py >= 0 && py < root.height
-        x: px - (fd ? fd.x - fd.tx : 0) * k
-        y: py - (fd ? fd.y - fd.ty : 0) * k
-        width: fd ? fd.tw * k : 0
-        height: fd ? fd.th * k : 0
+        x: px - (fd ? fd.x - fd.tx : 0) * kk
+        y: py - (fd ? fd.y - fd.ty : 0) * kk
+        width: fd ? fd.tw * kk : 0
+        height: fd ? fd.th * kk : 0
         opacity: fd && !fd.floating ? root.moveAlpha : 1
         z: 100
         KWinComponents.WindowThumbnail {
