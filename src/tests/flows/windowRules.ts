@@ -32,7 +32,7 @@ tests.register("A later rule can turn open-fullscreen off", 1, () => {
     Assert.equal(launcher.fullScreen, false);
 });
 
-tests.register("Float rule sizes and centers a new window", 3, () => {
+tests.register("Float rule sizes and centers a new window that has a size", 3, () => {
     const config = getDefaultConfig();
     config.windowRules = '[{ "class": "settings", "tile": false, "width": "600px", "height": "50%" }, { "class": "plain", "tile": false }]';
     const { workspaceMock, world } = init(config);
@@ -43,10 +43,10 @@ tests.register("Float rule sizes and centers a new window", 3, () => {
     });
     Assert.equalRects(settings.getActualFrameGeometry(), new MockQmlRect(100, 150, 600, 300));
 
-    // without a size the window keeps its own and is centered
+    // without a size nothing is sent: the window keeps its own size and KWin's placement
     const plain = createClassClient("plain", new MockQmlRect(5, 5, 200, 100));
     workspaceMock.createWindows(plain);
-    Assert.equalRects(plain.getActualFrameGeometry(), new MockQmlRect(300, 250, 200, 100));
+    Assert.equalRects(plain.getActualFrameGeometry(), new MockQmlRect(5, 5, 200, 100));
 
     // a window larger than the work area keeps its top-left corner
     config.windowRules = '[{ "class": "huge", "tile": false, "width": "1000px" }]';
@@ -326,6 +326,15 @@ tests.register("A fixed-height window floats, a rule can tile it", 5, () => {
     fixed.maxSize = new MockQmlSize(9999, 300);
     workspaceMock.createWindows(fixed);
     world.do(clientManager => Assert.notTiledClient(clientManager, fixed));
+});
+
+tests.register("A floating window whose rule gives no size keeps its own size and place", 2, () => {
+    const config = getDefaultConfig();
+    config.windowRules = '[{ "appId": "polkit", "tile": false }]';
+    const { workspaceMock } = init(config);
+    const dialog = createClassClient("polkit", new MockQmlRect(5, 7, 50, 60));
+    workspaceMock.createWindows(dialog);
+    Assert.equalRects(dialog.getActualFrameGeometry(), new MockQmlRect(5, 7, 50, 60));
 });
 
 tests.register("A floating window opens within the limits of min and max rules", 2, () => {

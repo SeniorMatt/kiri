@@ -71,6 +71,12 @@ namespace ClientState {
                 }
             });
 
+            manager.connect(kwinClient.minimizedChanged, () => {
+                if (kwinClient.minimized) {
+                    world.do((clientManager, desktopManager) => clientManager.floatingMinimized(kwinClient));
+                }
+            });
+
             manager.connect(kwinClient.tileChanged, () => {
                 // on X11, this fires after `frameGeometryChanged`
                 if (kwinClient.tile !== null) {

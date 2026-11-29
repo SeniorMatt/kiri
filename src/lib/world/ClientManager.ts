@@ -34,6 +34,7 @@ class ClientManager {
     private shellReturnUntil = 0;
     private floatingFocusOrder: KwinClient[] = [];
     private focusStamps = new Map<KwinClient, number>(); // for focus-window-previous
+    private lastPickStamp = 0; // the stamp the last activated window had before that activation
     private focusCounter = 0;
     private readonly floatingFrames = new Map<KwinClient, { x: number, y: number, width: number, height: number }>();
     private drag: ClientManager.Drag | null = null;
@@ -230,7 +231,12 @@ class ClientManager {
         const state = client.stateManager.getState();
         if (state instanceof ClientState.Floating && !Clients.placesItself(kwinClient)) {
             const area = Workspace.clientArea(ClientAreaOption.PlacementArea, kwinClient.output, Clients.getKwinDesktopApprox(kwinClient));
-            const size = this.windowRuleEnforcer.getFloatingSize(kwinClient, area, open);
+            let size = this.windowRuleEnforcer.getFloatingSize(kwinClient, area, open);
+            if (size?.width === undefined && size?.height === undefined) {
+                // no size from the rule: leave the window's own size and KWin's placement alone. At open the
+                // size hints of a dialog that sizes itself (polkit) are still stale, and clamping to them cut off its bottom
+                size = null;
+            }
             const limits = client.ruleLimits;
             const limited = limits.minWidth > 0 || limits.minHeight > 0 || limits.maxWidth > 0 || limits.maxHeight > 0;
             if (size !== null || open.floatingPosition !== undefined || limited) {
@@ -610,7 +616,9 @@ class ClientManager {
             if (kwinPicked && desktop !== undefined) {
                 // KWin's pick already moved the grid's focus: the window focused before the floating one goes back
                 let bestStamp = -1;
-                for (const [other, stamp] of this.focusStamps) {
+                for (const [other, restamped] of this.focusStamps) {
+                    // KWin's pick got a new stamp when it was activated: its old one counts
+                    const stamp = other === this.lastFocusedClient ? this.lastPickStamp : restamped;
                     const candidate = this.findTiledWindow(other);
                     if (candidate !== null && candidate.column.grid === desktop.grid && stamp < closedStamp && stamp > bestStamp) {
                         window = candidate;
@@ -637,6 +645,20 @@ class ClientManager {
         }
 
         return transientFor;
+    }
+
+    // a floating window that is hidden or minimized (Yakuake) hands the focus on like a closed one
+    public floatingMinimized(kwinClient: KwinClient) {
+        if (!this.clientMap.has(kwinClient) || !this.isUserFloating(kwinClient)) {
+            return;
+        }
+        const kwinPicked = this.focusedBefore === kwinClient && !this.lastActivationByKiri && Date.now() - this.lastActivationTime < ClientManager.kwinPickMs;
+        if (kwinClient !== this.lastFocusedClient && !kwinPicked) {
+            return;
+        }
+        const closedStamp = this.focusStamps.get(kwinClient) ?? Infinity;
+        const desktop = this.desktopManager.getDesktopForClient(kwinClient);
+        this.focusAfterFloatingClose(kwinClient, desktop, kwinPicked, closedStamp);
     }
 
     public minimizeClient(kwinClient: KwinClient) {
@@ -1107,6 +1129,7 @@ class ClientManager {
         this.lastActivationTime = Date.now();
         this.lastActivationByKiri = KiriFocus.peek(kwinClient);
         this.lastFocusedClient = kwinClient;
+        this.lastPickStamp = this.focusStamps.get(kwinClient) ?? 0;
         this.focusStamps.set(kwinClient, ++this.focusCounter);
         // like niri, only focus changes made by Kiri move the cursor
         const focusedByKiri = KiriFocus.take(kwinClient);
