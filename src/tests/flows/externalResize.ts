@@ -87,6 +87,21 @@ tests.register("Windows that KWin pulls back to the screen edge are put back", 1
     });
 });
 
+tests.register("A maximized window in the grid that KWin pulls back to the screen edge is put back", 1, () => {
+    const { qtMock, workspaceMock } = init(getDefaultConfig());
+    const [maximized, , other] = workspaceMock.createClientsWithWidths(300, 400, 400);
+    workspaceMock.activeWindow = maximized;
+    maximized.setMaximize(true, true);
+    qtMock.fireShortcut("focus-end");
+    const slot = maximized.getActualFrameGeometry();
+    Assert.assert(rectRight(slot) <= tilingArea.x, { message: "the maximized column is out of the view: " + JSON.stringify([slot.x, slot.width]) });
+    // KWin keeps 100 px of a maximized window in the work area when another window gets activated (seen with a
+    // full-screen neighbour): kiri_swipe would then take that place for the window's place in the strip
+    maximized.frameGeometry = new MockQmlRect(screen.x - slot.width + 100, slot.y, slot.width, slot.height);
+    Assert.equalRects(maximized.getActualFrameGeometry(), slot, { message: "the window should be back in its slot" });
+    Assert.equal(workspaceMock.activeWindow, other);
+});
+
 tests.register("A window that snaps to its height is not pulled in from the right edge", 1, () => {
     const config = getDefaultConfig();
     const { qtMock, workspaceMock } = init(config);

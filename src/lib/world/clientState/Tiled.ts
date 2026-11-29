@@ -303,6 +303,17 @@ namespace ClientState {
                     Clients.isFrameFullScreenSize(kwinClient)) {
                     world.do(() => window.column.grid.desktop.onLayoutChanged());
                 } else if (
+                    config.tileMaximized && client.getMaximizedMode() !== MaximizedMode.Unmaximized && !kwinClient.move &&
+                    !window.column.grid.isUserResizing() && !client.isManipulatingGeometry(newGeometry)
+                ) {
+                    // KWin pulls a maximized window back until 100 px of it are in the work area, for one when a
+                    // full-screen neighbour gets activated. In the grid it has its place in the strip like any other
+                    // column, and kiri_swipe paints it from where it is, so it jumped when a swipe settled
+                    const moved = client.getMovedByKwinFrom(newGeometry, oldGeometry);
+                    if (moved !== null && moved.onlyMoved && isOnShownDesktop(kwinClient)) {
+                        client.place(moved.rect.x, moved.rect.y, moved.rect.width, moved.rect.height);
+                    }
+                } else if (
                     !window.column.grid.isUserResizing() &&
                     !client.isManipulatingGeometry(newGeometry) &&
                     client.getMaximizedMode() === MaximizedMode.Unmaximized &&
