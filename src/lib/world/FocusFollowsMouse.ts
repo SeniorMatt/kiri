@@ -24,7 +24,7 @@ class FocusFollowsMouse {
         if (overviewActive() || plasmaEditMode() || FocusFollowsMouse.shellHoldsFocus()) {
             return;
         }
-        if (recentlyWarped(pos)) {
+        if (recentlyWarped(pos) || FocusFollowsMouse.windowDragged()) {
             return;
         }
         const window = FocusFollowsMouse.topWindowAt(pos);
@@ -46,7 +46,7 @@ class FocusFollowsMouse {
             // the answer comes later: it must not take away a focus given since the pointer event.
             // The key has to be down while the pointer moves onto the window; holding it later does not refocus the
             // window the pointer already rests on.
-            if (buttons === 0 && this.modifierHeld(modifiers) && !overviewActive() && window !== Workspace.activeWindow && Workspace.activeWindow === activeAtEvent &&
+            if (buttons === 0 && !FocusFollowsMouse.windowDragged() && this.modifierHeld(modifiers) && !overviewActive() && window !== Workspace.activeWindow && Workspace.activeWindow === activeAtEvent &&
                 FocusFollowsMouse.topWindowAt(Workspace.cursorPos) === window) {
                 activateWindow(window, "focus-follows-mouse");
             }
@@ -78,6 +78,17 @@ class FocusFollowsMouse {
     private static shellHoldsFocus() {
         const active = Workspace.activeWindow;
         return active !== null && !active.dock && !active.desktopWindow && Clients.isShellUi(active);
+    }
+
+    // niri never moves the focus (and so the view) while a window is being dragged, floating ones included; the
+    // pointer button may be hidden from the effect during KWin's own move
+    private static windowDragged() {
+        for (const window of Workspace.windows) {
+            if (window.move || window.resize) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static popupOpen() {
