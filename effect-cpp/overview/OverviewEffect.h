@@ -266,12 +266,14 @@ private:
     };
     std::vector<OutputOptions> m_outputs;
     const OutputOptions *optionsOf(const QString &outputName) const;
+    void flushPointer();
     void pointerMoved(const QPointF &pos, const QPointF &, Qt::MouseButtons buttons, Qt::MouseButtons, Qt::KeyboardModifiers, Qt::KeyboardModifiers);
     KConfigWatcher::Ptr m_watcher;
     KConfigWatcher::Ptr m_colorWatcher;
     bool m_hotCorner = true;
     bool m_insideCorner = false;
     QPointF m_pointerPos;
+    bool m_pointerPending = false;
     bool m_leftHeld = false;
     void holdWindow(EffectWindow *w);
     std::unordered_map<EffectWindow *, std::unique_ptr<EffectWindowVisibleRef>> m_visibleRefs;

@@ -256,14 +256,33 @@ bool OverviewEffect::inHotCorner(const QPointF &pos) const
     return false;
 }
 
+void OverviewEffect::flushPointer()
+{
+    if (m_pointerPending) {
+        m_pointerPending = false;
+        Q_EMIT pointerChanged();
+    }
+}
+
 void OverviewEffect::pointerMoved(const QPointF &pos, const QPointF &, Qt::MouseButtons buttons, Qt::MouseButtons, Qt::KeyboardModifiers, Qt::KeyboardModifiers)
 {
     const bool held = buttons.testFlag(Qt::LeftButton);
     if (pos != m_pointerPos) {
         m_pointerPos = pos;
-        Q_EMIT pointerChanged();
+        // A mouse can report a move every millisecond. While the button is held (a press on a tile or a drag) the scene
+        // follows the pointer once per frame, just before the views are drawn, instead of running the drag code for
+        // every event that would be overtaken before it is painted anyway
+        if (held && m_leftHeld && isRunning()) {
+            m_pointerPending = true;
+            effects->addRepaintFull();
+        } else {
+            m_pointerPending = false;
+            Q_EMIT pointerChanged();
+        }
     }
     if (held != m_leftHeld) {
+        // the scene sees the last position before the press or release, which ends a drag
+        flushPointer();
         m_leftHeld = held;
         Q_EMIT leftHeldChanged();
     }
@@ -606,6 +625,7 @@ void OverviewEffect::prePaintScreen(ScreenPrePaintData &data)
     } else {
         m_moving = false;
     }
+    flushPointer();
     QuickSceneEffect::prePaintScreen(data);
 }
 

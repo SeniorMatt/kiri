@@ -273,6 +273,8 @@ FocusScope {
                 root.dragY = p.y - g.y;
                 if (root.pressWid !== "" && root.dragWid === "") {
                     root.pressMoved();
+                } else {
+                    root.updateHint();
                 }
             }
         }
@@ -655,8 +657,6 @@ FocusScope {
             effect.setDrag({ out: outName, wid: dragWid, floating: dragFloating, x: gs.x + dragX, y: gs.y + dragY, tx: gs.x + dragX - grabbed.grabX, ty: gs.y + dragY - grabbed.grabY, tw: grabbed.width, th: grabbed.height, sw: width });
         }
     }
-    onDragXChanged: updateHint()
-    onDragYChanged: updateHint()
 
     Rectangle {
         anchors.fill: parent
