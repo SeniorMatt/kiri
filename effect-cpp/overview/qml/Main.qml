@@ -33,6 +33,31 @@ FocusScope {
     readonly property real moveThreshold: 256 // layout px of pointer travel (scaled by the zoom)
     readonly property real moveAlpha: 0.75
 
+    // counts the desktop windows (the wallpaper) that came or went, e.g. plasmashell restarting
+    property int deskGen: 0
+    Connections {
+        target: KWinComponents.Workspace
+        function onWindowAdded(w) { if (w && w.desktopWindow) root.deskGen++; }
+        function onWindowRemoved(w) { if (w && w.desktopWindow) root.deskGen++; }
+    }
+    // a DesktopBackground only looks its window up once, so it is made again when the desktop windows change
+    component DeskWall: Loader {
+        id: dw
+        property QtObject desk
+        readonly property int gen: root.deskGen
+        sourceComponent: bgComp
+        onGenChanged: { sourceComponent = null; sourceComponent = bgComp; }
+        Component {
+            id: bgComp
+            KWinComponents.DesktopBackground {
+                anchors.fill: parent
+                activity: KWinComponents.Workspace.currentActivity
+                desktop: dw.desk
+                outputName: root.outName
+            }
+        }
+    }
+
     property var lay: ({ screen: { x: 0, y: 0, w: 1, h: 1 }, current: 0, active: "", desktops: [] })
     readonly property real p: effect.progress
     readonly property real pc: Math.max(0, Math.min(1, effect.progress))
@@ -396,14 +421,12 @@ FocusScope {
                 id: wall
                 width: root.width
                 height: root.height
-                KWinComponents.DesktopBackground {
+                DeskWall {
                     // a little larger than the screen, so the blurred edges stay off screen
                     anchors.centerIn: parent
                     width: parent.width * 1.1
                     height: parent.height * 1.1
-                    activity: KWinComponents.Workspace.currentActivity
-                    desktop: root.currentDesktop
-                    outputName: root.outName
+                    desk: root.currentDesktop
                 }
             }
             ShaderEffectSource {
@@ -472,12 +495,10 @@ FocusScope {
                 shadow.yOffset: root.effect.shadowOffsetY * (root.height / 1080) * root.effect.zoom
                 shadow.color: Qt.rgba(root.effect.shadowColor.r, root.effect.shadowColor.g, root.effect.shadowColor.b, root.effect.shadowColor.a * root.pc)
             }
-            KWinComponents.DesktopBackground {
+            DeskWall {
                 id: wallpaper
                 anchors.fill: parent
-                activity: KWinComponents.Workspace.currentActivity
-                desktop: ws.desktop
-                outputName: root.targetScreen ? root.targetScreen.name : ""
+                desk: ws.desktop
             }
             // The wallpaper of this desktop blurred once into a small texture, for the windows a blur effect blurs in the normal
             // view: each of their tiles shows its part of it. Not created at all while no tile needs it.
