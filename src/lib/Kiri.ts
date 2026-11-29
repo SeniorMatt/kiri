@@ -53,6 +53,11 @@ function setRingConfig(config: Config) {
     if (typeof qmlBase === "undefined") {
         return;
     }
+    (qmlBase as any).gestureConfig = {
+        scroll: config.gestureScroll,
+        desktopSwitch: config.gestureDesktopSwitch,
+        overview: config.gestureOverview,
+    };
     (qmlBase as any).ringConfig = {
         cornerRadius: config.cornerRadius,
         focusRingEnabled: config.focusRingEnabled,
@@ -454,10 +459,11 @@ function setDesktopRows(rows: number) {
     (qmlBase as any).setDesktopRows(rows);
 }
 
-// calls `callback` with the held pointer buttons (Qt::MouseButtons bits), asked from the effect
-function queryPointerButtons(callback: (buttons: number) => void) {
+// calls `callback` with the held pointer buttons (Qt::MouseButtons bits) and the held keyboard modifiers
+// (Qt::KeyboardModifiers bits, -1 when unknown), asked from the effect in one call
+function queryPointerButtons(callback: (buttons: number, modifiers?: number) => void) {
     if (typeof qmlBase === "undefined") {
-        callback(0);
+        callback(0, -1);
         return;
     }
     (qmlBase as any).queryPointerButtons(callback);
@@ -485,7 +491,7 @@ class Kiri {
         setRingConfig(config);
         this.configJson = JSON.stringify(config);
         this.world = world;
-        this.focusFollowsMouse = config.focusFollowsMouse ? new FocusFollowsMouse(() => this.world.isScrollBusy(), config.focusFollowsMouseMaxScroll) : null;
+        this.focusFollowsMouse = config.focusFollowsMouse ? new FocusFollowsMouse(() => this.world.isScrollBusy(), config.focusFollowsMouseMaxScroll, config.focusFollowsMouseModifier) : null;
     }
 
     public gestureScroll(amount: number) {
@@ -535,7 +541,7 @@ class Kiri {
             this.config = config;
             this.configJson = configJson;
             this.focusFollowsMouse?.destroy();
-            this.focusFollowsMouse = config.focusFollowsMouse ? new FocusFollowsMouse(() => this.world.isScrollBusy(), config.focusFollowsMouseMaxScroll) : null;
+            this.focusFollowsMouse = config.focusFollowsMouse ? new FocusFollowsMouse(() => this.world.isScrollBusy(), config.focusFollowsMouseMaxScroll, config.focusFollowsMouseModifier) : null;
             setRingConfig(config);
         } catch (error: any) {
             log("failed to apply the new settings, going back to the old ones:", error, error.stack);

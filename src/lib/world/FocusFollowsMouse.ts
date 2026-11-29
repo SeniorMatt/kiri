@@ -5,8 +5,9 @@ class FocusFollowsMouse {
     private prevPos: { x: number, y: number } | null = null;
     private readonly signalManager = new SignalManager();
 
-    // `busy`: a swipe is on or settling; `maxScroll` is niri's max-scroll-amount in percent of the screen width
-    constructor(private readonly busy: () => boolean, private readonly maxScroll: number) {
+    // `busy`: a swipe is on or settling; `maxScroll` is niri's max-scroll-amount in percent of the screen width;
+    // `modifier`: "Meta", "Alt", "Ctrl" or "Shift" = focus follows the mouse only while that key is held ("off": always)
+    constructor(private readonly busy: () => boolean, private readonly maxScroll: number, private readonly modifier = "off") {
         const pos = Workspace.cursorPos;
         this.prevPos = { x: pos.x, y: pos.y };
         this.signalManager.connect(Workspace.cursorPosChanged, () => this.onPointerMoved());
@@ -41,14 +42,28 @@ class FocusFollowsMouse {
         }
         // niri does nothing while the pointer is grabbed
         const activeAtEvent = Workspace.activeWindow;
-        queryPointerButtons(buttons => {
-            // the answer comes later: it must not take away a focus given since the pointer event
-            if (buttons === 0 && !overviewActive() && window !== Workspace.activeWindow && Workspace.activeWindow === activeAtEvent &&
+        queryPointerButtons((buttons, modifiers) => {
+            // the answer comes later: it must not take away a focus given since the pointer event.
+            // The key has to be down while the pointer moves onto the window; holding it later does not refocus the
+            // window the pointer already rests on.
+            if (buttons === 0 && this.modifierHeld(modifiers) && !overviewActive() && window !== Workspace.activeWindow && Workspace.activeWindow === activeAtEvent &&
                 FocusFollowsMouse.topWindowAt(Workspace.cursorPos) === window) {
                 activateWindow(window, "focus-follows-mouse");
             }
         });
     }
+
+    // without the effect the keys are unknown (undefined or -1) and the option acts as if it were off
+    private modifierHeld(modifiers: number | undefined) {
+        const bit = FocusFollowsMouse.MODIFIER_BITS[this.modifier];
+        if (bit === undefined || modifiers === undefined || modifiers < 0) {
+            return true;
+        }
+        return (modifiers & bit) !== 0;
+    }
+
+    // Qt::KeyboardModifier values
+    private static readonly MODIFIER_BITS: Record<string, number> = { Shift: 0x02000000, Ctrl: 0x04000000, Alt: 0x08000000, Meta: 0x10000000 };
 
     private static scrollAmount(window: KwinClient) {
         const area = Workspace.clientArea(ClientAreaOption.PlacementArea, window.output, currentDesktopOn(window.output));

@@ -18,6 +18,7 @@ interface Config {
     dndEdgeViewScrollMaxSpeed: number;
     cursorFollowsFocus: boolean;
     focusFollowsMouse: boolean;
+    focusFollowsMouseModifier: string;
     focusFollowsMouseMaxScroll: number;
     tabbedColumnsByDefault: boolean;
     tabIndicatorEnabled: boolean;
@@ -58,6 +59,7 @@ interface Config {
     gestureScrollStep: number;
     gestureSettleDuration: number;
     gestureDesktopSwitch: boolean;
+    gestureOverview: boolean;
     closeRelayoutDelay: number;
     animationsOff: boolean;
     animationsSlowdown: number;

@@ -108,7 +108,10 @@ void SwipeEffect::swipeGestureBegin(PointerSwipeGestureBeginEvent *event)
     m_cumulative = QPointF();
     const TouchpadConfig config = TouchpadConfig::read();
     m_natural = config.natural;
-    if (event->fingerCount == 3 || event->fingerCount == 4) {
+    // a gesture that is switched off in the settings is left alone (the script registers no handler for it either)
+    const NiriAnim::Config &gestures = NiriAnim::config();
+    const bool wanted = (event->fingerCount == 3 && gestures.gestureScroll) || (event->fingerCount == 4 && gestures.gestureOverview);
+    if (wanted) {
         m_fingers = event->fingerCount;
         m_phase = Phase::Pending;
         m_id++;

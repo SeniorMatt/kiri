@@ -313,3 +313,45 @@ tests.register("Focus follows mouse skips a window of another activity under the
         ffm.destroy();
     }
 });
+
+tests.register("Focus follows mouse only while the chosen modifier is held", 1, () => {
+    const config = getDefaultConfig();
+    const { workspaceMock } = init(config);
+    const [client1, client2, client3] = workspaceMock.createClients(3);
+    workspaceMock.stackingOrder.push(client1, client2, client3);
+    const META = 0x10000000;
+    const SHIFT = 0x02000000;
+
+    let modifiers = 0;
+    const originalQmlBase = qmlBase;
+    qmlBase = { queryPointerButtons: (callback: (buttons: number, modifiers?: number) => void) => callback(0, modifiers) } as any;
+    try {
+        function hover(client: MockKwinClient) {
+            const frame = client.getActualFrameGeometry();
+            workspaceMock.cursorPos = new MockQmlPoint(Math.floor(frame.x + frame.width / 2), Math.floor(frame.y + frame.height / 2));
+            workspaceMock.cursorPosChanged.fire();
+        }
+
+        const ffm = new FocusFollowsMouse(() => false, 100, "Meta");
+        workspaceMock.activeWindow = client1;
+        hover(client2);
+        Assert.assert(workspaceMock.activeWindow === client1, { message: "no focus change without the key" });
+        modifiers = SHIFT;
+        hover(client3);
+        Assert.assert(workspaceMock.activeWindow === client1, { message: "no focus change with another key" });
+        modifiers = META | SHIFT;
+        hover(client2);
+        Assert.assert(workspaceMock.activeWindow === client2, { message: "focus change with the key held" });
+        modifiers = 0;
+        ffm.destroy();
+
+        // the effect is missing: the keys are unknown and the option acts as if it were off
+        modifiers = -1;
+        const ffm2 = new FocusFollowsMouse(() => false, 100, "Meta");
+        hover(client3);
+        Assert.assert(workspaceMock.activeWindow === client3, { message: "without the effect the option is off" });
+        ffm2.destroy();
+    } finally {
+        qmlBase = originalQmlBase;
+    }
+});

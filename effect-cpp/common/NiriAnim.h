@@ -368,6 +368,11 @@ struct Config
 {
     bool off = false;       // niri: animations { off }
     double slowdown = 1.0;  // niri: animations { slowdown N }
+    // the touchpad gesture switches of Kiri's settings: a gesture that is off is not taken at all, KWin and tools such as
+    // InputActions get it
+    bool gestureScroll = true;        // 3 fingers horizontal
+    bool gestureDesktopSwitch = true; // 3 fingers vertical
+    bool gestureOverview = true;      // 4 fingers vertical
     Spec windowOpen = Spec::easingSpec(Curve::Kind::EaseOutExpo, Defaults::openMs);
     Spec windowClose = Spec::easingSpec(Curve::Kind::EaseOutQuad, Defaults::closeMs);
     Spec horizontalViewMovement = Spec::springSpec(1.0, 800, 0.0001);

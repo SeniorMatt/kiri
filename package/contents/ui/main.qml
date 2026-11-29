@@ -14,6 +14,8 @@ Item {
 
     property var karouselInstance
     property var ringConfig: ({})
+    // which touchpad gestures are on: {scroll, desktopSwitch, overview}
+    property var gestureConfig: ({})
     property var borderRings: ({})
     property int ringCounter: 0
     property var tabIndicators: []
@@ -416,11 +418,11 @@ Item {
         );
     }
 
-    // Qt::MouseButtons held right now, from the compiled effect (it sees the input; scripts don't). Calls
-    // callback(0) when the effect is not loaded or does not answer.
+    // Qt::MouseButtons and Qt::KeyboardModifiers held right now, from the compiled effect (it sees the input; scripts
+    // don't). Calls callback(buttons, modifiers); modifiers is -1 when the effect is not loaded or does not answer.
     function queryPointerButtons(callback) {
         if (!decorationsEffect) {
-            callback(0);
+            callback(0, -1);
             return;
         }
         DBus.SessionBus.asyncCall(
@@ -428,15 +430,20 @@ Item {
                 service: "org.kde.KWin",
                 path: "/KiriDecorations",
                 iface: "org.kde.kiri.Decorations",
-                member: "pointerButtons",
+                member: "pointerState",
                 arguments: [],
                 signature: "()",
             },
             (reply) => {
                 const value = reply && reply.value !== undefined && reply.value !== null && typeof reply.value === "object" && "value" in reply.value ? reply.value.value : reply.value;
-                callback(typeof value === "number" ? value : 0);
+                const parts = typeof value === "string" ? value.split(" ") : [];
+                if (parts.length === 2) {
+                    callback(Number(parts[0]), Number(parts[1]));
+                } else {
+                    callback(0, -1);
+                }
             },
-            (error) => callback(0),
+            (error) => callback(0, -1),
         );
     }
 
@@ -780,54 +787,76 @@ Item {
     }
 
 
+    // Each gesture has a switch in the settings (gestureScroll, gestureDesktopSwitch, gestureOverview). A gesture that is
+    // off gets no handler at all: a registered handler takes the swipe away from KWin and from other tools such as
+    // InputActions. The compiled effects ignore these swipes too.
+
     // KWin reports each handler's progress as 0..1 over the first 200 units of finger travel, per direction
     // (no raw deltas, no progress past 1). Both horizontal handlers share one gesture; a change of direction
     // cancels one and starts the other, so `cancelled` ends the gesture only after a short delay.
-    SwipeGestureHandler {
-        direction: SwipeGestureHandler.Direction.Left
-        fingerCount: 3
-        onActivated: if (!qmlBase.swipeEffect) qmlBase.karouselInstance.gestureScrollFinish(false)
-        onCancelled: if (!qmlBase.swipeEffect) qmlBase.karouselInstance.gestureScrollFinish(true)
-        onProgressChanged: if (qmlBase.swipeEffect) qmlBase.startSwipePoll(); else qmlBase.karouselInstance.gestureScroll(-progress)
+    Instantiator {
+        model: qmlBase.gestureConfig.scroll === true ? 1 : 0
+        delegate: SwipeGestureHandler {
+            direction: SwipeGestureHandler.Direction.Left
+            fingerCount: 3
+            onActivated: if (!qmlBase.swipeEffect) qmlBase.karouselInstance.gestureScrollFinish(false)
+            onCancelled: if (!qmlBase.swipeEffect) qmlBase.karouselInstance.gestureScrollFinish(true)
+            onProgressChanged: if (qmlBase.swipeEffect) qmlBase.startSwipePoll(); else qmlBase.karouselInstance.gestureScroll(-progress)
+        }
     }
 
-    SwipeGestureHandler {
-        direction: SwipeGestureHandler.Direction.Right
-        fingerCount: 3
-        onActivated: if (!qmlBase.swipeEffect) qmlBase.karouselInstance.gestureScrollFinish(false)
-        onCancelled: if (!qmlBase.swipeEffect) qmlBase.karouselInstance.gestureScrollFinish(true)
-        onProgressChanged: if (qmlBase.swipeEffect) qmlBase.startSwipePoll(); else qmlBase.karouselInstance.gestureScroll(progress)
+    Instantiator {
+        model: qmlBase.gestureConfig.scroll === true ? 1 : 0
+        delegate: SwipeGestureHandler {
+            direction: SwipeGestureHandler.Direction.Right
+            fingerCount: 3
+            onActivated: if (!qmlBase.swipeEffect) qmlBase.karouselInstance.gestureScrollFinish(false)
+            onCancelled: if (!qmlBase.swipeEffect) qmlBase.karouselInstance.gestureScrollFinish(true)
+            onProgressChanged: if (qmlBase.swipeEffect) qmlBase.startSwipePoll(); else qmlBase.karouselInstance.gestureScroll(progress)
+        }
     }
 
     // With desktops in rows, KWin's own vertical swipe (animated by kiri_desktop_switch) already switches desktops,
     // so these only act when there is a single row and KWin's swipe does nothing
-    SwipeGestureHandler {
-        direction: SwipeGestureHandler.Direction.Up
-        fingerCount: 3
-        onProgressChanged: qmlBase.startSwipePoll()
-        onActivated: if (Workspace.desktopGridHeight <= 1) qmlBase.karouselInstance.gestureSwitchDesktop(1)
+    Instantiator {
+        model: qmlBase.gestureConfig.desktopSwitch === true ? 1 : 0
+        delegate: SwipeGestureHandler {
+            direction: SwipeGestureHandler.Direction.Up
+            fingerCount: 3
+            onProgressChanged: qmlBase.startSwipePoll()
+            onActivated: if (Workspace.desktopGridHeight <= 1) qmlBase.karouselInstance.gestureSwitchDesktop(1)
+        }
     }
 
-    SwipeGestureHandler {
-        direction: SwipeGestureHandler.Direction.Down
-        fingerCount: 3
-        onProgressChanged: qmlBase.startSwipePoll()
-        onActivated: if (Workspace.desktopGridHeight <= 1) qmlBase.karouselInstance.gestureSwitchDesktop(-1)
+    Instantiator {
+        model: qmlBase.gestureConfig.desktopSwitch === true ? 1 : 0
+        delegate: SwipeGestureHandler {
+            direction: SwipeGestureHandler.Direction.Down
+            fingerCount: 3
+            onProgressChanged: qmlBase.startSwipePoll()
+            onActivated: if (Workspace.desktopGridHeight <= 1) qmlBase.karouselInstance.gestureSwitchDesktop(-1)
+        }
     }
 
     // 4 fingers up/down: niri's overview gesture. KWin only reports 200 units of progress per handler, so these
     // just start the polling of kiri_swipe, which sees the raw swipe (the script then drives kiri_overview).
     // KWin's own Overview must be off (install.sh does that), it has the same 4-finger binding.
-    SwipeGestureHandler {
-        direction: SwipeGestureHandler.Direction.Up
-        fingerCount: 4
-        onProgressChanged: qmlBase.startSwipePoll()
+    Instantiator {
+        model: qmlBase.gestureConfig.overview === true ? 1 : 0
+        delegate: SwipeGestureHandler {
+            direction: SwipeGestureHandler.Direction.Up
+            fingerCount: 4
+            onProgressChanged: qmlBase.startSwipePoll()
+        }
     }
 
-    SwipeGestureHandler {
-        direction: SwipeGestureHandler.Direction.Down
-        fingerCount: 4
-        onProgressChanged: qmlBase.startSwipePoll()
+    Instantiator {
+        model: qmlBase.gestureConfig.overview === true ? 1 : 0
+        delegate: SwipeGestureHandler {
+            direction: SwipeGestureHandler.Direction.Down
+            fingerCount: 4
+            onProgressChanged: qmlBase.startSwipePoll()
+        }
     }
 
     KGlobalAccelBridge {

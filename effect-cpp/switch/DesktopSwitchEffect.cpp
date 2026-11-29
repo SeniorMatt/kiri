@@ -868,7 +868,9 @@ void DesktopSwitchEffect::swipeGestureBegin(PointerSwipeGestureBeginEvent *event
     const TouchpadConfig config = TouchpadConfig::read();
     m_swipeNatural = config.natural;
     const bool column = effects->desktopGridWidth() == 1 && effects->desktopGridHeight() > 1;
-    m_swipePhase = (event->fingerCount == 3 && column) ? SwipePhase::Pending : SwipePhase::Idle;
+    // switched off in the settings: the gesture is left to KWin and other tools
+    const bool wanted = NiriAnim::config().gestureDesktopSwitch;
+    m_swipePhase = (event->fingerCount == 3 && column && wanted) ? SwipePhase::Pending : SwipePhase::Idle;
 }
 
 void DesktopSwitchEffect::swipeGestureUpdate(PointerSwipeGestureUpdateEvent *event)

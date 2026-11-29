@@ -31,6 +31,9 @@ inline void load()
         return Spec::parse(g.readEntry(key, QString()).toStdString(), fallback);
     };
     c.off = g.readEntry("animationsOff", false);
+    c.gestureScroll = g.readEntry("gestureScroll", true);
+    c.gestureDesktopSwitch = g.readEntry("gestureDesktopSwitch", true);
+    c.gestureOverview = g.readEntry("gestureOverview", true);
     c.slowdown = std::clamp(g.readEntry("animationsSlowdown", 1.0), 0.0, 1000.0);
     c.windowOpen = spec("animWindowOpen", defaults.windowOpen);
     c.windowClose = spec("animWindowClose", defaults.windowClose);

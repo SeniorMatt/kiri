@@ -188,6 +188,8 @@ public Q_SLOTS:
     // niri's insert hint while a window is dragged: {"r": [x, y, w, h], "w": "{uuid}"} or "null"
     Q_SCRIPTABLE void setInsertHint(const QString &json);
     Q_SCRIPTABLE int pointerButtons();
+    // "<Qt::MouseButtons> <Qt::KeyboardModifiers>" as numbers: the buttons and the keys held now
+    Q_SCRIPTABLE QString pointerState();
     // niri's warp-mouse-to-focus: moves the pointer to "x,y" in global logical coordinates
     Q_SCRIPTABLE void warpPointer(const QString &xy);
     Q_SCRIPTABLE bool isX11Window(const QString &id);

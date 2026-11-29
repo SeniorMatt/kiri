@@ -142,6 +142,12 @@ const configDef = [
         default: true,
     },
     {
+        name: "focusFollowsMouseModifier", // "off": always; else focus only follows the mouse while this key is held
+        type: "Enum",
+        default: "off",
+        choices: ["off", "Meta", "Alt", "Ctrl", "Shift"],
+    },
+    {
         name: "focusFollowsMouseMaxScroll", // niri's max-scroll-amount, percent of the screen width; 100 = no limit
         type: "UInt",
         default: 100,
@@ -473,6 +479,11 @@ const configDef = [
     },
     {
         name: "gestureDesktopSwitch",
+        type: "Bool",
+        default: true,
+    },
+    {
+        name: "gestureOverview",
         type: "Bool",
         default: true,
     },

@@ -1302,6 +1302,13 @@ int Effect::pointerButtons()
     return KWin::input() ? int(KWin::input()->qtButtonStates()) : 0;
 }
 
+QString Effect::pointerState()
+{
+    const int buttons = KWin::input() ? int(KWin::input()->qtButtonStates()) : 0;
+    const int modifiers = KWin::input() ? int(KWin::input()->keyboardModifiers()) : 0;
+    return QString::number(buttons) + QLatin1Char(' ') + QString::number(modifiers);
+}
+
 void Effect::warpPointer(const QString &xy)
 {
     const QStringList parts = xy.split(QLatin1Char(','));

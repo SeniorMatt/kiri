@@ -94,6 +94,7 @@ FIELDS = [
 
     # Focus & Mouse
     F("focusFollowsMouse", "Focus & Mouse", "Focus", "", "Like niri: the window under the mouse gets the focus, except while a Plasma popup such as the launcher is open. Kiri sets KWin's focus policy to \"Click to focus\" when installing", label_text="Focus follows mouse"),
+    F("focusFollowsMouseModifier", "Focus & Mouse", "Focus", "Only while holding", "Focus follows the mouse only while this key is held, so that crossing a window on the way to a screen-edge bar does not change the focus. Needs the compiled effects (not in the store version): without them focus always follows the mouse. Meta alone, pressed and released, also opens Plasma's launcher", labels=["Always", "Meta", "Alt", "Ctrl", "Shift"]),
     F("focusFollowsMouseMaxScroll", "Focus & Mouse", "Focus", "Max scroll", "Like niri's max-scroll-amount: do not focus a window that needs more scrolling than this to be fully shown, in percent of the screen width", suffix="%", hi=100),
     F("cursorFollowsFocus", "Focus & Mouse", "Focus", "", "Move the mouse cursor to a window focused from the keyboard (niri: warp-mouse-to-focus)", label_text="Cursor follows keyboard focus"),
     F("skipSwitcher", "Focus & Mouse", "Focus", "", "Hide tiled windows from the window switcher", label_text="Hide tiled windows from Alt+Tab"),
@@ -174,6 +175,7 @@ FIELDS = [
     F("gestureScrollStep", "Gestures & Overview", "Touchpad (Wayland only)", "Swipe distance", "Distance scrolled by one edge-to-edge swipe", suffix="px", lo=1, hi=99999),
     F("gestureSettleDuration", "Gestures & Overview", "Touchpad (Wayland only)", "Settle time", "How long the view keeps following the fingers' momentum after release", suffix="ms", hi=5000),
     F("gestureDesktopSwitch", "Gestures & Overview", "Touchpad (Wayland only)", "", "Three-finger swipe up/down changes the virtual desktop", label_text="Switch desktops with a three-finger vertical swipe"),
+    F("gestureOverview", "Gestures & Overview", "Touchpad (Wayland only)", "", "Four-finger swipe up/down opens and closes the overview. Turn the gestures off to leave them to KWin or to tools such as InputActions", label_text="Open the overview with a four-finger vertical swipe"),
     F("hotCorner", "Gestures & Overview", "Hot corners", "", "Like niri: pushing the pointer into a hot corner of the screen toggles the overview. Off turns every corner off", label_text="Hot corners open the overview"),
     F("hotCornerTopLeft", "Gestures & Overview", "Hot corners", "", "niri's default corner. niri turns it off when other corners are named and top-left is not", label_text="Top-left corner"),
     F("hotCornerTopRight", "Gestures & Overview", "Hot corners", "", "", label_text="Top-right corner"),
