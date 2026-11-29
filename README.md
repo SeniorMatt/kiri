@@ -34,6 +34,29 @@ unpack it and run:
 
 It shows what it will change and asks first. `./uninstall.sh` removes Kiri again.
 
+### NixOS
+
+Add the flake to your system flake. The module builds Kiri (script, effects, settings page, `kiri-mode`,
+`niri2kiri`) against your own nixpkgs, so it matches your KWin and is rebuilt with it:
+
+    inputs.kiri = {
+      url = "github:SeniorMatt/kiri";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
+    nixosConfigurations.<host> = nixpkgs.lib.nixosSystem {
+      modules = [
+        ./configuration.nix
+        kiri.nixosModules.default
+        { programs.kiri.enable = true; }
+      ];
+    };
+
+Or with the overlay: `nixpkgs.overlays = [ kiri.overlays.default ];` and `environment.systemPackages = [ pkgs.kiri ];`.
+
+After `nixos-rebuild switch`, log out and back in once, then run `kiri-mode kiri` (or press Meta+Ctrl+Shift+K).
+Update with `nix flake update kiri` and a rebuild; `kiri-update` and `install.sh` are not used on NixOS.
+
 ### KDE Store
 
 Kiri is also on the [KDE Store](https://store.kde.org/p/2382878/), so you can get it from the Get New page in KWin
