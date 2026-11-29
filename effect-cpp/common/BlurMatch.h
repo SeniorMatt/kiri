@@ -8,6 +8,7 @@
 
 #include <QElapsedTimer>
 #include <algorithm>
+#include <cmath>
 #include <QList>
 #include <QRegularExpression>
 #include <QString>
@@ -34,13 +35,47 @@ public:
         return effects->isEffectLoaded(QStringLiteral("blur")) || effects->isEffectLoaded(QStringLiteral("better_blur_dx"));
     }
 
-    // the blur effect's strength setting (1 to 15 on a loaded Better Blur DX or KWin's blur), 5 when unknown
-    static int strength()
+    // KWin's blur settings turned into its passes the way its BlurEffect::reconfigure does (plugins/blur/blur.cpp): the
+    // dual Kawase iterations (1 to 4) and offset for the strength, the saturation (1 = unchanged) and the noise strength.
+    // KWin's defaults: strength 15, noise 5, saturation 150. Better Blur DX is the same blur with its own settings group
+    struct Passes
+    {
+        int iterations = 4;
+        double offset = 8;
+        double saturation = 1.5;
+        int noise = 5;
+    };
+    static Passes passes()
     {
         const bool better = effects->isEffectLoaded(QStringLiteral("better_blur_dx"));
         const auto config = KSharedConfig::openConfig(QStringLiteral("kwinrc"), KConfig::NoGlobals);
         const KConfigGroup group = config->group(better ? QStringLiteral("Effect-better-blur-dx") : QStringLiteral("Effect-blur"));
-        return std::clamp(group.readEntry("BlurStrength", 5), 1, 15);
+        const int strength = std::clamp(group.readEntry("BlurStrength", 15), 1, 15);
+        // {minOffset, maxOffset} per downsample iteration; the 15 strength steps are spread over them by their offset range
+        static const float offsets[4][2] = {{1.0, 2.0}, {2.0, 3.0}, {2.0, 5.0}, {3.0, 8.0}};
+        float offsetSum = 0;
+        for (const auto &o : offsets) {
+            offsetSum += o[1] - o[0];
+        }
+        int remaining = 15;
+        int step = 0;
+        Passes result;
+        for (int i = 0; i < 4; i++) {
+            int count = std::ceil((offsets[i][1] - offsets[i][0]) / offsetSum * 15);
+            remaining -= count;
+            if (remaining < 0) {
+                count += remaining;
+            }
+            for (int j = 1; j <= count; j++) {
+                if (++step == strength) {
+                    result.iterations = i + 1;
+                    result.offset = offsets[i][0] + (offsets[i][1] - offsets[i][0]) / count * j;
+                }
+            }
+        }
+        result.saturation = std::max(0, group.readEntry("Saturation", 150)) / 100.0;
+        result.noise = std::max(0, group.readEntry("NoiseStrength", 5));
+        return result;
     }
 
     bool blurs(EffectWindow *w)

@@ -1071,9 +1071,13 @@ QVariantMap OverviewEffect::tileLook(const QString &windowId)
     return look;
 }
 
-int OverviewEffect::blurRadius() const
+QVariantMap OverviewEffect::blurPasses() const
 {
-    return std::clamp(BlurMatch::strength() * 10, 16, 128);
+    const BlurMatch::Passes passes = BlurMatch::passes();
+    return {{QStringLiteral("iterations"), passes.iterations},
+            {QStringLiteral("offset"), passes.offset},
+            {QStringLiteral("saturation"), passes.saturation},
+            {QStringLiteral("noise"), passes.noise}};
 }
 
 QString OverviewEffect::setStyle(const QString &json)

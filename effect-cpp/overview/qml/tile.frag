@@ -12,15 +12,37 @@ layout(std140, binding = 0) uniform buf {
     // the tile's size and corner radius in px
     vec2 tileSize;
     float radius;
-    // 1 when the blurred copy of the wallpaper shows behind the window; its rect is where this tile is in that texture (0..1)
+    // 1 when the blurred wallpaper shows behind the window; its rect is where this tile is in that texture (0..1)
     float blurMix;
     vec4 blurRect;
     // where the window's frame is in the source texture, which also holds its shadow (0..1)
     vec4 crop;
+    // KWin's onscreen blur pass: half a pixel of level 1, the offset, the saturation and the noise strength
+    vec2 halfpixel;
+    float offset;
+    float saturation;
+    float noise;
 };
 
 layout(binding = 1) uniform sampler2D source;
 layout(binding = 2) uniform sampler2D blurred;
+
+// KWin's onscreen pass (plugins/blur/shaders/onscreen.frag): the last upsample from level 1, then the colour matrix
+vec3 blurAt(vec2 uv)
+{
+    vec4 sum = texture(blurred, uv + vec2(-halfpixel.x * 2.0, 0.0) * offset);
+    sum += texture(blurred, uv + vec2(-halfpixel.x, halfpixel.y) * offset) * 2.0;
+    sum += texture(blurred, uv + vec2(0.0, halfpixel.y * 2.0) * offset);
+    sum += texture(blurred, uv + vec2(halfpixel.x, halfpixel.y) * offset) * 2.0;
+    sum += texture(blurred, uv + vec2(halfpixel.x * 2.0, 0.0) * offset);
+    sum += texture(blurred, uv + vec2(halfpixel.x, -halfpixel.y) * offset) * 2.0;
+    sum += texture(blurred, uv + vec2(0.0, -halfpixel.y * 2.0) * offset);
+    sum += texture(blurred, uv + vec2(-halfpixel.x, -halfpixel.y) * offset) * 2.0;
+    vec3 c = sum.rgb / 12.0;
+    // KWin's saturation matrix: each channel moves away from the luminance
+    float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+    return clamp(mix(vec3(l), c, saturation), 0.0, 1.0);
+}
 
 void main()
 {
@@ -32,8 +54,17 @@ void main()
 
     vec4 c = texture(source, crop.xy + qt_TexCoord0 * crop.zw);
     if (blurMix > 0.0) {
+        // as KWin draws it: the blur under the window with its opacity squared, its additive noise (0 to noise - 1 of
+        // 255, screen-space), then the window over it with its opacity
+        float o = qt_Opacity;
+        float m = o * o;
         vec2 uv = clamp(blurRect.xy + qt_TexCoord0 * blurRect.zw, vec2(0.0), vec2(1.0));
-        c = c + texture(blurred, uv) * (1.0 - c.a);
+        vec2 cell = floor(gl_FragCoord.xy);
+        float n = floor(fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453) * noise) / 255.0;
+        vec3 b = blurAt(uv) * m + vec3(n * m);
+        float under = 1.0 - c.a * o;
+        fragColor = vec4(c.rgb * o + b * under, 1.0 - under * (1.0 - m)) * cover;
+    } else {
+        fragColor = c * (cover * qt_Opacity);
     }
-    fragColor = c * (cover * qt_Opacity);
 }

@@ -101,8 +101,8 @@ public:
     // How the normal view draws one window: {blur: a blur effect blurs what is behind it, round: it has rounded corners
     // (not full screen or maximized)}
     Q_INVOKABLE QVariantMap tileLook(const QString &windowId);
-    // the radius, in px at full size, of the blur the blur effect gives windows
-    Q_INVOKABLE int blurRadius() const;
+    // the passes of the blur effect's blur behind windows: {iterations, offset, saturation, noise} (see BlurMatch::passes)
+    Q_INVOKABLE QVariantMap blurPasses() const;
     qreal shadowSoftness() const { return m_shadowSoftness; }
     qreal shadowSpread() const { return m_shadowSpread; }
     qreal shadowOffsetX() const { return m_shadowOffsetX; }

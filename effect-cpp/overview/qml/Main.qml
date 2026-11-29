@@ -32,6 +32,8 @@ FocusScope {
     readonly property color ringColor: effect.ringColor
     readonly property real moveThreshold: 256 // layout px of pointer travel (scaled by the zoom)
     readonly property real moveAlpha: 0.75
+    // the screen's scale: KWin's blur works in device pixels
+    readonly property real dpr: Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1
 
     // counts the desktop windows (the wallpaper) that came or went, e.g. plasmashell restarting
     property int deskGen: 0
@@ -55,6 +57,35 @@ FocusScope {
                 desktop: dw.desk
                 outputName: root.outName
             }
+        }
+    }
+
+    // one pass of KWin's dual Kawase blur: reads `input` (inSize px) and draws it at outSize, half or twice the size
+    component KawasePass: Item {
+        id: kp
+        property var input
+        property bool up: false
+        property bool on: true
+        property size inSize
+        property size outSize
+        property real offset: 1
+        readonly property alias tex: out
+        ShaderEffect {
+            id: fx
+            width: kp.on ? kp.outSize.width : 1
+            height: kp.on ? kp.outSize.height : 1
+            visible: false
+            property var src: kp.input
+            property real offset: kp.offset
+            property vector2d halfpixel: Qt.vector2d(0.5 / kp.inSize.width, 0.5 / kp.inSize.height)
+            fragmentShader: kp.up ? "kawase_up.frag.qsb" : "kawase_down.frag.qsb"
+        }
+        ShaderEffectSource {
+            id: out
+            sourceItem: kp.on ? fx : null
+            textureSize: kp.on ? kp.outSize : Qt.size(1, 1)
+            hideSource: true
+            visible: false
         }
     }
 
@@ -702,86 +733,59 @@ FocusScope {
                 anchors.fill: parent
                 desk: ws.desktop
             }
-            // The wallpaper of this desktop blurred once into a small texture, for the windows a blur effect blurs in the normal
-            // view: each of their tiles shows its part of it. Not created at all while no tile needs it.
-            property Item blurTex: blurLoader.item ? blurLoader.item.blurred : null
-            property bool blurReady: blurLoader.item ? blurLoader.item.ready : false
+            // The wallpaper of this desktop blurred the way KWin's blur effect blurs what is behind a window, for the windows it
+            // blurs in the normal view: each of their tiles shows its part of it. The passes are KWin's (dual Kawase at the
+            // screen's full size, see plugins/blur/blur.cpp), so the blur looks the same at every zoom; the last upsample pass,
+            // the saturation and the noise are in tile.frag. Live, so it is there from the first frame and never swaps to a
+            // later capture.
+            // Not created at all while no tile needs it.
+            property Item blurTex: blurLoader.item ? blurLoader.item.level1 : null
+            property var blurInfo: blurLoader.item ? blurLoader.item.info : null
+            readonly property bool blurReady: blurLoader.status === Loader.Ready
             Loader {
                 id: blurLoader
                 active: root.mine && root.blurDesktops[ws.index] === true
                 sourceComponent: Item {
                     id: blurSet
-                    property alias blurred: blurred
-                    property bool ready: false
-                    // half the desktop's size at the overview's zoom
-                    readonly property size texSize: Qt.size(Math.max(1, Math.round(root.width * root.effect.zoom * 0.5)),
-                                                            Math.max(1, Math.round(root.height * root.effect.zoom * 0.5)))
-                    // the blur effect's radius at the normal size, in this texture's pixels
-                    readonly property real radiusPx: root.effect.blurRadius() * root.effect.zoom * 0.5
-                    // capture in steps: the wallpaper, then its blur; again a little later in case the wallpaper came in late
-                    function capture() {
-                        copy.scheduleUpdate();
-                        blurStep.restart();
+                    readonly property var passes: root.effect.blurPasses()
+                    readonly property int iterations: passes.iterations
+                    // the screen's size in device pixels, KWin's level 0
+                    readonly property size size0: Qt.size(Math.max(1, Math.round(root.width * root.dpr)),
+                                                           Math.max(1, Math.round(root.height * root.dpr)))
+                    function sizeAt(i) {
+                        return Qt.size(Math.max(1, Math.floor(size0.width / (1 << i))), Math.max(1, Math.floor(size0.height / (1 << i))));
+                    }
+                    // what tile.frag needs for KWin's onscreen pass, which reads level 1
+                    readonly property var info: ({ size1: sizeAt(1), offset: passes.offset, saturation: passes.saturation, noise: passes.noise })
+                    // level 1 after the upsample passes (or the only downsample when there is one iteration)
+                    readonly property Item level1: iterations === 1 ? down1.tex : up1.tex
+                    // the wallpaper at the screen's size, not the row's: its picture only changes when the wallpaper does, so
+                    // the passes run again only then, not on every frame of a zoom
+                    DeskWall {
+                        id: fullWall
+                        width: root.width
+                        height: root.height
+                        desk: ws.desktop
                     }
                     ShaderEffectSource {
                         id: copy
-                        sourceItem: wallpaper
-                        live: false
-                        textureSize: blurSet.texSize
-                        visible: false
-                    }
-                    MultiEffect {
-                        id: blurFx
-                        width: blurSet.texSize.width
-                        height: blurSet.texSize.height
-                        source: copy
-                        blurEnabled: true
-                        blurMax: 64
-                        // MultiEffect's blur reaches its full strength at about half of blurMax
-                        blur: Math.min(1, blurSet.radiusPx / 32)
-                        autoPaddingEnabled: false
-                        visible: false
-                    }
-                    ShaderEffectSource {
-                        id: blurred
-                        sourceItem: blurFx
-                        live: false
+                        sourceItem: fullWall
                         hideSource: true
-                        textureSize: blurSet.texSize
+                        textureSize: blurSet.size0
                         visible: false
                     }
-                    Timer {
-                        id: blurStep
-                        interval: 50
-                        onTriggered: {
-                            blurred.scheduleUpdate();
-                            blurDone.restart();
-                        }
+                    KawasePass { id: down1; offset: blurSet.passes.offset; input: copy; inSize: blurSet.size0; outSize: blurSet.sizeAt(1) }
+                    KawasePass { id: down2; offset: blurSet.passes.offset; on: blurSet.iterations >= 2; input: down1.tex; inSize: blurSet.sizeAt(1); outSize: blurSet.sizeAt(2) }
+                    KawasePass { id: down3; offset: blurSet.passes.offset; on: blurSet.iterations >= 3; input: down2.tex; inSize: blurSet.sizeAt(2); outSize: blurSet.sizeAt(3) }
+                    KawasePass { id: down4; offset: blurSet.passes.offset; on: blurSet.iterations >= 4; input: down3.tex; inSize: blurSet.sizeAt(3); outSize: blurSet.sizeAt(4) }
+                    KawasePass { id: up3; offset: blurSet.passes.offset; up: true; on: blurSet.iterations >= 4; input: down4.tex; inSize: blurSet.sizeAt(4); outSize: blurSet.sizeAt(3) }
+                    KawasePass {
+                        id: up2; up: true; offset: blurSet.passes.offset; on: blurSet.iterations >= 3
+                        input: blurSet.iterations >= 4 ? up3.tex : down3.tex; inSize: blurSet.sizeAt(3); outSize: blurSet.sizeAt(2)
                     }
-                    Timer {
-                        id: blurDone
-                        interval: 50
-                        onTriggered: blurSet.ready = true
-                    }
-                    Timer {
-                        id: again
-                        interval: 450
-                        running: true
-                        onTriggered: blurSet.capture()
-                    }
-                    // the first capture waits for the wallpaper item to have its content; each opening captures again
-                    readonly property bool shown: root.p > 0
-                    onShownChanged: {
-                        if (shown) {
-                            captureLater.restart();
-                            again.restart();
-                        }
-                    }
-                    Timer {
-                        id: captureLater
-                        interval: 40
-                        running: true
-                        onTriggered: blurSet.capture()
+                    KawasePass {
+                        id: up1; up: true; offset: blurSet.passes.offset; on: blurSet.iterations >= 2
+                        input: blurSet.iterations >= 3 ? up2.tex : down2.tex; inSize: blurSet.sizeAt(2); outSize: blurSet.sizeAt(1)
                     }
                 }
             }
@@ -930,6 +934,11 @@ FocusScope {
                     property vector2d tileSize: Qt.vector2d(width, height)
                     property real radius: tile.rad
                     property real blurMix: tile.blurOn ? 1 : 0
+                    readonly property var info: tile.blurOn ? tile.wsRow.blurInfo : null
+                    property vector2d halfpixel: info ? Qt.vector2d(0.5 / info.size1.width, 0.5 / info.size1.height) : Qt.vector2d(0, 0)
+                    property real offset: info ? info.offset : 0
+                    property real saturation: info ? info.saturation : 1
+                    property real noise: info ? info.noise : 0
                     // where this tile is in the desktop's texture
                     property vector4d blurRect: tile.blurOn
                         ? Qt.vector4d((tile.x - tile.wsRow.x) / tile.wsRow.width, (tile.y - tile.wsRow.y) / tile.wsRow.height,
@@ -1138,6 +1147,11 @@ FocusScope {
                             ? Qt.vector4d((grabbed.x - grabbed.src.wsRow.x) / grabbed.src.wsRow.width, (grabbed.y - grabbed.src.wsRow.y) / grabbed.src.wsRow.height,
                                           grabbed.width / grabbed.src.wsRow.width, grabbed.height / grabbed.src.wsRow.height)
                             : Qt.vector4d(0, 0, 1, 1)
+                        readonly property var info: grabbed.src && grabbed.src.blurOn ? grabbed.src.wsRow.blurInfo : null
+                        property vector2d halfpixel: info ? Qt.vector2d(0.5 / info.size1.width, 0.5 / info.size1.height) : Qt.vector2d(0, 0)
+                        property real offset: info ? info.offset : 0
+                        property real saturation: info ? info.saturation : 1
+                        property real noise: info ? info.noise : 0
                         property vector4d crop: grabbed.src ? Qt.vector4d(grabbed.src.cx, grabbed.src.cy, grabbed.src.cw, grabbed.src.ch) : Qt.vector4d(0, 0, 1, 1)
                         fragmentShader: "tile.frag.qsb"
                     }
