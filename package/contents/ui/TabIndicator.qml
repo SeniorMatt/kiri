@@ -25,14 +25,48 @@ QtWin.Window {
         return Workspace.clientArea(Workspace.MaximizeArea, panel);
     }
 
-    // counts the windows added and removed (KWin sends no signal when Workspace.stackingOrder changes), see Ring
+    // counts the windows added, removed and activated (KWin sends no signal when Workspace.stackingOrder changes), see Ring
     property int windowsTick: 0
 
-    // what is left of the window after the panels (and notifications, popups) above the windows are taken off
-    readonly property var parts: {
-        windowsTick;
-        return Panels.visibleParts(info.x, info.y, width, height, Panels.panelsAbove(Workspace.stackingOrder, null, panelArea));
+    // what is left of the window after the panels (and notifications, popups) above the windows are taken off;
+    // updated by hand, not a binding, see Ring
+    property var parts: []
+    function updateParts() {
+        watchCovering(Panels.coveringWindows(Workspace.stackingOrder, null));
+        parts = Panels.visibleParts(info.x, info.y, width, height, Panels.panelsAbove(Workspace.stackingOrder, null, panelArea));
     }
+    // panels slide in and out and float or defloat on their own: the windows that cover the ring are watched, and
+    // `parts` is worked out again when one of them moves, resizes, hides or shows
+    property var watched: []
+    function watchCovering(list) {
+        if (list.length === watched.length && list.every((w, i) => w === watched[i])) {
+            return;
+        }
+        for (const w of watched) {
+            unwatch(w);
+        }
+        for (const w of list) {
+            w.frameGeometryChanged.connect(updateParts);
+            w.minimizedChanged.connect(updateParts);
+            w.hiddenChanged.connect(updateParts);
+        }
+        watched = list;
+    }
+    function unwatch(w) {
+        try {
+            w.frameGeometryChanged.disconnect(updateParts);
+            w.minimizedChanged.disconnect(updateParts);
+            w.hiddenChanged.disconnect(updateParts);
+        } catch (e) {
+            // the window is already gone
+        }
+    }
+    Component.onDestruction: watchCovering([])
+
+    onWindowsTickChanged: updateParts()
+    onInfoChanged: updateParts()
+    onWidthChanged: updateParts()
+    onHeightChanged: updateParts()
 
     title: "kiri-ring-tab-" + tag + "#"
     flags: Qt.FramelessWindowHint | Qt.WindowTransparentForInput | Qt.WindowDoesNotAcceptFocus | Qt.Tool
@@ -91,6 +125,7 @@ QtWin.Window {
             indicator.windowsTick++;
         }
         function onWindowActivated(w) {
+            indicator.windowsTick++;
             if (w === null || w !== indicator.kw) {
                 indicator.lastActive = w;
             } else if (indicator.lastActive !== null) {

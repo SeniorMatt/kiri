@@ -4,11 +4,8 @@
 // The overlays use these helpers to leave out the parts that a panel (or a notification, a popup) above the window
 // would cover.
 
-// Rectangles of the visible panels, notifications and popups that are stacked above `target`.
-// Without a target: above every normal window (for overlays that belong to several windows).
-// A panel window can have a transparent margin (a shadow, a floating gap) that nothing paints; the panel's strut is
-// what shows, so when `areaOf(panel)` gives the work area, only the part of the window outside of it is used.
-function panelsAbove(order, target, areaOf) {
+// Index in the stacking order of the first window above `target` (see panelsAbove); -1 when the target is gone.
+function firstAbove(order, target) {
     let from = 0;
     if (target) {
         from = -1;
@@ -17,9 +14,6 @@ function panelsAbove(order, target, areaOf) {
                 from = i + 1;
             }
         }
-        if (from < 0) {
-            return [];
-        }
     } else {
         for (let i = 0; i < order.length; i++) {
             // the overlays are windows too, and KWin keeps them above the panels
@@ -27,6 +21,30 @@ function panelsAbove(order, target, areaOf) {
                 from = i + 1;
             }
         }
+    }
+    return from;
+}
+
+// The windows that panelsAbove looks at: when one of them moves, hides or shows, the cut-out changes.
+function coveringWindows(order, target) {
+    const from = firstAbove(order, target);
+    const out = [];
+    for (let i = from < 0 ? order.length : from; i < order.length; i++) {
+        if (order[i].dock || coversRings(order[i])) {
+            out.push(order[i]);
+        }
+    }
+    return out;
+}
+
+// Rectangles of the visible panels, notifications and popups that are stacked above `target`.
+// Without a target: above every normal window (for overlays that belong to several windows).
+// A panel window can have a transparent margin (a shadow, a floating gap) that nothing paints; the panel's strut is
+// what shows, so when `areaOf(panel)` gives the work area, only the part of the window outside of it is used.
+function panelsAbove(order, target, areaOf) {
+    const from = firstAbove(order, target);
+    if (from < 0) {
+        return [];
     }
     const out = [];
     for (let i = from; i < order.length; i++) {
