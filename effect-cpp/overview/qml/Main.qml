@@ -165,6 +165,16 @@ FocusScope {
         return null;
     }
 
+    // whether the tiles animate layout changes
+    function setTilesReady(on) {
+        for (let i = 0; i < tiles.count; i++) {
+            const t = tiles.itemAt(i);
+            if (t) {
+                t.ready = on;
+            }
+        }
+    }
+
     function reload() {
         // the dropped window is still where the pointer let go: the offset that keeps it there eases away with the layout's animation
         const held = dropHold !== "" ? tileOf(dropHold) : null;
@@ -178,7 +188,16 @@ FocusScope {
                     || { screen: { x: 0, y: 0, w: 1, h: 1 }, current: 0, active: "", desktops: [] };
             }
             lay = l;
+            // A layout that comes while nothing is shown is where an opening starts: the tiles are still where the last
+            // opening left them, and must go straight to their places instead of sliding there from a stale layout
+            const fresh = root.p <= 0;
+            if (fresh) {
+                setTilesReady(false);
+            }
             syncModel();
+            if (fresh) {
+                Qt.callLater(() => setTilesReady(true));
+            }
             if (dragWid !== "") {
                 updateHint();
             }
