@@ -793,8 +793,10 @@ class ClientManager {
             drag.apply();
         }
         manager.connect(kwinClient.frameGeometryChanged, () => {
+            // this runs for every pointer move (up to one a millisecond) and a move changes no layout, so only the hint
+            // is worked out again, without the world update that lays out every desktop
             if (this.config.dropToTile && !drag.floating) {
-                update();
+                this.updateInsertHint(kwinClient);
             }
         });
         manager.connect(kwinClient.interactiveMoveResizeFinished, () => {
