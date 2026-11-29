@@ -413,6 +413,31 @@ FocusScope {
         }
     }
     property bool dragFloating: false
+    // The held tiled window's opacity: it fades to moveAlpha as the drag starts and back as it ends, with the spring the normal
+    // view fades a dragged window with (DecorationsEffect::fadeTo), instead of jumping
+    readonly property real dragAlphaTarget: dragWid !== "" && !dragFloating ? moveAlpha : 1
+    property real dragAlphaFrom: 1
+    property real dragAlphaTo: 1
+    property real dragAlphaMs: 0
+    readonly property real dragAlpha: dragAlphaTo + (dragAlphaFrom - dragAlphaTo) * effect.moveCurve(dragAlphaMs)
+    onDragAlphaTargetChanged: {
+        const now = dragAlpha;
+        dragAlphaAnim.stop();
+        dragAlphaFrom = now;
+        dragAlphaTo = dragAlphaTarget;
+        dragAlphaMs = 0;
+        dragAlphaAnim.duration = Math.max(0, effect.moveDuration());
+        dragAlphaAnim.to = dragAlphaAnim.duration;
+        dragAlphaAnim.start();
+    }
+    NumberAnimation {
+        id: dragAlphaAnim
+        target: root
+        property: "dragAlphaMs"
+        from: 0
+    }
+    // a window the blur effect blurs is held: every desktop it can be dragged over keeps its blurred wallpaper ready
+    readonly property bool dragBlur: grabbed.src !== null && grabbed.src.blur
     property bool lastClosing: effect.closing
     function dlog(msg) {
         if (effect.debugDrag) {
@@ -744,7 +769,7 @@ FocusScope {
             readonly property bool blurReady: blurLoader.status === Loader.Ready
             Loader {
                 id: blurLoader
-                active: root.mine && root.blurDesktops[ws.index] === true
+                active: root.mine && (root.blurDesktops[ws.index] === true || root.dragBlur)
                 sourceComponent: Item {
                     id: blurSet
                     readonly property var passes: root.effect.blurPasses()
@@ -914,7 +939,7 @@ FocusScope {
             readonly property bool overDocks: kwinWindow !== null && root.dockTop >= 0 && kwinWindow.stackingOrder > root.dockTop
             z: held ? 100 : (overDocks ? 45 : (floating ? 10 : 0))
             // the held window is drawn by the overlay; this one stays (opacity, never visible) so its place and handlers live on
-            opacity: dragging || root.pressWid === wid ? 0 : (held && !floating ? root.moveAlpha : 1)
+            opacity: dragging || root.pressWid === wid ? 0 : (held && !floating ? root.dragAlpha : 1)
                 * (root.query === "" || title.toLowerCase().indexOf(root.query) !== -1 || cls.toLowerCase().indexOf(root.query) !== -1 ? 1 : 0.2)
             visible: root.mine && (shown || dragging || held) && x < root.width && x + width > 0 && y < root.height && y + height > 0
 
@@ -1117,11 +1142,18 @@ FocusScope {
         property real grabY: 0
         readonly property string wid: root.dragWid !== "" ? root.dragWid : root.pressWid
         readonly property Item src: { tiles.count; return wid !== "" ? root.tileOf(wid) : null; }
-        readonly property bool shaded: src !== null && src.shaded
+        readonly property bool shaded: src !== null && (src.rad > 0 || blurOn)
+        // the desktop under the window's middle: its blurred wallpaper is what is behind the window, as in the normal view
+        readonly property Item under: {
+            wsRows.count;
+            const i = Math.round((y + height / 2 - root.height / 2) / (root.wsH + root.gap) + root.wsIndex);
+            return wsRows.itemAt(Math.max(0, Math.min(wsRows.count - 1, i)));
+        }
+        readonly property bool blurOn: src !== null && src.blur && under !== null && under.blurReady
         x: root.dragWid !== "" ? root.dragX - grabX : root.pressX0 + root.pressOffX
         y: root.dragWid !== "" ? root.dragY - grabY : root.pressY0 + root.pressOffY
         visible: wid !== "" && root.mine && x < root.width && x + width > 0 && y < root.height && y + height > 0
-        opacity: root.dragFloating || root.dragWid === "" ? 1 : root.moveAlpha
+        opacity: root.dragFloating ? 1 : root.dragAlpha
         z: 1000
         // built afresh for every press, so a thumbnail never keeps the previous window
         Loader {
@@ -1139,15 +1171,15 @@ FocusScope {
                     active: grabbed.shaded
                     sourceComponent: ShaderEffect {
                         property var source: heldThumb
-                        property var blurred: grabbed.src && grabbed.src.blurOn ? grabbed.src.wsRow.blurTex : null
+                        property var blurred: grabbed.blurOn ? grabbed.under.blurTex : null
                         property vector2d tileSize: Qt.vector2d(width, height)
                         property real radius: grabbed.src ? grabbed.src.rad : 0
-                        property real blurMix: grabbed.src && grabbed.src.blurOn ? 1 : 0
-                        property vector4d blurRect: grabbed.src && grabbed.src.blurOn
-                            ? Qt.vector4d((grabbed.x - grabbed.src.wsRow.x) / grabbed.src.wsRow.width, (grabbed.y - grabbed.src.wsRow.y) / grabbed.src.wsRow.height,
-                                          grabbed.width / grabbed.src.wsRow.width, grabbed.height / grabbed.src.wsRow.height)
+                        property real blurMix: grabbed.blurOn ? 1 : 0
+                        property vector4d blurRect: grabbed.blurOn
+                            ? Qt.vector4d((grabbed.x - grabbed.under.x) / grabbed.under.width, (grabbed.y - grabbed.under.y) / grabbed.under.height,
+                                          grabbed.width / grabbed.under.width, grabbed.height / grabbed.under.height)
                             : Qt.vector4d(0, 0, 1, 1)
-                        readonly property var info: grabbed.src && grabbed.src.blurOn ? grabbed.src.wsRow.blurInfo : null
+                        readonly property var info: grabbed.blurOn ? grabbed.under.blurInfo : null
                         property vector2d halfpixel: info ? Qt.vector2d(0.5 / info.size1.width, 0.5 / info.size1.height) : Qt.vector2d(0, 0)
                         property real offset: info ? info.offset : 0
                         property real saturation: info ? info.saturation : 1

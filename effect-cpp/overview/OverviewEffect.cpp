@@ -1071,6 +1071,17 @@ QVariantMap OverviewEffect::tileLook(const QString &windowId)
     return look;
 }
 
+double OverviewEffect::moveCurve(double ms) const
+{
+    const double factor = NiriAnim::timeFactor();
+    return factor > 0 ? NiriAnim::moveSpring().value(ms / 1000.0 / factor) : 0.0;
+}
+
+double OverviewEffect::moveDuration() const
+{
+    return NiriAnim::moveSpring().duration() * NiriAnim::timeFactor() * 1000.0;
+}
+
 QVariantMap OverviewEffect::blurPasses() const
 {
     const BlurMatch::Passes passes = BlurMatch::passes();

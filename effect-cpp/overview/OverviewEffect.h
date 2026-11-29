@@ -103,6 +103,10 @@ public:
     Q_INVOKABLE QVariantMap tileLook(const QString &windowId);
     // the passes of the blur effect's blur behind windows: {iterations, offset, saturation, noise} (see BlurMatch::passes)
     Q_INVOKABLE QVariantMap blurPasses() const;
+    // niri's window-movement spring, with which the normal view fades a dragged window: its value (1 to 0) `ms` after the
+    // start, and how long it lasts in ms (0 when animations are off)
+    Q_INVOKABLE double moveCurve(double ms) const;
+    Q_INVOKABLE double moveDuration() const;
     qreal shadowSoftness() const { return m_shadowSoftness; }
     qreal shadowSpread() const { return m_shadowSpread; }
     qreal shadowOffsetX() const { return m_shadowOffsetX; }
