@@ -120,7 +120,7 @@ class ClientManager {
 
         const open = this.windowRuleEnforcer.resolve(kwinClient, true);
         let wantedDesktop: KwinDesktop|undefined;
-        if (!existing && !kwinClient.dock && open.workspace !== undefined) {
+        if (!existing && !Clients.isPlasmaUi(kwinClient) && open.workspace !== undefined) {
             wantedDesktop = this.world.dynamicDesktops.findByName(open.workspace);
             if (wantedDesktop !== undefined && !(kwinClient.desktops.length === 1 && kwinClient.desktops[0] === wantedDesktop)) {
                 kwinClient.desktops = [wantedDesktop];
@@ -132,6 +132,8 @@ class ClientManager {
         let widthBeforeMaximize: number | undefined;
         if (kwinClient.dock) {
             constructState = () => new ClientState.Docked(this.world, kwinClient);
+        } else if (Clients.isPlasmaUi(kwinClient)) {
+            constructState = () => new ClientState.Shell();
         } else if (existing && this.restoredFloating.has(String(kwinClient.internalId))) {
             constructState = (client: ClientWrapper) => new ClientState.Floating(this.world, client, this.config, false);
         } else if (
@@ -209,7 +211,7 @@ class ClientManager {
         }
 
         this.applyContinuousRules(client, this.windowRuleEnforcer.resolve(kwinClient));
-        if (!existing) {
+        if (!existing && !(client.stateManager.getState() instanceof ClientState.Shell)) {
             this.applyOpenRules(client, open, wantedDesktop);
             if (!Clients.isShellUi(kwinClient)) {
                 KiriFocus.mark(kwinClient);
@@ -339,6 +341,9 @@ class ClientManager {
     }
 
     private applyContinuousRules(client: ClientWrapper, rules: ResolvedRules) {
+        if (client.stateManager.getState() instanceof ClientState.Shell) {
+            return;
+        }
         const limits = ClientManager.limitsOf(rules);
         const opacity = rules.opacity ?? null;
         const style = ClientManager.mergeLooks(this.layoutLookOf(client.kwinClient), rules.style);
@@ -1055,7 +1060,7 @@ class ClientManager {
 
     public toggleFloatingClient(kwinClient: KwinClient) {
         const client = this.clientMap.get(kwinClient);
-        if (client === undefined) {
+        if (client === undefined || Clients.isPlasmaUi(kwinClient)) {
             return;
         }
         this.toggledManually.add(kwinClient);

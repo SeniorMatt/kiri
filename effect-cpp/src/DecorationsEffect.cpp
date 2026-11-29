@@ -1671,10 +1671,17 @@ bool Effect::blocksDirectScanout() const
     return false;
 }
 
+// Plasma's own windows (panel settings, KRunner, the lock screen) are never decorated
+static bool isPlasmaShell(KWin::EffectWindow *w)
+{
+    static const QRegularExpression shell(QStringLiteral("^(org\\.kde\\.)?(plasmashell|krunner|kscreenlocker_greet)$"));
+    return shell.match(w->window()->resourceClass()).hasMatch();
+}
+
 // windows that get a ring, a border and rounded corners; like niri, floating windows too. Menus, panels, pop-ups and windows that skip the taskbar are left alone
 bool Effect::decorated(KWin::EffectWindow *w) const
 {
-    if (!isActive() || w->isSpecialWindow()) {
+    if (!isActive() || w->isSpecialWindow() || isPlasmaShell(w)) {
         return false;
     }
     if (!(w->isNormalWindow() || w->isDialog())) {
@@ -1846,7 +1853,7 @@ KIRI_PAINT_RET Effect::drawWindow(const KWin::RenderTarget &renderTarget, const 
         unredirect(w);
     }
 
-    if (isActive() && !w->data(CaptureRole).toBool() && (w->isNormalWindow() || w->isDialog())) {
+    if (isActive() && !w->data(CaptureRole).toBool() && (w->isNormalWindow() || w->isDialog()) && !isPlasmaShell(w)) {
         const KWin::RectF f = w->frameGeometry();
         const KWin::RectF painted(f.x() + data.xTranslation(), f.y() + data.yTranslation(), f.width() * data.xScale(), f.height() * data.yScale());
         drawBackdrop(renderTarget, viewport, w, painted, deviceRegion, data.opacity());

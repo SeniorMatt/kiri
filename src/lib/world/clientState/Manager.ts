@@ -7,6 +7,9 @@ namespace ClientState {
         }
 
         public setState(constructNewState: () => State, passFocus: FocusPassing.Type) {
+            if (this.state instanceof Shell) {
+                return; // Plasma's own windows stay as they are
+            }
             this.state.destroy(passFocus);
             this.state = constructNewState();
         }

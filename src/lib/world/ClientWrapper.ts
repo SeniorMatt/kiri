@@ -15,7 +15,7 @@ class ClientWrapper {
     private maximizedMode: MaximizedMode | undefined;
     private readonly manipulatingGeometry: Doer;
     private lastPlacement: QmlRect | null; // workaround for issue #19
-    public ownNoBorder: boolean | null = null;
+    private _ownNoBorder: boolean | null = null;
     public keepTitlebarHidden = false;
     public readonly createdAt = Date.now();
     public x11 = false;
@@ -383,6 +383,16 @@ class ClientWrapper {
         });
     }
 
+    // the window's own border while Kiri hides its title bar (null: Kiri leaves the border alone)
+    public get ownNoBorder() {
+        return this._ownNoBorder;
+    }
+
+    public set ownNoBorder(noBorder: boolean | null) {
+        this._ownNoBorder = noBorder;
+        Clients.setOwnNoBorder(this.kwinClient, noBorder);
+    }
+
     // the frame is what Kiri places; KWin ignores the change while the window is full-screen
     public setNoBorder(noBorder: boolean) {
         if (this.kwinClient.noBorder === noBorder) {
@@ -463,6 +473,7 @@ class ClientWrapper {
 
     public destroy(passFocus: FocusPassing.Type) {
         this.partialCommitDelayer.destroy();
+        Clients.setOwnNoBorder(this.kwinClient, null);
         setParkedPosition(String(this.kwinClient.internalId), null);
         setWindowOutput(String(this.kwinClient.internalId), null);
         setWindowUrgent(String(this.kwinClient.internalId), false);

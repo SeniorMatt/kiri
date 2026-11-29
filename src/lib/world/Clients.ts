@@ -13,7 +13,32 @@ namespace Clients {
     // So are windows hidden from the task bar (drop-down terminals like Yakuake): they sit where they chose.
     export function placesItself(kwinClient: KwinClient) {
         return !(kwinClient.normalWindow || kwinClient.dialog) || !kwinClient.moveable || kwinClient.skipTaskbar ||
-            /^(org\.kde\.)?(plasmashell|krunner|yakuake)$/.test(kwinClient.resourceClass);
+            isPlasmaShell(kwinClient) || /^(org\.kde\.)?yakuake$/.test(kwinClient.resourceClass);
+    }
+
+    // A borderless window of Plasma's shell, KRunner or the lock screen (panel settings, edit mode toolbars). Plasma's
+    // windows with a title bar (a widget's or the wallpaper's settings) are ordinary windows that float.
+    export function isPlasmaShell(kwinClient: KwinClient) {
+        return /^(org\.kde\.)?(krunner|kscreenlocker_greet)$/.test(kwinClient.resourceClass) ||
+            (/^(org\.kde\.)?plasmashell$/.test(kwinClient.resourceClass) &&
+                (ownNoBorder(kwinClient) || !(kwinClient.normalWindow || kwinClient.dialog)));
+    }
+
+    // the border windows have of their own while Kiri hides their title bars (ClientWrapper.ownNoBorder), by internalId
+    const ownNoBorders = new Map<string, boolean>();
+
+    export function setOwnNoBorder(kwinClient: KwinClient, noBorder: boolean | null) {
+        const id = String(kwinClient.internalId);
+        if (noBorder === null) {
+            ownNoBorders.delete(id);
+        } else {
+            ownNoBorders.set(id, noBorder);
+        }
+    }
+
+    // a title bar that Kiri took away still counts: the window stays what it was
+    function ownNoBorder(kwinClient: KwinClient) {
+        return ownNoBorders.get(String(kwinClient.internalId)) ?? kwinClient.noBorder;
     }
 
     // Plasma's shell and other transient UI (panels and their popups, the launcher, KRunner, notifications, OSDs, menus,
@@ -22,8 +47,15 @@ namespace Clients {
     export function isShellUi(kwinClient: KwinClient) {
         return kwinClient.dock || kwinClient.desktopWindow || kwinClient.popupWindow || kwinClient.appletPopup ||
             !(kwinClient.normalWindow || kwinClient.dialog) ||
-            /^(org\.kde\.)?(plasmashell|krunner|kscreenlocker_greet)$/.test(kwinClient.resourceClass) ||
+            isPlasmaShell(kwinClient) ||
             isProhibitedClass(kwinClient);
+    }
+
+    // Plasma's own UI that Kiri never treats as a window: not an app's utility or tool window
+    export function isPlasmaUi(kwinClient: KwinClient) {
+        return kwinClient.dock || kwinClient.desktopWindow || kwinClient.popupWindow || kwinClient.appletPopup ||
+            kwinClient.notification === true || kwinClient.criticalNotification === true || kwinClient.onScreenDisplay === true ||
+            isPlasmaShell(kwinClient);
     }
 
     export function canTileEver(kwinClient: KwinClient) {

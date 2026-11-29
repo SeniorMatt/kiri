@@ -228,6 +228,7 @@ tests.register("Focus follows mouse: a Plasma dialog with the focus keeps it", 1
     try {
         const dialog = new MockKwinClient(new MockQmlRect(5000, 0, 400, 400));
         dialog.resourceClass = "org.kde.plasmashell";
+        dialog.noBorder = true;
         workspaceMock.createWindows(dialog);
         workspaceMock.stackingOrder.push(dialog);
         workspaceMock.activeWindow = dialog;

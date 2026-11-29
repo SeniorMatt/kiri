@@ -35,6 +35,9 @@ class MockKwinClient {
     public readonly managed: boolean = true;
     public readonly popupWindow: boolean = false;
     public readonly appletPopup: boolean = false;
+    public readonly notification: boolean = false;
+    public readonly criticalNotification: boolean = false;
+    public readonly onScreenDisplay: boolean = false;
     public readonly dialog: boolean = false;
     public readonly modal: boolean = false;
     public pid = 1;

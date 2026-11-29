@@ -71,7 +71,7 @@ class Overview {
         let screen = { x: full0.x, y: full0.y, w: full0.width, h: full0.height };
         let current = 0;
         const activeWindow = Workspace.activeWindow;
-        const activeId = activeWindow === null ? "" : String(activeWindow.internalId);
+        const activeId = activeWindow === null || Clients.isPlasmaUi(activeWindow) ? "" : String(activeWindow.internalId);
         const shown = currentDesktopOn(output);
         Workspace.desktops.forEach((kwinDesktop, index) => {
             if (kwinDesktop === shown) {

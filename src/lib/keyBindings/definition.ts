@@ -760,7 +760,7 @@ function getKeyBindings(world: World, actions: Actions): KeyBinding[] {
             name: "window-toggle-rule-opacity",
             description: "Window: toggle rule opacity",
             action: () => world.do(clientManager => {
-                if (Workspace.activeWindow !== null) {
+                if (Workspace.activeWindow !== null && !Clients.isPlasmaUi(Workspace.activeWindow)) {
                     clientManager.toggleRuleOpacity(Workspace.activeWindow);
                 }
             }),
@@ -771,7 +771,7 @@ function getKeyBindings(world: World, actions: Actions): KeyBinding[] {
             defaultKeys: ["Meta+Shift+F"],
             action: () => {
                 const window = Workspace.activeWindow;
-                if (window !== null && window.fullScreenable) {
+                if (window !== null && window.fullScreenable && !Clients.isPlasmaUi(window)) {
                     let wasWindowed = false;
                     world.doIfTiled(window, (cm, dm, tiled) => {
                         wasWindowed = tiled.client.windowedFullScreen && window.fullScreen;
@@ -843,7 +843,7 @@ function getKeyBindings(world: World, actions: Actions): KeyBinding[] {
 // niri's set-window-fullscreen and unset-window-fullscreen
 function setFullScreen(world: World, fullScreen: boolean) {
     const window = Workspace.activeWindow;
-    if (window === null || !window.fullScreenable) {
+    if (window === null || !window.fullScreenable || Clients.isPlasmaUi(window)) {
         return;
     }
     let windowed = false;
