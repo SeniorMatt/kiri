@@ -197,6 +197,28 @@
         check("after the release too");
     });
 
+    // a full-screen or maximized column starts above the tiling area; parked by the tiling area's offset, its top stayed
+    // on the screens, so kiri_swipe and kiri_motion did not see it as parked and the swipe slid in an empty place
+    for (const kind of ["full-screen", "maximized"]) {
+        tests.register(`Multi-monitor: a parked ${kind} column is below all the outputs and the swipe's lift brings it back`, 5, () => {
+            const { qtMock, workspaceMock, world } = setup();
+            const clients = workspaceMock.createClientsWithWidths(500, 500, 500, 500);
+            const special = clients[0];
+            workspaceMock.activeWindow = special;
+            if (kind === "full-screen") {
+                special.fullScreen = true;
+            } else {
+                special.setMaximize(true, true);
+            }
+            const inView = special.getActualFrameGeometry().y;
+            qtMock.fireShortcut("focus-end");
+            const desktop = (world as any).desktopManager.getCurrentDesktop() as Desktop;
+            const frame = special.getActualFrameGeometry();
+            Assert.assert(frame.y >= 600, { message: "the parked column is below all the outputs: " + frame.y });
+            Assert.equal(frame.y - (desktop.getRawVisual().park ?? 0), inView, { message: "the lift puts it back where it was in view" });
+        });
+    }
+
     tests.register("Multi-monitor: a scroll by keys parks the columns out of view right away", 5, () => {
         const { qtMock, workspaceMock } = setup();
         const clients = workspaceMock.createClientsWithWidths(500, 500, 500, 500);

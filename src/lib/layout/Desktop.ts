@@ -397,7 +397,9 @@ class Desktop {
     private parkTop: number | null = null;
 
     public getParkOffset() {
-        return this.parkTop === null ? null : this.parkTop - this.tilingArea.y;
+        // measured from the output's top, not the tiling area's: a full-screen or maximized window starts above the tiling
+        // area and would otherwise stay partly on the screens, where the effects don't take it for parked
+        return this.parkTop === null ? null : this.parkTop - this.fullScreenArea.y;
     }
 
     private updateParking() {
