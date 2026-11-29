@@ -41,6 +41,93 @@ done
 SUDO=sudo
 [ "$(id -u)" = 0 ] && SUDO=
 
+# ---- progress bar ---------------------------------------------------------------------------------------
+# On a terminal one line is redrawn in place for the whole install; anywhere else (pipes, CI) there are plain
+# one-line step messages. Everything the build and the installers print goes to $log; if a step fails the end of
+# it is shown.
+bar=false
+[ -t 1 ] && [ "${TERM:-dumb}" != dumb ] && bar=true
+cols=80
+if $bar; then
+    cols=$(tput cols 2>/dev/null) || cols=
+    case $cols in ''|*[!0-9]*) cols=$(stty size 2>/dev/null | cut -d' ' -f2) ;; esac
+    case $cols in ''|*[!0-9]*|0) cols=80 ;; esac
+fi
+barw=20
+builddir=${XDG_CACHE_HOME:-$HOME/.cache}/kiri-build
+log=$builddir/log.txt
+
+bar_clear() { if $bar; then printf '\r\033[K'; fi; return 0; }
+trap bar_clear EXIT
+trap 'exit 130' INT TERM
+# bar_draw PERCENT LABEL: [#########...........]  45%  label
+bar_draw() {
+    n=$(($1 * barw / 100)) f= e= i=0
+    while [ $i -lt $barw ]; do
+        if [ $i -lt $n ]; then f=$f#; else e=$e.; fi
+        i=$((i + 1))
+    done
+    max=$((cols - barw - 9))
+    [ "$max" -ge 12 ] || max=12
+    l=$2
+    if [ ${#l} -gt $max ]; then l="$(printf '%s' "$l" | cut -c1-$((max - 3)))..."; fi
+    printf '\r\033[K[%s%s] %3d%%  %s' "$f" "$e" "$1" "$l"
+}
+# step PERCENT LABEL: a new phase (the bar, or one plain line)
+step() { if $bar; then bar_draw "$1" "$2"; else echo "$2 ..."; fi; return 0; }
+# tick PERCENT LABEL: progress inside a phase (the bar only)
+tick() { if $bar; then bar_draw "$1" "$2"; fi; return 0; }
+bar_done() { if $bar; then bar_draw 100 Done; echo; fi; return 0; }
+# the end of the log, when something failed
+fail_log() {
+    bar_clear
+    if [ -s "$log" ]; then
+        echo "--- last lines of $log ---" >&2
+        tail -n 30 "$log" >&2
+        echo "--- full log: $log ---" >&2
+    fi
+}
+# q COMMAND: with the bar the output goes to the log instead of the screen
+q() { if $bar; then "$@" >>"$log" 2>&1; else "$@"; fi; }
+# qx COMMAND: q, and stop with the end of the log if it fails
+qx() { rc=0; q "$@" || rc=$?; if [ $rc -ne 0 ]; then fail_log; exit $rc; fi; return 0; }
+# run_build ON COMMAND...: runs COMMAND with its output in the log. make prints "[ 45%]", ninja "[12/40]": those
+# drive the bar (10..85 %) and the target name is the label. ON=0: only start after a KIRI-PHASE build line (the
+# container script prints KIRI-PHASE deps/configure/build/install lines). Succeeds if COMMAND did.
+run_build() {
+    on=$1; shift
+    rcf=$builddir/rc
+    rm -f "$rcf"
+    {
+        export NINJA_STATUS='[%f/%t] '
+        if "$@" 2>&1; then echo 0 >"$rcf"; else echo $? >"$rcf"; fi
+    } | tee -a "$log" | awk -v on="$on" '
+        function emit(p, l,   s) { s = p "|" l; if (s != last) { print s; fflush(); last = s } }
+        BEGIN { name = ""; if (on) emit(10, "Building the effects") }
+        /^KIRI-PHASE / {
+            on = 0
+            if ($2 == "deps") emit(4, "Installing the build packages in the container")
+            else if ($2 == "configure") emit(8, "Configuring the build")
+            else if ($2 == "build") { on = 1; emit(10, "Building the effects") }
+            else if ($2 == "install") emit(86, "Collecting the effects")
+            next
+        }
+        on {
+            if (match($0, /[A-Za-z0-9_]+\.dir\//)) name = substr($0, RSTART, RLENGTH - 5)
+            else if (match($0, /target [A-Za-z0-9_]+/)) name = substr($0, RSTART + 7, RLENGTH - 7)
+            else if (match($0, /[A-Za-z0-9_]+\.so/)) name = substr($0, RSTART, RLENGTH - 3)
+            sub(/_autogen.*$/, "", name)
+            pct = -1
+            if ($0 ~ /^\[ *[0-9]+%\]/) { t = $0; sub(/^\[ */, "", t); sub(/%\].*/, "", t); pct = t + 0 }
+            else if ($0 ~ /^\[[0-9]+\/[0-9]+\]/) {
+                t = $0; sub(/^\[/, "", t); sub(/\].*/, "", t); split(t, a, "/")
+                if (a[2] > 0) pct = a[1] * 100 / a[2]
+            }
+            if (pct >= 0) emit(10 + int(pct * 75 / 100), "Building the effects" (name != "" ? " (" name ")" : ""))
+        }' | while IFS='|' read -r p l; do tick "$p" "$l"; done
+    [ "$(cat "$rcf" 2>/dev/null)" = 0 ]
+}
+
 # qdbus is called qdbus6 (Arch, Kubuntu), qdbus-qt6 (Fedora, openSUSE) or lives only in Qt's own bin dir
 qdbus=
 for c in qdbus6 qdbus-qt6 qdbus; do
@@ -191,19 +278,24 @@ if ! $yes && $tty; then
     case $answer in [nN]*) echo "Nothing changed."; exit 0 ;; esac
 fi
 echo
+rm -rf "$builddir"
+mkdir -p "$builddir"
+step 2 "Checking the dependencies"
 
 # ---- the compiled effects ----------------------------------------------------------------------------
 compiled=false
 if $build && [ -d "$cpp" ]; then
     if $atomic; then
-        [ -z "$missing" ] || { echo "Missing:$missing. Skipping the compiled effects." >&2; build=false; }
+        [ -z "$missing" ] || { bar_clear; echo "Missing:$missing. Skipping the compiled effects." >&2; build=false; }
     elif [ -n "$missing" ]; then
         if command -v pacman >/dev/null 2>&1; then
+            bar_clear
             echo "Installing build tools and KWin headers (sudo pacman -S --needed) ..."
             $SUDO pacman -S --needed --noconfirm base-devel cmake extra-cmake-modules kwin libepoxy qt6-base qt6-tools kconfig kconfigwidgets kcmutils kcoreaddons kwindowsystem qt6-declarative wayland libdrm vulkan-headers
             plugindir=$(qt_plugins)
             effectdir=$plugindir/kwin/effects/plugins
         else
+            bar_clear
             echo "Missing:$missing. Skipping the compiled effects; to build them, run" >&2
             echo "    $(dep_hint)" >&2
             echo "and then ./install.sh again." >&2
@@ -245,6 +337,7 @@ family=$1 want=$2 src=$3 bd=$4 plug=$5
 ulimit -c 0
 S=sudo
 [ "$(id -u)" = 0 ] && S=
+echo KIRI-PHASE deps
 case $family in
     fedora)
         pkgs="cmake gcc-c++ make extra-cmake-modules kdecoration-devel kf6-kconfig-devel kf6-kconfigwidgets-devel kf6-kcmutils-devel kf6-kcoreaddons-devel libepoxy-devel libdrm-devel qt6-qtbase-devel qt6-qttools-devel kf6-kpackage"
@@ -265,28 +358,33 @@ if [ "$have" != "$want" ]; then
     echo "KIRI-VERSION-MISMATCH container=$have host=$want"
     exit 3
 fi
+echo KIRI-PHASE configure
 cmake -S "$src" -B "$bd" -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$HOME/.local" -DKDE_INSTALL_QTPLUGINDIR="$plug"
+echo KIRI-PHASE build
 cmake --build "$bd" -j "$(nproc)"
+echo KIRI-PHASE install
 DESTDIR="$bd/stage" cmake --install "$bd"
 BOXSCRIPT
     # shellcheck disable=SC2086
-    $boxrun sh "$builddir/box-build.sh" "$boxfamily" "$kwinver" "$cpp" "$builddir/b" "$plugindir" >>"$builddir/log.txt" 2>&1
+    $boxrun sh "$builddir/box-build.sh" "$boxfamily" "$kwinver" "$cpp" "$builddir/b" "$plugindir"
 }
 
 try_build() {
     if $atomic; then
-        build_in_box
+        step 3 "Building in the $boxname container $box (the first time this downloads the image and the KDE development packages)"
+        run_build 0 build_in_box
     else
-        cmake -S "$cpp" -B "$builddir" -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr -DKDE_INSTALL_QTPLUGINDIR="$plugindir" >"$builddir/log.txt" 2>&1 &&
-            cmake --build "$builddir" -j "$(nproc)" >>"$builddir/log.txt" 2>&1
+        step 8 "Configuring the build"
+        cmake -S "$cpp" -B "$builddir" -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr -DKDE_INSTALL_QTPLUGINDIR="$plugindir" >>"$log" 2>&1 || return 1
+        step 10 "Building the effects"
+        run_build 1 cmake --build "$builddir" -j "$(nproc)"
     fi
 }
 if $build && [ -d "$cpp" ]; then
-    builddir=${XDG_CACHE_HOME:-$HOME/.cache}/kiri-build
-    rm -rf "$builddir"
-    mkdir -p "$builddir"
-    $atomic && echo "Building in the $boxname container $box (the first time this downloads the image and the KDE development packages) ..."
     if try_build; then
+        step 88 "Installing the effects"
+        # the password prompt of sudo comes before the next bar line
+        if ! $atomic && [ -n "$SUDO" ]; then bar_clear; $SUDO -v; fi
         # let KWin let go of the old plugins before replacing the files
         for e in kiri_decorations kiri_desktop_switch kiri_motion kiri_swipe kiri_overview; do
             qd org.kde.KWin /Effects org.kde.kwin.Effects.unloadEffect $e >/dev/null 2>&1 || true
@@ -300,15 +398,18 @@ if $build && [ -d "$cpp" ]; then
             cp -a "$builddir/b/stage$HOME/.local/." "$HOME/.local/"
             use_plugin_path "$plugindir"
         else
-            $SUDO cmake --install "$builddir" >>"$builddir/log.txt" 2>&1
+            $SUDO cmake --install "$builddir" >>"$log" 2>&1 || { fail_log; exit 1; }
         fi
         compiled=true
+        bar_clear
         echo "Built and installed the compiled effects (kiri_decorations, kiri_desktop_switch, kiri_motion, kiri_swipe, kiri_overview)."
-    elif $atomic && grep -q KIRI-VERSION-MISMATCH "$builddir/log.txt"; then
-        echo "The $boxtool container has $(grep -o 'container=[^ ]*' "$builddir/log.txt" | head -1 | cut -d= -f2) but your KWin is $kwinver: an effect built for another KWin can crash it, so none was installed." >&2
+    elif $atomic && grep -q KIRI-VERSION-MISMATCH "$log"; then
+        bar_clear
+        echo "The $boxtool container has $(grep -o 'container=[^ ]*' "$log" | head -1 | cut -d= -f2) but your KWin is $kwinver: an effect built for another KWin can crash it, so none was installed." >&2
         echo "Kiri still works without the compiled effects (it draws its rings itself). Try again after your system or the container image catches up." >&2
     else
-        echo "Building the compiled effects failed ($(grep -m1 -i 'error' "$builddir/log.txt" | cut -c1-150)), see $builddir/log.txt. Kiri still works without them." >&2
+        fail_log
+        echo "Building the compiled effects failed ($(grep -m1 -i 'error' "$log" | cut -c1-150)), see $log. Kiri still works without them." >&2
     fi
 fi
 
@@ -317,7 +418,8 @@ w() { kwriteconfig6 --file kwinrc --group "$1" --key "$2" "$3"; }
 d() { kwriteconfig6 --file kwinrc --group "$1" --key "$2" --delete; }
 
 # ---- the script and the animation effect ---------------------------------------------------------------
-kpackagetool6 --type=KWin/Script --upgrade "$root/package" >/dev/null 2>&1 || kpackagetool6 --type=KWin/Script --install "$root/package"
+step 92 "Installing the Kiri script"
+kpackagetool6 --type=KWin/Script --upgrade "$root/package" >/dev/null 2>&1 || qx kpackagetool6 --type=KWin/Script --install "$root/package"
 # the settings page with reset buttons is a compiled plugin; without it KWin's generic page shows the same settings
 if [ -f "$data/kwin/scripts/kiri/metadata.json" ]; then
     if [ ! -f "$plugindir/kwin/effects/configs/kcm_kiri.so" ]; then
@@ -327,15 +429,17 @@ if [ -f "$data/kwin/scripts/kiri/metadata.json" ]; then
         sed -i "s#\"kwin/effects/configs/kcm_kiri\"#\"$plugindir/kwin/effects/configs/kcm_kiri\"#" "$data/kwin/scripts/kiri/metadata.json"
     fi
 fi
+step 94 "Installing the animation effect"
 if $compiled; then
     # kiri_motion replaces the kiri_animations script effect; with both on every window animates twice, so the
     # fallback is not installed at all and doesn't show up in Desktop Effects
     kpackagetool6 --type=KWin/Effect --remove kiri_animations >/dev/null 2>&1 || true
     kwriteconfig6 --file kwinrc --group Plugins --key kiri_animationsEnabled --delete
 else
-    kpackagetool6 --type=KWin/Effect --upgrade "$effect" >/dev/null 2>&1 || kpackagetool6 --type=KWin/Effect --install "$effect"
+    kpackagetool6 --type=KWin/Effect --upgrade "$effect" >/dev/null 2>&1 || qx kpackagetool6 --type=KWin/Effect --install "$effect"
 fi
 
+step 96 "Writing the settings"
 # 0.10.3: Spectacle is not tiled by default; a saved list of window rules (changed in the settings) gets the rule once
 if [ "$(kreadconfig6 --file kwinrc --group Kiri-install --key spectacleRule)" != done ]; then
     rules=$(kreadconfig6 --file kwinrc --group Script-kiri --key windowRules)
@@ -388,6 +492,7 @@ if [ "$(kreadconfig6 --file kwinrc --group Kiri-install --key modeSwitch)" != do
 fi
 
 # ---- the switch: kiri-mode and its shortcut ------------------------------------------------------------------
+step 98 "Adding the kiri-mode command and its shortcut"
 bin=$HOME/.local/bin
 apps=${XDG_DATA_HOME:-$HOME/.local/share}/applications
 mkdir -p "$bin" "$apps"
@@ -415,6 +520,7 @@ DESKTOP
 command -v kbuildsycoca6 >/dev/null 2>&1 && kbuildsycoca6 --noincremental >/dev/null 2>&1 || true
 
 # ---- start in Kiri mode (settings and effects switch at runtime where KWin allows it) ----------------------------
+step 99 "Starting Kiri mode"
 applied=false
 if qd org.kde.KWin /KWin org.kde.KWin.reconfigure >/dev/null 2>&1; then
     applied=true
@@ -423,7 +529,7 @@ if qd org.kde.KWin /KWin org.kde.KWin.reconfigure >/dev/null 2>&1; then
     done
     # a new version of the script: stop the running one, kiri-mode starts it again
     qd org.kde.KWin /Scripting org.kde.kwin.Scripting.unloadScript kiri >/dev/null 2>&1 || true
-    "$bin/kiri-mode" kiri || true
+    q "$bin/kiri-mode" kiri || true
 else
     w Plugins kiriEnabled true
 fi
@@ -445,6 +551,7 @@ if [ ! -e "$icons/scalable/apps/kiri.svg" ]; then
     fi
 fi
 
+bar_done
 relogin=false
 $applied || relogin=true
 $compiled && [ -n "$old_effects" ] && relogin=true
