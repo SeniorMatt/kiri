@@ -49,7 +49,8 @@ Scripts.
 `kiri-mode toggle` switches between Kiri and plain Plasma. Coming from niri?
 `niri2kiri ~/.config/niri/config.kdl --apply` brings your settings over.
 
-Kiri's effects are built against your KWin, so after a KWin update rebuild Kiri and log out and in.
+Kiri checks for a new release once a day and asks before installing it. Its effects are built against your KWin, so
+after a KWin update it rebuilds them by itself (then log out and in). `kiri-update off` turns this off; `kiri-update status` shows it.
 
 ## Build
 

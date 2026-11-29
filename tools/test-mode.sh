@@ -38,11 +38,14 @@ start_kwin() {
     sleep 3
 }
 stop_kwin() { kill "$(cat "$HOME/kwin.pid")" 2>/dev/null; sleep 2; }
+# the new login install.sh asks for: Plasma's env script sets QT_PLUGIN_PATH to the effects under ~/.local, then KWin starts again
+relogin() { envsh=$HOME/.config/plasma-workspace/env/kiri.sh; [ -f "$envsh" ] && . "$envsh"; stop_kwin; start_kwin; }
 
 
 start_kwin
 echo "-- install"
 (cd "$repo" && sh tools/install.sh </dev/null >"$HOME/install.log" 2>&1); tail -3 "$HOME/install.log"
+relogin
 sleep 3
 check "install: kiri-mode installed" test -x "$HOME/.local/bin/kiri-mode"
 check "install: desktop file has the shortcut" grep -q "X-KDE-Shortcuts=Meta+Ctrl+Shift+K" "$HOME/.local/share/applications/kiri-mode.desktop"
@@ -122,7 +125,7 @@ w Windows FocusPolicy ClickToFocus; w Windows RollOverDesktops false; w Desktops
 kwriteconfig6 --file kwinrc --group Kiri-install --key modeSwitch --delete
 w Kiri-install focusPolicyBefore FocusUnderMouse; w Kiri-install rollOverBefore true; w Kiri-install effectsEnabled done
 w Plugins slideEnabled false; w Plugins fadeEnabled false; w Plugins kiri_motionEnabled true; w Plugins kiriEnabled true
-(cd "$repo" && sh tools/install.sh </dev/null >"$HOME/install2.log" 2>&1); sleep 3
+(cd "$repo" && sh tools/install.sh </dev/null >"$HOME/install2.log" 2>&1); sleep 3; relogin
 check "migrated: Plasma effect keys gone" eq "$(rk Plugins slideEnabled)$(rk Plugins fadeEnabled)$(rk Plugins kiri_motionEnabled)" ""
 check "migrated: focus policy moved" eq "$(rk Kiri-mode focusPolicy)" FocusUnderMouse
 check "migrated: rollover moved" eq "$(rk Kiri-mode rollOver)" true

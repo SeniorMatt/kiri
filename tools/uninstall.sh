@@ -31,8 +31,8 @@ config_dir=${XDG_CONFIG_HOME:-$HOME/.config}
 echo "This removes Kiri. It will:"
 echo "  - switch back to Plasma mode: Plasma's effects, your focus policy, wrap-around and desktop rows come back"
 echo "  - give back the keys Kiri put on KWin's own actions (keys you set yourself stay)"
-echo "  - remove the Kiri KWin script, the kiri-mode command and its shortcut"
-echo "  - remove Kiri's compiled effects and settings page from Qt's plugin folder (sudo) and the build files in ~/.cache/kiri-build"
+echo "  - remove the Kiri KWin script, the kiri-mode and kiri-update commands (and their timers) and the shortcut"
+echo "  - remove Kiri's compiled effects and settings page, and the build files in ~/.cache/kiri-build (sudo only for effects an older install put in Qt's plugin folder)"
 own_plugins=$HOME/.local/lib/qt6/plugins
 [ -n "$(find "$own_plugins/kwin" -name 'kiri_*.so' -o -name 'kcm_kiri.so' 2>/dev/null | head -1)" ] || [ -f "$config_dir/environment.d/kiri.conf" ] &&
     echo "  - remove the effects in $own_plugins, the QT_PLUGIN_PATH files for them and the kiri-build container"
@@ -148,6 +148,16 @@ d Kiri-install focusPolicyBefore
 d Kiri-install rollOverBefore
 d Plugins kiriEnabled
 q org.kde.KWin /KWin org.kde.KWin.reconfigure
+# the updater: timers and path/login units first, then its command and state
+if command -v systemctl >/dev/null 2>&1; then
+    systemctl --user disable --now kiri-update.timer kiri-update-kwin.path kiri-update-login.service >/dev/null 2>&1 || true
+fi
+sysd=$config_dir/systemd/user
+rm -f "$sysd"/kiri-update.service "$sysd"/kiri-update.timer "$sysd"/kiri-update-kwin.service "$sysd"/kiri-update-kwin.path "$sysd"/kiri-update-login.service
+rm -f "$sysd"/default.target.wants/kiri-update-login.service "$sysd"/default.target.wants/kiri-update-kwin.path "$sysd"/timers.target.wants/kiri-update.timer
+command -v systemctl >/dev/null 2>&1 && systemctl --user daemon-reload >/dev/null 2>&1 || true
+rm -rf "$data/kiri" "${XDG_CACHE_HOME:-$HOME/.cache}/kiri-update"
+rm -f "$HOME/.local/bin/kiri-update"
 rm -f "$HOME/.local/bin/niri2kiri" "$HOME/.local/bin/kiri-mode" "$data/applications/kiri-mode.desktop"
 $purge && delete_group "$config/kglobalshortcutsrc" "services][kiri-mode.desktop"
 command -v kbuildsycoca6 >/dev/null 2>&1 && kbuildsycoca6 --noincremental >/dev/null 2>&1 || true
@@ -171,12 +181,15 @@ shaders=$(find /usr/share/kwin/shaders /usr/local/share/kwin/shaders -name 'kiri
 for f in $shaders; do $SUDO rm -f "$f"; done
 rm -rf "${XDG_CACHE_HOME:-$HOME/.cache}/kiri-build"
 # atomic distros: effects in the home dir, the plugin path files and the build container
-home_effects=$(find "$own_plugins/kwin" -name 'kiri_*.so' -o -name 'kcm_kiri.so' 2>/dev/null)
+home_effects=$(find "$own_plugins/kwin" -name 'kiri_*.so' -o -name 'kcm_kiri.so' 2>/dev/null || true)
 if [ -n "$home_effects" ]; then
     for f in $home_effects; do rm -f "$f"; done
     rm -f "$data"/kwin/shaders/kiri_*
     relogin=true
 fi
+find "$HOME/.local/lib/qt6" -type d -empty -delete 2>/dev/null || true
+rmdir "$data/kwin/shaders" 2>/dev/null || true
+rmdir "$data/kwin/shaders" "$HOME/.local/lib" "$sysd" "$config_dir/systemd" "$config_dir/environment.d" "$config_dir/plasma-workspace/env" "$config_dir/plasma-workspace" 2>/dev/null || true
 rm -f "$config_dir/environment.d/kiri.conf" "$config_dir/plasma-workspace/env/kiri.sh"
 if command -v toolbox >/dev/null 2>&1 && toolbox list -c 2>/dev/null | awk '$2 == "kiri-build" { f = 1 } END { exit !f }'; then
     toolbox rm --force kiri-build >/dev/null 2>&1 && echo "Removed the kiri-build toolbox."

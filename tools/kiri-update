@@ -1,0 +1,220 @@
+#!/bin/sh
+# Keeps Kiri and its compiled effects up to date. Never uses sudo.
+#   kiri-update check     look for a newer release (one GitHub request) and notify; Update installs it
+#   kiri-update now       update to the newest release now, in this terminal
+#   kiri-update kwin      rebuild the effects if KWin changed since they were built (--force: also after a failure)
+#   kiri-update off | on  stop / start the timers (daily check, KWin watch)
+#   kiri-update status
+# State is in ~/.local/share/kiri (version, kwin-version = the KWin the effects were built for, update.log).
+# KIRI_UPDATE_API replaces the release URL (for tests).
+set -u
+
+api=${KIRI_UPDATE_API:-https://api.github.com/repos/SeniorMatt/kiri/releases/latest}
+data=${XDG_DATA_HOME:-$HOME/.local/share}
+state=$data/kiri
+cache=${XDG_CACHE_HOME:-$HOME/.cache}/kiri-update
+logfile=$state/update.log
+units="kiri-update.timer kiri-update-kwin.path kiri-update-login.service"
+bg=${KIRI_UPDATE_BG:-}
+mkdir -p "$state"
+
+say() { echo "$*"; }
+log() { printf '%s %s\n' "$(date '+%F %T')" "$*" >>"$logfile"; }
+[ -f "$logfile" ] && [ "$(wc -c <"$logfile")" -gt 200000 ] && tail -n 500 "$logfile" >"$logfile.tmp" && mv "$logfile.tmp" "$logfile"
+
+# one run at a time (the timer, the path unit and the login unit can overlap)
+lock() {
+    command -v flock >/dev/null 2>&1 || return 0
+    exec 9>"${XDG_RUNTIME_DIR:-/tmp}/kiri-update.lock"
+    flock -n 9 || { say "kiri-update: another run is going, nothing to do"; exit 0; }
+}
+
+# notify TITLE BODY [ACTIONS]: prints the chosen action (update/later) when ACTIONS is given. Falls back to a plain
+# notification if notify-send can't do actions; in the background it waits for the desktop's notification service.
+notify() {
+    title=$1 body=$2 actions=${3:-}
+    log "notify: $title - $body"
+    command -v notify-send >/dev/null 2>&1 || return 1
+    tries=1
+    [ -n "$bg" ] && tries=8
+    while [ "$tries" -gt 0 ]; do
+        if [ -n "$actions" ] && notify-send --help 2>&1 | grep -q -- '--action'; then
+            out=$(timeout 12h notify-send -a Kiri -t 0 --wait -A update=Update -A later=Later "$title" "$body" 2>/dev/null) && { echo "$out"; return 0; }
+        else
+            notify-send -a Kiri "$title" "$body${actions:+. Run: kiri-update now}" 2>/dev/null && return 0
+        fi
+        tries=$((tries - 1))
+        [ "$tries" -gt 0 ] && sleep 15
+    done
+    return 1
+}
+
+version() { cat "$state/version" 2>/dev/null || sed -n 's/.*"Version": *"\([^"]*\)".*/\1/p' "$data/kwin/scripts/kiri/metadata.json" 2>/dev/null | head -1; }
+kwin_version() { kwin_wayland --version 2>/dev/null | sed -n 's/^kwin[a-z_]* \([0-9][0-9.]*\).*/\1/p' | head -1; }
+newer() { [ "$1" != "$2" ] && [ "$(printf '%s\n%s\n' "$1" "$2" | sort -V | tail -1)" = "$1" ]; }
+
+# fetch_release: sets tag, url, digest, asset from the API (one request); fails quietly offline
+fetch_release() {
+    json=$(mktemp) || return 1
+    if ! curl -fsS --max-time 20 -H 'Accept: application/vnd.github+json' -o "$json" "$api" 2>/dev/null; then
+        rm -f "$json"; log "release check failed (offline?)"; return 1
+    fi
+    # shellcheck disable=SC2046
+    set -- $(python3 -I - "$json" <<'PY'
+import json, sys
+d = json.load(open(sys.argv[1]))
+tag = str(d.get("tag_name", "")).lstrip("v")
+url = digest = name = "-"
+for a in d.get("assets", []):
+    n = a.get("name", "")
+    if n.startswith("kiri_") and n.endswith(".tar.gz"):
+        url, name = a.get("browser_download_url") or "-", n
+        dg = a.get("digest") or ""
+        digest = dg[7:] if dg.startswith("sha256:") else "-"
+        break
+print(tag or "-", url, digest, name)
+PY
+    ) 2>/dev/null
+    rm -f "$json"
+    tag=${1:--} url=${2:--} digest=${3:--} asset=${4:--}
+    date '+%F %T' >"$state/last-check"
+    [ "$tag" != - ] && [ "$url" != - ] || { log "release check: no usable release in the answer"; return 1; }
+    echo "$tag" >"$state/latest"
+}
+
+# do_update NOTIFY: download, verify, unpack, run its install.sh without sudo
+do_update() {
+    nt=$1
+    work=$(mktemp -d) || return 1
+    log "updating to $tag from $url"
+    fail() {
+        log "update failed: $1"
+        say "kiri-update: $1" >&2
+        [ "$nt" = 1 ] && notify "Kiri update failed" "$1. Log: $logfile"
+        rm -rf "$work"; return 1
+    }
+    curl -fsSL --max-time 900 -o "$work/$asset" "$url" || fail "download failed ($url)" || return 1
+    if [ "$digest" != - ]; then
+        got=$(sha256sum "$work/$asset" | cut -d' ' -f1)
+        [ "$got" = "$digest" ] || fail "the download does not match its sha256 (got $got, expected $digest), not installing" || return 1
+    else
+        log "no sha256 digest in the release, skipping the check"
+    fi
+    mkdir "$work/x" && tar -xzf "$work/$asset" --no-same-owner -C "$work/x" || fail "can't unpack $asset" || return 1
+    dir=$(find "$work/x" -mindepth 1 -maxdepth 1 -type d | head -1)
+    [ -f "$dir/install.sh" ] || fail "$asset has no install.sh" || return 1
+    rc=0
+    { sh "$dir/install.sh" --yes --no-sudo 2>&1; echo $? >"$work/rc"; } | tee -a "$logfile"
+    rc=$(cat "$work/rc" 2>/dev/null || echo 1)
+    if [ "$rc" = 4 ]; then
+        mkdir -p "$cache"; rm -rf "$cache/kiri_$tag"; mv "$dir" "$cache/kiri_$tag"
+        msg="Kiri $tag needs packages or a one-time cleanup that takes sudo. Run: cd $cache/kiri_$tag && ./install.sh"
+        log "$msg"; say "$msg" >&2
+        [ "$nt" = 1 ] && notify "Kiri $tag needs install.sh" "$msg"
+        rm -rf "$work"; return 1
+    fi
+    [ "$rc" = 0 ] || fail "install.sh failed (exit $rc)" || return 1
+    rm -rf "$work"
+    log "updated to $tag"
+    say "Kiri $tag installed. Log out and in so KWin loads the new effects."
+    [ "$nt" = 1 ] && notify "Kiri updated" "Kiri $tag is installed. Log out and in so KWin loads the new effects."
+    return 0
+}
+
+cmd_kwin() {
+    force=false settle=false
+    for a in "$@"; do case $a in --force) force=true ;; --settle) settle=true ;; esac; done
+    [ -d "$state/release" ] || return 0
+    # a package update replaces many files; wait until it is done
+    $settle && sleep "${KIRI_SETTLE_SECS:-60}"
+    cur=$(kwin_version)
+    [ -n "$cur" ] || return 0
+    [ "$(cat "$state/kwin-version" 2>/dev/null)" = "$cur" ] && return 0
+    if ! $force && [ "$(cat "$state/kwin-failed" 2>/dev/null)" = "$cur" ]; then return 0; fi
+    log "KWin is $cur, the effects were built for $(cat "$state/kwin-version" 2>/dev/null || echo nothing): rebuilding"
+    rc=0
+    { sh "$state/release/install.sh" --yes --no-sudo --effects-only 2>&1; echo $? >"$state/rc.tmp"; } >>"$logfile"
+    rc=$(cat "$state/rc.tmp" 2>/dev/null || echo 1); rm -f "$state/rc.tmp"
+    if [ "$rc" = 4 ]; then
+        echo "$cur" >"$state/kwin-failed"
+        notify "Kiri's effects need a rebuild" "KWin $cur needs packages that take sudo. Run: $state/release/install.sh"
+        return 1
+    elif [ "$rc" != 0 ]; then
+        echo "$cur" >"$state/kwin-failed"
+        notify "Kiri's effects were not rebuilt" "Rebuilding for KWin $cur failed. Log: $logfile"
+        return 1
+    elif [ "$(cat "$state/kwin-version" 2>/dev/null)" != "$cur" ]; then
+        # nothing to build for this KWin (older than 6.7)
+        echo "$cur" >"$state/kwin-failed"
+        return 0
+    fi
+    say "Rebuilt Kiri's effects for KWin $cur. Log out and in."
+    notify "Kiri's effects were rebuilt" "Kiri's effects were rebuilt for KWin $cur, log out and in"
+}
+
+cmd_check() {
+    if fetch_release; then
+        cur=$(version)
+        if [ -n "$cur" ] && newer "$tag" "$cur"; then
+            today=$(date +%F)
+            if [ "$(cat "$state/notified" 2>/dev/null)" != "$tag $today" ]; then
+                echo "$tag $today" >"$state/notified"
+                answer=$(notify "Kiri $tag is out" "You have Kiri $cur. Update now?" actions) || answer=
+                [ "$answer" = update ] && do_update 1
+            fi
+        fi
+    fi
+    cmd_kwin
+    return 0
+}
+
+cmd_now() {
+    fetch_release || { say "kiri-update: can't reach the release server" >&2; exit 1; }
+    cur=$(version)
+    if [ -n "$cur" ] && ! newer "$tag" "$cur"; then
+        say "Kiri $cur is the newest release."
+        return 0
+    fi
+    do_update 0
+}
+
+cmd_systemd() {
+    if [ "$1" = on ]; then rm -f "$state/updates-off"; else touch "$state/updates-off"; fi
+    if ! { command -v systemctl >/dev/null 2>&1 && systemctl --user list-units >/dev/null 2>&1; }; then say "kiri-update: no systemd user session here, the timers were not changed" >&2; return 0; fi
+    case $1 in
+        on)
+            systemctl --user daemon-reload
+            systemctl --user enable --now kiri-update.timer kiri-update-kwin.path >/dev/null 2>&1
+            systemctl --user enable kiri-update-login.service >/dev/null 2>&1 ;;
+        off)
+            # shellcheck disable=SC2086
+            systemctl --user disable --now $units >/dev/null 2>&1 ;;
+    esac
+    return 0
+}
+
+cmd_status() {
+    cur=$(version)
+    say "Kiri:            ${cur:-not installed by install.sh}"
+    say "Newest seen:     $(cat "$state/latest" 2>/dev/null || echo unknown) (last check: $(cat "$state/last-check" 2>/dev/null || echo never))"
+    rec=$(cat "$state/kwin-version" 2>/dev/null); run=$(kwin_version)
+    say "Effects built for KWin: ${rec:-none}; running KWin: ${run:-unknown}"
+    [ -n "$rec" ] && [ -n "$run" ] && [ "$rec" != "$run" ] && say "  (differs: kiri-update kwin rebuilds them)"
+    if [ -e "$state/updates-off" ]; then say "Automatic updates: off (kiri-update on)"; else say "Automatic updates: on (kiri-update off)"; fi
+    if command -v systemctl >/dev/null 2>&1 && systemctl --user list-units >/dev/null 2>&1; then
+        for u in $units; do say "  $u: $(systemctl --user is-enabled "$u" 2>/dev/null || echo not-installed), $(systemctl --user is-active "$u" 2>/dev/null || echo inactive)"; done
+    fi
+    [ -f "$logfile" ] && say "Log: $logfile"
+    return 0
+}
+
+cmd=${1:-}
+[ $# -gt 0 ] && shift
+case $cmd in
+    check) lock; cmd_check ;;
+    now) lock; cmd_now ;;
+    kwin) lock; cmd_kwin "$@" ;;
+    on|off) cmd_systemd "$cmd" ;;
+    status) cmd_status ;;
+    *) sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'; [ -z "$cmd" ] || exit 2 ;;
+esac

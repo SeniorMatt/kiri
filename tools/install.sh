@@ -5,12 +5,17 @@
 # update), installs the Kiri script for your user (and the kiri_animations effect if the build fails) and the
 # kiri-mode switch (Meta+Ctrl+Shift+K), and starts in Kiri mode. Plasma's own settings stay as they are in kwinrc.
 # If the build fails, Kiri still works: it draws its rings itself.
-# On atomic distros (Kinoite, Bazzite, Aurora, Kalpa, KDE Linux; /usr is read-only) nothing goes into /usr and no
-# sudo is needed: the effects are built in a toolbox/distrobox container called kiri-build, installed into
-# ~/.local/lib/qt6/plugins and made visible to KWin with QT_PLUGIN_PATH (a new login is needed once).
+# The effects go into ~/.local/lib/qt6/plugins on every distro and are made visible to KWin with QT_PLUGIN_PATH (a new
+# login is needed once), so Kiri can rebuild them without sudo when KWin changes. sudo is only used to install the build
+# packages and to remove effects an older install put into the system plugin folder.
+# On atomic distros (Kinoite, Bazzite, Aurora, Kalpa, KDE Linux; /usr is read-only) no sudo is needed at all: the
+# effects are built in a toolbox/distrobox container called kiri-build.
+# It also installs kiri-update (daily release check, rebuild of the effects after a KWin update; kiri-update off stops it).
 # It lists what it is going to do and asks first, and asks to log out at the end when KWin needs a new session.
 #   ./install.sh --no-build    skip the compiled effects
 #   ./install.sh --yes         no questions
+#   ./install.sh --no-sudo     never use sudo; exit 4 if it would be needed (what kiri-update runs)
+#   ./install.sh --effects-only   only rebuild the effects for the current KWin (what kiri-update runs after a KWin update)
 set -e
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -30,10 +35,14 @@ effect=$root/effect
 cpp=$root/effect-cpp
 build=true
 yes=false
+nosudo=false
+effects_only=false
 for arg in "$@"; do
     case $arg in
         --no-build) build=false ;;
         --yes) yes=true ;;
+        --no-sudo) nosudo=true ;;
+        --effects-only) effects_only=true; yes=true ;;
         *) echo "install.sh: unknown option $arg" >&2; exit 2 ;;
     esac
 done
@@ -169,11 +178,16 @@ if [ -z "$plugindir" ]; then
         [ -d "$c/kwin" ] && { plugindir=$c; break; }
     done
 fi
-if $atomic; then
-    plugindir=$HOME/.local/lib/qt6/plugins
-    SUDO=
-fi
+# the system plugin folder only matters for effects an older install put there
+sysplugindir=$plugindir
+plugindir=$HOME/.local/lib/qt6/plugins
+$atomic && SUDO=
 effectdir=$plugindir/kwin/effects/plugins
+# effects and shaders of an older install in the system folders (removed once, with sudo; two copies would load twice)
+sys_old=
+if ! $atomic; then
+    sys_old=$(find "$sysplugindir/kwin/effects/plugins" "$sysplugindir/kwin/effects/configs" /usr/lib/qt6/plugins/kwin/effects /usr/lib64/qt6/plugins/kwin/effects /usr/lib/*/qt6/plugins/kwin/effects /usr/share/kwin/shaders /usr/local/share/kwin/shaders \( -name 'kiri_*' -o -name 'kcm_kiri.so' \) 2>/dev/null | sort -u) || sys_old=
+fi
 
 # which package manager line installs the build dependencies
 distro=
@@ -207,6 +221,12 @@ if [ -n "$kwinver" ] && [ "$(printf '%s\n6.7.0\n' "$kwinver" | sort -V | head -1
     echo "KWin $kwinver is older than 6.7 (Plasma 6.7): skipping the compiled effects; Kiri draws its rings itself." >&2
     build=false
 fi
+
+# the KWin the effects are built for, as recorded for kiri-update (the running binary's version, else the headers')
+running_kwin() {
+    v=$({ kwin_wayland --version 2>/dev/null || /usr/bin/kwin_wayland --version 2>/dev/null; } | sed -n 's/^kwin[a-z_]* \([0-9][0-9.]*\).*/\1/p' | head -1)
+    echo "${v:-$kwinver}"
+}
 
 tty=false
 [ -r /dev/tty ] && (: </dev/tty) 2>/dev/null && tty=true
@@ -247,28 +267,40 @@ elif $build && [ -d "$cpp" ]; then
         grep -q Vulkan "$c" && [ ! -f /usr/include/vulkan/vulkan.h ] && missing="$missing vulkan-headers"
         break
     done
-    [ -n "$plugindir" ] || missing="$missing qtpaths6/qmake6"
 fi
 # effects of an earlier install: KWin keeps the loaded ones until the next login
 old_effects=$(find "$effectdir" -name 'kiri_*.so' 2>/dev/null | head -1)
+[ -n "$sys_old" ] && old_effects=$sys_old
 data=${XDG_DATA_HOME:-$HOME/.local/share}
+
+# kiri-update runs with --no-sudo: when this install would need sudo it stops before changing anything
+if $nosudo && $build && [ -d "$cpp" ] && [ -n "$missing$sys_old" ]; then
+    [ -z "$missing" ] || echo "install.sh: needs the build packages (missing:$missing); run install.sh yourself once to install them." >&2
+    [ -z "$sys_old" ] || echo "install.sh: effects of an older Kiri sit in the system folders; run install.sh yourself once to move them (sudo)." >&2
+    exit 4
+fi
+$effects_only && ! $build && exit 0
 
 # ---- what is going to happen ---------------------------------------------------------------------------
 if [ -d "$data/kwin/scripts/kiri" ]; then echo "This updates Kiri. It will:"; else echo "This installs Kiri. It will:"; fi
-if $atomic && $build && [ -d "$cpp" ] && [ -z "$missing" ]; then
+if $build && [ -d "$cpp" ] && $atomic && [ -z "$missing" ]; then
     boxname=$boxtool
     [ "$boxtool" = custom ] && boxname=build
     echo "  - build Kiri's effects for your KWin $kwinver inside a $boxname container named $box (about 1 GB download the"
     echo "    first time, kept for later updates; your system is not touched, no sudo) and put them in $plugindir/kwin"
-    echo "  - add ~/.config/environment.d/kiri.conf so KWin and System Settings find them (needs one new login)"
-elif $build && [ -d "$cpp" ] && { [ -z "$missing" ] || command -v pacman >/dev/null 2>&1; }; then
+elif $build && [ -d "$cpp" ] && ! $atomic && { [ -z "$missing" ] || command -v pacman >/dev/null 2>&1; }; then
     [ -n "$missing" ] && echo "  - install the build tools and KWin headers it needs with pacman (sudo)"
     echo "  - build Kiri's effects (borders, animations, gestures, overview, desktop switch, settings page) for your KWin"
-    echo "    and put them in ${plugindir:-the Qt plugin folder}/kwin/effects/plugins (sudo)"
+    echo "    and put them in $plugindir/kwin (no sudo)"
 elif $build && [ -d "$cpp" ]; then
     echo "  - skip Kiri's compiled effects, these are missing:$missing"
 fi
+if $build && [ -d "$cpp" ] && { [ -z "$missing" ] || { ! $atomic && command -v pacman >/dev/null 2>&1; }; }; then
+    [ -n "$sys_old" ] && echo "  - remove the Kiri effects an older install put into the system folders (sudo), so they don't load twice"
+    echo "  - add ~/.config/environment.d/kiri.conf so KWin and System Settings find the effects (needs one new login)"
+fi
 echo "  - install the Kiri KWin script into $data/kwin/scripts/kiri"
+$effects_only || echo "  - add kiri-update (daily check for a new Kiri, rebuild of the effects after a KWin update; kiri-update off stops it)"
 echo "  - add the kiri-mode command to ~/.local/bin and a \"Switch Kiri / Plasma\" shortcut (Meta+Ctrl+Shift+K)"
 echo "  - switch to Kiri mode. Your Plasma settings stay as they are; Kiri's own apply only in Kiri mode,"
 echo "    and kiri-mode plasma (or uninstall.sh) brings Plasma's back"
@@ -292,8 +324,6 @@ if $build && [ -d "$cpp" ]; then
             bar_clear
             echo "Installing build tools and KWin headers (sudo pacman -S --needed) ..."
             $SUDO pacman -S --needed --noconfirm base-devel cmake extra-cmake-modules kwin libepoxy qt6-base qt6-tools kconfig kconfigwidgets kcmutils kcoreaddons kwindowsystem qt6-declarative wayland libdrm vulkan-headers
-            plugindir=$(qt_plugins)
-            effectdir=$plugindir/kwin/effects/plugins
         else
             bar_clear
             echo "Missing:$missing. Skipping the compiled effects; to build them, run" >&2
@@ -375,7 +405,7 @@ try_build() {
         run_build 0 build_in_box
     else
         step 8 "Configuring the build"
-        cmake -S "$cpp" -B "$builddir" -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr -DKDE_INSTALL_QTPLUGINDIR="$plugindir" >>"$log" 2>&1 || return 1
+        cmake -S "$cpp" -B "$builddir" -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$HOME/.local" -DKDE_INSTALL_QTPLUGINDIR="$plugindir" >>"$log" 2>&1 || return 1
         step 10 "Building the effects"
         run_build 1 cmake --build "$builddir" -j "$(nproc)"
     fi
@@ -383,23 +413,23 @@ try_build() {
 if $build && [ -d "$cpp" ]; then
     if try_build; then
         step 88 "Installing the effects"
-        # the password prompt of sudo comes before the next bar line
-        if ! $atomic && [ -n "$SUDO" ]; then bar_clear; $SUDO -v; fi
+        if [ -n "$sys_old" ]; then bar_clear; echo "Removing the effects of an older install from the system folders (sudo) ..."; fi
         # let KWin let go of the old plugins before replacing the files
         for e in kiri_decorations kiri_desktop_switch kiri_motion kiri_swipe kiri_overview; do
             qd org.kde.KWin /Effects org.kde.kwin.Effects.unloadEffect $e >/dev/null 2>&1 || true
         done
         # remove first: a new file instead of overwriting one KWin may have mapped
         for f in $(find "$effectdir" -name 'kiri_*.so' 2>/dev/null) "$plugindir/kwin/effects/configs/kcm_kiri.so"; do
-            $SUDO rm -f "$f"
+            rm -f "$f"
         done
+        for f in $sys_old; do $SUDO rm -f "$f"; done
         if $atomic; then
             mkdir -p "$HOME/.local"
             cp -a "$builddir/b/stage$HOME/.local/." "$HOME/.local/"
-            use_plugin_path "$plugindir"
         else
-            $SUDO cmake --install "$builddir" >>"$log" 2>&1 || { fail_log; exit 1; }
+            cmake --install "$builddir" >>"$log" 2>&1 || { fail_log; exit 1; }
         fi
+        use_plugin_path "$plugindir"
         compiled=true
         bar_clear
         echo "Built and installed the compiled effects (kiri_decorations, kiri_desktop_switch, kiri_motion, kiri_swipe, kiri_overview)."
@@ -413,6 +443,19 @@ if $build && [ -d "$cpp" ]; then
     fi
 fi
 
+# what kiri-update compares: the KWin these effects were built for
+statedir=$data/kiri
+mkdir -p "$statedir"
+if $compiled; then
+    running_kwin >"$statedir/kwin-version"
+    rm -f "$statedir/kwin-failed"
+fi
+if $effects_only; then
+    bar_clear
+    $compiled || { echo "install.sh: the effects were not rebuilt, see $log" >&2; exit 1; }
+    exit 0
+fi
+
 # kwinrc writer (defined before first use: /usr/bin/w exists, so a late definition fails silently)
 w() { kwriteconfig6 --file kwinrc --group "$1" --key "$2" "$3"; }
 d() { kwriteconfig6 --file kwinrc --group "$1" --key "$2" --delete; }
@@ -424,7 +467,7 @@ kpackagetool6 --type=KWin/Script --upgrade "$root/package" >/dev/null 2>&1 || qx
 if [ -f "$data/kwin/scripts/kiri/metadata.json" ]; then
     if [ ! -f "$plugindir/kwin/effects/configs/kcm_kiri.so" ]; then
         sed -i 's#kwin/effects/configs/kcm_kiri#kwin/effects/configs/kcm_kwin4_genericscripted#' "$data/kwin/scripts/kiri/metadata.json"
-    elif $atomic; then
+    else
         # a full path, so System Settings finds the page even before QT_PLUGIN_PATH reaches the session
         sed -i "s#\"kwin/effects/configs/kcm_kiri\"#\"$plugindir/kwin/effects/configs/kcm_kiri\"#" "$data/kwin/scripts/kiri/metadata.json"
     fi
@@ -519,6 +562,49 @@ ${shortcut:+X-KDE-Shortcuts=$shortcut}
 DESKTOP
 command -v kbuildsycoca6 >/dev/null 2>&1 && kbuildsycoca6 --noincremental >/dev/null 2>&1 || true
 
+# ---- kiri-update: daily release check, rebuild of the effects after a KWin update ----------------------------------
+step 99 "Adding kiri-update"
+# the file of the tarball (next to this script) or of the git checkout (tools/)
+src_file() { if [ -e "$here/$1" ]; then echo "$here/$1"; else echo "$root/tools/$1"; fi; }
+install -m 755 "$(src_file kiri-update)" "$bin/kiri-update"
+sysd=${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user
+mkdir -p "$sysd"
+for u in kiri-update.service kiri-update.timer kiri-update-kwin.service kiri-update-login.service; do
+    install -m 644 "$(src_file systemd/$u)" "$sysd/$u"
+done
+# the path unit watches the KWin binary and its plugin folder, wherever this distro keeps them
+watch=
+for c in "$(command -v kwin_wayland 2>/dev/null)" /usr/bin/kwin_wayland "$sysplugindir/kwin"; do
+    [ -e "$c" ] || continue
+    printf '%s' "$watch" | grep -qxF "PathChanged=$c" || watch="${watch}PathChanged=$c
+"
+done
+cat >"$sysd/kiri-update-kwin.path" <<UNIT
+[Unit]
+Description=Rebuild Kiri's effects after a KWin update
+
+[Path]
+${watch}Unit=kiri-update-kwin.service
+
+[Install]
+WantedBy=default.target
+UNIT
+# a copy of this release: kiri-update rebuilds the effects from it without downloading anything
+version=$(sed -n 's/.*"Version": *"\([^"]*\)".*/\1/p' "$root/package/metadata.json" | head -1)
+rel=$statedir/release
+if [ "$root" != "$rel" ] && [ "$here" != "$rel" ]; then
+    rm -rf "$rel.new"
+    mkdir -p "$rel.new/systemd"
+    cp -r "$root/package" "$root/effect" "$root/effect-cpp" "$rel.new/"
+    rm -rf "$rel.new/effect-cpp/build"
+    for f in install.sh uninstall.sh kiri-mode niri2kiri.py kiri-update; do cp "$(src_file "$f")" "$rel.new/$f"; done
+    cp "$sysd"/kiri-update.service "$sysd"/kiri-update.timer "$sysd"/kiri-update-kwin.service "$sysd"/kiri-update-login.service "$rel.new/systemd/"
+    rm -rf "$rel"
+    mv "$rel.new" "$rel"
+fi
+[ -n "$version" ] && echo "$version" >"$statedir/version"
+if [ ! -e "$statedir/updates-off" ]; then "$bin/kiri-update" on >/dev/null 2>&1 || true; fi
+
 # ---- start in Kiri mode (settings and effects switch at runtime where KWin allows it) ----------------------------
 step 99 "Starting Kiri mode"
 applied=false
@@ -556,13 +642,18 @@ relogin=false
 $applied || relogin=true
 $compiled && [ -n "$old_effects" ] && relogin=true
 $need_login && relogin=true
-if $need_login && $atomic; then
+if $need_login && $compiled; then
     echo "KWin needs a new login to find the effects in $plugindir. Until then Kiri's settings show KWin's plain page;"
     echo "after logging in, run ./install.sh again to get the settings page with the reset buttons."
 fi
 if $applied; then
     echo "Kiri installed and running. Switch between Kiri and Plasma with Meta+Ctrl+Shift+K or: kiri-mode toggle"
 fi
+# zsh and fish don't add ~/.local/bin to PATH by themselves
+case ":$PATH:" in
+    *":$bin:"*) ;;
+    *) echo "Note: $bin is not in your PATH, so a terminal doesn't find kiri-mode. Run it as $bin/kiri-mode, or add $bin to PATH." ;;
+esac
 $relogin || exit 0
 if $applied; then
     echo "KWin keeps the old effects until you log in again: log out and back in to use the new ones."
