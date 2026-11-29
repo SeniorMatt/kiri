@@ -16,7 +16,23 @@
 #   ./install.sh --yes         no questions
 #   ./install.sh --no-sudo     never use sudo; exit 4 if it would be needed (what kiri-update runs)
 #   ./install.sh --effects-only   only rebuild the effects for the current KWin (what kiri-update runs after a KWin update)
+# On NixOS it only points to the flake (README, "NixOS"). KIRI_SKIP_SYSTEM_CHECKS=1 builds there by hand anyway, inside
+# nix develop (or nix-shell) in a git checkout after make package: no /usr checks, the effects and shaders go under
+# ~/.local and kiri-update is left out (KIRI_NIXOS=1 or 0 overrides the NixOS guess).
 set -e
+
+nixos=false
+case ${KIRI_NIXOS:-auto} in
+    1) nixos=true ;;
+    0) ;;
+    *) { [ -e /etc/NIXOS ] || [ -e /run/current-system ]; } && nixos=true ;;
+esac
+if $nixos && [ "${KIRI_SKIP_SYSTEM_CHECKS:-}" != 1 ]; then
+    echo "install.sh: this is NixOS, where Kiri is installed from its flake: it builds the effects against your KWin"
+    echo "and again after every KWin update. See https://github.com/SeniorMatt/kiri#nixos"
+    echo "To build it by hand anyway (in nix develop in a git checkout, after make package): KIRI_SKIP_SYSTEM_CHECKS=1 ./install.sh"
+    exit 1
+fi
 
 here=$(cd "$(dirname "$0")" && pwd)
 root=$here
@@ -162,6 +178,7 @@ case ${KIRI_ATOMIC:-auto} in
         esac
         ;;
 esac
+$nixos && atomic=false
 
 # where Qt (and so KWin) looks for plugins: /usr/lib/qt6/plugins, /usr/lib64/qt6/plugins, /usr/lib/x86_64-linux-gnu/qt6/plugins ...
 qt_plugins() {
@@ -185,7 +202,7 @@ $atomic && SUDO=
 effectdir=$plugindir/kwin/effects/plugins
 # effects and shaders of an older install in the system folders (removed once, with sudo; two copies would load twice)
 sys_old=
-if ! $atomic; then
+if ! $atomic && ! $nixos; then
     sys_old=$(find "$sysplugindir/kwin/effects/plugins" "$sysplugindir/kwin/effects/configs" /usr/lib/qt6/plugins/kwin/effects /usr/lib64/qt6/plugins/kwin/effects /usr/lib/*/qt6/plugins/kwin/effects /usr/share/kwin/shaders /usr/local/share/kwin/shaders \( -name 'kiri_*' -o -name 'kcm_kiri.so' \) 2>/dev/null | sort -u) || sys_old=
 fi
 
@@ -193,6 +210,7 @@ fi
 distro=
 [ -r /etc/os-release ] && distro=$(. /etc/os-release; echo "$ID $ID_LIKE")
 dep_hint() {
+    $nixos && { echo "nix develop (or nix-shell) in a git checkout of Kiri, then KIRI_SKIP_SYSTEM_CHECKS=1 ./install.sh"; return; }
     case " $distro " in
         *" arch "*|*" cachyos "*|*" manjaro "*|*" endeavouros "*)
             echo "sudo pacman -S --needed base-devel cmake extra-cmake-modules kwin libepoxy qt6-base qt6-tools kconfig kconfigwidgets kcmutils kcoreaddons kwindowsystem qt6-declarative wayland libdrm vulkan-headers" ;;
@@ -210,7 +228,16 @@ dep_hint() {
 
 # the effects build against KWin 6.7 and 6.8 (the paint hooks differ, effect-cpp/common/KwinCompat.h); an older KWin keeps the script and the script effect
 kwinver=
-for c in /usr/lib*/cmake/KWin/KWinConfigVersion.cmake /usr/lib/*/cmake/KWin/KWinConfigVersion.cmake; do
+# in a nix shell the KWin development files are in one of the (NIXPKGS_)CMAKE_PREFIX_PATH folders
+nixkwin=
+if $nixos; then
+    oldifs=$IFS; IFS=:
+    for c in ${NIXPKGS_CMAKE_PREFIX_PATH:-} ${CMAKE_PREFIX_PATH:-}; do
+        [ -f "$c/lib/cmake/KWin/KWinConfigVersion.cmake" ] && { nixkwin=$c/lib/cmake/KWin; break; }
+    done
+    IFS=$oldifs
+fi
+for c in ${nixkwin:+"$nixkwin/KWinConfigVersion.cmake"} /usr/lib*/cmake/KWin/KWinConfigVersion.cmake /usr/lib/*/cmake/KWin/KWinConfigVersion.cmake; do
     [ -f "$c" ] && { kwinver=$(sed -n 's/^set(PACKAGE_VERSION "\(.*\)")/\1/p' "$c" | head -1); break; }
 done
 # on an atomic host there are no KWin headers; ask the running KWin
@@ -255,6 +282,16 @@ if $atomic && $build && [ -d "$cpp" ]; then
     [ -n "$boxtool" ] || missing="$missing toolbox-or-distrobox"
     [ -n "$boximage" ] || [ -n "$KIRI_BUILD_CMD" ] || missing="$missing a-known-distro-image"
     [ -n "$kwinver" ] || missing="$missing the-KWin-version"
+elif $build && [ -d "$cpp" ] && $nixos; then
+    # nothing is in /usr: the nix shell has the build packages; an effect built for another KWin can crash it
+    command -v cmake >/dev/null 2>&1 || missing="$missing cmake"
+    command -v g++ >/dev/null 2>&1 || command -v c++ >/dev/null 2>&1 || missing="$missing a-C++-compiler"
+    if [ -z "$nixkwin" ]; then
+        missing="$missing kwin-headers(run-it-in-nix-develop)"
+    else
+        running=$({ kwin_wayland --version 2>/dev/null; } | sed -n 's/^kwin[a-z_]* \([0-9][0-9.]*\).*/\1/p' | head -1)
+        [ -z "$running" ] || [ "$running" = "$kwinver" ] || missing="$missing a-shell-with-your-KWin($kwinver-in-the-shell,$running-running)"
+    fi
 elif $build && [ -d "$cpp" ]; then
     command -v cmake >/dev/null 2>&1 || missing="$missing cmake"
     command -v g++ >/dev/null 2>&1 || command -v c++ >/dev/null 2>&1 || missing="$missing a-C++-compiler"
@@ -300,7 +337,7 @@ if $build && [ -d "$cpp" ] && { [ -z "$missing" ] || { ! $atomic && command -v p
     echo "  - add ~/.config/environment.d/kiri.conf so KWin and System Settings find the effects (needs one new login)"
 fi
 echo "  - install the Kiri KWin script into $data/kwin/scripts/kiri"
-$effects_only || echo "  - add kiri-update (daily check for a new Kiri, rebuild of the effects after a KWin update; kiri-update off stops it)"
+$effects_only || $nixos || echo "  - add kiri-update (daily check for a new Kiri, rebuild of the effects after a KWin update; kiri-update off stops it)"
 echo "  - add the kiri-mode command to ~/.local/bin and a \"Switch Kiri / Plasma\" shortcut (Meta+Ctrl+Shift+K)"
 echo "  - switch to Kiri mode. Your Plasma settings stay as they are; Kiri's own apply only in Kiri mode,"
 echo "    and kiri-mode plasma (or uninstall.sh) brings Plasma's back"
@@ -563,6 +600,8 @@ DESKTOP
 command -v kbuildsycoca6 >/dev/null 2>&1 && kbuildsycoca6 --noincremental >/dev/null 2>&1 || true
 
 # ---- kiri-update: daily release check, rebuild of the effects after a KWin update ----------------------------------
+# not on NixOS: it can't rebuild outside the nix shell (run this again in it after a KWin update)
+if ! $nixos; then
 step 99 "Adding kiri-update"
 # the file of the tarball (next to this script) or of the git checkout (tools/)
 src_file() { if [ -e "$here/$1" ]; then echo "$here/$1"; else echo "$root/tools/$1"; fi; }
@@ -604,6 +643,7 @@ if [ "$root" != "$rel" ] && [ "$here" != "$rel" ]; then
 fi
 [ -n "$version" ] && echo "$version" >"$statedir/version"
 if [ ! -e "$statedir/updates-off" ]; then "$bin/kiri-update" on >/dev/null 2>&1 || true; fi
+fi
 
 # ---- start in Kiri mode (settings and effects switch at runtime where KWin allows it) ----------------------------
 step 99 "Starting Kiri mode"
@@ -650,6 +690,11 @@ $need_login && relogin=true
 if $need_login && $compiled; then
     echo "KWin needs a new login to find the effects in $plugindir. Until then Kiri's settings show KWin's plain page;"
     echo "after logging in, run ./install.sh again to get the settings page with the reset buttons."
+fi
+if $nixos && $compiled; then
+    echo "NixOS: KWin finds the effects through QT_PLUGIN_PATH=$plugindir (set in environment.d/kiri.conf and"
+    echo "plasma-workspace/env/kiri.sh of ${XDG_CONFIG_HOME:-$HOME/.config}) and the shaders in $data/kwin/shaders. There is no"
+    echo "kiri-update here: after a KWin update run this again in a nix shell with the new KWin (or use the flake)."
 fi
 if $applied; then
     echo "Kiri installed and running. Switch between Kiri and Plasma with Meta+Ctrl+Shift+K or: kiri-mode toggle"
