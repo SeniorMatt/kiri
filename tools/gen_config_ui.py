@@ -52,6 +52,36 @@ AUTO_TABS = [
 def F(key, tab, group, label, tip="", **o):
     return (key, tab, group, label, tip, o)
 
+# Settings that do nothing without the compiled effects (kiri_decorations, overview, motion, swipe, switch): the
+# KDE Store version has no effects, so tools/store-config-ui.mjs drops the rows of these keys from its copy of the page.
+# The full page (this file's output) keeps them. A key not in this list is shown in both. Why each one is here:
+#   animations: only the effects play them (and the raw 3-finger swipe); the script moves windows without animation
+#   shadows, insert hint, corner radius, backgrounds, overview look, blur: painted by the effects only
+#   focus ring, border, tab indicator: the script draws a plain one when the effect is missing (width, active and
+#     inactive color, accent), gradients and the urgent colors exist only in the effect
+#   overview, hot corners, 4-finger gesture, pointer binds, middle drag scroll, focus-follows-mouse key,
+#     drag to another desktop: effect only
+EFFECT_ONLY = {
+    "animationsOff", "animationsSlowdown", "animWindowOpen", "animWindowClose", "animWindowMovement", "animWindowResize",
+    "animHorizontalViewMovement", "animWorkspaceSwitch", "animOverviewOpenClose",
+    "backgroundColor", "fullscreenBackdropColor", "cornerRadius",
+    "focusRingInactiveColor", "focusRingUrgentColor", "focusRingActiveGradient", "focusRingInactiveGradient", "focusRingUrgentGradient",
+    "borderUrgentColor", "borderActiveGradient", "borderInactiveGradient", "borderUrgentGradient",
+    "insertHintEnabled", "insertHintUseAccent", "insertHintColor", "insertHintGradient",
+    "shadowEnabled", "shadowSoftness", "shadowSpread", "shadowOffsetX", "shadowOffsetY", "shadowColor", "shadowInactiveColor", "shadowDrawBehindWindow",
+    "tabIndicatorUrgentColor", "tabIndicatorActiveGradient", "tabIndicatorInactiveGradient", "tabIndicatorUrgentGradient",
+    "focusFollowsMouseModifier", "pointerBinds", "middleDragScroll",
+    "dndEdgeWorkspaceSwitchTriggerHeight", "dndEdgeWorkspaceSwitchDelay", "dndEdgeWorkspaceSwitchMaxSpeed",
+    "gestureOverview", "hotCorner", "hotCornerTopLeft", "hotCornerTopRight", "hotCornerBottomLeft", "hotCornerBottomRight",
+    "overviewZoom", "overviewBackdropColor", "overviewBackdropBlur", "overviewBackdropBlurRadius",
+    "overviewShadowEnabled", "overviewShadowSoftness", "overviewShadowSpread", "overviewShadowOffsetX", "overviewShadowOffsetY", "overviewShadowColor",
+}
+# a dynamic property on the widgets (and labels) of such a row
+EFFECT_ONLY_MARK = '<property name="kiriEffectOnly" stdset="0"><bool>true</bool></property>'
+
+def mark(widget_xml):
+    return widget_xml[:-len("</widget>")] + EFFECT_ONLY_MARK + "</widget>"
+
 # the accent check boxes grey out the active color button next to them
 ACCENT_LINKS = "".join(
     f"<connection><sender>kcfg_{b}UseAccent</sender><signal>toggled(bool)</signal>"
@@ -355,6 +385,8 @@ def group_xml(title, rows):
         lab = (f'<widget class="QLabel">{sprop("text", label)}{tip(tooltip)}'
                f'{prop("alignment", "<set>Qt::AlignRight|Qt::AlignTrailing|Qt::AlignVCenter</set>")}'
                f'{prop("minimumSize", "<size><width>%d</width><height>0</height></size>" % LABEL_WIDTH)}</widget>') if label else None
+        if lab and EFFECT_ONLY_MARK in widget:
+            lab = mark(lab)
         if above:
             if lab:
                 lab = lab.replace("</widget>", prop("alignment", "<set>Qt::AlignLeading|Qt::AlignLeft|Qt::AlignVCenter</set>") + "</widget>")
@@ -399,6 +431,8 @@ def build_settings():
         if tab not in layout:
             layout[tab] = {}
         w = field_widget(entry, o, tooltip)
+        if entry["name"] in EFFECT_ONLY:
+            w = mark(w)
         layout[tab].setdefault(group, []).append((label, w, tooltip, o.get("above", False)))
 
     for key, tab, group, label, tooltip, o in FIELDS:

@@ -45,6 +45,8 @@ package: build
 	# when kcm_kiri is missing; the Configure button is gone otherwise
 	cp -r ./package ./kiri-pkg-tmp
 	sed -i 's#kwin/effects/configs/kcm_kiri#kwin/effects/configs/kcm_kwin4_genericscripted#' ./kiri-pkg-tmp/metadata.json
+	# it has no effects either: the settings page shows only what works without them, and says where the rest is
+	node ./tools/store-config-ui.mjs ./package/contents/ui/config.ui ./kiri-pkg-tmp/contents/ui/config.ui
 	cd ./kiri-pkg-tmp && zip -qr ../kiri_${subst .,_,${VERSION}}.kwinscript .
 	rm -rf ./kiri-pkg-tmp
 
