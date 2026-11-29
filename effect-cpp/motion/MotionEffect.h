@@ -47,6 +47,8 @@ struct WindowState
 
     // open (150 ms ease-out-expo) and close (150 ms ease-out-quad)
     double openStart = -1;
+    bool openHold = false; // a new window is not painted until Kiri has placed it
+    bool openAsked = false; // Kiri asked for a geometry while it was held
     double closeStart = -1;
     std::optional<KWin::EffectWindowDeletedRef> deletedRef;
     std::shared_ptr<KWin::ItemEffect> itemEffect;
@@ -88,6 +90,7 @@ private:
     void onAboutToChange(KWin::EffectWindow *w);
     void onClosed(KWin::EffectWindow *w);
     void onAdded(KWin::EffectWindow *w);
+    void releaseOpen(KWin::EffectWindow *w, WindowState &s);
     bool eventFilter(QObject *watched, QEvent *event) override;
     void stopWindow(KWin::EffectWindow *w, WindowState &s);
     void takeSnapshot(KWin::EffectWindow *w, WindowState &s);

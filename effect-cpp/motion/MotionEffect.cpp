@@ -12,6 +12,8 @@
 #include <QDynamicPropertyChangeEvent>
 #include <QDateTime>
 #include <QLoggingCategory>
+#include <QPointer>
+#include <QTimer>
 
 Q_LOGGING_CATEGORY(KIRI_MOTION, "kiri.motion", QtWarningMsg)
 
@@ -27,6 +29,9 @@ constexpr int StreamLength = 2;
 constexpr double StreamMinDuration = 0.060;
 constexpr double SettleAfterUserResize = 0.3;
 constexpr double SettleAfterOpen = 0.05;
+// a new window is not painted until Kiri has placed it (the client commits its size a while after the request); it waits this long for Kiri's request, and this long for the commit
+constexpr int OpenAskWaitMs = 20;
+constexpr int OpenCommitWaitMs = 500;
 // SDL on X11 unmaps and maps a window when a game goes full-screen: a full-screen or just opened X11 window keeps its last picture this long before it closes, and a window of the same process mapped meanwhile replaces it
 constexpr double RemapHold = 0.3;
 constexpr double RemapRecent = 2.0;
@@ -234,6 +239,10 @@ void Effect::onAboutToChange(KWin::EffectWindow *w)
         return;
     }
     WindowState &s = *it;
+    if (s.openHold) {
+        s.openAsked = true;
+        return;
+    }
     const double t = now();
     const bool fast = s.lastRequest >= 0 && t - s.lastRequest < StreamGap;
     s.lastRequest = t;
@@ -276,9 +285,29 @@ void Effect::onAdded(KWin::EffectWindow *w)
         return;
     }
     WindowState &s = m_windows[w];
-    s.openStart = now();
+    s.openHold = true;
+    s.openAsked = false;
     s.itemEffect = std::make_shared<KWin::ItemEffect>(w->windowItem());
     w->setData(KWin::WindowAddedGrabRole, QVariant::fromValue(static_cast<void *>(this)));
+    const QPointer<KWin::EffectWindow> guard(w);
+    QTimer::singleShot(OpenAskWaitMs, this, [this, guard] {
+        auto it = guard ? m_windows.find(guard) : m_windows.end();
+        if (it != m_windows.end() && it->openHold && !it->openAsked) {
+            releaseOpen(guard, *it);
+        }
+    });
+    QTimer::singleShot(OpenCommitWaitMs, this, [this, guard] {
+        auto it = guard ? m_windows.find(guard) : m_windows.end();
+        if (it != m_windows.end() && it->openHold) {
+            releaseOpen(guard, *it);
+        }
+    });
+}
+
+void Effect::releaseOpen(KWin::EffectWindow *w, WindowState &s)
+{
+    s.openHold = false;
+    s.openStart = now();
     KWin::effects->addRepaintFull();
 }
 
@@ -290,6 +319,7 @@ void Effect::onClosed(KWin::EffectWindow *w)
     }
     WindowState &s = *it;
     s.openStart = -1;
+    s.openHold = false;
     if (m_speed <= 0 || NiriAnim::closeAnim().isOff() || !animatable(w) || !w->isVisible() || w->skipsCloseAnimation() || KWin::effects->activeFullScreenEffect()
         || w->data(KWin::WindowClosedGrabRole).value<void *>()) {
         stopWindow(w, s);
@@ -355,6 +385,12 @@ void Effect::onGeometryChanged(KWin::EffectWindow *w, const KWin::RectF &old)
     WindowState &s = *it;
     const double t = now();
     const KWin::RectF frame = w->frameGeometry();
+    if (s.openHold) {
+        // the placement of a new window: it opens there, it does not move there
+        releaseOpen(w, s);
+        s.lastSize = frame.size();
+        return;
+    }
     if (KWin::effects->property("kiriSwipeVisual").toBool()) {
         // kiri_swipe paints the scrolling view; a window that only moves with the view keeps its animation
         if (frame.size() != old.size() || !(s.moving || s.resizing)) {
@@ -444,7 +480,7 @@ void Effect::prePaintScreen(KWin::ScreenPrePaintData &data)
     m_frameTime = now();
     if (!m_windows.isEmpty()) {
         for (const WindowState &s : std::as_const(m_windows)) {
-            if (s.moving || s.resizing || s.openStart >= 0 || s.closeStart >= 0) {
+            if (s.moving || s.resizing || s.openHold || s.openStart >= 0 || s.closeStart >= 0) {
                 data.mask |= KWin::Effect::PAINT_SCREEN_WITH_TRANSFORMED_WINDOWS;
                 break;
             }
@@ -456,7 +492,7 @@ void Effect::prePaintScreen(KWin::ScreenPrePaintData &data)
 void Effect::prePaintWindow(KWin::RenderView *view, KWin::EffectWindow *w, KWin::WindowPrePaintData &data)
 {
     const auto it = m_windows.constFind(w);
-    if (it != m_windows.constEnd() && (it->moving || it->resizing || it->openStart >= 0 || it->closeStart >= 0)) {
+    if (it != m_windows.constEnd() && (it->moving || it->resizing || it->openHold || it->openStart >= 0 || it->closeStart >= 0)) {
         data.setTransformed();
         data.setTranslucent();
     }
@@ -471,6 +507,9 @@ KIRI_PAINT_RET Effect::paintWindow(const KWin::RenderTarget &renderTarget, const
         return KWin::effects->paintWindow(renderTarget, viewport, w, mask, deviceRegion, data);
     }
     const WindowState &s = *it;
+    if (s.openHold) {
+        KIRI_RET(true);
+    }
     const double t = m_frameTime;
     const KWin::RectF frame = w->frameGeometry();
     if (frame.isEmpty()) {
