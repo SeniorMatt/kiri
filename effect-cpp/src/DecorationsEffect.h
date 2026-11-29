@@ -202,6 +202,8 @@ public Q_SLOTS:
     Q_SCRIPTABLE void warpPointer(const QString &xy);
     Q_SCRIPTABLE bool isX11Window(const QString &id);
     Q_SCRIPTABLE void setDesktopRows(const QString &rows);
+    // starts Kiri's settings window (the same page System Settings opens from KWin Scripts > Kiri > Configure); a script cannot start programs
+    Q_SCRIPTABLE void openSettings(const QString &unused);
     Q_SCRIPTABLE void reloadSettings(const QString &unused);
 
 private:

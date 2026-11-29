@@ -449,6 +449,20 @@ function flushCursorWarp() {
     }
 }
 
+// starts Kiri's settings window; only the compiled effect can start programs, so without it nothing happens
+let settingsOpenedForTests = 0;
+function openSettingsWindow() {
+    if (typeof qmlBase === "undefined") {
+        settingsOpenedForTests++;
+        return;
+    }
+    (qmlBase as any).openSettings();
+}
+
+function getSettingsOpenedForTests() {
+    return settingsOpenedForTests;
+}
+
 // moves the pointer through the compiled effect; without it the pointer goes to the centre of the focused window
 function warpPointerTo(x: number, y: number) {
     lastWarpTime = Date.now();

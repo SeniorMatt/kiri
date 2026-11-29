@@ -828,6 +828,12 @@ function getKeyBindings(world: World, actions: Actions): KeyBinding[] {
             action: () => world.toggleOverview(),
         },
         {
+            name: "settings-toggle",
+            description: "Kiri: Toggle settings",
+            defaultKeys: ["Meta+/"],
+            action: () => world.toggleSettings(),
+        },
+        {
             name: "overview-open",
             description: "Overview: open",
             action: () => world.openOverview(),

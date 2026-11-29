@@ -231,6 +231,10 @@ class ClientManager {
     private applyOpenRules(client: ClientWrapper, open: ResolvedRules, wantedDesktop: KwinDesktop|undefined) {
         const kwinClient = client.kwinClient;
         const state = client.stateManager.getState();
+        if (Clients.isKiriSettings(kwinClient)) {
+            this.placeSettingsWindow(client);
+            return;
+        }
         if (state instanceof ClientState.Floating && !Clients.placesItself(kwinClient)) {
             const area = Workspace.clientArea(ClientAreaOption.PlacementArea, kwinClient.output, Clients.getKwinDesktopApprox(kwinClient));
             let size = this.windowRuleEnforcer.getFloatingSize(kwinClient, area, open);
@@ -270,6 +274,22 @@ class ClientManager {
             }
         }
         this.applyOpenFocus(kwinClient, open, wantedDesktop);
+    }
+
+    // the settings window opens centered on the screen the pointer is on, above the other windows, and has the focus,
+    // whatever the window rules and the floating settings say
+    private placeSettingsWindow(client: ClientWrapper) {
+        const kwinClient = client.kwinClient;
+        const output = Workspace.activeScreen;
+        const area = Workspace.clientArea(ClientAreaOption.PlacementArea, output, currentDesktopOn(output));
+        const frame = kwinClient.frameGeometry;
+        const width = Math.min(frame.width.round(), area.width);
+        const height = Math.min(frame.height.round(), area.height);
+        const place = ClientManager.centerInArea(area, width, height);
+        client.place(place.x, place.y, width, height);
+        kwinClient.keepAbove = true;
+        KiriFocus.mark(kwinClient);
+        activateWindow(kwinClient, "settings window");
     }
 
     // niri's open-focused; a window that opens on another desktop does not take the focus either

@@ -58,6 +58,12 @@ namespace Clients {
             isPlasmaShell(kwinClient);
     }
 
+    // the window of Kiri's own settings page (opened by the settings-toggle shortcut): it floats above the strip, centered.
+    // kcmshell6 gives a settings page the window class of its plugin (its caption is only "kcmshell6" at first)
+    export function isKiriSettings(kwinClient: KwinClient) {
+        return /^(org\.kde\.)?kcm_kiri$/.test(kwinClient.resourceClass);
+    }
+
     export function canTileEver(kwinClient: KwinClient) {
         // full-screen windows may become shapeable after exiting full-screen mode
         const shapeable = (kwinClient.moveable && kwinClient.resizeable) || kwinClient.fullScreen;

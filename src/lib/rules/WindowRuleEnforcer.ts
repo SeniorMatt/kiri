@@ -282,6 +282,9 @@ class WindowRuleEnforcer {
     }
 
     public shouldTile(kwinClient: KwinClient, resolved = this.resolve(kwinClient)) {
+        if (Clients.isKiriSettings(kwinClient)) {
+            return false;
+        }
         return this.preferTilingOf(resolved) || (
             kwinClient.normalWindow &&
             !kwinClient.transient &&

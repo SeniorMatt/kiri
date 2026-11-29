@@ -722,6 +722,18 @@ class World {
         }
     }
 
+    // the settings-toggle shortcut: closes Kiri's settings window when there is one, otherwise starts it
+    public toggleSettings() {
+        const open = Workspace.windows.filter(window => Clients.isKiriSettings(window));
+        if (open.length === 0) {
+            openSettingsWindow();
+            return;
+        }
+        for (const window of open) {
+            window.closeWindow();
+        }
+    }
+
     public openOverview() {
         if (!this.overview.isOpen()) {
             this.toggleOverview();

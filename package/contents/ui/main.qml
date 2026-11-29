@@ -512,6 +512,25 @@ Item {
         );
     }
 
+    // starts Kiri's settings window through the compiled effect (the script cannot start programs)
+    function openSettings() {
+        if (!decorationsEffect) {
+            return;
+        }
+        DBus.SessionBus.asyncCall(
+            {
+                service: "org.kde.KWin",
+                path: "/KiriDecorations",
+                iface: "org.kde.kiri.Decorations",
+                member: "openSettings",
+                arguments: [new DBus.string("")],
+                signature: "(s)",
+            },
+            (reply) => {},
+            (error) => {},
+        );
+    }
+
     function sendVisualPositions() {
         DBus.SessionBus.asyncCall(
             {

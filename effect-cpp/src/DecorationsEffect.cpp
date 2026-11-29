@@ -26,6 +26,8 @@
 
 #include <QDateTime>
 #include <QPointer>
+#include <QProcess>
+#include <QProcessEnvironment>
 #include <QScopedValueRollback>
 #include "KiriDBus.h"
 #include <QDBusConnection>
@@ -1332,6 +1334,26 @@ void Effect::setDesktopRows(const QString &rows)
     if (ok && n > 0 && n <= manager->count() && manager->rows() != n) {
         manager->setRows(n);
     }
+}
+
+void Effect::openSettings(const QString &)
+{
+    // not startDetached(): KWin must wait for the child, or every closed settings window stays a zombie
+    auto *process = new QProcess();
+    connect(process, &QProcess::finished, process, &QObject::deleteLater);
+    connect(process, &QProcess::errorOccurred, process, [process](QProcess::ProcessError error) {
+        if (error == QProcess::FailedToStart) {
+            process->deleteLater();
+        }
+    });
+    // the page needs the script's id as its argument (as KWin's script page passes it), so a plain "kcmshell6 kcm_kiri" is not enough
+    process->setProgram(QStringLiteral("kcmshell6"));
+    process->setArguments({QStringLiteral("--args"), QStringLiteral("kiri"), QStringLiteral("kwin/effects/configs/kcm_kiri")});
+    // KWin may run with another platform plugin than the apps it starts
+    QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
+    env.insert(QStringLiteral("QT_QPA_PLATFORM"), QStringLiteral("wayland"));
+    process->setProcessEnvironment(env);
+    process->start();
 }
 
 bool Effect::isX11Window(const QString &id)
