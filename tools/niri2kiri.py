@@ -12,6 +12,12 @@ Usage: niri2kiri.py config.kdl [kglobalshortcutsrc]            print the [kiri] 
                                                                touchpad natural-scroll/tap/accel-profile (kcminputrc), key repeat
                                                                (kcminputrc) and xkb layouts/options (kxkbrc). Only with --input.
 
+       niri2kiri.py --karousel [kglobalshortcutsrc] [--apply]  bring your Karousel shortcuts over (no niri config needed): reads the
+                                                               karousel-* keys of the [kwin] group, imports the ones you changed
+                                                               (and unchanged ones where Kiri's action has no key of its own),
+                                                               shows them, and with --apply writes them like the niri binds do;
+                                                               Kiri actions that had an imported key lose it (\"none\")
+
 With --apply the keys go into Kiri's own key fields (kwinrc [Script-kiri], key1_<action> and key2_<action>), which a
 running Kiri picks up like its other settings: no new login needed. Without --apply the [kiri] section for
 kglobalshortcutsrc is printed (Kiri has to have run once for that). Things Kiri can't do are listed on stderr.
@@ -543,6 +549,115 @@ def shortcut_lines(config, shortcuts_file, warn):
         out[name] = f"{keys},{default},{description}"
     for line in skipped + [f"bind {a} (not in this Kiri version)" for a in sorted(set(binds) - set(entries))]:
         warn(line)
+    return out
+
+
+# ---- Karousel shortcuts ----
+
+# Karousel registers "karousel-<name>" in the [kwin] group of kglobalshortcutsrc. Every name is also a Kiri action name
+# except the renamed ones; numbered families go 1-12. Nothing of Karousel 0.18 is without a Kiri action.
+KAROUSEL_RENAMED = {"column-toggle-stacked": "column-toggle-tabbed"}
+KAROUSEL_ACTIONS = set("""
+window-toggle-floating focus-left focus-right focus-up focus-down focus-next focus-previous focus-start focus-end
+window-move-left window-move-right window-move-up window-move-down window-move-next window-move-previous
+window-move-start window-move-end window-height-increase-up window-height-increase-down column-toggle-stacked
+column-move-left column-move-right column-move-start column-move-end column-move-to-next-desktop
+column-move-to-previous-desktop column-width-increase column-width-decrease column-width-maximize
+column-width-minimize cycle-preset-widths cycle-preset-widths-reverse columns-width-equalize columns-squeeze-left
+columns-squeeze-right grid-scroll-focused grid-scroll-left-column grid-scroll-right-column grid-scroll-left
+grid-scroll-right grid-scroll-start grid-scroll-end screen-switch tail-move-to-next-desktop
+tail-move-to-previous-desktop
+""".split())
+KAROUSEL_NUMBERED = ["focus-", "window-move-to-column-", "column-move-to-column-", "column-move-to-desktop-", "tail-move-to-desktop-"]
+
+
+def karousel_to_kiri(name):
+    """Kiri's action for a Karousel action name (without the "karousel-" prefix), None if there is none."""
+    if name in KAROUSEL_ACTIONS:
+        return KAROUSEL_RENAMED.get(name, name)
+    for prefix in KAROUSEL_NUMBERED:
+        if name.startswith(prefix) and name[len(prefix):].isdigit() and 1 <= int(name[len(prefix):]) <= 12:
+            return name
+    return None
+
+
+def split_keys(text):
+    keys = [k.replace("\\,", ",").strip() for k in re.split(r"\\t|\t", text)]
+    return [k for k in keys if k and k != "none"]
+
+
+def read_karousel_shortcuts(path):
+    """{karousel action: (active keys, default keys)} from the [kwin] group of kglobalshortcutsrc."""
+    found, inside = {}, False
+    for line in Path(path).expanduser().read_text().splitlines():
+        if line.startswith("["):
+            inside = line.strip() == "[kwin]"
+        elif inside and line.startswith("karousel-") and "=" in line:
+            name, value = line.split("=", 1)
+            fields = re.split(r"(?<!\\),", value, maxsplit=2)
+            found[name[len("karousel-"):]] = (split_keys(fields[0]), split_keys(fields[1]) if len(fields) > 1 else [])
+    return found
+
+
+def karousel_binds(path, warn):
+    """{Kiri action: keys}: the keys the user changed in Karousel. Keys still at Karousel's default only come along
+    where Kiri's action has no default key (known when Kiri's [kiri] section is in the same file)."""
+    kiri = read_kiri_section(path)
+    binds = {}
+    for name, (keys, default) in sorted(read_karousel_shortcuts(path).items()):
+        target = karousel_to_kiri(name)
+        if target is None:
+            if keys:
+                warn(f"karousel-{name} (no Kiri action)")
+            continue
+        if not keys:
+            continue
+        if set(keys) == set(default) and (target not in kiri or kiri[target][0] != "none"):
+            continue
+        binds[target] = keys
+    return binds
+
+
+def kiri_current_keys(path):
+    """{Kiri action: keys it has now}: the key fields of kwinrc [Script-kiri] if set, else the keys Plasma stores for [kiri]."""
+    fields, inside = {}, False
+    kwinrc = Path(os.environ.get("XDG_CONFIG_HOME", "~/.config")) / "kwinrc"
+    try:
+        for line in kwinrc.expanduser().read_text().splitlines():
+            if line.startswith("["):
+                inside = line.strip() == "[Script-kiri]"
+            elif inside and re.match(r"key[12]_\w+=", line):
+                name, value = line.split("=", 1)
+                fields[name] = value.strip()
+    except OSError:
+        pass
+    current, inside = {}, False
+    for line in Path(path).expanduser().read_text().splitlines():
+        if line.startswith("["):
+            inside = line.strip() == "[kiri]"
+        elif inside and "=" in line and not line.startswith("_k_"):
+            name, value = line.split("=", 1)
+            own = [fields.get(f"key{slot}_{name.replace('-', '_')}", "") for slot in (1, 2)]
+            if any(own):
+                current[name] = [k for k in own if k and k.lower() != "none"]
+            else:
+                current[name] = split_keys(re.split(r"(?<!\\),", value, maxsplit=2)[0])
+    return current
+
+
+def clashes(binds, path):
+    """{Kiri action: (keys it keeps, [(key, taker)])} for actions outside the import that own a key an imported action takes."""
+    taken = {}
+    for action, keys in binds.items():
+        for key in keys:
+            taken.setdefault(key.lower(), action)
+    out = {}
+    for action, keys in kiri_current_keys(path).items():
+        if action in binds:
+            continue
+        lost = [(k, taken[k.lower()]) for k in keys if k.lower() in taken]
+        if lost:
+            out[action] = ([k for k in keys if k.lower() not in taken], lost)
     return out
 
 
@@ -1545,19 +1660,53 @@ def kwrite(file, group, key, value):
     subprocess.run(args, check=True)
 
 
+def main_karousel(pos, apply):
+    warn = lambda msg: print("# skipped:", msg, file=sys.stderr)
+    path = pos[0] if pos else "~/.config/kglobalshortcutsrc"
+    try:
+        binds = karousel_binds(path, warn)
+    except OSError as error:
+        sys.exit(f"can't read {path}: {error}")
+    fields = key_fields(binds)
+    if not fields:
+        sys.exit(f"no changed karousel-* shortcuts in the [kwin] group of {path}")
+    if not read_kiri_section(path):
+        warn("no [kiri] section in the file (enable Kiri once first): can't check for keys that Kiri's own actions already use")
+    for action, (keep, lost) in sorted(clashes(binds, path).items()):
+        name = action.replace("-", "_")
+        fields[f"key1_{name}"] = keep[0] if keep else "none"
+        fields[f"key2_{name}"] = keep[1] if len(keep) > 1 else ""
+        for key, taker in lost:
+            print(f"{action}: {key} taken by {taker}, removed")
+    print("kwinrc [Script-kiri]:")
+    for key, value in fields.items():
+        print(f"  {key}={value}")
+    if apply:
+        for key, value in fields.items():
+            kwrite("kwinrc", "Script-kiri", key, value)
+        print("\nDone. Kiri picks up the keys at once, no new login.")
+    else:
+        print("(nothing written; add --apply)")
+
+
 def main():
     argv = sys.argv[1:]
     flags = {a for a in argv if a.startswith("--")}
     pos = [a for a in argv if not a.startswith("--")]
+    if "--karousel" in flags:
+        if len(pos) > 1 or flags - {"--karousel", "--apply"}:
+            sys.exit(__doc__.strip())
+        return main_karousel(pos, "--apply" in flags)
     if not 1 <= len(pos) <= 2 or flags - {"--settings", "--apply", "--input", "--no-spawn", "--remove-spawn", "--json"}:
         sys.exit(__doc__.strip())
     shortcuts_file = pos[1] if len(pos) == 2 else "~/.config/kglobalshortcutsrc"
     warn = lambda msg: print("# skipped:", msg, file=sys.stderr)
 
     if "--json" in flags:
-        # what the TypeScript importer (src/lib/niri/import.ts) makes of the file: settings, keys and the skipped lines
+        # what the TypeScript importer (src/lib/niri/import.ts) makes of the file: settings, keys and the skipped lines;
+        # keyFields are the key1_/key2_ settings (what --apply writes), the settings page of Kiri reads this
         binds, skipped, settings = analyse(pos[0])
-        print(json.dumps({"settings": settings, "shortcutKeys": binds, "skipped": skipped}, sort_keys=True))
+        print(json.dumps({"settings": settings, "shortcutKeys": binds, "keyFields": key_fields(binds), "skipped": skipped}, sort_keys=True))
         return
     if "--remove-spawn" in flags:
         for line in apply_spawns({}, dry=False):

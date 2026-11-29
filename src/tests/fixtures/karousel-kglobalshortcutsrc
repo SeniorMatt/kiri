@@ -1,0 +1,15 @@
+[kwin]
+karousel-focus-left=Meta+H\tMeta+Left,Meta+A,Karousel: Move focus left
+karousel-focus-right=Meta+D,Meta+D,Karousel: Move focus right
+karousel-column-toggle-stacked=Meta+T,Meta+X,Karousel: toggle stacked
+karousel-focus-3=Meta+Alt+3,Meta+3,Karousel: focus 3
+karousel-window-move-up=none,Meta+Shift+W,Karousel: x
+karousel-window-move-down=Meta+K\tMeta+J,Meta+Shift+S,Karousel: x
+karousel-bogus=Meta+B,none,Karousel: nope
+karousel-screen-switch=Meta+Ctrl+Return,Meta+Ctrl+Return,x
+
+[kiri]
+screen-switch=none,none,Kiri: x
+focus-right=Meta+D,Meta+L,Kiri: y
+focus-up=Meta+K\tMeta+Up,Meta+K\tMeta+Up,Kiri: z
+focus-down=Meta+J,Meta+J,Kiri: w

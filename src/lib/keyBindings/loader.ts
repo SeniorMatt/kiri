@@ -141,7 +141,7 @@ namespace KGlobalAccel {
 }
 
 // every action has two key fields (primary and alternate), "key1_<name>" and "key2_<name>"; a key typed there wins over
-// the Shortcuts page
+// the Shortcuts page; "none" in them (and no key) leaves the action without a key, even if it has a default
 function shortcutConfigName(slot: number, shortcutName: string) {
     return `key${slot}_${shortcutName.replace(/-/g, "_")}`;
 }
@@ -163,9 +163,11 @@ function readShortcutKeys(readConfig: (name: string) => string): Record<string, 
     for (const shortcut of getShortcuts(empty, empty)) {
         const keys = [1, 2]
             .map(slot => String(readConfig(shortcutConfigName(slot, shortcut.name)) ?? "").trim())
-            .filter(key => key !== "");
+            .filter(key => key !== "" && key.toLowerCase() !== "none");
         if (keys.length > 0) {
             result[shortcut.name] = keys;
+        } else if ([1, 2].some(slot => String(readConfig(shortcutConfigName(slot, shortcut.name)) ?? "").trim().toLowerCase() === "none")) {
+            result[shortcut.name] = [];
         }
     }
     return result;
@@ -227,8 +229,9 @@ class KeyBindings {
         KGlobalAccel.call("setShortcut", ["as", "ai", "u"], [actionId, defaultKeys, KGlobalAccel.isDefault]);
         // keys typed in Kiri's settings replace the stored ones (NoAutoloading); otherwise stored keys are kept (autoloading)
         const userKeys = withoutReserved(parseKeys(shortcutKeys[shortcut.name] ?? []));
-        const flags = userKeys.length > 0 ? KGlobalAccel.setPresent | KGlobalAccel.noAutoloading : KGlobalAccel.setPresent;
-        KGlobalAccel.call("setShortcut", ["as", "ai", "u"], [actionId, userKeys.length > 0 ? userKeys : defaultKeys, flags], (storedKeys: number[]|undefined) => {
+        const unbound = shortcutKeys[shortcut.name]?.length === 0;
+        const flags = userKeys.length > 0 || unbound ? KGlobalAccel.setPresent | KGlobalAccel.noAutoloading : KGlobalAccel.setPresent;
+        KGlobalAccel.call("setShortcut", ["as", "ai", "u"], [actionId, userKeys.length > 0 || unbound ? userKeys : defaultKeys, flags], (storedKeys: number[]|undefined) => {
             if (this.destroyed) {
                 return;
             }
@@ -237,7 +240,7 @@ class KeyBindings {
                 keys = withoutReserved(keys);
                 KGlobalAccel.call("setShortcut", ["as", "ai", "u"], [actionId, keys, KGlobalAccel.setPresent | KGlobalAccel.noAutoloading]);
             }
-            if (userKeys.length === 0 && defaultKeys.length > 0 && keys.length === 0 && GAINED_DEFAULT_KEYS.has(shortcut.name)) {
+            if (!unbound && userKeys.length === 0 && defaultKeys.length > 0 && keys.length === 0 && GAINED_DEFAULT_KEYS.has(shortcut.name)) {
                 // kglobalacceld stored "no key" for these actions earlier, so the default never took effect: set it once more
                 KGlobalAccel.call("setShortcut", ["as", "ai", "u"], [actionId, defaultKeys, KGlobalAccel.setPresent | KGlobalAccel.noAutoloading], (newKeys: number[]|undefined) => {
                     for (const key of newKeys ?? []) {

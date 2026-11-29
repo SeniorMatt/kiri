@@ -148,7 +148,7 @@ d Kiri-install focusPolicyBefore
 d Kiri-install rollOverBefore
 d Plugins kiriEnabled
 q org.kde.KWin /KWin org.kde.KWin.reconfigure
-rm -f "$HOME/.local/bin/kiri-mode" "$data/applications/kiri-mode.desktop"
+rm -f "$HOME/.local/bin/niri2kiri" "$HOME/.local/bin/kiri-mode" "$data/applications/kiri-mode.desktop"
 $purge && delete_group "$config/kglobalshortcutsrc" "services][kiri-mode.desktop"
 command -v kbuildsycoca6 >/dev/null 2>&1 && kbuildsycoca6 --noincremental >/dev/null 2>&1 || true
 

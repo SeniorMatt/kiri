@@ -392,6 +392,8 @@ bin=$HOME/.local/bin
 apps=${XDG_DATA_HOME:-$HOME/.local/share}/applications
 mkdir -p "$bin" "$apps"
 install -m 755 "$here/kiri-mode" "$bin/kiri-mode" 2>/dev/null || install -m 755 "$root/tools/kiri-mode" "$bin/kiri-mode"
+# the converter the settings page's "Import niri config..." button runs
+install -m 755 "$here/niri2kiri.py" "$bin/niri2kiri" 2>/dev/null || install -m 755 "$root/tools/niri2kiri.py" "$bin/niri2kiri" 2>/dev/null || true
 # Meta+Ctrl+Shift+K, unless something else already has it (kglobalacceld takes the shortcut from a .desktop file with X-KDE-Shortcuts)
 shortcut=Meta+Ctrl+Shift+K
 if [ ! -f "$apps/kiri-mode.desktop" ] && grep -rqs -- "$shortcut" "${XDG_CONFIG_HOME:-$HOME/.config}/kglobalshortcutsrc"; then
