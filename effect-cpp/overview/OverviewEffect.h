@@ -105,6 +105,9 @@ public:
     // start, and how long it lasts in ms (0 when animations are off)
     Q_INVOKABLE double moveCurve(double ms) const;
     Q_INVOKABLE double moveDuration() const;
+    // niri's window-open animation (0 -> 1) after ms, and its length in ms
+    Q_INVOKABLE double openCurve(double ms) const;
+    Q_INVOKABLE double openDuration() const;
     qreal shadowSoftness() const { return m_shadowSoftness; }
     qreal shadowSpread() const { return m_shadowSpread; }
     qreal shadowOffsetX() const { return m_shadowOffsetX; }

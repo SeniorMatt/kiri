@@ -1102,6 +1102,18 @@ double OverviewEffect::moveDuration() const
     return NiriAnim::moveSpring().duration() * NiriAnim::timeFactor() * 1000.0;
 }
 
+double OverviewEffect::openCurve(double ms) const
+{
+    const double factor = NiriAnim::timeFactor();
+    const NiriAnim::Anim &open = NiriAnim::openAnim();
+    return factor > 0 && !open.isOff() ? std::clamp(open.value(ms / 1000.0 / factor), 0.0, 1.0) : 1.0;
+}
+
+double OverviewEffect::openDuration() const
+{
+    return NiriAnim::openAnim().duration() * NiriAnim::timeFactor() * 1000.0;
+}
+
 QVariantMap OverviewEffect::blurPasses() const
 {
     const BlurMatch::Passes passes = BlurMatch::passes();

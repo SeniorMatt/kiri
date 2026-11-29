@@ -857,7 +857,51 @@ FocusScope {
             property bool ready: false
             Component.onCompleted: {
                 Qt.callLater(() => { ready = true; });
+                if (root.p > 0) {
+                    openHold = true;
+                    if (openFits) {
+                        startOpen();
+                    } else {
+                        openWait.start();
+                    }
+                }
             }
+            // A window that opens while the overview is on screen maps at its own size and gets its tile's size a few frames
+            // later: the tile waits for that (half a second at most, like kiri_motion's open hold) and then plays niri's
+            // window-open animation (it grows from half its size and fades in), instead of showing the window squeezed into
+            // the tile for a frame and then jumping to the tile's size
+            property bool openHold: false
+            property real openMs: -1
+            readonly property real openT: openHold ? 0 : (openMs < 0 ? 1 : root.effect.openCurve(openMs))
+            readonly property bool openFits: kwinWindow !== null && Math.abs(kwinWindow.frameGeometry.width - rw) < 2
+                && Math.abs(kwinWindow.frameGeometry.height - rh) < 2
+            onOpenFitsChanged: {
+                if (openHold && openFits) {
+                    startOpen();
+                }
+            }
+            function startOpen() {
+                root.dlog("window opens: " + tile.wid + (openFits ? "" : " (without its tile's size)"));
+                openHold = false;
+                openWait.stop();
+                openAnim.duration = Math.max(0, root.effect.openDuration());
+                openAnim.to = openAnim.duration;
+                openMs = 0;
+                openAnim.start();
+            }
+            Timer {
+                id: openWait
+                interval: 500
+                onTriggered: tile.startOpen()
+            }
+            NumberAnimation {
+                id: openAnim
+                target: tile
+                property: "openMs"
+                from: 0
+                onFinished: tile.openMs = -1
+            }
+            scale: 0.5 + openT / 2
             // layout-driven changes animate; zoom and scrolling do not, the effect's offset spring moves the tiles on a scroll
             readonly property real lsc: floating ? 0 : lscroll
             property real ax: rx + lsc
@@ -937,7 +981,7 @@ FocusScope {
             readonly property bool overDocks: kwinWindow !== null && root.dockTop >= 0 && kwinWindow.stackingOrder > root.dockTop
             z: held ? 100 : (overDocks ? 45 : (floating ? 10 : 0))
             // the held window is drawn by the overlay; this one stays (opacity, never visible) so its place and handlers live on
-            opacity: dragging || root.pressWid === wid ? 0 : (held && !floating ? root.dragAlpha : 1)
+            opacity: dragging || root.pressWid === wid ? 0 : (held && !floating ? root.dragAlpha : 1) * openT
                 * (root.query === "" || title.toLowerCase().indexOf(root.query) !== -1 || cls.toLowerCase().indexOf(root.query) !== -1 ? 1 : 0.2)
             visible: root.mine && (shown || dragging || held) && x < root.width && x + width > 0 && y < root.height && y + height > 0
 
