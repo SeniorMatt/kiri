@@ -76,11 +76,13 @@ private:
     void performClick();
 
     // what is painted: every scrolling window at its frame x when the swipe locked + shift()
-    enum class Visual { Off, Drag, Held, Settle };
+    // Fade: the script did not take the swipe, the windows glide back to their frames
+    enum class Visual { Off, Drag, Held, Settle, Fade };
     void lockVisual();
     void stopVisual();
     double shift() const;
     double windowOffset(EffectWindow *w) const;
+    void setCatchUp(const QHash<EffectWindow *, double> &painted);
     double parkLift(EffectWindow *w) const;
     bool scrolls(EffectWindow *w) const;
     static double nowSeconds();
@@ -88,7 +90,10 @@ private:
     Visual m_visual = Visual::Off;
     QHash<EffectWindow *, double> m_g0; // frame x of every window when the swipe locked
     QSet<QString> m_ids;
-    bool m_began = false; // the script's begin arrived
+    bool m_began = false; // the swipe is painted: the script's begin arrived, or the last one's is used until it does
+    bool m_known = false; // a begin arrived since the effect was loaded, and the script took every swipe since
+    QHash<EffectWindow *, double> m_catch; // how far each window is still painted from windowOffset's place, fading out
+    double m_catchSince = 0.0;
     double m_bridgeSince = 0.0; // a new swipe locked on a painted picture and waits for the script's begin since then
     double m_scale = 0.0;
     double m_park = 0.0; // how far below its place the script parks a window out of view (0: none)

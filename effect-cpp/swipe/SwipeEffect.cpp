@@ -21,6 +21,9 @@
 #include <QLoggingCategory>
 #include <QUuid>
 
+#include <algorithm>
+#include <cmath>
+
 Q_LOGGING_CATEGORY(KIRI_SWIPE, "kiri.swipe", QtWarningMsg)
 
 namespace KWin
@@ -39,8 +42,12 @@ static double paintedX(const EffectWindow *w)
 }
 // the release has to arrive from the script within this, or the picture is dropped
 static constexpr double HeldTimeout = 0.5;
-// a new swipe paints the previous picture's windows this long, waiting for the script's begin
-static constexpr double BridgeTimeout = 0.25;
+// a swipe is painted from the lock with what the last begin said; when the script's own begin has not come within this,
+// the script does not take the swipe (it is not running, or does not scroll this desktop) and the windows go back
+static constexpr double BridgeTimeout = 0.4;
+// how long a window takes to glide from where it was painted to where it belongs when that changes at once (the
+// script's begin arrives with other windows or another scale, or the swipe is given up)
+static constexpr double CatchUpTime = 0.2;
 
 static QString plainId(const QString &id)
 {
@@ -77,6 +84,7 @@ SwipeEffect::SwipeEffect()
     // m_g0 is keyed by window pointer and lockVisual() calls scrolls() on its keys: a deleted window must go
     connect(effects, &EffectsHandler::windowDeleted, this, [this](EffectWindow *w) {
         m_g0.remove(w);
+        m_catch.remove(w);
     });
 }
 
@@ -342,26 +350,36 @@ void SwipeEffect::lockVisual()
 {
     m_d0 = 0.0;
     double s0 = 0.0;
-    if (m_visual != Visual::Off) {
+    // where every window is painted now, relative to its frame (a picture still held or settling)
+    QHash<EffectWindow *, double> painted;
+    if (m_visual != Visual::Off && m_visual != Visual::Fade && m_began) {
+        bool found = false;
         for (auto it = m_g0.cbegin(); it != m_g0.cend(); ++it) {
-            if (scrolls(it.key())) {
+            const double offset = windowOffset(it.key());
+            painted.insert(it.key(), offset);
+            if (!found && scrolls(it.key())) {
                 s0 = it.value() + shift() - paintedX(it.key());
-                break;
+                found = true;
             }
         }
     }
     m_g0.clear();
+    m_catch.clear();
     for (EffectWindow *w : effects->stackingOrder()) {
         m_g0.insert(w, paintedX(w));
     }
     m_s0 = s0;
     m_d0 = -s0; // the script's view starts where the picture is
     m_pos = 0.0;
-    // a swipe that lands on a picture that is still held or settling goes on painting it with the scroll and windows
-    // of that one until the script's new begin arrives; without them the windows would jump to their real places for
-    // the frames in between
-    m_began = m_began && m_visual != Visual::Off;
+    // the script's begin needs its poll first, a round trip and a layout pass, often several frames: until it arrives
+    // the swipe is painted with the scroll, windows and parking that the last begin said, which rarely change between
+    // two swipes (a swipe that lands on a picture still held or settling goes on with that one). Without them the
+    // windows stood still and then jumped to where the fingers had got to
+    m_began = m_known;
     m_bridgeSince = m_began ? nowSeconds() : 0.0;
+    if (m_began) {
+        setCatchUp(painted);
+    }
     m_visual = Visual::Drag;
     effects->setProperty("kiriSwipeVisual", true);
 }
@@ -370,6 +388,7 @@ void SwipeEffect::stopVisual()
 {
     m_visual = Visual::Off;
     m_g0.clear();
+    m_catch.clear();
     m_began = false;
     effects->setProperty("kiriSwipeVisual", false);
     effects->addRepaintFull();
@@ -381,6 +400,7 @@ double SwipeEffect::shift() const
     case Visual::Drag:
         return m_s0 - m_scale * m_pos;
     case Visual::Held:
+    case Visual::Fade:
         return m_sEnd;
     case Visual::Settle:
         return m_sEnd - (m_spring.value(m_frameTime - m_since) - m_springFrom);
@@ -398,11 +418,34 @@ bool SwipeEffect::scrolls(EffectWindow *w) const
 // how far the window has to be painted from its frame: where the swipe says it belongs minus where it is
 double SwipeEffect::windowOffset(EffectWindow *w) const
 {
+    double offset = 0.0;
     const auto it = m_g0.constFind(w);
-    if (it == m_g0.constEnd() || !scrolls(w)) {
-        return 0.0;
+    if (it != m_g0.constEnd() && scrolls(w) && m_visual != Visual::Fade) {
+        offset = it.value() + shift() - paintedX(w);
     }
-    return it.value() + shift() - paintedX(w);
+    const auto c = m_catch.constFind(w);
+    if (c != m_catch.constEnd()) {
+        // smoothstep: no step at its start or end, and at most 1.5 times the average speed in between
+        const double p = m_catchSince < 0.0 ? 0.0 : std::clamp((m_frameTime - m_catchSince) / CatchUpTime, 0.0, 1.0);
+        offset += c.value() * (1.0 - p * p * (3.0 - 2.0 * p));
+    }
+    return offset;
+}
+
+// each window glides from where it is painted now (painted: offset from its frame, a missing one is at its frame) to
+// where windowOffset() says from now on
+void SwipeEffect::setCatchUp(const QHash<EffectWindow *, double> &painted)
+{
+    m_catch.clear();
+    // it starts with the next frame: the screen may not have been painted for a while, and the first frame after this
+    // still shows the window where it was
+    m_catchSince = -1.0;
+    for (auto it = m_g0.cbegin(); it != m_g0.cend(); ++it) {
+        const double difference = painted.value(it.key(), 0.0) - windowOffset(it.key());
+        if (std::abs(difference) >= 0.5) {
+            m_catch.insert(it.key(), difference);
+        }
+    }
 }
 
 // a window the script parked below the screens is painted at its height in view, clipped to its output by kiri_decorations
@@ -421,8 +464,15 @@ bool SwipeEffect::command(const QString &json)
     const QString m = o.value(QStringLiteral("m")).toString();
     if (m == QLatin1String("begin")) {
         // a flick can end before this call arrives: the picture is then held and still has to follow the release
-        if (m_visual != Visual::Drag && !(m_visual == Visual::Held && !m_began)) {
+        if (m_visual != Visual::Drag && !(m_visual == Visual::Held && (!m_began || m_bridgeSince > 0.0))) {
             return false;
+        }
+        // what is painted until now, with what the last begin said (nothing when there was none)
+        QHash<EffectWindow *, double> painted;
+        if (m_began) {
+            for (auto it = m_g0.cbegin(); it != m_g0.cend(); ++it) {
+                painted.insert(it.key(), windowOffset(it.key()));
+            }
         }
         m_bridgeSince = 0.0;
         m_scale = o.value(QStringLiteral("scale")).toDouble();
@@ -433,7 +483,16 @@ bool SwipeEffect::command(const QString &json)
         }
         const bool off = qEnvironmentVariableIsSet("KIRI_SWIPE_NOVISUAL"); // for measuring what the script alone does
         m_began = !off;
-        qCDebug(KIRI_SWIPE) << "begin" << m_scale << m_ids.size();
+        m_known = !off;
+        if (m_visual == Visual::Held) {
+            // the fingers were lifted before: the held picture is where the view is with this begin's scale
+            m_sEnd = m_s0 - m_scale * m_pos;
+        }
+        if (m_began) {
+            // a window that scrolls now and did not, or the other way round, or another scale: no jump at the hand-over
+            setCatchUp(painted);
+        }
+        qCDebug(KIRI_SWIPE) << "begin" << m_scale << m_ids.size() << "catch-up" << m_catch.size();
         effects->addRepaintFull();
         return !off;
     }
@@ -468,10 +527,25 @@ void SwipeEffect::prePaintScreen(ScreenPrePaintData &data)
 {
     m_frameTime = nowSeconds();
     if (m_bridgeSince > 0.0 && m_frameTime - m_bridgeSince > BridgeTimeout) {
-        // the script did not take this swipe over: the old picture is not painted any more
+        // the script did not take this swipe over (Plasma mode, or a swipe it does not scroll): what the last begin said
+        // is not trusted any more, and the windows glide back to their places instead of staying where they were put
         m_bridgeSince = 0.0;
-        m_began = false;
+        m_known = false;
+        if (m_began && (m_visual == Visual::Drag || m_visual == Visual::Held)) {
+            QHash<EffectWindow *, double> painted;
+            for (auto it = m_g0.cbegin(); it != m_g0.cend(); ++it) {
+                painted.insert(it.key(), windowOffset(it.key()));
+            }
+            m_sEnd = shift();
+            m_visual = Visual::Fade;
+            setCatchUp(painted);
+        } else {
+            m_began = false;
+        }
         effects->addRepaintFull();
+    }
+    if (m_catchSince < 0.0) {
+        m_catchSince = m_frameTime;
     }
     if (m_visual == Visual::Held && m_frameTime - m_since > HeldTimeout) {
         stopVisual();
@@ -515,6 +589,8 @@ void SwipeEffect::postPaintScreen()
 {
     if (m_visual == Visual::Settle && m_frameTime - m_since >= m_spring.duration()) {
         stopVisual(); // the script has long moved the windows to where the spring ends
+    } else if (m_visual == Visual::Fade && m_frameTime - m_catchSince >= CatchUpTime) {
+        stopVisual(); // back where they are
     } else if (m_visual != Visual::Off) {
         effects->addRepaintFull();
     }
