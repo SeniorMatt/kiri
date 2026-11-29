@@ -26,6 +26,7 @@
 
 #include <QDateTime>
 #include <QPointer>
+#include <QScopedValueRollback>
 #include "KiriDBus.h"
 #include <QDBusConnection>
 #include <QDBusMessage>
@@ -1824,9 +1825,8 @@ KIRI_PAINT_RET Effect::paintWindow(const KWin::RenderTarget &renderTarget, const
     if (m_anyBaba && !w->data(CaptureRole).toBool()) {
         data.setYTranslation(data.yTranslation() + babaOffset(w));
     }
-    if (!m_alpha.isEmpty()) {
-        data.multiplyOpacity(alphaOf(w->internalId()));
-    }
+    // the drag fade is applied in drawWindow (see there), only for the window painted through here
+    const QScopedValueRollback<KWin::EffectWindow *> painting(m_painting, w);
     // A tiled window is painted only on the output its strip belongs to (niri clips a workspace to its monitor): a column
     // hanging past the edge, scrolling off it or coming back from the parking spot is cut off instead of showing up on the
     // neighbouring monitor. Not for snapshots, not while a full-screen effect (overview, desktop switch) lays the windows
@@ -1849,6 +1849,11 @@ KIRI_PAINT_RET Effect::paintWindow(const KWin::RenderTarget &renderTarget, const
 
 KIRI_PAINT_RET Effect::drawWindow(const KWin::RenderTarget &renderTarget, const KWin::RenderViewport &viewport, KWin::EffectWindow *w, int mask, const KWin::Region &deviceRegion, KWin::WindowPaintData &data)
 {
+    // the drag fade (window, ring and shadow) here rather than in paintWindow: KWin's blur runs before this effect, so the
+    // faded window keeps its blur behind it, like in the overview
+    if (!m_alpha.isEmpty() && w == m_painting) {
+        data.multiplyOpacity(alphaOf(w->internalId()));
+    }
     QColor background = m_settings.background;
     if (w->isDesktop() && w->screen()) {
         background = m_settings.outputBackgrounds.value(w->screen()->name(), background);

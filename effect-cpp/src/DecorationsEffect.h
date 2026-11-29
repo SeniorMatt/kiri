@@ -284,6 +284,8 @@ private:
     QHash<QUuid, ParkAnim> m_park;
     QHash<QUuid, QString> m_windowOutputs;
     QHash<QUuid, double> m_windowOpacities;
+    // the window going through paintWindow right now
+    KWin::EffectWindow *m_painting = nullptr;
     QHash<QUuid, QPointF> m_parkPainted;
     QPointF parkedPosition(KWin::EffectWindow *w, const ParkAnim &anim) const;
     bool isParked(KWin::EffectWindow *w) const;
