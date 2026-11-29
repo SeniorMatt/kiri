@@ -16,8 +16,6 @@ import org.kde.plasma.extras as PlasmaExtras
 FocusScope {
     id: root
     focus: true
-    opacity: effect.warming ? 0.003 : 1
-    enabled: !effect.warming
 
     readonly property QtObject effect: KWinComponents.SceneView.effect
     readonly property QtObject targetScreen: KWinComponents.SceneView.screen

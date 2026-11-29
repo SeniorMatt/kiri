@@ -8,6 +8,7 @@
 #include "window.h"
 
 #include "core/output.h"
+#include "scene/workspacescene.h"
 #include "wayland/seat.h"
 #include "wayland_server.h"
 
@@ -474,7 +475,7 @@ void OverviewEffect::logFrames()
 {
     if (m_frames > 0) {
         // one line per animation, so that lag can be read from the journal
-        qCInfo(KIRI_OVERVIEW).nospace() << (m_warm ? "warm-up" : "animation") << ": first frame " << m_firstFrameMs << " ms, "
+        qCInfo(KIRI_OVERVIEW).nospace() << "animation: first frame " << m_firstFrameMs << " ms, "
                                         << m_frames << " frames, average " << double(m_frameSum) / m_frames << " ms, max "
                                         << m_frameMax << " ms, " << m_frameSlow << " over 25 ms, slowest frame took " << m_costMax << " ms";
     }
@@ -558,7 +559,7 @@ bool OverviewEffect::tick()
     if (m_closedZoom && !m_open && !m_gesture && pendingSwitch(t)) {
         more = true;
     }
-    if (m_closedZoom && !more && !m_open && !m_gesture && !m_warm) {
+    if (m_closedZoom && !more && !m_open && !m_gesture) {
         // closed and the desktops sit where they are on the real screen: hand the screen back, after KWin hid the windows of the other desktops for a frame
         if (!m_visibleRefs.empty()) {
             m_visibleRefs.clear();
@@ -573,12 +574,6 @@ bool OverviewEffect::tick()
         return false;
     }
     return more;
-}
-
-// the invisible warm-up must not take the screen out of direct scan-out
-bool OverviewEffect::blocksDirectScanout() const
-{
-    return m_warm && !m_open && !m_gesture ? false : QuickSceneEffect::blocksDirectScanout();
 }
 
 void OverviewEffect::prePaintScreen(ScreenPrePaintData &data)
@@ -655,7 +650,7 @@ void OverviewEffect::applyLayout(const QString &layout)
         screens.append(obj);
     }
 
-    const bool idle = !isRunning() || (m_warm && !m_open && !m_gesture);
+    const bool idle = !isRunning();
     QStringList seen;
     for (const QJsonValue &sv : std::as_const(screens)) {
         const QJsonObject lay = sv.toObject();
@@ -788,7 +783,6 @@ void OverviewEffect::startOpen()
     const bool wasRunning = isRunning();
     m_open = true;
     m_gesture = false;
-    m_warm = false;
     m_closedZoom = false;
     if (!wasRunning) {
         m_progress = 0;
@@ -797,44 +791,70 @@ void OverviewEffect::startOpen()
             return;
         }
         Q_EMIT progressChanged();
-    } else {
-        Q_EMIT warmingChanged();
     }
     startProgress(1.0, progressVelocity());
     Q_EMIT closingChanged();
 }
 
-// builds the scene once, invisibly, shortly after login; it blanks the screen for the length of the warm-up, so it is off unless KIRI_OVERVIEW_WARM is set
+// Builds and draws the scene once, shortly after login, so that the first opening is as quick as the later ones: the first
+// start compiles Main.qml and creates the views (30 to 200 ms), and the first frames compile the shaders and set up the
+// blur passes (another 100 to 300 ms, the more the colder the shader caches). All of it happens inside this one call: no
+// frame is painted while the scene runs, so nothing shows on screen, and the keyboard and pointer grab that starting the
+// scene takes never sees an event. The views stay cached afterwards (see setViewCachingEnabled), which is what makes later
+// openings quick. The scene is drawn just as it is when open (enabled, fully opaque): drawn disabled or nearly
+// transparent, the first opening still spent 10 to 30 ms per frame on its first frames.
 QString OverviewEffect::warm(const QString &layout)
 {
-    if (!qEnvironmentVariableIsSet("KIRI_OVERVIEW_WARM")) {
-        return QStringLiteral("disabled");
+    if (m_warmed) {
+        return QStringLiteral("done");
     }
     if (isRunning() || effects->isScreenLocked() || effects->hasActiveFullScreenEffect()) {
+        // something else is on screen: the compositor must not stall now, so try again later
+        if (m_warmRetries++ < 5) {
+            QTimer::singleShot(10000, this, [this, layout]() {
+                warm(layout);
+            });
+        }
         return QStringLiteral("busy");
     }
+    QElapsedTimer timer;
+    timer.start();
     resetLayoutCurrent();
     applyLayout(layout);
     m_open = false;
     m_gesture = false;
     m_progress = 0;
-    m_warm = true;
     if (!acquire()) {
-        m_warm = false;
         return QStringLiteral("refused");
     }
-    Q_EMIT warmingChanged();
-    effects->addRepaintFull();
-    QTimer::singleShot(500, this, [this]() {
-        if (m_warm && isRunning() && !m_open && !m_gesture) {
-            logFrames();
-            m_warm = false;
-            m_progressAnimating = false;
-            run(false);
-            effects->addRepaintFull();
-            Q_EMIT warmingChanged();
+    const qint64 built = timer.elapsed();
+    const auto render = [this]() {
+        // the window thumbnails draw their windows only when KWin is about to paint a frame (WindowThumbnailSource
+        // listens to preFrameRender), and no frame is painted here: without this the tiles would have no picture, and
+        // the first opening would still draw all the windows and build the tile shaders for them
+        effects->makeOpenGLContextCurrent();
+        Q_EMIT effects->scene()->preFrameRender();
+        for (LogicalOutput *output : effects->screens()) {
+            if (QuickSceneView *view = viewForScreen(output)) {
+                view->update(nullptr);
+            }
         }
-    });
+    };
+    // closed, half and fully open, so that what only the opening overview draws (the zoomed rows, the blur passes) is built too
+    for (const double p : {0.0, 0.5, 1.0}) {
+        m_progress = p;
+        Q_EMIT progressChanged();
+        render();
+    }
+    m_progress = 0;
+    Q_EMIT progressChanged();
+    m_warmed = true;
+    m_openCall = 0;
+    m_progressAnimating = false;
+    run(false);
+    logFrames();
+    effects->addRepaintFull();
+    qCInfo(KIRI_OVERVIEW).nospace() << "warm-up: scene built in " << built << " ms, drawn in " << timer.elapsed() - built << " ms";
     return QStringLiteral("ok");
 }
 

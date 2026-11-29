@@ -65,8 +65,6 @@ class OverviewEffect : public QuickSceneEffect
     Q_PROPERTY(QColor ringColor READ ringColor NOTIFY optionsChanged)
     Q_PROPERTY(QColor hintColor READ hintColor NOTIFY optionsChanged)
     Q_PROPERTY(bool closing READ isClosing NOTIFY closingChanged)
-    // the invisible first build of the scene (see warm())
-    Q_PROPERTY(bool warming READ isWarming NOTIFY warmingChanged)
     // window id -> rect where kiri_motion paints it at the moment the overview opens (see acquire())
     Q_PROPERTY(QVariantMap startRects READ startRects NOTIFY startRectsChanged)
     // KWin's seat has a drag-and-drop going on (a file, text, ... dragged between clients)
@@ -117,14 +115,12 @@ public:
     QColor ringColor() const { return m_ringColor; }
     QColor hintColor() const { return m_hintColor; }
     bool isClosing() const { return !m_open; }
-    bool isWarming() const { return m_warm; }
     QVariantMap startRects() const { return m_startRects; }
     void setSearchText(const QString &text);
     bool seatDrag() const { return m_seatDrag; }
     QVariantMap drag() const { return m_drag; }
 
     void prePaintScreen(ScreenPrePaintData &data) override;
-    bool blocksDirectScanout() const override;
     void reconfigure(ReconfigureFlags) override { loadHotCorner(); }
     void postPaintScreen() override;
     void prePaintWindow(RenderView *view, EffectWindow *w, WindowPrePaintData &data) override;
@@ -194,7 +190,6 @@ Q_SIGNALS:
     void wsIndexChanged();
     void viewOffsetsChanged();
     void closingChanged();
-    void warmingChanged();
     void startRectsChanged();
     void searchTextChanged();
     void optionsChanged();
@@ -328,7 +323,9 @@ private:
     qint64 m_prePaint = 0; // when the frame being painted began (0: none)
     qint64 m_costMax = 0;  // the longest prePaint-to-postPaint time of this animation
     bool m_moving = false; // an animation runs: ask for the next frame (see postPaintScreen)
-    bool m_warm = false;
+    // the scene was built once (see warm()); later calls do nothing
+    bool m_warmed = false;
+    int m_warmRetries = 0;
     bool m_repaintAfter = false; // one more full repaint after the hand-back frame
     bool m_closedZoom = false; // the zoom is back at 0, the hand-back waits for the desktops to settle
     QVariantMap m_startRects;
