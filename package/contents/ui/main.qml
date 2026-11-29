@@ -117,6 +117,26 @@ Item {
             (error) => { if (call.m === "begin") { qmlBase.swipeVisual = false; } },
         );
     }
+    // The effects keep what the script told them in the instance of the effect, and the effect can be unloaded and loaded
+    // again between two checks (a mode switch): isEffectLoaded says true both times. generation() tells the instances
+    // apart; callback(generation) is called with -1 when the effect does not answer (an older build, or not there).
+    function effectGeneration(path, iface, callback) {
+        DBus.SessionBus.asyncCall(
+            {
+                service: "org.kde.KWin",
+                path: path,
+                iface: iface,
+                member: "generation",
+                arguments: [],
+                signature: "()",
+            },
+            (reply) => {
+                const value = reply && reply.value !== undefined && reply.value !== null && typeof reply.value === "object" && "value" in reply.value ? reply.value.value : reply.value;
+                callback(typeof value === "number" ? value : -1);
+            },
+            (error) => { callback(-1); },
+        );
+    }
     function checkSwipeEffect() {
         DBus.SessionBus.asyncCall(
             {
@@ -151,6 +171,14 @@ Item {
                     overviewWarmTimer.restart();
                 }
                 qmlBase.overviewEffect = loaded;
+                if (loaded) {
+                    qmlBase.effectGeneration("/KiriOverview", "org.kde.kiri.Overview", (generation) => {
+                        if (generation >= 0 && generation !== qmlBase.overviewGeneration) {
+                            qmlBase.overviewGeneration = generation;
+                            qmlBase.sendOverviewStyle(); // a new instance of the effect: it has no style yet
+                        }
+                    });
+                }
             },
             (error) => { /* a busy compositor times out: keep what is known, or Meta+O would fall back to Plasma's overview */ },
         );
@@ -163,6 +191,8 @@ Item {
         onTriggered: if (qmlBase.overviewEffect && !qmlBase.overviewPolling) qmlBase.karouselInstance.overviewWarm()
     }
     property int overviewPollErrors: 0
+    property int overviewGeneration: -1
+    property int overviewStyleSeq: 0
     onOverviewCallChanged: {
         if (overviewCall === "") {
             return;
@@ -285,15 +315,20 @@ Item {
         onTriggered: qmlBase.pollSwipe()
     }
     property int decorationsChecks: 0
-    // the compiled effect not being there is normal on a script-only install; a KWin update can also break it
+    property bool decorationsWarned: false
+    property int decorationsGeneration: -1
+    property string desktopRows: ""
+    // the compiled effect not being there is normal on a script-only install; a KWin update can also break it. Warned only
+    // when loading it was tried and failed (healKiriEffects reloads one that went missing).
     function noteDecorationsEffect(loaded) {
         decorationsChecks++;
-        if (decorationsChecks === 3 && !loaded) {
+        if (decorationsChecks >= 3 && !loaded && !decorationsWarned && (effectFailed["kiri_decorations"] || 0) > 0) {
+            decorationsWarned = true;
             console.warn("Kiri: the compiled effect kiri_decorations is not loaded, drawing the rings with the script. If you installed it, a KWin update may have broken it: run install.sh again.");
         }
     }
 
-    function checkDecorationsEffect() {
+    function checkDecorationsEffect(counted) {
         DBus.SessionBus.asyncCall(
             {
                 service: "org.kde.KWin",
@@ -306,9 +341,15 @@ Item {
             (reply) => {
                 const value = reply && reply.value !== undefined && reply.value !== null && typeof reply.value === "object" && "value" in reply.value ? reply.value.value : reply.value;
                 qmlBase.decorationsEffect = value === true;
-                qmlBase.noteDecorationsEffect(value === true);
+                if (counted) { qmlBase.noteDecorationsEffect(value === true); }
                 if (value === true) {
                     qmlBase.sendTabGroups(); // also after the effect was reloaded
+                    qmlBase.effectGeneration("/KiriDecorations", "org.kde.kiri.Decorations", (generation) => {
+                        if (generation >= 0 && generation !== qmlBase.decorationsGeneration) {
+                            qmlBase.decorationsGeneration = generation;
+                            qmlBase.sendDecorationsState(); // a new instance of the effect: it knows nothing yet
+                        }
+                    });
                 }
             },
             (error) => { qmlBase.decorationsEffect = false; },
@@ -379,6 +420,7 @@ Item {
     // Whether a window is an X11 one, from the compiled effect (scripts cannot tell). Calls callback(false) when the
     // effect is not loaded or does not answer.
     function setDesktopRows(rows) {
+        desktopRows = String(rows);
         if (!decorationsEffect) {
             return;
         }
@@ -526,24 +568,33 @@ Item {
     onOverviewEffectChanged: sendOverviewStyle()
     function sendOverviewStyle() {
         if (overviewEffect && decorationsConfig !== "") {
-            qmlBase.overviewCall = JSON.stringify({ m: "setStyle", a: decorationsConfig, n: -1 });
+            qmlBase.overviewCall = JSON.stringify({ m: "setStyle", a: decorationsConfig, n: -(++qmlBase.overviewStyleSeq) });
         }
     }
     onWindowDecorationsChanged: if (decorationsEffect) sendToDecorations("setWindowDecorations", windowDecorations)
     onUrgentWindowsChanged: if (decorationsEffect) sendToDecorations("setUrgentWindows", urgentWindows)
-    onDecorationsEffectChanged: if (decorationsEffect) {
+    // everything the effect is told, for an effect that has just loaded (also a second instance between two checks)
+    function sendDecorationsState() {
         sendTabGroups(); sendVisualPositions(); sendParkedPositions(); sendWindowOutputs();
         if (decorationsConfig !== "") sendToDecorations("setConfig", decorationsConfig);
         sendToDecorations("setWindowDecorations", windowDecorations);
         sendToDecorations("setUrgentWindows", urgentWindows);
+        sendInsertHint();
+        if (desktopRows !== "") setDesktopRows(desktopRows);
     }
+    onDecorationsEffectChanged: if (decorationsEffect) sendDecorationsState()
 
     Timer {
         interval: 3000
         running: true
         repeat: true
         triggeredOnStart: true
-        onTriggered: { qmlBase.checkDecorationsEffect(); qmlBase.checkSwipeEffect(); qmlBase.checkOverviewEffect(); }
+        onTriggered: {
+            qmlBase.healKiriEffects();
+            qmlBase.checkDecorationsEffect(true);
+            qmlBase.checkSwipeEffect();
+            qmlBase.checkOverviewEffect();
+        }
     }
 
     // borders switched on or off in the settings
@@ -641,19 +692,83 @@ Item {
         }
     }
 
-    function enterKiriMode() {
-        unloadPlasmaEffects();
-        for (const name of kiriEffects) {
-            effectCall("loadEffect", name, (ok) => {
+    // Which kiri_* effects loaded at least once in this run (so they are installed) and how often loading one failed
+    property var effectEverLoaded: ({})
+    property var effectFailed: ({})
+    property int healTicks: 0
+
+    function loadKiriEffect(name) {
+        effectCall("loadEffect", name, (ok) => {
+            if (ok) {
+                qmlBase.effectEverLoaded[name] = true;
+                if (name === "kiri_motion" && qmlBase.effectEverLoaded["kiri_animations"]) {
+                    qmlBase.effectCall("unloadEffect", "kiri_animations", null); // the script effect was only the stand-in
+                }
+                if (name === "kiri_decorations") {
+                    qmlBase.checkDecorationsEffect(false);
+                }
+            } else {
+                qmlBase.effectFailed[name] = (qmlBase.effectFailed[name] || 0) + 1;
                 // the script effect is only the fallback where the compiled one is not installed
-                if (!ok && name === "kiri_motion") {
-                    qmlBase.effectCall("loadEffect", "kiri_animations", null);
+                if (name === "kiri_motion" && !qmlBase.effectEverLoaded["kiri_motion"]) {
+                    qmlBase.effectCall("loadEffect", "kiri_animations", (ok2) => {
+                        if (ok2) { qmlBase.effectEverLoaded["kiri_animations"] = true; }
+                    });
+                }
+            }
+        });
+    }
+
+    // While Kiri mode is on a kiri_* effect that is installed has to be loaded: one that went missing (a script of the mode
+    // just left that unloads late, a KWin reload, a failed first load) is loaded again. An effect that never loaded is tried
+    // a few times only, so a script-only install does not retry for ever.
+    function healKiriEffects() {
+        if (healTicks++ < 1) {
+            return; // the loads of enterKiriMode are still on their way
+        }
+        for (const name of kiriEffects.concat(["kiri_animations"])) {
+            if (name === "kiri_animations" && !effectEverLoaded[name]) {
+                continue;
+            }
+            if (!effectEverLoaded[name] && (effectFailed[name] || 0) >= 3) {
+                continue;
+            }
+            effectCall("isEffectLoaded", name, (loaded) => {
+                if (!loaded) {
+                    qmlBase.loadKiriEffect(name);
                 }
             });
         }
     }
 
+    function enterKiriMode() {
+        unloadPlasmaEffects();
+        for (const name of kiriEffects) {
+            loadKiriEffect(name);
+        }
+    }
+
+    // Plasma's kwinrc setting of Kiri mode, read now: false once `kiri-mode plasma` or the KWin Scripts page switched it off
+    QC.Settings {
+        id: kwinrcPlugins
+        category: "Plugins"
+        location: QC.StandardPaths.writableLocation(QC.StandardPaths.GenericConfigLocation) + "/kwinrc"
+    }
+    function kiriModeWanted() {
+        try {
+            kwinrcPlugins.sync();
+            return String(kwinrcPlugins.value("kiriEnabled", "false")) === "true";
+        } catch (error) {
+            return false;
+        }
+    }
+
     function leaveKiriMode() {
+        // A script that is stopped while Kiri mode is still on (a reload, a stop that came late after a switch to Plasma
+        // mode and back) must not unload the effects of the script that is running or about to: they would stay off.
+        if (kiriModeWanted()) {
+            return;
+        }
         for (const name of kiriEffects.concat(["kiri_animations"])) {
             effectCall("unloadEffect", name, null);
         }

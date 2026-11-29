@@ -13,6 +13,7 @@
 
 #include <KConfigGroup>
 #include <KSharedConfig>
+#include "KiriDBus.h"
 #include <QDBusConnection>
 #include <QDBusMessage>
 #include <QDBusPendingCallWatcher>
@@ -58,7 +59,7 @@ OverviewEffect::OverviewEffect()
     // keep the views alive after the overview closes, so opening it again right away reuses them
     setViewCachingEnabled(true);
     m_clock.start();
-    QDBusConnection::sessionBus().registerObject(QStringLiteral("/KiriOverview"), this, QDBusConnection::ExportScriptableSlots);
+    KiriDBus::registerObject(QStringLiteral("/KiriOverview"), this);
     setSource(QUrl(QStringLiteral("qrc:/kiri/overview/qml/Main.qml")));
     connect(effects, &EffectsHandler::windowAdded, this, [this](EffectWindow *w) {
         if (isRunning()) {
@@ -372,7 +373,7 @@ void OverviewEffect::holdWindow(EffectWindow *w)
 
 OverviewEffect::~OverviewEffect()
 {
-    QDBusConnection::sessionBus().unregisterObject(QStringLiteral("/KiriOverview"));
+    KiriDBus::unregisterObject(QStringLiteral("/KiriOverview"), this);
 }
 
 void OverviewEffect::setDrag(const QVariantMap &drag)

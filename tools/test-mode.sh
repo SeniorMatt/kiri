@@ -86,7 +86,34 @@ for step in plasma kiri plasma; do
     sleep 1
     if [ $step = kiri ]; then kiri_state "$step"; else plasma_state "$step"; fi
 done
+echo "-- fast switching: the effects are all there after every switch to Kiri"
+for round in 1 2 3 4 5 6; do
+    kiri-mode plasma --no-osd
+    [ $((round % 2)) = 0 ] && sleep 0.3
+    kiri-mode kiri --no-osd
+    sleep 8
+    check "fast $round: kiri_decorations loaded" is_loaded kiri_decorations
+    check "fast $round: kiri_motion loaded" is_loaded kiri_motion
+    check "fast $round: kiri_swipe loaded" is_loaded kiri_swipe
+    check "fast $round: script loaded" script_on
+done
+echo "-- a kiri effect unloaded and loaded again while Kiri runs gets its state from the script within a few seconds"
+state_of() { qdbus6 org.kde.KWin "$1" "$2.debugState" 2>/dev/null; }
+wait_state() { for _ in $(seq 1 12); do [ "$(state_of "$1" "$2")" = "$3" ] && return 0; sleep 0.5; done; return 1; }
+for pair in "kiri_decorations /KiriDecorations org.kde.kiri.Decorations config" "kiri_overview /KiriOverview org.kde.kiri.Overview style"; do
+    set -- $pair
+    wait_state "$2" "$3" "$4"
+    check "reload $1: has its state at first" eq "$(state_of "$2" "$3")" "$4"
+    qdbus6 org.kde.KWin /Effects org.kde.kwin.Effects.unloadEffect "$1" >/dev/null 2>&1
+    qdbus6 org.kde.KWin /Effects org.kde.kwin.Effects.loadEffect "$1" >/dev/null 2>&1
+    check "reload $1: loaded again" is_loaded "$1"
+    sleep 1
+    check "reload $1: its D-Bus object is still there" qdbus6 org.kde.KWin "$2"
+    wait_state "$2" "$3" "$4"
+    check "reload $1: gets its state back" eq "$(state_of "$2" "$3")" "$4"
+done
 echo "-- toggle, status"
+kiri-mode plasma --no-osd; sleep 1
 kiri-mode toggle --no-osd; sleep 1
 kiri_state "toggle"
 check "status says kiri" eq "$(kiri-mode status | head -1)" "kiri mode"

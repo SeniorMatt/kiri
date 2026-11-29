@@ -26,6 +26,7 @@
 
 #include <QDateTime>
 #include <QPointer>
+#include "KiriDBus.h"
 #include <QDBusConnection>
 #include <QDBusMessage>
 #include <QDBusPendingCall>
@@ -658,7 +659,7 @@ Effect::Effect()
 
     loadAccent();
     loadSettings();
-    if (!QDBusConnection::sessionBus().registerObject(QStringLiteral("/KiriDecorations"), this, QDBusConnection::ExportScriptableSlots)) {
+    if (!KiriDBus::registerObject(QStringLiteral("/KiriDecorations"), this)) {
         qCWarning(KIRI_DECO) << "could not register the debug D-Bus object";
     }
     m_watcher = KConfigWatcher::create(KSharedConfig::openConfig(QStringLiteral("kwinrc")));
@@ -841,7 +842,7 @@ Effect::~Effect()
     if (m_chordFilter) {
         KWin::input()->uninstallInputEventFilter(m_chordFilter.get());
     }
-    QDBusConnection::sessionBus().unregisterObject(QStringLiteral("/KiriDecorations"));
+    KiriDBus::unregisterObject(QStringLiteral("/KiriDecorations"), this);
 }
 
 void Effect::invokeShortcut(const QString &shortcut)

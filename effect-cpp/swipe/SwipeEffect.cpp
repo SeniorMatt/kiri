@@ -12,6 +12,7 @@
 #include <effect/effecthandler.h>
 #include <effect/effectwindow.h>
 
+#include "KiriDBus.h"
 #include <QDBusMessage>
 #include <QDBusPendingCall>
 #include <QJsonArray>
@@ -68,7 +69,7 @@ private:
 
 SwipeEffect::SwipeEffect()
 {
-    QDBusConnection::sessionBus().registerObject(QStringLiteral("/KiriSwipe"), this, QDBusConnection::ExportScriptableSlots);
+    KiriDBus::registerObject(QStringLiteral("/KiriSwipe"), this);
     m_animWatch = NiriAnim::watch(this);
     input()->installInputEventSpy(this);
     m_filter = std::make_unique<PointerFilter>(this);
@@ -87,7 +88,7 @@ SwipeEffect::~SwipeEffect()
     }
     input()->uninstallInputEventSpy(this);
     input()->uninstallInputEventFilter(m_filter.get());
-    QDBusConnection::sessionBus().unregisterObject(QStringLiteral("/KiriSwipe"));
+    KiriDBus::unregisterObject(QStringLiteral("/KiriSwipe"), this);
 }
 
 void SwipeEffect::reconfigure(ReconfigureFlags)

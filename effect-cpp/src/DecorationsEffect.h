@@ -35,6 +35,7 @@
 #include "AnimConfig.h"
 #include "BlurMatch.h"
 #include "PlasmaAccent.h"
+#include "KiriDBus.h"
 
 #include <memory>
 
@@ -188,6 +189,10 @@ public Q_SLOTS:
     // niri's insert hint while a window is dragged: {"r": [x, y, w, h], "w": "{uuid}"} or "null"
     Q_SCRIPTABLE void setInsertHint(const QString &json);
     Q_SCRIPTABLE int pointerButtons();
+    // differs between two loads of the effect: the script sends its state again when it changes
+    Q_SCRIPTABLE int generation() { return m_generation; }
+    // "config" once the script has sent its settings to this instance (for tests/test-mode.sh)
+    Q_SCRIPTABLE QString debugState() { return m_haveConfig ? QStringLiteral("config") : QStringLiteral("none"); }
     // "<Qt::MouseButtons> <Qt::KeyboardModifiers>" as numbers: the buttons and the keys held now
     Q_SCRIPTABLE QString pointerState();
     // niri's warp-mouse-to-focus: moves the pointer to "x,y" in global logical coordinates
@@ -197,6 +202,7 @@ public Q_SLOTS:
     Q_SCRIPTABLE void reloadSettings(const QString &unused);
 
 private:
+    int m_generation = KiriDBus::newGeneration();
     void loadSettings();
     void loadAccent();
     Settings parseSettings(const QVariantMap &map, bool kiriEnabled) const;

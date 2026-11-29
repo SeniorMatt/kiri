@@ -310,6 +310,11 @@ go_kiri() {
     wait_script || { reconfigure; wait_script || true; }
     effects_kiri
     show "Kiri mode"
+    # a script that was stopped a moment ago (the one of the Plasma mode just left) unloads effects and may take the new
+    # one's with it, and the list read above can be out of date: look again once things have settled
+    sleep 1
+    script_loaded || { start_script || true; wait_script || true; }
+    effects_kiri
 }
 go_plasma() {
     w Plugins kiriEnabled false

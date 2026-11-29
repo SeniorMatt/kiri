@@ -14,6 +14,7 @@
 #include "BlurMatch.h"
 #include "NiriSwipe.h"
 #include "PlasmaAccent.h"
+#include "KiriDBus.h"
 #include "effect/effectwindow.h"
 #include "effect/quickeffect.h"
 
@@ -142,6 +143,10 @@ public Q_SLOTS:
     Q_SCRIPTABLE QString gesture(const QString &json);
     // {"open":bool,"p":progress,"events":[...]}; drains the events
     Q_SCRIPTABLE QString poll();
+    // differs between two loads of the effect: the script sends its state again when it changes
+    Q_SCRIPTABLE int generation() { return m_generation; }
+    // "style" once the script has sent its style to this instance (for tools/test-mode.sh)
+    Q_SCRIPTABLE QString debugState() { return m_styleSet ? QStringLiteral("style") : QStringLiteral("none"); }
 
     // ---- from the QML scene
     // `output` is the name of the screen the overview scene belongs to; the events sent to the script carry it as "o"
@@ -191,6 +196,7 @@ Q_SIGNALS:
     void optionsChanged();
 
 private:
+    int m_generation = KiriDBus::newGeneration();
     struct Scroll
     {
         NiriAnim::Anim spring;

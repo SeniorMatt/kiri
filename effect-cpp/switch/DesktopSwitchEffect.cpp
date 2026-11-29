@@ -21,6 +21,7 @@
 
 // KConfigSkeleton
 
+#include "KiriDBus.h"
 #include <QDBusConnection>
 #include <QDynamicPropertyChangeEvent>
 #include <QTimer>
@@ -54,7 +55,7 @@ DesktopSwitchScreen::DesktopSwitchScreen(DesktopSwitchEffect *parent, LogicalOut
 DesktopSwitchEffect::DesktopSwitchEffect()
 {
     reconfigure(ReconfigureAll);
-    QDBusConnection::sessionBus().registerObject(QStringLiteral("/KiriDesktopSwitch"), this, QDBusConnection::ExportScriptableSlots);
+    KiriDBus::registerObject(QStringLiteral("/KiriDesktopSwitch"), this);
     input()->installInputEventSpy(this);
 
     connect(effects, &EffectsHandler::desktopChanged,
@@ -92,7 +93,7 @@ DesktopSwitchEffect::DesktopSwitchEffect()
 DesktopSwitchEffect::~DesktopSwitchEffect()
 {
     input()->uninstallInputEventSpy(this);
-    QDBusConnection::sessionBus().unregisterObject(QStringLiteral("/KiriDesktopSwitch"));
+    KiriDBus::unregisterObject(QStringLiteral("/KiriDesktopSwitch"), this);
     finishedSwitching();
 }
 
