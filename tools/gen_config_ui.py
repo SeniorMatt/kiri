@@ -480,7 +480,7 @@ def shortcuts_page():
             '</layout></widget></widget></item></layout></widget>' % index)
     return ('<widget class="QWidget" name="tab_Shortcuts"><attribute name="title"><string>Shortcuts</string></attribute><layout class="QVBoxLayout">'
             '<item><widget class="QLabel" name="label_shortcutsRule">' +
-            sprop("text", "Keys set here are copied to Shortcuts > Kiri in System Settings, without a conflict check. Leave both fields empty to use the keys set there.") +
+            sprop("text", "Keys set here override Shortcuts > Kiri in System Settings. An empty row uses the keys System Settings has for it (shown in grey).") +
             '<property name="wordWrap"><bool>true</bool></property></widget></item>'
             '<item><layout class="QHBoxLayout"><item><widget class="QListWidget" name="list_shortcutGroups">'
             '<property name="maximumSize"><size><width>170</width><height>16777215</height></size></property>' + names +

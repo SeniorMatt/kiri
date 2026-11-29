@@ -5,6 +5,8 @@
 #include <KConfigDialogManager>
 #include <KConfigGroup>
 #include <KConfigLoader>
+#include <KGlobalAccel>
+#include <KGlobalShortcutInfo>
 #include <KPluginFactory>
 #include <KSharedConfig>
 
@@ -28,11 +30,13 @@
 #include <QKeySequence>
 #include <QLabel>
 #include <QMetaProperty>
+#include <QPalette>
 #include <QPlainTextEdit>
 #include <QPushButton>
 #include <QRadioButton>
 #include <QSet>
 #include <QStandardPaths>
+#include <QTimer>
 #include <QTabWidget>
 #include <QToolButton>
 #include <QUiLoader>
@@ -143,6 +147,7 @@ public:
     {
         KCModule::load();
         refreshAll();
+        refreshKeyHints();
     }
 
     void defaults() override
@@ -152,6 +157,15 @@ public:
     }
 
 private Q_SLOTS:
+    void keyChanged()
+    {
+        for (int i = 0; i < m_keyRows.size(); ++i) {
+            if (sender() == m_keyRows[i].field[0] || sender() == m_keyRows[i].field[1]) {
+                refreshKeyRow(i);
+            }
+        }
+    }
+
     // a widget changed: show or hide its reset button and update its page button
     void refresh()
     {
@@ -207,6 +221,7 @@ private:
         addConfig(m_loader, form);
         addResetButtons(form);
         addImportButton(form);
+        addShortcutHints(form);
     }
 
     // "Import niri config..." under the paste box: converts a niri config.kdl with niri2kiri --json and puts the
@@ -376,6 +391,144 @@ private:
         }
         done.setDetailedText(detail.join(QLatin1Char('\n')));
         done.exec();
+    }
+
+    // Shortcuts tab: an empty field shows the key System Settings has for that action (grey), and a key that another
+    // action also uses gets a warning at the end of the row. Nothing is written to kwinrc or to other components.
+    struct KeyRow
+    {
+        QString action; // the config name's tail ("focus_left")
+        QWidget *field[2] = {nullptr, nullptr};
+        QLabel *warning = nullptr;
+        QStringList active; // keys now active in System Settings, one per field
+    };
+
+    // the keys kglobalacceld has for Kiri's actions, from kglobalshortcutsrc: "keys,default keys,friendly name"
+    QHash<QString, QStringList> activeKeys() const
+    {
+        QHash<QString, QStringList> result;
+        KSharedConfig::Ptr rc = KSharedConfig::openConfig(QStringLiteral("kglobalshortcutsrc"), KConfig::SimpleConfig);
+        rc->reparseConfiguration();
+        const KConfigGroup group = rc->group(QStringLiteral("kiri"));
+        const auto names = group.keyList();
+        for (const QString &name : names) {
+            const QStringList parts = group.readEntry(name, QStringList());
+            if (!parts.isEmpty()) {
+                const QString keys = parts.first();
+                result.insert(QString(name).replace(QLatin1Char('-'), QLatin1Char('_')),
+                              keys == QLatin1String("none") ? QStringList() : keys.split(QLatin1Char('\t'), Qt::SkipEmptyParts));
+            }
+        }
+        return result;
+    }
+
+    // KWin's own actions that Kiri copies its keys to (Plasma mode); they are not clashes
+    static bool isTwin(const KGlobalShortcutInfo &info)
+    {
+        static const QSet<QString> twins{QStringLiteral("Window Move Center"), QStringLiteral("Window Close"), QStringLiteral("Window Fullscreen"),
+                                         QStringLiteral("Window Maximize"), QStringLiteral("Switch to Next Desktop"),
+                                         QStringLiteral("Switch to Previous Desktop"), QStringLiteral("Overview")};
+        return info.componentUniqueName() == QLatin1String("kwin")
+            && (twins.contains(info.uniqueName()) || info.uniqueName().startsWith(QLatin1String("Switch to Desktop ")));
+    }
+
+    void addShortcutHints(QWidget *form)
+    {
+        QHash<QString, KeyRow> rows;
+        const auto fields = form->findChildren<QWidget *>();
+        for (QWidget *w : fields) {
+            const QString name = w->objectName();
+            if (!w->inherits("KKeySequenceWidget") || (!name.startsWith(QLatin1String("kcfg_key1_")) && !name.startsWith(QLatin1String("kcfg_key2_")))) {
+                continue;
+            }
+            const int slot = name.at(8).digitValue() - 1;
+            KeyRow &row = rows[name.mid(10)];
+            row.action = name.mid(10);
+            row.field[slot] = w;
+        }
+        for (KeyRow &row : rows) {
+            if (!row.field[0] || !row.field[1]) {
+                continue;
+            }
+            auto *grid = qobject_cast<QGridLayout *>(layoutOf(row.field[0]->parentWidget()->layout(), row.field[0]));
+            if (!grid) {
+                continue;
+            }
+            int r, c, rs, cs;
+            grid->getItemPosition(grid->indexOf(row.field[0]), &r, &c, &rs, &cs);
+            row.warning = new QLabel;
+            QPalette pal = row.warning->palette();
+            pal.setColor(QPalette::WindowText, QColor(0xc0, 0x6a, 0x00));
+            row.warning->setPalette(pal);
+            row.warning->setWordWrap(true);
+            grid->addWidget(row.warning, r, 4);
+            m_keyRows.append(row);
+        }
+        for (int i = 0; i < m_keyRows.size(); ++i) {
+            for (QWidget *w : m_keyRows[i].field) {
+                connect(w, SIGNAL(keySequenceChanged(QKeySequence)), this, SLOT(keyChanged()));
+            }
+        }
+        refreshKeyHints();
+    }
+
+    void refreshKeyHints()
+    {
+        const auto active = activeKeys();
+        for (int i = 0; i < m_keyRows.size(); ++i) {
+            m_keyRows[i].active = active.value(m_keyRows[i].action);
+            refreshKeyRow(i);
+        }
+    }
+
+    // text of the button inside the key widget; empty fields show the active key in grey
+    static void showHint(QWidget *w, const QString &key)
+    {
+        auto *button = w->findChild<QPushButton *>();
+        if (!button) {
+            return;
+        }
+        QPalette pal = w->palette();
+        if (w->property("keySequence").value<QKeySequence>().isEmpty() && !key.isEmpty()) {
+            button->setText(QObject::tr("%1 (System Settings)").arg(key));
+            pal.setColor(QPalette::ButtonText, pal.color(QPalette::Disabled, QPalette::ButtonText));
+        }
+        button->setPalette(pal);
+    }
+
+    void refreshKeyRow(int i)
+    {
+        KeyRow &row = m_keyRows[i];
+        QStringList shown;
+        for (int slot = 0; slot < 2; ++slot) {
+            const QKeySequence own = row.field[slot]->property("keySequence").value<QKeySequence>();
+            const QString key = own.isEmpty() ? row.active.value(slot) : own.toString(QKeySequence::PortableText);
+            // the button repaints its text after the change signal, so set ours afterwards
+            QTimer::singleShot(0, row.field[slot], [w = row.field[slot], k = row.active.value(slot)] {
+                showHint(w, k);
+            });
+            if (!key.isEmpty()) {
+                shown << key;
+            }
+        }
+        QStringList warnings;
+        const QString kiriComponent = QStringLiteral("kiri");
+        for (const QString &key : std::as_const(shown)) {
+            const auto infos = KGlobalAccel::globalShortcutsByKey(QKeySequence::fromString(key, QKeySequence::PortableText));
+            QStringList others;
+            for (const KGlobalShortcutInfo &info : infos) {
+                const bool same = info.componentUniqueName() == kiriComponent && info.uniqueName().replace(QLatin1Char('-'), QLatin1Char('_')) == row.action;
+                if (!same && !isTwin(info)) {
+                    others << info.friendlyName();
+                }
+            }
+            others.removeDuplicates();
+            if (!others.isEmpty()) {
+                warnings << tr("%1 is also %2").arg(key, others.join(QLatin1String(", ")));
+            }
+        }
+        row.warning->setText(warnings.join(QLatin1String("; ")));
+        row.warning->setToolTip(warnings.isEmpty() ? QString() : tr("Both actions use this key; only one of them gets it. Change one of them in System Settings > Shortcuts."));
     }
 
     void addResetButtons(QWidget *form)
@@ -602,6 +755,7 @@ private:
 
     static constexpr int ButtonStrip = 28; // px kept free at the right of a form for the reset buttons
     QString m_id;
+    QList<KeyRow> m_keyRows;
     QSet<QFormLayout *> m_stripped;
     QHash<const QObject *, QToolButton *> m_anchors;
     KConfigLoader *m_loader = nullptr;
