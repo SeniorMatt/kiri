@@ -58,6 +58,47 @@ FocusScope {
         }
     }
 
+    // The window shadow of the normal view, drawn the same (kiri_decorations' shader, its size, offset and spread scaled with the
+    // tile): it is there in every frame of the opening and closing, so the hand-over has nothing to pop in. Put in an item that
+    // has the window's frame size; it lies under the item's other children.
+    component WinShadow: Loader {
+        id: sh
+        property bool shown: false
+        property bool litActive: false
+        property real radius: 0
+        readonly property real fw: parent.width
+        readonly property real fh: parent.height
+        readonly property real dev: 1 / root.dpr
+        function ceilPx(v) { return Math.ceil(v / dev - 1e-6) * dev; }
+        readonly property real sigma: root.effect.winShadowSoftness / 2 * root.zm
+        readonly property real reach: ceilPx(sigma * 3)
+        readonly property real spread: (root.effect.winShadowSpread < 0 ? -1 : 1) * ceilPx(Math.abs(root.effect.winShadowSpread) * root.zm)
+        readonly property real offX: ceilPx(root.effect.winShadowOffsetX * root.zm) - spread
+        readonly property real offY: ceilPx(root.effect.winShadowOffsetY * root.zm) - spread
+        readonly property real boxW: spread >= 0 ? fw + 2 * spread : Math.max(0, fw - 2 * -spread)
+        readonly property real boxH: spread >= 0 ? fh + 2 * spread : Math.max(0, fh - 2 * -spread)
+        readonly property real rad: Math.min(radius, Math.min(fw, fh) / 2)
+        active: shown && root.effect.winShadowOn
+        z: -1
+        x: Math.min(0, offX) - reach
+        y: Math.min(0, offY) - reach
+        width: Math.max(fw, offX + boxW) + reach - x
+        height: Math.max(fh, offY + boxH) + reach - y
+        sourceComponent: ShaderEffect {
+            property vector2d size: Qt.vector2d(width, height)
+            // in this item's px: the item starts at (x, y) of the frame
+            property vector4d box: Qt.vector4d(sh.offX - sh.x, sh.offY - sh.y, sh.boxW, sh.boxH)
+            property real boxRadius: sh.rad > 0 ? Math.max(0, sh.rad + sh.spread) : 0
+            property real sigma: sh.sigma
+            property vector4d window: Qt.vector4d(-sh.x, -sh.y, sh.fw, sh.fh)
+            property real windowRadius: sh.rad
+            property real cutout: root.effect.winShadowBehind ? 0 : 1
+            property color color: sh.litActive ? root.effect.winShadowColor : root.effect.winShadowInactiveColor
+            property real pixel: sh.dev
+            fragmentShader: "shadow.frag.qsb"
+        }
+    }
+
     // one pass of KWin's dual Kawase blur: reads `input` (inSize px) and draws it at outSize, half or twice the size
     component KawasePass: Item {
         id: kp
@@ -126,7 +167,7 @@ FocusScope {
         const look = w => {
             const k = effect.tileLook(w.id);
             const c = k.crop || [0, 0, 1, 1];
-            return { blur: k.blur, round: k.round, bare: k.bare === true, cx: c[0], cy: c[1], cw: c[2], ch: c[3] };
+            return { blur: k.blur, round: k.round, bare: k.bare === true, shadow: k.shadow === true, cx: c[0], cy: c[1], cw: c[2], ch: c[3] };
         };
         l.desktops.forEach((d, di) => {
             d.cols.forEach((c, ci) => {
@@ -135,7 +176,7 @@ FocusScope {
                     out.push({ wid: w.id, did: d.id, di: di, lscroll: d.scroll,
                         rx: w.x - l.screen.x, ry: w.y - l.screen.y, rw: w.w, rh: w.h, col: ci, row: wi,
                         colw: c.w, floating: false, shown: !c.tab || w.top === true, active: w.id === l.active, title: w.t || "", cls: w.c || "",
-                        blur: k.blur, round: k.round, bare: k.bare, cx: k.cx, cy: k.cy, cw: k.cw, ch: k.ch });
+                        blur: k.blur, round: k.round, bare: k.bare, shadow: k.shadow, cx: k.cx, cy: k.cy, cw: k.cw, ch: k.ch });
                     blurs[di] = blurs[di] || (k.blur && (!c.tab || w.top === true));
                 });
             });
@@ -144,7 +185,7 @@ FocusScope {
                 out.push({ wid: w.id, did: d.id, di: di, lscroll: d.scroll,
                     rx: w.x - l.screen.x, ry: w.y - l.screen.y, rw: w.w, rh: w.h, col: -1, row: wi,
                     colw: 0, floating: true, shown: true, active: w.id === l.active, title: w.t || "", cls: w.c || "",
-                    blur: k.blur, round: k.round, bare: k.bare, cx: k.cx, cy: k.cy, cw: k.cw, ch: k.ch });
+                    blur: k.blur, round: k.round, bare: k.bare, shadow: k.shadow, cx: k.cx, cy: k.cy, cw: k.cw, ch: k.ch });
                 blurs[di] = blurs[di] || k.blur;
             });
         });
@@ -660,13 +701,12 @@ FocusScope {
 
     // The real desktop, the base of everything: the backdrop fades in over it, so no frame of the opening or closing shows
     // the black screen through a half-faded backdrop (the picture went dark in between and jumped back at the end).
-    // With the blurred backdrop (its wallpaper is 1.1 times the screen) it grows to that size as the backdrop fades in, so
-    // the two pictures lie on each other and the cross-fade does not show a doubled image.
+    // Never scaled or moved: the blurred backdrop is the same picture at the same size, so the cross-fade is only a blur
+    // coming in, with no doubled image and no zoom.
     DeskWall {
         anchors.fill: parent
         visible: root.mine
         desk: root.currentDesktop
-        scale: root.effect.backdropBlur ? 1 + 0.1 * root.pc : 1
     }
     Rectangle {
         anchors.fill: parent
@@ -675,6 +715,87 @@ FocusScope {
         visible: !(root.effect.backdropBlur && root.mine)
         opacity: root.pc
         // niri: a click on no desktop and no window does nothing
+    }
+
+    // The wallpaper, blurred once into a small texture that is kept while the overview is open. Not created at all when off.
+    // It lies under the desktops, which keep their own sharp wallpaper and zoom with their windows: it only fades in and out
+    // behind them and never scales or moves, and shows in the gaps and around the rows.
+    Loader {
+        anchors.fill: parent
+        active: root.effect.backdropBlur && root.mine
+        opacity: root.pc
+        sourceComponent: Item {
+            // a quarter of the screen size, so the blur is cheap and happens once
+            readonly property real quarter: 0.25
+            // the picture is blurred on a larger canvas that repeats its edges, so the blur is the same all the way to the screen
+            // edges and the picture itself keeps its size and place: it lies exactly on the sharp one under it
+            readonly property real grow: 1.2
+            Item {
+                id: wall
+                width: root.width
+                height: root.height
+                DeskWall {
+                    anchors.fill: parent
+                    desk: root.currentDesktop
+                }
+            }
+            ShaderEffectSource {
+                id: wallTex
+                sourceItem: wall
+                hideSource: true
+                textureSize: Qt.size(Math.max(1, root.width * quarter), Math.max(1, root.height * quarter))
+                visible: false
+            }
+            ShaderEffect {
+                id: canvas
+                anchors.centerIn: parent
+                width: parent.width * grow
+                height: parent.height * grow
+                property var src: wallTex
+                property real grow: parent.grow
+                fragmentShader: "pad.frag.qsb"
+            }
+            ShaderEffectSource {
+                id: snapshot
+                sourceItem: canvas
+                live: false
+                hideSource: true
+                textureSize: Qt.size(Math.max(1, root.width * grow * quarter), Math.max(1, root.height * grow * quarter))
+                // one capture, once the wallpaper item has its content
+                Timer {
+                    id: backdropCapture
+                    interval: 150
+                    running: true
+                    onTriggered: snapshot.scheduleUpdate()
+                }
+            }
+            // the view is kept between openings and the wallpaper may have changed since: each opening captures again
+            readonly property bool shown: root.p > 0
+            onShownChanged: {
+                if (shown) {
+                    snapshot.scheduleUpdate();
+                    backdropCapture.restart();
+                }
+            }
+            MultiEffect {
+                anchors.fill: canvas
+                source: snapshot
+                blurEnabled: true
+                blurMax: 64
+                blur: Math.min(1, root.effect.backdropBlurRadius / 64)
+                autoPaddingEnabled: false
+                // the blurred result is kept as one small texture, so nothing is blurred again while the overview animates
+                layer.enabled: true
+                layer.smooth: true
+                layer.textureSize: snapshot.textureSize
+            }
+            // the backdrop colour on top: a tint when it has an alpha, nothing when it is fully transparent
+            Rectangle {
+                anchors.fill: parent
+                color: root.backdropColor
+                opacity: root.backdropColor.a < 1 ? 1 : 0
+            }
+        }
     }
 
     Repeater {
@@ -694,9 +815,6 @@ FocusScope {
                 id: wallpaper
                 anchors.fill: parent
                 desk: ws.desktop
-                // the other desktops' rows slide in over the backdrop while it fades in: their sharp picture, a different
-                // size than the blurred one, showed as a mosaic patch; the base layer and the backdrop show there instead
-                visible: !root.effect.backdropBlur || ws.desktop === root.currentDesktop
             }
             // The wallpaper of this desktop blurred the way KWin's blur effect blurs what is behind a window, for the windows it
             // blurs in the normal view: each of their tiles shows its part of it. The passes are KWin's (dual Kawase at the
@@ -757,73 +875,6 @@ FocusScope {
             TapHandler {
                 acceptedButtons: Qt.LeftButton
                 onTapped: root.effect.activateDesktop(ws.index, root.outName)
-            }
-        }
-    }
-
-    // The wallpaper, blurred once into a small texture that is kept while the overview is open. Not created at all when off.
-    // It lies over the desktops' own (sharp) wallpapers, which only show while it fades in or out: with it fully in, the
-    // gaps and edges of the tiles show the same blur as the rest of the screen.
-    Loader {
-        anchors.fill: parent
-        active: root.effect.backdropBlur && root.mine
-        opacity: root.pc
-        // the blurred wallpaper is 1.1 times the screen: at the start it is the size of the picture under it
-        scale: (1 + 0.1 * root.pc) / 1.1
-        sourceComponent: Item {
-            // a quarter of the screen size, so the blur is cheap and happens once
-            readonly property real quarter: 0.25
-            Item {
-                id: wall
-                width: root.width
-                height: root.height
-                DeskWall {
-                    // a little larger than the screen, so the blurred edges stay off screen
-                    anchors.centerIn: parent
-                    width: parent.width * 1.1
-                    height: parent.height * 1.1
-                    desk: root.currentDesktop
-                }
-            }
-            ShaderEffectSource {
-                id: snapshot
-                sourceItem: wall
-                live: false
-                hideSource: true
-                textureSize: Qt.size(Math.max(1, root.width * quarter), Math.max(1, root.height * quarter))
-                // one capture, once the wallpaper item has its content
-                Timer {
-                    id: backdropCapture
-                    interval: 150
-                    running: true
-                    onTriggered: snapshot.scheduleUpdate()
-                }
-            }
-            // the view is kept between openings and the wallpaper may have changed since: each opening captures again
-            readonly property bool shown: root.p > 0
-            onShownChanged: {
-                if (shown) {
-                    snapshot.scheduleUpdate();
-                    backdropCapture.restart();
-                }
-            }
-            MultiEffect {
-                anchors.fill: parent
-                source: snapshot
-                blurEnabled: true
-                blurMax: 64
-                blur: Math.min(1, root.effect.backdropBlurRadius / 64)
-                autoPaddingEnabled: false
-                // the blurred result is kept as one small texture, so nothing is blurred again while the overview animates
-                layer.enabled: true
-                layer.smooth: true
-                layer.textureSize: snapshot.textureSize
-            }
-            // the backdrop colour on top: a tint when it has an alpha, nothing when it is fully transparent
-            Rectangle {
-                anchors.fill: parent
-                color: root.backdropColor
-                opacity: root.backdropColor.a < 1 ? 1 : 0
             }
         }
     }
@@ -894,6 +945,7 @@ FocusScope {
             required property bool blur
             required property bool round
             required property bool bare
+            required property bool shadow
             // where the frame is in the thumbnail's texture, which also holds the shadow
             required property real cx
             required property real cy
@@ -1037,6 +1089,11 @@ FocusScope {
                 * (root.query === "" || title.toLowerCase().indexOf(root.query) !== -1 || cls.toLowerCase().indexOf(root.query) !== -1 ? 1 : 0.2)
             visible: root.mine && (shown || dragging || held) && x < root.width && x + width > 0 && y < root.height && y + height > 0
 
+            WinShadow {
+                shown: tile.shadow
+                litActive: tile.active
+                radius: tile.rad
+            }
             KWinComponents.WindowThumbnail {
                 id: thumb
                 anchors.fill: parent
@@ -1269,6 +1326,11 @@ FocusScope {
             anchors.fill: parent
             active: grabbed.wid !== ""
             sourceComponent: Item {
+                WinShadow {
+                    shown: grabbed.src !== null && grabbed.src.shadow
+                    litActive: true
+                    radius: grabbed.src ? grabbed.src.rad : 0
+                }
                 KWinComponents.WindowThumbnail {
                     id: heldThumb
                     anchors.fill: parent

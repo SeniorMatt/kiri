@@ -31,6 +31,10 @@ Item {
     // the widest key and title of each column of the whole list: the columns line up on their own
     property var fullColumns: []
     property real contentWidth: 0
+    // while searching: the widest entry of the whole list or the search field, so the window does not jump on each key
+    property real searchWidth: 0
+    // the width of the columns on screen
+    property real shownWidth: 0
     // the screen it opens on, set when it opens (KWin does not say when the active screen changes)
     property rect screenRect: Qt.rect(0, 0, 1280, 720)
 
@@ -121,6 +125,7 @@ Item {
         columnCount = Math.max(1, Math.min(wide, Math.ceil(rows.length / fit)));
         perColumn = Math.max(1, Math.ceil(rows.length / columnCount));
         fullColumns = chunks(rows).map(measure);
+        searchWidth = Math.max(Math.min(columnWidth(widest), screenRect.width * 0.6 - content.padding * 2), Kirigami.Units.gridUnit * 16);
         contentWidth = fullColumns.reduce((sum, column) => sum + columnWidth(column), 0) + (fullColumns.length - 1) * columnGap;
     }
 
@@ -135,17 +140,28 @@ Item {
             const full = fullColumns[i] ?? own;
             return { rows: list, key: Math.max(own.key, full.key), title: Math.max(own.title, full.title) };
         });
-        Qt.callLater(place);
+        if (query === "") {
+            shownWidth = contentWidth;
+        } else {
+            const shown = view.reduce((sum, column) => sum + columnWidth(column), 0) + (view.length - 1) * columnGap;
+            shownWidth = view.length > 1 ? Math.max(searchWidth, shown) : searchWidth;
+        }
+        place();
     }
 
     onQueryChanged: rebuild()
 
     // centered on the screen with the focus (KWin's active output: the one of the pointer or of the focused window,
     // as Plasma's settings say)
+    // from the size the content asks for, not the window's, which follows a moment later: the position and the size
+    // then change together. Not while it closes: KWin fades the window out and it must stay as it is
     function place() {
+        if (!dialog.visible) {
+            return;
+        }
         const area = screenRect;
-        dialog.x = Math.round(area.x + (area.width - dialog.width) / 2);
-        dialog.y = Math.round(area.y + (area.height - dialog.height) / 2);
+        dialog.x = Math.round(area.x + (area.width - content.width) / 2);
+        dialog.y = Math.round(area.y + (area.height - content.height) / 2);
     }
 
     function activate() {
@@ -161,14 +177,10 @@ Item {
         close();
     }
 
-    // Esc clears the search, then closes; Enter opens the settings of the first match; the other keys are the search
+    // Esc closes, like niri's (the window stays as it is while KWin fades it out); Enter opens the settings of the first match; the other keys are the search
     function handleKey(event) {
         if (event.key === Qt.Key_Escape) {
-            if (searchField.text !== "") {
-                searchField.text = "";
-            } else {
-                close();
-            }
+            close();
             event.accepted = true;
         } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
             activate();
@@ -197,8 +209,6 @@ Item {
         flags: Qt.Popup | Qt.FramelessWindowHint
         location: PlasmaCore.Types.Floating
         visible: false
-        onWidthChanged: Qt.callLater(overlay.place)
-        onHeightChanged: Qt.callLater(overlay.place)
 
         // plain positioners and sizes worked out from the rows: a Layout here and the Dialog, which sizes itself
         // from this item, size each other in a loop
@@ -206,9 +216,11 @@ Item {
             id: content
             focus: true
             readonly property int padding: Kirigami.Units.gridUnit
-            width: Math.max(overlay.contentWidth, Kirigami.Units.gridUnit * 14) + padding * 2
+            width: Math.max(overlay.shownWidth, Kirigami.Units.gridUnit * 14) + padding * 2
             height: padding * 2 + stack.height
             Keys.onPressed: (event) => overlay.handleKey(event)
+            onWidthChanged: overlay.place()
+            onHeightChanged: overlay.place()
 
             TapHandler {
                 onTapped: overlay.close()
@@ -265,7 +277,7 @@ Item {
                                         id: rowItem
                                         required property var modelData
                                         required property int index
-                                        width: overlay.columnWidth(columnItem.modelData)
+                                        width: overlay.view.length === 1 ? Math.min(overlay.columnWidth(columnItem.modelData), overlay.shownWidth) : overlay.columnWidth(columnItem.modelData)
                                         height: overlay.rowHeight
 
                                         // the row Enter opens while searching
@@ -295,6 +307,8 @@ Item {
                                         PlasmaComponents3.Label {
                                             x: columnItem.modelData.key + overlay.keyPadding * 2 + Kirigami.Units.largeSpacing
                                             anchors.verticalCenter: parent.verticalCenter
+                                            width: rowItem.width - x
+                                            elide: Text.ElideRight
                                             text: rowItem.modelData.title
                                             opacity: rowItem.modelData.keys.length > 0 ? 1 : 0.6
                                         }

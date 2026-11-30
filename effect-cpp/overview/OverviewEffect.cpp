@@ -181,6 +181,19 @@ void OverviewEffect::loadHotCorner()
     m_shadowOffsetX = style("overviewShadowOffsetX", 0.0).toDouble();
     m_shadowOffsetY = style("overviewShadowOffsetY", 10.0).toDouble();
     m_shadowColor = kiriColor(style("overviewShadowColor", QStringLiteral("#00000050")).toString(), QColor(0, 0, 0, 0x50));
+    // kiri_decorations' window shadow; an inactive window's is the configured colour at 3/4 of its alpha unless set
+    m_winShadowOn = style("shadowEnabled", false).toBool();
+    m_winShadowOffsetX = style("shadowOffsetX", 0).toDouble();
+    m_winShadowOffsetY = style("shadowOffsetY", 5).toDouble();
+    m_winShadowSoftness = std::max(0.0, style("shadowSoftness", 30).toDouble());
+    m_winShadowSpread = style("shadowSpread", 5).toDouble();
+    m_winShadowBehind = style("shadowDrawBehindWindow", false).toBool();
+    m_winShadowColor = kiriColor(style("shadowColor", QStringLiteral("#00000077")).toString(), QColor(0, 0, 0, 0x77));
+    m_winShadowInactive = m_winShadowColor;
+    m_winShadowInactive.setAlphaF(m_winShadowColor.alphaF() * 0.75);
+    if (const QString inactive = style("shadowInactiveColor", QString()).toString(); !inactive.isEmpty()) {
+        m_winShadowInactive = kiriColor(inactive, m_winShadowInactive);
+    }
     m_ringOn = style("focusRingEnabled", true).toBool();
     m_ringWidth = style("focusRingWidth", 4).toInt();
     m_ringColor = kiriColor(style("focusRingActiveColor", QStringLiteral("#7fc8ff")).toString(), QColor(0x7f, 0xc8, 0xff));
@@ -777,6 +790,8 @@ bool OverviewEffect::acquire()
     effects->setProperty("kiriSwitchVisual", QVariant());
     m_openCall = now();
     m_closedZoom = false;
+    // a search typed in an earlier opening would leave every other window at a fifth of its opacity
+    setSearchText(QString());
     m_events.clear();
     for (Ws &ws : m_ws) {
         ws.pendingCurrent = -1;
@@ -1120,6 +1135,8 @@ QVariantMap OverviewEffect::tileLook(const QString &windowId)
         }
     }
     look[QStringLiteral("bare")] = bare;
+    // the normal view draws the shadow under normal windows and dialogs, not under expanded (maximized, full-screen) ones
+    look[QStringLiteral("shadow")] = m_winShadowOn && !bare && !w->isSpecialWindow() && (w->isNormalWindow() || w->isDialog());
     if (m_cornerRadius > 0) {
         look[QStringLiteral("round")] = !w->isSpecialWindow() && (w->isNormalWindow() || w->isDialog()) && !bare;
     }

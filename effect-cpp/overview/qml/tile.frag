@@ -58,12 +58,19 @@ void main()
         // 255, screen-space), then the window over it with its opacity
         float o = qt_Opacity;
         float m = o * o;
-        vec2 uv = clamp(blurRect.xy + qt_TexCoord0 * blurRect.zw, vec2(0.0), vec2(1.0));
+        vec2 raw = blurRect.xy + qt_TexCoord0 * blurRect.zw;
+        vec2 uv = clamp(raw, vec2(0.0), vec2(1.0));
+        // the blur texture is the desktop's wallpaper: where the tile lies past the desktop's edge (a dragged window over the
+        // gap between desktops, a column hanging out sideways) there is nothing to blur, and the clamped edge pixel would
+        // show as a strip; the window shows over what is behind it there, and the blur fades out over 16 px past the edge
+        vec2 outside = max(-raw, raw - 1.0) * (tileSize / blurRect.zw);
+        float edge = 1.0 - clamp(max(outside.x, outside.y) / 16.0, 0.0, 1.0);
         vec2 cell = floor(gl_FragCoord.xy);
         float n = floor(fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453) * noise) / 255.0;
-        vec3 b = blurAt(uv) * m + vec3(n * m);
+        float mm = m * edge;
+        vec3 b = (blurAt(uv) + vec3(n)) * mm;
         float under = 1.0 - c.a * o;
-        fragColor = vec4(c.rgb * o + b * under, 1.0 - under * (1.0 - m)) * cover;
+        fragColor = vec4(c.rgb * o + b * under, 1.0 - under * (1.0 - mm)) * cover;
     } else {
         fragColor = c * (cover * qt_Opacity);
     }

@@ -200,12 +200,12 @@ FIELDS = [
     F("fullscreenBackdropColor", "Appearance", "Background", "Behind full screen", "Color shown around a full-screen window that does not fill the screen", placeholder="#000000"),
 
     # Gestures & Overview
-    F("gestureScroll", "Gestures & Overview", "Touchpad (Wayland only)", "", "Scroll the columns with a three-finger horizontal swipe", label_text="Scroll the columns with a three-finger horizontal swipe"),
-    F("gestureScrollInvert", "Gestures & Overview", "Touchpad (Wayland only)", "", "Invert the swipe direction", label_text="Natural scrolling"),
-    F("gestureScrollStep", "Gestures & Overview", "Touchpad (Wayland only)", "Swipe distance", "Distance scrolled by one edge-to-edge swipe", suffix="px", lo=1, hi=99999),
-    F("gestureSettleDuration", "Gestures & Overview", "Touchpad (Wayland only)", "Settle time", "How long the view keeps following the fingers' momentum after release", suffix="ms", hi=5000),
-    F("gestureDesktopSwitch", "Gestures & Overview", "Touchpad (Wayland only)", "", "Three-finger swipe up/down changes the virtual desktop", label_text="Switch desktops with a three-finger vertical swipe"),
-    F("gestureOverview", "Gestures & Overview", "Touchpad (Wayland only)", "", "Four-finger swipe up/down opens and closes the overview. Turn the gestures off to leave them to KWin or to tools such as InputActions", label_text="Open the overview with a four-finger vertical swipe"),
+    F("gestureScroll", "Gestures & Overview", "Touchpad", "", "Scroll the columns with a three-finger horizontal swipe", label_text="Scroll the columns with a three-finger horizontal swipe"),
+    F("gestureScrollInvert", "Gestures & Overview", "Touchpad", "", "Invert the swipe direction", label_text="Natural scrolling"),
+    F("gestureScrollStep", "Gestures & Overview", "Touchpad", "Swipe distance", "Distance scrolled by one edge-to-edge swipe", suffix="px", lo=1, hi=99999),
+    F("gestureSettleDuration", "Gestures & Overview", "Touchpad", "Settle time", "How long the view keeps following the fingers' momentum after release", suffix="ms", hi=5000),
+    F("gestureDesktopSwitch", "Gestures & Overview", "Touchpad", "", "Three-finger swipe up/down changes the virtual desktop", label_text="Switch desktops with a three-finger vertical swipe"),
+    F("gestureOverview", "Gestures & Overview", "Touchpad", "", "Four-finger swipe up/down opens and closes the overview. Turn the gestures off to leave them to KWin or to tools such as InputActions", label_text="Open the overview with a four-finger vertical swipe"),
     F("hotCorner", "Gestures & Overview", "Hot corners", "", "Like niri: pushing the pointer into a hot corner of the screen toggles the overview. Off turns every corner off", label_text="Hot corners open the overview"),
     F("hotCornerTopLeft", "Gestures & Overview", "Hot corners", "", "niri's default corner. niri turns it off when other corners are named and top-left is not", label_text="Top-left corner"),
     F("hotCornerTopRight", "Gestures & Overview", "Hot corners", "", "", label_text="Top-right corner"),

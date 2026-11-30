@@ -60,6 +60,15 @@ class OverviewEffect : public QuickSceneEffect
     Q_PROPERTY(qreal shadowOffsetX READ shadowOffsetX NOTIFY optionsChanged)
     Q_PROPERTY(qreal shadowOffsetY READ shadowOffsetY NOTIFY optionsChanged)
     Q_PROPERTY(QColor shadowColor READ shadowColor NOTIFY optionsChanged)
+    // the window shadow of the normal view (kiri_decorations), which the tiles draw the same
+    Q_PROPERTY(bool winShadowOn READ winShadowOn NOTIFY optionsChanged)
+    Q_PROPERTY(qreal winShadowOffsetX READ winShadowOffsetX NOTIFY optionsChanged)
+    Q_PROPERTY(qreal winShadowOffsetY READ winShadowOffsetY NOTIFY optionsChanged)
+    Q_PROPERTY(qreal winShadowSoftness READ winShadowSoftness NOTIFY optionsChanged)
+    Q_PROPERTY(qreal winShadowSpread READ winShadowSpread NOTIFY optionsChanged)
+    Q_PROPERTY(bool winShadowBehind READ winShadowBehind NOTIFY optionsChanged)
+    Q_PROPERTY(QColor winShadowColor READ winShadowColor NOTIFY optionsChanged)
+    Q_PROPERTY(QColor winShadowInactiveColor READ winShadowInactiveColor NOTIFY optionsChanged)
     Q_PROPERTY(bool ringOn READ ringOn NOTIFY optionsChanged)
     Q_PROPERTY(qreal ringWidth READ ringWidth NOTIFY optionsChanged)
     Q_PROPERTY(QColor ringColor READ ringColor NOTIFY optionsChanged)
@@ -117,6 +126,14 @@ public:
     qreal shadowOffsetX() const { return m_shadowOffsetX; }
     qreal shadowOffsetY() const { return m_shadowOffsetY; }
     QColor shadowColor() const { return m_shadowColor; }
+    bool winShadowOn() const { return m_winShadowOn; }
+    qreal winShadowOffsetX() const { return m_winShadowOffsetX; }
+    qreal winShadowOffsetY() const { return m_winShadowOffsetY; }
+    qreal winShadowSoftness() const { return m_winShadowSoftness; }
+    qreal winShadowSpread() const { return m_winShadowSpread; }
+    bool winShadowBehind() const { return m_winShadowBehind; }
+    QColor winShadowColor() const { return m_winShadowColor; }
+    QColor winShadowInactiveColor() const { return m_winShadowInactive; }
     bool ringOn() const { return m_ringOn; }
     qreal ringWidth() const { return m_ringWidth; }
     QColor ringColor() const { return m_ringColor; }
@@ -254,6 +271,9 @@ private:
     BlurMatch m_blur;
     qreal m_shadowSoftness = 40, m_shadowSpread = 10, m_shadowOffsetX = 0, m_shadowOffsetY = 10;
     QColor m_shadowColor = QColor(0, 0, 0, 0x50);
+    bool m_winShadowOn = false, m_winShadowBehind = false;
+    qreal m_winShadowOffsetX = 0, m_winShadowOffsetY = 5, m_winShadowSoftness = 30, m_winShadowSpread = 5;
+    QColor m_winShadowColor = QColor(0, 0, 0, 0x77), m_winShadowInactive = QColor(0, 0, 0, 0x59);
     // the focus ring, border and insert hint of the normal view, as set in Kiri's settings
     bool m_ringOn = true;
     qreal m_ringWidth = 4;
