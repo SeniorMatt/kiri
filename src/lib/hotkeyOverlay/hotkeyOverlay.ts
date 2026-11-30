@@ -1,29 +1,17 @@
-// The hotkey overlay (like niri's "Important Hotkeys"): what it lists, read live from kglobalaccel so keys changed in
-// Plasma's Shortcuts settings show at once. HotkeyOverlay.qml draws it; the lists, the filter and the key names are
-// made here so they can be tested.
+// The hotkey overlay (like niri's "Important Hotkeys"): the rows it lists, read live from kglobalaccel so keys changed
+// in Plasma's Shortcuts settings show at once. HotkeyOverlay.qml draws them; the list, the filter and the key names
+// are made here so they can be tested.
 
-interface HotkeyEntry {
+interface HotkeyRow {
     // Kiri's action name, or "component/action" for other components
     id: string;
-    label: string;
-    // one list of key names per key, e.g. [["Meta", "Shift", "H"]]; empty when not bound
-    keys: string[][];
-    // Kiri's own action (opens Kiri's settings on it); false for other components
+    title: string;
+    // the first key of the action as names, e.g. ["Meta", "Shift", "H"]; empty when not bound
+    keys: string[];
+    // Kiri's own action (Enter opens Kiri's settings on it); false for other components
     kiri: boolean;
-    // the .desktop file of an application (its icon is looked up there), else ""
-    desktopFile: string;
     // kglobalaccel's component: System Settings' Shortcuts page opens on it for actions not Kiri's
     component: string;
-}
-
-interface HotkeySection {
-    title: string;
-    entries: HotkeyEntry[];
-}
-
-interface HotkeyModel {
-    important: HotkeySection[];
-    all: HotkeySection[];
 }
 
 // kglobalaccel's KGlobalShortcutInfo as the D-Bus bridge hands it over: (uniqueName, friendlyName, componentUnique,
@@ -31,49 +19,27 @@ interface HotkeyModel {
 type ShortcutInfo = any[];
 
 namespace HotkeyOverlay {
-    const MODE_SECTION = "Overview & mode";
-
-    // niri's list (src/ui/hotkey_overlay.rs), in Kiri's words, grouped; the screenshot and spawn binds of niri's list
-    // are the Applications section here
-    const IMPORTANT: [string, [string, string][]][] = [
-        ["Focus", [
-            ["focus-left", "Focus column on the left"],
-            ["focus-right", "Focus column on the right"],
-            ["focus-up", "Focus window above"],
-            ["focus-down", "Focus window below"],
-            ["window-switch-focus-floating-tiling", "Switch focus between floating and tiled"],
-        ]],
-        ["Move", [
-            ["column-move-left", "Move column left"],
-            ["column-move-right", "Move column right"],
-            ["window-move-up", "Move window up"],
-            ["window-move-down", "Move window down"],
-            ["window-consume-or-expel-left", "Consume or expel window left"],
-            ["window-consume-or-expel-right", "Consume or expel window right"],
-        ]],
-        ["Columns & sizes", [
-            ["cycle-preset-widths", "Switch preset column widths"],
-            ["column-width-maximize", "Maximize column"],
-            ["window-toggle-fullscreen", "Toggle full screen"],
-            ["column-toggle-tabbed", "Toggle tabbed column"],
-            ["window-toggle-floating", "Move window between floating and tiled"],
-            ["window-close", "Close focused window"],
-        ]],
-        ["Desktops", [
-            ["desktop-next", "Switch to next desktop"],
-            ["desktop-previous", "Switch to previous desktop"],
-            ["column-move-to-next-desktop", "Move column to next desktop"],
-            ["column-move-to-previous-desktop", "Move column to previous desktop"],
-        ]],
-        [MODE_SECTION, [
-            ["overview", "Open the overview"],
-            ["show-hotkey-overlay", "Show important hotkeys"],
-            ["settings-toggle", "Open Kiri settings"],
-        ]],
+    // niri's default list (src/ui/hotkey_overlay.rs) in its order and words, for Kiri's actions; niri's Quit and
+    // Screenshot have no Kiri action
+    const DEFAULTS: [string, string][] = [
+        ["show-hotkey-overlay", "Show Important Hotkeys"],
+        ["window-close", "Close Focused Window"],
+        ["focus-left", "Focus Column to the Left"],
+        ["focus-right", "Focus Column to the Right"],
+        ["column-move-left", "Move Column Left"],
+        ["column-move-right", "Move Column Right"],
+        ["desktop-next", "Switch Desktop Down"],
+        ["desktop-previous", "Switch Desktop Up"],
+        ["column-move-to-next-desktop", "Move Column to Desktop Down"],
+        ["column-move-to-previous-desktop", "Move Column to Desktop Up"],
+        ["cycle-preset-widths", "Switch Preset Column Widths"],
+        ["column-width-maximize", "Maximize Column"],
+        ["window-consume-or-expel-left", "Consume or Expel Window Left"],
+        ["window-consume-or-expel-right", "Consume or Expel Window Right"],
+        ["window-toggle-floating", "Move Window Between Floating and Tiling"],
+        ["window-switch-focus-floating-tiling", "Switch Focus Between Floating and Tiling"],
+        ["overview", "Open the Overview"],
     ];
-
-    // the order of the Shortcuts tab of Kiri's settings (tools/gen_config_ui.py SHORTCUT_GROUPS)
-    const KIRI_GROUPS = ["Focus", "Move", "Column", "Width", "Height", "Window", "Scroll", "Desktop", "Screen", "Overview"];
 
     const MODIFIERS: [number, string][] = [
         [0x10000000, "Meta"],
@@ -132,171 +98,117 @@ namespace HotkeyOverlay {
         return unique.map(keyParts);
     }
 
-    function infoKeys(info: ShortcutInfo) {
-        return plainKeys(info[6]);
-    }
-
-    function capitalized(text: string) {
-        return text.substring(0, 1).toUpperCase() + text.substring(1);
-    }
-
-    function byLabel(a: HotkeyEntry, b: HotkeyEntry) {
-        return a.label.localeCompare(b.label);
-    }
-
-    function isApplication(componentUnique: string) {
-        return componentUnique.endsWith(".desktop");
-    }
-
-    // kiri-mode's .desktop file: its shortcut switches between Kiri and Plasma, so it goes with the modes
-    const MODE_DESKTOP_FILE = "kiri-mode.desktop";
-
-    // `kiri`: the infos of Kiri's component; `others`: the infos of every other component, one list per component.
-    // Keys of other components that Kiri also has are left out: Kiri switched those actions off while it runs.
-    export function buildModel(kiri: ShortcutInfo[], others: ShortcutInfo[][], hideNotBound: boolean): HotkeyModel {
-        const kiriByName = new Map<string, ShortcutInfo>();
-        const kiriKeys = new Set<number>();
-        for (const info of kiri) {
-            kiriByName.set(String(info[0]), info);
-            infoKeys(info).forEach(key => kiriKeys.add(key));
-        }
-        const kiriEntry = (name: string, label: string): HotkeyEntry => {
-            const info = kiriByName.get(name);
-            return { id: name, label: label, keys: displayKeys(info === undefined ? [] : infoKeys(info)), kiri: true, desktopFile: "", component: KGlobalAccel.component };
-        };
-        const shown = (entry: HotkeyEntry) => !hideNotBound || entry.keys.length > 0;
-
-        const important: HotkeySection[] = IMPORTANT
-            .map(([title, actions]) => ({ title: title, entries: actions.map(([name, label]) => kiriEntry(name, label)).filter(shown) }));
-
-        const applications: HotkeyEntry[] = [];
-        const modes: HotkeyEntry[] = [];
-        const otherSections: HotkeySection[] = [];
-        for (const infos of others) {
-            const entries: HotkeyEntry[] = [];
-            let title = "";
-            for (const info of infos) {
-                const componentUnique = String(info[2]);
-                if (componentUnique === KGlobalAccel.component) {
-                    continue;
-                }
-                title = String(info[3]) || componentUnique;
-                const keys = infoKeys(info).filter(key => !kiriKeys.has(key));
-                if (keys.length === 0) {
-                    continue;
-                }
-                const actionUnique = String(info[0]);
-                const app = isApplication(componentUnique);
-                // "_launch" is the "start the program" action kglobalaccel gives every application
-                const label = app && actionUnique === "_launch" ? title : String(info[1]) || actionUnique;
-                const entry = {
-                    id: componentUnique + "/" + actionUnique,
-                    label: label,
-                    keys: displayKeys(keys),
-                    kiri: false,
-                    desktopFile: app ? componentUnique : "",
-                    component: componentUnique,
-                };
-                entries.push(entry);
-                // only starting a program: an application's other actions (capture modes and such) are in the full list
-                if (app && actionUnique === "_launch") {
-                    if (componentUnique === MODE_DESKTOP_FILE) {
-                        modes.push(entry);
-                    } else {
-                        applications.push(entry);
+    // The setting hotkeyOverlayEntries, like niri's hotkey-overlay-title: a JSON object, the id of an action (Kiri's
+    // name, or the .desktop file of a program) -> a title (shown with it, added when it is not in the list), true
+    // (shown with its own title) or null (hidden).
+    export function parseEntries(text: string): Map<string, string|boolean|null> {
+        const result = new Map<string, string|boolean|null>();
+        try {
+            const parsed = JSON.parse(text);
+            if (parsed !== null && typeof parsed === "object" && !Array.isArray(parsed)) {
+                for (const id of Object.keys(parsed)) {
+                    const value = parsed[id];
+                    if (value === null || typeof value === "boolean" || typeof value === "string") {
+                        result.set(id, value);
                     }
                 }
             }
-            if (entries.length > 0) {
-                otherSections.push({ title: title, entries: entries.sort(byLabel) });
-            }
-        }
-        important.find(section => section.title === MODE_SECTION)?.entries.push(...modes);
-        if (applications.length > 0) {
-            important.push({ title: "Applications", entries: applications.sort(byLabel) });
-        }
-
-        const kiriGroups = new Map<string, HotkeyEntry[]>();
-        for (const info of kiri) {
-            const description = String(info[1]);
-            const colon = description.indexOf(": ");
-            const group = colon < 0 ? "Other" : description.substring(0, colon);
-            if (group === "Kiri internal") {
-                continue;
-            }
-            const entry = kiriEntry(String(info[0]), capitalized(colon < 0 ? description : description.substring(colon + 2)));
-            if (!shown(entry)) {
-                continue;
-            }
-            if (!kiriGroups.has(group)) {
-                kiriGroups.set(group, []);
-            }
-            kiriGroups.get(group)!.push(entry);
-        }
-        const groupOrder = (group: string) => {
-            const index = KIRI_GROUPS.indexOf(group);
-            return index >= 0 ? index : group === "Other" ? KIRI_GROUPS.length + 1 : KIRI_GROUPS.length;
-        };
-        const kiriSections = Array.from(kiriGroups.entries())
-            // no destructured parameters here: QML's JavaScript engine sorts wrongly with them
-            .sort((a, b) => groupOrder(a[0]) - groupOrder(b[0]) || a[0].localeCompare(b[0]))
-            .map(([group, entries]) => ({ title: "Kiri: " + group, entries: entries.sort(byLabel) }));
-        otherSections.sort((a, b) => a.title.localeCompare(b.title));
-
-        return {
-            important: important.filter(section => section.entries.length > 0),
-            all: kiriSections.concat(otherSections),
-        };
-    }
-
-    export function keyText(keys: string[]) {
-        return keys.join("+");
-    }
-
-    // like KRunner: every word typed must be found in the action's name, its section or one of its keys
-    // ("meta h", "close", "Shift+/")
-    export function filter(sections: HotkeySection[], query: string): HotkeySection[] {
-        const words = query.toLowerCase().split(/\s+/).filter(word => word !== "");
-        if (words.length === 0) {
-            return sections;
-        }
-        const result: HotkeySection[] = [];
-        for (const section of sections) {
-            const entries = section.entries.filter(entry => {
-                const text = [section.title, entry.label, ...entry.keys.map(keyText), entry.keys.length === 0 ? "not bound" : ""]
-                    .join(" ").toLowerCase();
-                return words.every(word => text.includes(word));
-            });
-            if (entries.length > 0) {
-                result.push({ title: section.title, entries: entries });
-            }
+        } catch (error) {
         }
         return result;
     }
 
-    // the sections spread over `count` columns of about the same height, in order (a section is not split)
-    export function columns(sections: HotkeySection[], count: number): HotkeySection[][] {
-        const height = (section: HotkeySection) => section.entries.length + 2; // the title counts as about two rows
-        const total = sections.reduce((sum, section) => sum + height(section), 0);
-        const result: HotkeySection[][] = [];
-        let column: HotkeySection[] = [];
-        let used = 0;
-        let left = total;
-        for (const section of sections) {
-            const columnsLeft = count - result.length;
-            const target = left / columnsLeft;
-            // start a new column when this section would make the column taller than its share, unless it is empty
-            if (column.length > 0 && columnsLeft > 1 && used + height(section) / 2 > target) {
-                result.push(column);
-                left -= used;
-                column = [];
-                used = 0;
-            }
-            column.push(section);
-            used += height(section);
+    function infoKeys(info: ShortcutInfo) {
+        return plainKeys(info[6]);
+    }
+
+    // kiri-mode's .desktop file: its shortcut switches between Kiri and Plasma, not a program to show
+    const MODE_DESKTOP_FILE = "kiri-mode.desktop";
+
+    // `kiri`: the infos of Kiri's component; `others`: the infos of every other component, one list per component.
+    // Keys of other components that Kiri also has are left out: Kiri switched those actions off while it runs.
+    // Like niri: its default actions, then the ones with a title of their own, then the programs started with a Meta
+    // key; the first key of an action is the one shown.
+    export function buildModel(kiri: ShortcutInfo[], others: ShortcutInfo[][], hideNotBound: boolean, entries: string): HotkeyRow[] {
+        const custom = parseEntries(entries);
+        const kiriInfos = new Map<string, ShortcutInfo>();
+        const kiriKeys = new Set<number>();
+        for (const info of kiri) {
+            kiriInfos.set(String(info[0]), info);
+            infoKeys(info).forEach(key => kiriKeys.add(key));
         }
-        if (column.length > 0) {
-            result.push(column);
+        const rows: HotkeyRow[] = [];
+        const add = (row: HotkeyRow, bound: boolean) => {
+            if ((bound || !hideNotBound) && !rows.some(other => other.id === row.id)) {
+                rows.push(row);
+            }
+        };
+        const titleOf = (id: string, title: string) => {
+            const own = custom.get(id);
+            return typeof own === "string" && own !== "" ? own : title;
+        };
+        const kiriRow = (id: string, title: string): [HotkeyRow, boolean] => {
+            const info = kiriInfos.get(id);
+            const keys = info === undefined ? [] : displayKeys(infoKeys(info));
+            return [{ id: id, title: titleOf(id, title), keys: keys.length > 0 ? keys[0] : [], kiri: true, component: KGlobalAccel.component }, keys.length > 0];
+        };
+        for (const [id, title] of DEFAULTS) {
+            if (custom.get(id) !== null) {
+                add(...kiriRow(id, title));
+            }
+        }
+        for (const [id, value] of custom) {
+            const info = kiriInfos.get(id);
+            if (value !== null && value !== false && info !== undefined) {
+                const description = String(info[1]);
+                const colon = description.indexOf(": ");
+                const own = colon < 0 ? description : description.substring(colon + 2);
+                add(...kiriRow(id, own.substring(0, 1).toUpperCase() + own.substring(1)));
+            }
+        }
+        // programs: kglobalaccel's "_launch" of an application with a key that has Meta in it
+        const programs: HotkeyRow[] = [];
+        for (const infos of others) {
+            for (const info of infos) {
+                const component = String(info[2]);
+                const id = component + "/" + String(info[0]);
+                if (component === KGlobalAccel.component || !component.endsWith(".desktop") || String(info[0]) !== "_launch") {
+                    continue;
+                }
+                const keys = displayKeys(infoKeys(info).filter(key => !kiriKeys.has(key)));
+                const wanted = custom.get(component);
+                if (wanted === null || keys.length === 0 || (component === MODE_DESKTOP_FILE && wanted === undefined)
+                    || (wanted === undefined && !keys.some(key => key.includes("Meta")))) {
+                    continue;
+                }
+                const name = String(info[3]) || component;
+                programs.push({ id: id, title: typeof wanted === "string" && wanted !== "" ? wanted : "Spawn " + name, keys: keys[0], kiri: false, component: component });
+            }
+        }
+        programs.sort((a, b) => a.title.localeCompare(b.title));
+        programs.forEach(row => add(row, true));
+        return rows;
+    }
+
+    export function keyText(keys: string[]) {
+        return keys.join(" + ");
+    }
+
+    // like KRunner: every word typed must be found in the title or the keys ("close", "meta h", "Shift+/")
+    export function filter(rows: HotkeyRow[], query: string): HotkeyRow[] {
+        const words = query.toLowerCase().split(/\s+/).filter(word => word !== "");
+        return rows.filter(row => {
+            const text = (row.title + " " + row.keys.join("+") + " " + row.keys.join(" ")).toLowerCase();
+            return words.every(word => text.includes(word));
+        });
+    }
+
+    // the rows spread over `count` columns, the first ones filled first
+    export function columns(rows: HotkeyRow[], count: number): HotkeyRow[][] {
+        const size = Math.max(1, Math.ceil(rows.length / Math.max(1, count)));
+        const result: HotkeyRow[][] = [];
+        for (let i = 0; i < rows.length; i += size) {
+            result.push(rows.slice(i, i + size));
         }
         return result;
     }
@@ -317,7 +229,7 @@ namespace HotkeyOverlay {
 
     // reads Kiri's and every other component's shortcuts from kglobalaccel; `done` gets the model (never fails: a
     // component that does not answer is left out)
-    export function collect(hideNotBound: boolean, done: (model: HotkeyModel) => void) {
+    export function collect(hideNotBound: boolean, entries: string, done: (rows: HotkeyRow[]) => void) {
         const call = (path: string, member: string, resolve: (value: any) => void) =>
             kglobalaccel.call(path, member === "allComponents" ? "org.kde.KGlobalAccel" : KGlobalAccel.componentIface, member, [], [], resolve);
         call(KGlobalAccel.path, "allComponents", (paths: any) => {
@@ -338,31 +250,15 @@ namespace HotkeyOverlay {
                         return;
                     }
                     const others = componentPaths.filter(other => other !== kiriPath).map(other => replies.get(other)!);
-                    done(buildModel(replies.get(kiriPath)!, others, hideNotBound));
+                    done(buildModel(replies.get(kiriPath)!, others, hideNotBound, entries));
                 });
             }
         });
     }
 
-    // Shown at the start of the script: the very first time, and every time while "Show at startup" is on. The
-    // overlay's own check box (stored in Kiri's state file, as the script cannot write kwinrc) wins over the
-    // setting hotkeyOverlaySkipAtStartup until that setting is changed: `base` is what the setting was when the
-    // box was clicked.
-    export interface StartupState {
-        shown: boolean;
-        // "true"/"false" from the check box, "" if never clicked
-        override: string;
-        base: string;
-    }
-
-    export function showAtStartup(skipSetting: boolean, state: StartupState) {
-        if (state.override !== "" && state.base === String(skipSetting)) {
-            return state.override === "true";
-        }
-        return !skipSetting;
-    }
-
-    export function showNow(skipSetting: boolean, state: StartupState) {
-        return !state.shown || showAtStartup(skipSetting, state);
+    // Shown at the start of the script: the very first time, and every start unless hotkeyOverlaySkipAtStartup
+    // (niri's skip-at-startup) is on.
+    export function showNow(skipSetting: boolean, shownBefore: boolean) {
+        return !shownBefore || !skipSetting;
     }
 }

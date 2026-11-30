@@ -262,6 +262,7 @@ namespace NiriImport {
         const pointer: string[] = [];
         const skipped: string[] = [];
         const steps: Record<string, any> = {};
+        const overlayEntries: Record<string, string|null> = {};
         const slots: Record<string, string[]> = { column: [], window: [] };
         let hasBinds = false;
         const bindNames = declaredWorkspaces(nodes);
@@ -305,6 +306,15 @@ namespace NiriImport {
                         skipped.push(`${description}: ${reason ?? unmappedReason(command.name, args) ?? "Kiri has no such action"}`);
                     } else if (key !== undefined) {
                         (binds[action] = binds[action] ?? []).push(key);
+                        // niri's hotkey-overlay-title: a title shows the action with it, null hides it; a title wins
+                        const title = bind.props["hotkey-overlay-title"];
+                        if (title !== undefined) {
+                            if (title !== "null") {
+                                overlayEntries[action] = overlayEntries[action] ?? title;
+                            } else if (overlayEntries[action] === undefined) {
+                                overlayEntries[action] = null;
+                            }
+                        }
                     } else if (pointerKey !== undefined) {
                         const cooldown = parseInt(bind.props["cooldown-ms"] ?? "");
                         pointer.push(`${pointerKey}=${action}${cooldown > 0 ? "@" + cooldown : ""}`);
@@ -313,6 +323,9 @@ namespace NiriImport {
                     }
                 }
             }
+        }
+        if (Object.keys(overlayEntries).length > 0) {
+            steps["hotkeyOverlayEntries"] = JSON.stringify(overlayEntries);
         }
         if (bindNames.length > 0) {
             steps["desktopBindNames"] = JSON.stringify(bindNames);

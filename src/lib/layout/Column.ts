@@ -735,6 +735,12 @@ class Column {
             this.windows.insertEnd(window);
         }
         window.setAutoHeight();
+        if (!this.tabbed && this.windows.length() > 1) {
+            // niri's add_tile_at: a column that gets another window leaves its maximized or full-screen mode
+            for (const w of this.windows.iterator()) {
+                w.leaveMaximizedAndFullScreen();
+            }
+        }
 
         if (this.width === 0) {
             this.setWidth(window.client.preferredWidth, false);

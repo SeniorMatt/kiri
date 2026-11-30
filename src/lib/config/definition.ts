@@ -794,6 +794,12 @@ const configDef = [
         default: false, // niri's hotkey-overlay hide-not-bound
     },
     {
+        name: "hotkeyOverlayEntries",
+        type: "String",
+        // niri's hotkey-overlay-title: a JSON object, an action (or a program's .desktop file) -> a title, true or null
+        default: "",
+    },
+    {
         name: "niriConfigEnabled",
         type: "Bool",
         default: false,

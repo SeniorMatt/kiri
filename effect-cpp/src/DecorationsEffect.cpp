@@ -1736,11 +1736,14 @@ bool Effect::blocksDirectScanout() const
 // plasmashell's ordinary windows, like a widget's settings, are windows like any other and get a border, tiled or not
 static bool isPlasmaShell(KWin::EffectWindow *w)
 {
-    static const QRegularExpression shell(QStringLiteral("^(org\\.kde\\.)?(krunner|kscreenlocker_greet)$"));
-    static const QRegularExpression plasma(QStringLiteral("^(org\\.kde\\.)?plasmashell$"));
-    const QString resourceClass = w->window()->resourceClass();
-    return shell.match(resourceClass).hasMatch() ||
-        (plasma.match(resourceClass).hasMatch() && (w->window()->skipTaskbar() || !(w->isNormalWindow() || w->isDialog())));
+    // asked several times per window and frame: plain comparisons, not regular expressions
+    QString resourceClass = w->window()->resourceClass();
+    QStringView name(resourceClass);
+    if (name.startsWith(QLatin1String("org.kde."))) {
+        name = name.sliced(8);
+    }
+    return name == QLatin1String("krunner") || name == QLatin1String("kscreenlocker_greet") ||
+        (name == QLatin1String("plasmashell") && (w->window()->skipTaskbar() || !(w->isNormalWindow() || w->isDialog())));
 }
 
 // windows that get a ring, a border and rounded corners; like niri, floating windows too. Menus, panels, pop-ups and windows that skip the taskbar are left alone

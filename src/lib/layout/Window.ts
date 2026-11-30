@@ -153,6 +153,21 @@ class Window {
         }
     }
 
+    // the window shares its column now: it is neither maximized nor full screen (a windowed full screen stays), and it is
+    // not maximized again when it gets the focus back
+    public leaveMaximizedAndFullScreen() {
+        const client = this.client;
+        this.focusedState.maximizedMode = MaximizedMode.Unmaximized;
+        this.focusedState.fullScreen = false;
+        if ((client.getMaximizedMode() ?? MaximizedMode.Unmaximized) !== MaximizedMode.Unmaximized) {
+            client.setMaximize(false, false);
+        }
+        if (client.kwinClient.fullScreen && !client.windowedFullScreen) {
+            client.setFullScreen(false);
+            client.leavingFullScreen = client.kwinClient.fullScreen;
+        }
+    }
+
     public onMaximizedChanged(maximizedMode: MaximizedMode) {
         if (this.isFocused()) {
             this.focusedState.maximizedMode = maximizedMode;
@@ -225,7 +240,11 @@ class Window {
     }
 
     private isFullScreenInGrid() {
-        return this.column.grid.config.tileFullScreen && this.client.kwinClient.fullScreen && !this.client.windowedFullScreen;
+        return this.column.grid.config.tileFullScreen && this.isFullScreen() && !this.client.windowedFullScreen;
+    }
+
+    private isFullScreen() {
+        return this.client.kwinClient.fullScreen && !this.client.leavingFullScreen;
     }
 
     private getMaximizedModeInGrid() {
@@ -234,7 +253,7 @@ class Window {
 
     private isMaximizedOutsideGrid() {
         const config = this.column.grid.config;
-        return (!config.tileFullScreen && this.client.kwinClient.fullScreen && !this.client.windowedFullScreen) ||
+        return (!config.tileFullScreen && this.isFullScreen() && !this.client.windowedFullScreen) ||
             (!config.tileMaximized && this.getMaximizedMode() !== MaximizedMode.Unmaximized);
     }
 

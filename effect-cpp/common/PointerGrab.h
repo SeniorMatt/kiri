@@ -85,6 +85,10 @@ inline QString clickCommand()
 // the lock screen are not up
 inline bool mayStart(Qt::KeyboardModifiers modifiers)
 {
+    // every middle click asks: the settings file is read only when Meta or Alt is held (the modifier is one of them)
+    if (!(modifiers & (Qt::MetaModifier | Qt::AltModifier))) {
+        return false;
+    }
     const Qt::KeyboardModifier mod = modifier();
     if (!modifiers.testFlag(mod) || KWin::effects->isScreenLocked() || !enabled()) {
         return false;

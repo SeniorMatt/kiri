@@ -23,6 +23,9 @@ class ClientWrapper {
     public fullScreenSeen: boolean;
     public maximizedSeen = false;
     public hadSlot = false;
+    // asked to leave full-screen mode; KWin reports it only once the client answers, until then Kiri lays the window out
+    // as it will be
+    public leavingFullScreen = false;
     private lastPlacementTime = 0;
     private parked = false;
     public userResizeIgnored = false;
@@ -509,6 +512,7 @@ class ClientWrapper {
         const manager = new SignalManager();
 
         manager.connect(client.kwinClient.fullScreenChanged, () => {
+            client.leavingFullScreen = false;
             client.lastAnswer = null;
             client.refusal = null;
             if (client.kwinClient.fullScreen) {

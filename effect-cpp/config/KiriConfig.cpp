@@ -14,6 +14,11 @@
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDBusConnection>
+#include <QFontDatabase>
+#include <QDBusInterface>
+#include <QDBusObjectPath>
+#include <QDBusReply>
+#include <algorithm>
 #include <QDir>
 #include <QFile>
 #include <QFileDialog>
@@ -42,6 +47,7 @@
 #include <QStackedWidget>
 #include <QStandardPaths>
 #include <QTimer>
+#include <QTabBar>
 #include <QTabWidget>
 #include <QToolButton>
 #include <QUiLoader>
@@ -146,7 +152,6 @@ public:
         : KCModule(parent, KPluginMetaData())
         , m_id(pluginId)
     {
-        takeOverlayStartupBox();
         createUi();
         // lets the hotkey overlay show an action in a settings window that is open already
         QDBusConnection bus = QDBusConnection::sessionBus();
@@ -259,27 +264,173 @@ private:
         addResetButtons(form);
         addImportButton(form);
         addShortcutHints(form);
+        addOverlayControls(form);
     }
 
-    // The hotkey overlay's "Show at startup" box is kept in kirirc (a KWin script cannot write kwinrc) and wins over
-    // hotkeyOverlaySkipAtStartup while that setting is what it was when the box was clicked (see HotkeyOverlay.showNow).
-    // Here it becomes the setting itself, so this page shows what the overlay does.
-    void takeOverlayStartupBox()
+    // The hotkey overlay's check boxes (the last column of the Shortcuts tab, and the Programs page) are
+    // another view of the setting hotkeyOverlayEntries, a JSON object kept in a hidden text field: an action or a
+    // program's .desktop file -> a title (shown with it), true (shown) or null (hidden); a missing one is shown or
+    // not as niri's list says (`isDefault`). The setting is read and written like any other, so the niri import,
+    // "Restore Defaults" and Apply keep working.
+    struct OverlayRow
     {
-        KConfigGroup box = KSharedConfig::openConfig(QStringLiteral("kirirc"))->group(QStringLiteral("HotkeyOverlay"));
-        const QString wanted = box.readEntry("showAtStartup", QString());
-        if (wanted.isEmpty()) {
+        QString id;
+        bool isDefault = false;
+        QCheckBox *show = nullptr;
+    };
+
+    QJsonObject overlayEntries() const
+    {
+        const QJsonDocument doc = QJsonDocument::fromJson(m_overlayEntries->toPlainText().toUtf8());
+        return doc.isObject() ? doc.object() : QJsonObject();
+    }
+
+    void refreshOverlay()
+    {
+        if (m_overlaySync) {
             return;
         }
-        KConfigGroup group = KSharedConfig::openConfig(QStringLiteral("kwinrc"))->group(QStringLiteral("Script-") + m_id);
-        const bool skip = group.readEntry("hotkeyOverlaySkipAtStartup", true);
-        if (box.readEntry("settingWas", QString()) == (skip ? QStringLiteral("true") : QStringLiteral("false"))) {
-            group.writeEntry("hotkeyOverlaySkipAtStartup", wanted != QStringLiteral("true"));
-            group.sync();
+        m_overlaySync = true;
+        const QJsonObject entries = overlayEntries();
+        for (const OverlayRow &row : std::as_const(m_overlayRows)) {
+            const QJsonValue value = entries.value(row.id);
+            const bool shown = value.isUndefined() ? row.isDefault : value.isBool() ? value.toBool() : !value.isNull();
+            row.show->setChecked(shown);
         }
-        box.deleteEntry("showAtStartup");
-        box.deleteEntry("settingWas");
-        box.sync();
+        m_overlaySync = false;
+    }
+
+    void overlayRowChanged(int index)
+    {
+        if (m_overlaySync) {
+            return;
+        }
+        const OverlayRow &row = m_overlayRows.at(index);
+        QJsonObject entries = overlayEntries();
+        const QJsonValue old = entries.value(row.id);
+        if (!row.show->isChecked()) {
+            // hidden; a title stays in the setting only while the row is shown
+            if (row.isDefault || !old.isUndefined()) {
+                entries.insert(row.id, QJsonValue::Null);
+            }
+        } else if (!old.isString()) {
+            // shown: niri's list shows it by itself, anything else needs an entry; a title already there is kept
+            if (row.isDefault) {
+                entries.remove(row.id);
+            } else {
+                entries.insert(row.id, true);
+            }
+        }
+        m_overlaySync = true;
+        m_overlayEntries->setPlainText(entries.isEmpty() ? QString() : QString::fromUtf8(QJsonDocument(entries).toJson(QJsonDocument::Compact)));
+        m_overlaySync = false;
+    }
+
+    void addOverlayRow(const QString &id, bool isDefault, QCheckBox *show)
+    {
+        const int index = m_overlayRows.size();
+        m_overlayRows.append({id, isDefault, show});
+        connect(show, &QCheckBox::toggled, this, [this, index] { overlayRowChanged(index); });
+    }
+
+    // programs that have a shortcut in System Settings (kglobalshortcutsrc: a group per .desktop file with "_launch")
+    void addProgramsPage(QWidget *form)
+    {
+        auto *groups = form->findChild<QListWidget *>(QStringLiteral("list_shortcutGroups"));
+        auto *stack = form->findChild<QStackedWidget *>(QStringLiteral("stack_shortcuts"));
+        if (!groups || !stack) {
+            return;
+        }
+        struct Program
+        {
+            QString id, name, key;
+        };
+        QList<Program> programs;
+        QDBusInterface accel(QStringLiteral("org.kde.kglobalaccel"), QStringLiteral("/kglobalaccel"), QStringLiteral("org.kde.KGlobalAccel"));
+        const QDBusReply<QList<QDBusObjectPath>> paths = accel.call(QStringLiteral("allComponents"));
+        for (const QDBusObjectPath &path : paths.value()) {
+            QDBusInterface component(QStringLiteral("org.kde.kglobalaccel"), path.path(), QStringLiteral("org.kde.kglobalaccel.Component"));
+            const QString id = component.property("uniqueName").toString();
+            if (!id.endsWith(QLatin1String(".desktop")) || id == QLatin1String("kiri-mode.desktop")) {
+                continue;
+            }
+            const auto keys = KGlobalAccel::self()->globalShortcut(id, QStringLiteral("_launch"));
+            if (keys.isEmpty() || keys.first().isEmpty()) {
+                continue;
+            }
+            const QString name = component.property("friendlyName").toString();
+            programs.append({id, name.isEmpty() ? id : name, keys.first().toString(QKeySequence::PortableText)});
+        }
+        std::sort(programs.begin(), programs.end(), [](const Program &a, const Program &b) { return a.name.localeAwareCompare(b.name) < 0; });
+        if (programs.isEmpty()) {
+            return;
+        }
+
+        auto *page = new QWidget;
+        auto *outer = new QVBoxLayout(page);
+        outer->setContentsMargins(0, 0, 0, 0);
+        auto *note = new QLabel(tr("Programs with a shortcut in System Settings. The hotkey overlay lists the ones with a Meta key as \"Spawn <name>\"; tick or untick one to change that."));
+        note->setWordWrap(true);
+        outer->addWidget(note);
+        auto *grid = new QGridLayout;
+        grid->setVerticalSpacing(2);
+        grid->addWidget(new QLabel(tr("Program")), 0, 0);
+        grid->addWidget(new QLabel(tr("Shortcut")), 0, 1);
+        auto *header = new QLabel(tr("Overlay"));
+        header->setToolTip(tr("Show in the hotkey overlay (Meta+Shift+/)"));
+        grid->addWidget(header, 0, 2, Qt::AlignHCenter);
+        int row = 1;
+        for (const Program &program : std::as_const(programs)) {
+            grid->addWidget(new QLabel(program.name), row, 0);
+            auto *key = new QLabel(QKeySequence(program.key, QKeySequence::PortableText).toString(QKeySequence::NativeText));
+            key->setEnabled(false);
+            grid->addWidget(key, row, 1);
+            auto *show = new QCheckBox;
+            show->setToolTip(tr("Show in the hotkey overlay (Meta+Shift+/)"));
+            grid->addWidget(show, row, 2, Qt::AlignHCenter);
+            addOverlayRow(program.id, program.key.contains(QLatin1String("Meta")), show);
+            ++row;
+        }
+        grid->setColumnStretch(3, 1);
+        outer->addLayout(grid);
+        outer->addStretch();
+        auto *scroll = new QScrollArea;
+        scroll->setFrameShape(QFrame::NoFrame);
+        scroll->setWidgetResizable(true);
+        scroll->setWidget(page);
+        groups->addItem(tr("Programs"));
+        stack->addWidget(scroll);
+    }
+
+    void addOverlayControls(QWidget *form)
+    {
+        m_overlayEntries = form->findChild<QPlainTextEdit *>(QStringLiteral("kcfg_hotkeyOverlayEntries"));
+        if (!m_overlayEntries) {
+            return;
+        }
+        const auto boxes = form->findChildren<QCheckBox *>(QRegularExpression(QStringLiteral("^overlayShow_")));
+        for (QCheckBox *show : boxes) {
+            addOverlayRow(show->objectName().mid(12).replace(QLatin1Char('_'), QLatin1Char('-')), show->property("overlayDefault").toBool(), show);
+        }
+        addProgramsPage(form);
+        connect(m_overlayEntries, &QPlainTextEdit::textChanged, this, [this] { refreshOverlay(); });
+        refreshOverlay();
+        fitShortcutPages(form);
+        // wide enough for every tab to show without the tab bar's scroll arrows
+        if (auto *tabs = form->findChild<QTabWidget *>()) {
+            form->setMinimumWidth(tabs->tabBar()->sizeHint().width() + 48);
+        }
+    }
+
+    // the grids shrink to the page (long names and warnings wrap), so they never need a horizontal scroll bar
+    void fitShortcutPages(QWidget *form)
+    {
+        const auto areas = form->findChildren<QScrollArea *>();
+        for (QScrollArea *area : areas) {
+            if (area->objectName().startsWith(QLatin1String("scroll_shortcuts_")) || area->parentWidget() == form->findChild<QStackedWidget *>(QStringLiteral("stack_shortcuts"))) {
+                area->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+            }
+        }
     }
 
     // opened from the hotkey overlay: the Shortcuts tab, on the row of `action`, its key field focused
@@ -545,8 +696,22 @@ private:
             QPalette pal = row.warning->palette();
             pal.setColor(QPalette::WindowText, QColor(0xc0, 0x6a, 0x00));
             row.warning->setPalette(pal);
+            row.warning->setFont(QFontDatabase::systemFont(QFontDatabase::SmallestReadableFont));
             row.warning->setWordWrap(true);
-            grid->addWidget(row.warning, r, 4);
+            row.warning->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+            row.warning->setVisible(false);
+            // a small line under the name, so the grid needs no column for it
+            if (QLayoutItem *item = grid->itemAtPosition(r, 0); item && item->widget()) {
+                QWidget *name = item->widget();
+                grid->removeWidget(name);
+                auto *cell = new QWidget;
+                auto *box = new QVBoxLayout(cell);
+                box->setContentsMargins(0, 0, 0, 0);
+                box->setSpacing(0);
+                box->addWidget(name);
+                box->addWidget(row.warning);
+                grid->addWidget(cell, r, 0);
+            }
             m_keyRows.append(row);
         }
         for (int i = 0; i < m_keyRows.size(); ++i) {
@@ -575,7 +740,8 @@ private:
         }
         QPalette pal = w->palette();
         if (w->property("keySequence").value<QKeySequence>().isEmpty() && !key.isEmpty()) {
-            button->setText(QObject::tr("%1 (System Settings)").arg(key));
+            button->setText(key);
+            w->setToolTip(QObject::tr("The key System Settings has for this action"));
             pal.setColor(QPalette::ButtonText, pal.color(QPalette::Disabled, QPalette::ButtonText));
         }
         button->setPalette(pal);
@@ -613,6 +779,7 @@ private:
             }
         }
         row.warning->setText(warnings.join(QLatin1String("; ")));
+        row.warning->setVisible(!warnings.isEmpty());
         row.warning->setToolTip(warnings.isEmpty() ? QString() : tr("Both actions use this key; only one of them gets it. Change one of them in System Settings > Shortcuts."));
     }
 
@@ -843,6 +1010,9 @@ private:
     // this page holds org.kde.kiri.Settings (another one open at the same time may not)
     bool m_ownsService = false;
     QList<KeyRow> m_keyRows;
+    QList<OverlayRow> m_overlayRows;
+    QPlainTextEdit *m_overlayEntries = nullptr;
+    bool m_overlaySync = false;
     QSet<QFormLayout *> m_stripped;
     QHash<const QObject *, QToolButton *> m_anchors;
     KConfigLoader *m_loader = nullptr;

@@ -119,6 +119,7 @@ interface Config {
     desktopBindNames: string;
     hotkeyOverlaySkipAtStartup: boolean;
     hotkeyOverlayHideNotBound: boolean;
+    hotkeyOverlayEntries: string;
     niriConfigEnabled: boolean;
     niriConfig: string;
     shortcutKeys: Record<string, string[]>;

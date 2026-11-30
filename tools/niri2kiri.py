@@ -439,6 +439,7 @@ def focus_previous_action(scope, filt):
 def read_binds(path, mod="Meta", nodes=None):
     """-> binds {action: [keys]}, skipped [text], steps {setting: value}, pointer "k=action@ms" lines or None, slots {kind: [sizes]}"""
     binds, skipped, steps, pointer, slots, has_binds = {}, [], {}, [], {"column": [], "window": []}, False
+    overlay = {}  # niri's hotkey-overlay-title: action -> title, or None to hide it
     nodes = nodes if nodes is not None else parse_kdl(path)
     bind_names = declared_workspaces(nodes)  # the names that binds refer to; declared workspaces come first
     for blk in find(nodes, "binds"):
@@ -482,12 +483,21 @@ def read_binds(path, mod="Meta", nodes=None):
                     skipped.append(f"{description}: {reason or unmapped_reason(name, args)}")
                 elif kiri_key is not None:
                     binds.setdefault(action, []).append(kiri_key)
+                    title = bind_props.get("hotkey-overlay-title")
+                    if title is not None:
+                        if title != "null":
+                            if overlay.get(action) is None:
+                                overlay[action] = title
+                        elif action not in overlay:
+                            overlay[action] = None
                 elif pointer_key is not None:
                     m = re.match(r"\d+", bind_props.get("cooldown-ms", ""))
                     cooldown = int(m.group()) if m else 0
                     pointer.append(f"{pointer_key}={action}" + (f"@{cooldown}" if cooldown > 0 else ""))
                 else:
                     skipped.append(f"{description}: {key_reason(key)}")
+    if overlay:
+        steps["hotkeyOverlayEntries"] = json.dumps(overlay, separators=(",", ":"))
     if bind_names:
         steps["desktopBindNames"] = json.dumps(bind_names, separators=(",", ":"))
     return binds, skipped, steps, ("\n".join(pointer) if has_binds else None), slots

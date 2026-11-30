@@ -12,20 +12,16 @@ tests.register("Hotkey overlay reads the keys from kglobalaccel, as they are now
     const accel = kglobalaccel as MockKGlobalAccel;
     accel.otherActions.set("org.kde.konsole.desktop/_launch", [parseKeySequence("Ctrl+Alt+T")!]);
     accel.componentNames.set("org.kde.konsole.desktop", "Konsole");
-    let model: HotkeyModel | null = null;
+    let model: HotkeyRow[] | null = null;
     const kiri = new Kiri(getDefaultConfig());
     // a key changed in Plasma's Shortcuts settings
     accel.registered.set("window-close", [parseKeySequence("Meta+X")!]);
     kiri.hotkeyOverlayModel(result => { model = result; });
     kiri.destroy();
     Assert.assert(model !== null);
-    const entries = model!.important.flatMap(section => section.entries);
-    Assert.equal(JSON.stringify(entries.find(entry => entry.id === "window-close")!.keys), JSON.stringify([["Meta", "X"]]));
-    Assert.equal(JSON.stringify(entries.find(entry => entry.id === "focus-left")!.keys), JSON.stringify([["Meta", "H"], ["Meta", "Left"]]));
-    const konsole = entries.find(entry => entry.id === "org.kde.konsole.desktop/_launch")!;
-    Assert.equal(konsole.label, "Konsole");
-    Assert.equal(model!.all.some(section => section.title === "Kiri: Focus"), true);
-    Assert.equal(model!.all.some(section => section.title.startsWith("Kiri internal")), false);
+    const rows = model!;
+    Assert.equal(JSON.stringify(rows.find(row => row.id === "window-close")!.keys), JSON.stringify(["Meta", "X"]));
+    Assert.equal(JSON.stringify(rows.find(row => row.id === "focus-left")!.keys), JSON.stringify(["Meta", "H"]));
     qtMock.fireShortcut("show-hotkey-overlay");
 });
 

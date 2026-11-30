@@ -77,6 +77,9 @@ function getClientManager(world: World): ClientManager {
 }
 
 function activateRandomWindowOnDesktop(desktop: KwinDesktop) {
+    if (showingDesktopFlag) {
+        return; // like KWin's activateNextWindow: while it shows the desktop it focuses the desktop window, not an app
+    }
     const windows = Workspace.windows.filter(w => w.desktops.includes(desktop));
     if (windows.length > 0) {
         Workspace.activeWindow = randomItem(windows);

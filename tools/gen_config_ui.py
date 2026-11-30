@@ -289,6 +289,17 @@ def read_config_def():
             section=section.group(1) if section else None))
     return entries
 
+# kept in the config but drawn by the Shortcuts tab: the overlay's check boxes and titles write it (KiriConfig.cpp)
+HIDDEN = {"hotkeyOverlayEntries"}
+OVERLAY_DEFS = "src/lib/hotkeyOverlay/hotkeyOverlay.ts"
+
+def overlay_defaults():
+    """{action name: niri's title} of the hotkey overlay's default list"""
+    src = open(OVERLAY_DEFS, encoding="utf-8").read()
+    block = src[src.index("const DEFAULTS"):]
+    block = block[:block.index("];\n")]
+    return dict(re.findall(r'\["([\w-]+)", "([^"]+)"\]', block))
+
 def read_key_bindings():
     """[(name, description)] in file order; numbered ones keep their "{}" """
     src = open(KEYS_DEF, encoding="utf-8").read()
@@ -444,7 +455,7 @@ def build_settings():
         used.add(key)
         add(tab, group, entries[key], o, label, tooltip)
     for e in entries.values():
-        if e["name"] in used or e["name"].startswith("key1_") or e["name"].startswith("key2_"):
+        if e["name"] in used or e["name"] in HIDDEN or e["name"].startswith("key1_") or e["name"].startswith("key2_"):
             continue
         if e["section"]:
             tab, _, group = e["section"].partition("/")
@@ -495,18 +506,29 @@ def shortcut_rows():
             (["Other"] if "Other" in result else [])
     return {g: result[g] for g in order}
 
+def overlay_cell(row, key, label, defaults):
+    """a check box: shown in the hotkey overlay; KiriConfig.cpp keeps hotkeyOverlayEntries in step"""
+    action = key.replace("_", "-")
+    default = action in defaults
+    return (f'<item row="{row}" column="5"><widget class="QCheckBox" name="overlayShow_{key}"><property name="overlayDefault" stdset="0"><bool>{str(default).lower()}</bool></property>'
+            f'{tip("Show in the hotkey overlay (Meta+Shift+/)")}</widget></item>')
+
 def shortcuts_page():
     groups = shortcut_rows()
+    defaults = overlay_defaults()
     names = "".join(f'<item><property name="text"><string>{escape(g)}</string></property></item>' for g in groups)
     pages = []
     for index, (group, rows) in enumerate(groups.items()):
         cells = [f'<item row="0" column="1"><widget class="QLabel"><property name="text"><string>Shortcut</string></property></widget></item>',
                  f'<item row="0" column="2"><widget class="QLabel"><property name="text"><string>Alternate</string></property></widget></item>']
+        cells.append('<item row="0" column="5"><widget class="QLabel">' + sprop("text", "Overlay") + tip("Show in the hotkey overlay (Meta+Shift+/)") + '</widget></item>')
         for r, (label, key) in enumerate(rows, 1):
             label, paren, hint = label.partition(" (")  # "(niri's move-workspace-to-index)" is a tooltip, not part of the label
             cells.append(f'<item row="{r}" column="0"><widget class="QLabel"><property name="text"><string>{escape(label)}</string></property>'
+                         + prop("wordWrap", "<bool>true</bool>") + prop("minimumSize", "<size><width>80</width><height>0</height></size>")
+                         + '<property name="sizePolicy"><sizepolicy hsizetype="Ignored" vsizetype="Preferred"><horstretch>0</horstretch><verstretch>0</verstretch></sizepolicy></property>'
                          + (tip(hint.rstrip(")")) if paren else "") + '</widget></item>')
-            cells += [keyfield(r, 1, key), keyfield(r, 2, key)]
+            cells += [keyfield(r, 1, key), keyfield(r, 2, key), overlay_cell(r, key, label, defaults)]
         pages.append(
             f'<widget class="QWidget" name="page_shortcuts_{index}"><layout class="QVBoxLayout">{prop("margin", "<number>0</number>")}'
             f'<item><widget class="QScrollArea" name="scroll_shortcuts_{index}">{prop("frameShape", "<enum>QFrame::NoFrame</enum>")}{prop("widgetResizable", "<bool>true</bool>")}'
@@ -515,11 +537,12 @@ def shortcuts_page():
             '<property name="sizeHint" stdset="0"><size><width>20</width><height>20</height></size></property></spacer></item>'
             '</layout></widget></widget></item></layout></widget>' % index)
     return ('<widget class="QWidget" name="tab_Shortcuts"><attribute name="title"><string>Shortcuts</string></attribute><layout class="QVBoxLayout">'
+            '<item><widget class="QPlainTextEdit" name="kcfg_hotkeyOverlayEntries"><property name="visible"><bool>false</bool></property></widget></item>'
             '<item><widget class="QLabel" name="label_shortcutsRule">' +
             sprop("text", "Keys set here override Shortcuts > Kiri in System Settings. An empty row uses the keys System Settings has for it (shown in grey).") +
             '<property name="wordWrap"><bool>true</bool></property></widget></item>'
             '<item><layout class="QHBoxLayout"><item><widget class="QListWidget" name="list_shortcutGroups">'
-            '<property name="maximumSize"><size><width>170</width><height>16777215</height></size></property>' + names +
+            '<property name="maximumSize"><size><width>120</width><height>16777215</height></size></property>' + names +
             '</widget></item><item><widget class="QStackedWidget" name="stack_shortcuts">' + "".join(pages) +
             '</widget></item></layout></item></layout></widget>')
 

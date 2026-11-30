@@ -26,83 +26,71 @@
             JSON.stringify([["Meta", "Q"], ["Alt", "F4"]]));
     });
 
-    tests.register("Hotkey overlay: every listed action is one of Kiri's", 1, () => {
+    tests.register("Hotkey overlay: every default action is one of Kiri's, in niri's order", 1, () => {
         const empty: any = {};
         const names = new Set(getShortcuts(empty, empty).map(shortcut => shortcut.name));
-        const model = HotkeyOverlay.buildModel([], [], false);
-        let count = 0;
-        for (const section of model.important) {
-            for (const entry of section.entries) {
-                Assert.assert(names.has(entry.id), { message: "unknown action " + entry.id });
-                Assert.equal(entry.keys.length, 0);
-                count++;
-            }
+        const rows = HotkeyOverlay.buildModel([], [], false, "");
+        Assert.assert(rows.length >= 15, { message: "about niri's list: " + rows.length });
+        for (const row of rows) {
+            Assert.assert(names.has(row.id), { message: "unknown action " + row.id });
+            Assert.equal(row.keys.length, 0);
         }
-        Assert.assert(count >= 20, { message: "about niri's twenty: " + count });
-        Assert.equalArrays(model.important.map(section => section.title), ["Focus", "Move", "Columns & sizes", "Desktops", "Overview & mode"]);
+        Assert.equal(rows[0].id, "show-hotkey-overlay");
+        Assert.equal(rows[0].title, "Show Important Hotkeys");
+        Assert.equal(rows[1].title, "Close Focused Window");
     });
 
-    tests.register("Hotkey overlay: lists", 1, () => {
+    tests.register("Hotkey overlay: rows", 1, () => {
         const kiri = [
             info("kiri", "Kiri", "focus-left", "Focus: column left", [key("Meta+H"), key("Meta+Left")]),
             info("kiri", "Kiri", "window-close", "Window: close", [key("Meta+Q")]),
-            info("kiri", "Kiri", "column-toggle-tabbed", "Column: toggle tabbed", []),
+            info("kiri", "Kiri", "column-toggle-tabbed", "Column: toggle tabbed", [key("Meta+W")]),
             info("kiri", "Kiri", "show-hotkey-overlay", "Kiri: Show hotkey overlay", parseKeys(["Meta+Shift+/"])),
-            info("kiri", "Kiri", "gesture-thing", "Kiri internal: something", []),
         ];
         const others = [
-            [
-                info("kwin", "KWin", "Window Close", "Close Window", [key("Alt+F4")]),
-                info("kwin", "KWin", "Quick Tile Window to the Left", "Quick Tile Window to the Left", [key("Meta+Left")]), // Kiri took it
-                info("kwin", "KWin", "Kill Window", "Kill Window", []),
-            ],
+            [info("kwin", "KWin", "Window Close", "Close Window", [key("Alt+F4")])],
             [
                 info("org.kde.konsole.desktop", "Konsole", "_launch", "Launch Konsole", [key("Ctrl+Alt+T")]),
-                info("org.kde.konsole.desktop", "Konsole", "NewTab", "Open a New Tab", []),
+                info("org.kde.konsole.desktop", "Konsole", "NewTab", "Open a New Tab", [key("Meta+T")]),
             ],
-            [
-                info("org.kde.spectacle.desktop", "Spectacle", "_launch", "Launch Spectacle", [key("Print")]),
-                info("org.kde.spectacle.desktop", "Spectacle", "RectangularRegionScreenShot", "Capture Rectangular Region", [key("Meta+Shift+S")]),
-            ],
-            [info("org.kde.dolphin.desktop", "Dolphin", "_launch", "Launch Dolphin", [])],
+            [info("org.kde.dolphin.desktop", "Dolphin", "_launch", "Launch Dolphin", [key("Meta+E")])],
+            [info("org.kde.kate.desktop", "Kate", "_launch", "Launch Kate", [])],
             [info("kiri-mode.desktop", "Switch Kiri / Plasma", "_launch", "Switch Kiri / Plasma", [key("Meta+Ctrl+Shift+K")])],
         ];
-        const model = HotkeyOverlay.buildModel(kiri, others, false);
+        const rows = HotkeyOverlay.buildModel(kiri, others, false, "");
+        const byId = (id: string) => rows.find(row => row.id === id)!;
+        // one key per action: the first
+        Assert.equalArrays(byId("focus-left").keys, ["Meta", "H"]);
+        Assert.equalArrays(byId("show-hotkey-overlay").keys, ["Meta", "Shift", "/"]);
+        Assert.equal(byId("focus-left").kiri, true);
+        // programs started with a Meta key, after niri's list, as "Spawn <name>"; not the capture modes, not the mode switch
+        Assert.equal(rows[rows.length - 1].title, "Spawn Dolphin");
+        Assert.equal(rows[rows.length - 1].component, "org.kde.dolphin.desktop");
+        Assert.equal(rows[rows.length - 1].kiri, false);
+        Assert.equal(rows.some(row => row.title === "Spawn Konsole" || row.title.includes("Plasma") || row.title === "Spawn Kate"), false);
+        // actions that are not in niri's list are not there until they get a title
+        Assert.equal(rows.some(row => row.id === "column-toggle-tabbed"), false);
 
-        const focus = model.important.find(section => section.title === "Focus")!;
-        const left = focus.entries.find(entry => entry.id === "focus-left")!;
-        Assert.equal(left.label, "Focus column on the left");
-        Assert.equal(JSON.stringify(left.keys), JSON.stringify([["Meta", "H"], ["Meta", "Left"]]));
-        Assert.equal(left.kiri, true);
-        const tabbed = model.important.find(section => section.title === "Columns & sizes")!.entries.find(entry => entry.id === "column-toggle-tabbed")!;
-        Assert.equal(tabbed.keys.length, 0);
-        const overlay = model.important.find(section => section.title === "Overview & mode")!.entries.find(entry => entry.id === "show-hotkey-overlay")!;
-        Assert.equal(JSON.stringify(overlay.keys), JSON.stringify([["Meta", "Shift", "/"]]));
-
-        // only the applications' bound shortcuts; "_launch" is the program's name
-        const apps = model.important[model.important.length - 1];
-        Assert.equal(apps.title, "Applications");
-        // only what starts a program: Spectacle's capture modes are in the full list
-        Assert.equalArrays(apps.entries.map(entry => entry.label), ["Konsole", "Spectacle"]);
-        Assert.equal(apps.entries[0].desktopFile, "org.kde.konsole.desktop");
-        Assert.equal(apps.entries[0].component, "org.kde.konsole.desktop");
-        Assert.equal(apps.entries[0].kiri, false);
-        const modes = model.important.find(section => section.title === "Overview & mode")!;
-        Assert.equal(modes.entries[modes.entries.length - 1].label, "Switch Kiri / Plasma");
-        Assert.equal(modes.entries[modes.entries.length - 1].component, "kiri-mode.desktop");
-
-        // everything: Kiri's groups in the order of the settings page, then the other components by name
-        Assert.equalArrays(model.all.map(section => section.title), ["Kiri: Focus", "Kiri: Column", "Kiri: Window", "Kiri: Kiri", "Konsole", "KWin", "Spectacle", "Switch Kiri / Plasma"]);
-        Assert.equalArrays(model.all[1].entries.map(entry => entry.label), ["Toggle tabbed"]);
-        Assert.equalArrays(model.all.find(section => section.title === "Spectacle")!.entries.map(entry => entry.label),
-            ["Capture Rectangular Region", "Spectacle"]);
-        const kwin = model.all.find(section => section.title === "KWin")!;
-        Assert.equalArrays(kwin.entries.map(entry => entry.label), ["Close Window"]);
+        // hotkey-overlay-title: a title adds and renames, null hides, true adds with the own title
+        const custom = HotkeyOverlay.buildModel(kiri, others, false, JSON.stringify({
+            "column-toggle-tabbed": "Tabs", "window-close": "Close it", "focus-left": null,
+            "org.kde.konsole.desktop": "Terminal", "org.kde.dolphin.desktop": null, "kiri-mode.desktop": true,
+        }));
+        Assert.equal(custom.some(row => row.id === "focus-left"), false);
+        Assert.equal(custom.find(row => row.id === "window-close")!.title, "Close it");
+        Assert.equal(custom.find(row => row.id === "column-toggle-tabbed")!.title, "Tabs");
+        const titles = custom.map(row => row.title);
+        Assert.assert(titles.indexOf("Tabs") > titles.indexOf("Open the Overview"), { message: "after the defaults" });
+        Assert.equal(titles.includes("Terminal"), true);
+        Assert.equal(titles.includes("Spawn Dolphin"), false);
+        Assert.equal(titles.includes("Spawn Switch Kiri / Plasma"), true);
+        // broken JSON is ignored
+        Assert.equal(HotkeyOverlay.buildModel(kiri, others, false, "{nope").length, rows.length);
 
         // hide-not-bound
-        const bound = HotkeyOverlay.buildModel(kiri, others, true);
-        Assert.assert(bound.important.every(section => section.entries.every(entry => entry.keys.length > 0)));
-        Assert.assert(bound.all.every(section => section.title !== "Kiri: Column"));
+        const bound = HotkeyOverlay.buildModel(kiri, others, true, "");
+        Assert.equal(bound.length, 3 + 1);
+        Assert.assert(bound.every(row => row.keys.length > 0));
     });
 
     tests.register("Hotkey overlay: D-Bus replies as QML hands them over", 1, () => {
@@ -118,53 +106,32 @@
     });
 
     tests.register("Hotkey overlay: filter", 1, () => {
-        const sections = [
-            { title: "Focus", entries: [
-                { id: "focus-left", label: "Focus column on the left", keys: [["Meta", "H"]], kiri: true, desktopFile: "", component: "kiri" },
-                { id: "focus-right", label: "Focus column on the right", keys: [], kiri: true, desktopFile: "", component: "kiri" },
-            ] },
-            { title: "Applications", entries: [
-                { id: "org.kde.konsole.desktop/_launch", label: "Konsole", keys: [["Ctrl", "Alt", "T"]], kiri: false, desktopFile: "org.kde.konsole.desktop", component: "org.kde.konsole.desktop" },
-            ] },
+        const row = (id: string, title: string, keys: string[]) => ({ id: id, title: title, keys: keys, kiri: true, component: "kiri" });
+        const rows = [
+            row("focus-left", "Focus Column to the Left", ["Meta", "H"]),
+            row("focus-right", "Focus Column to the Right", []),
+            row("konsole", "Spawn Konsole", ["Ctrl", "Alt", "T"]),
         ];
-        const labels = (query: string) => HotkeyOverlay.filter(sections, query).flatMap(section => section.entries.map(entry => entry.label));
-        Assert.equal(HotkeyOverlay.filter(sections, "  ").length, 2);
-        Assert.equalArrays(labels("left"), ["Focus column on the left"]);
-        Assert.equalArrays(labels("FOCUS right"), ["Focus column on the right"]);
-        Assert.equalArrays(labels("meta+h"), ["Focus column on the left"]);
-        Assert.equalArrays(labels("ctrl t"), ["Konsole"]);
-        Assert.equalArrays(labels("applications"), ["Konsole"]);
-        Assert.equalArrays(labels("not bound"), ["Focus column on the right"]);
-        Assert.equalArrays(labels("nothing like it"), []);
-        Assert.equal(HotkeyOverlay.filter(sections, "konsole").length, 1);
+        const titles = (query: string) => HotkeyOverlay.filter(rows, query).map(r => r.title);
+        Assert.equal(HotkeyOverlay.filter(rows, "  ").length, 3);
+        Assert.equalArrays(titles("left"), ["Focus Column to the Left"]);
+        Assert.equalArrays(titles("FOCUS right"), ["Focus Column to the Right"]);
+        Assert.equalArrays(titles("meta+h"), ["Focus Column to the Left"]);
+        Assert.equalArrays(titles("ctrl t"), ["Spawn Konsole"]);
+        Assert.equalArrays(titles("nothing like it"), []);
     });
 
     tests.register("Hotkey overlay: columns", 1, () => {
-        const section = (title: string, n: number) => ({ title: title, entries: Array.from({ length: n }, (_, i) => (
-            { id: title + i, label: title + i, keys: [], kiri: true, desktopFile: "", component: "kiri" })) });
-        const sections = [section("a", 5), section("b", 6), section("c", 6), section("d", 4), section("e", 3), section("f", 4)];
-        const columns = HotkeyOverlay.columns(sections, 3);
-        Assert.equal(columns.length, 3);
-        Assert.equalArrays(columns.flat().map(s => s.title), ["a", "b", "c", "d", "e", "f"]);
-        const heights = columns.map(column => column.reduce((sum, s) => sum + s.entries.length + 2, 0));
-        Assert.assert(Math.max(...heights) - Math.min(...heights) <= 8, { message: "balanced: " + heights });
-        Assert.equal(HotkeyOverlay.columns(sections.slice(0, 1), 3).length, 1);
+        const rows = Array.from({ length: 7 }, (_, i) => ({ id: "a" + i, title: "a" + i, keys: [], kiri: true, component: "kiri" }));
+        Assert.equalArrays(HotkeyOverlay.columns(rows, 2).map(column => column.length), [4, 3]);
+        Assert.equal(HotkeyOverlay.columns(rows, 1).length, 1);
         Assert.equal(HotkeyOverlay.columns([], 3).length, 0);
-        Assert.equal(HotkeyOverlay.columns(sections, 1).length, 1);
     });
 
-    tests.register("Hotkey overlay: shown at startup the first time, then as the setting and the check box say", 1, () => {
-        const state = (shown: boolean, override = "", base = "") => ({ shown: shown, override: override, base: base });
-        Assert.equal(HotkeyOverlay.showNow(true, state(false)), true); // the very first start
-        Assert.equal(HotkeyOverlay.showNow(true, state(true)), false);
-        Assert.equal(HotkeyOverlay.showNow(false, state(true)), true); // niri's default: every start
-        // the box was ticked while the setting said skip: shown, until the setting is changed
-        Assert.equal(HotkeyOverlay.showNow(true, state(true, "true", "true")), true);
-        Assert.equal(HotkeyOverlay.showNow(false, state(true, "true", "true")), true);
-        Assert.equal(HotkeyOverlay.showNow(false, state(true, "false", "true")), true);
-        Assert.equal(HotkeyOverlay.showNow(false, state(true, "false", "false")), false);
-        Assert.equal(HotkeyOverlay.showAtStartup(true, state(true, "true", "true")), true);
-        Assert.equal(HotkeyOverlay.showAtStartup(true, state(true, "true", "false")), false);
+    tests.register("Hotkey overlay: shown at startup the first time, then as the setting says", 1, () => {
+        Assert.equal(HotkeyOverlay.showNow(true, false), true); // the very first start
+        Assert.equal(HotkeyOverlay.showNow(true, true), false);
+        Assert.equal(HotkeyOverlay.showNow(false, true), true); // niri's default: every start
     });
 
     tests.register("Hotkey overlay: niri import", 1, () => {
@@ -178,5 +145,17 @@
         Assert.equal(shown.settings["hotkeyOverlaySkipAtStartup"], false);
         Assert.equal(shown.settings["hotkeyOverlayHideNotBound"], false);
         Assert.equal(NiriImport.parse("layout { gaps 4; }").settings["hotkeyOverlaySkipAtStartup"], undefined);
+    });
+
+    tests.register("Hotkey overlay: niri's hotkey-overlay-title", 1, () => {
+        const result = NiriImport.parse(`binds {
+            Mod+Q hotkey-overlay-title="Bye" { close-window; }
+            Mod+H hotkey-overlay-title=null { focus-column-left; }
+            Mod+Left { focus-column-left; }
+            Mod+T hotkey-overlay-title=null { toggle-column-tabbed-display; }
+            Alt+T hotkey-overlay-title="Tabs" { toggle-column-tabbed-display; }
+        }`);
+        Assert.equal(result.settings["hotkeyOverlayEntries"], JSON.stringify({ "window-close": "Bye", "focus-left": null, "column-toggle-tabbed": "Tabs" }));
+        Assert.equal(NiriImport.parse("binds { Mod+Q { close-window; } }").settings["hotkeyOverlayEntries"], undefined);
     });
 }

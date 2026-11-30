@@ -658,74 +658,23 @@ FocusScope {
         }
     }
 
+    // The real desktop, the base of everything: the backdrop fades in over it, so no frame of the opening or closing shows
+    // the black screen through a half-faded backdrop (the picture went dark in between and jumped back at the end).
+    // With the blurred backdrop (its wallpaper is 1.1 times the screen) it grows to that size as the backdrop fades in, so
+    // the two pictures lie on each other and the cross-fade does not show a doubled image.
+    DeskWall {
+        anchors.fill: parent
+        visible: root.mine
+        desk: root.currentDesktop
+        scale: root.effect.backdropBlur ? 1 + 0.1 * root.pc : 1
+    }
     Rectangle {
         anchors.fill: parent
         color: root.backdropColor
+        // not under the blurred wallpaper, which has the colour as its tint: fading both in darkened the screen in between
+        visible: !(root.effect.backdropBlur && root.mine)
         opacity: root.pc
         // niri: a click on no desktop and no window does nothing
-    }
-
-    // The wallpaper, blurred once into a small texture that is kept while the overview is open. Not created at all when off.
-    Loader {
-        anchors.fill: parent
-        active: root.effect.backdropBlur && root.mine
-        opacity: root.pc
-        sourceComponent: Item {
-            // a quarter of the screen size, so the blur is cheap and happens once
-            readonly property real quarter: 0.25
-            Item {
-                id: wall
-                width: root.width
-                height: root.height
-                DeskWall {
-                    // a little larger than the screen, so the blurred edges stay off screen
-                    anchors.centerIn: parent
-                    width: parent.width * 1.1
-                    height: parent.height * 1.1
-                    desk: root.currentDesktop
-                }
-            }
-            ShaderEffectSource {
-                id: snapshot
-                sourceItem: wall
-                live: false
-                hideSource: true
-                textureSize: Qt.size(Math.max(1, root.width * quarter), Math.max(1, root.height * quarter))
-                // one capture, once the wallpaper item has its content
-                Timer {
-                    id: backdropCapture
-                    interval: 150
-                    running: true
-                    onTriggered: snapshot.scheduleUpdate()
-                }
-            }
-            // the view is kept between openings and the wallpaper may have changed since: each opening captures again
-            readonly property bool shown: root.p > 0
-            onShownChanged: {
-                if (shown) {
-                    snapshot.scheduleUpdate();
-                    backdropCapture.restart();
-                }
-            }
-            MultiEffect {
-                anchors.fill: parent
-                source: snapshot
-                blurEnabled: true
-                blurMax: 64
-                blur: Math.min(1, root.effect.backdropBlurRadius / 64)
-                autoPaddingEnabled: false
-                // the blurred result is kept as one small texture, so nothing is blurred again while the overview animates
-                layer.enabled: true
-                layer.smooth: true
-                layer.textureSize: snapshot.textureSize
-            }
-            // the backdrop colour on top: a tint when it has an alpha, nothing when it is fully transparent
-            Rectangle {
-                anchors.fill: parent
-                color: root.backdropColor
-                opacity: root.backdropColor.a < 1 ? 1 : 0
-            }
-        }
     }
 
     Repeater {
@@ -741,20 +690,13 @@ FocusScope {
             height: root.wsH
             visible: y < root.height && y + height > 0
 
-            Kirigami.ShadowedRectangle {
-                anchors.fill: parent
-                color: "black"
-                visible: root.effect.shadowOn
-                // niri's workspace-shadow, normalised to 1080 px; sized for the open zoom
-                shadow.size: Math.max(0, root.effect.shadowSoftness + root.effect.shadowSpread) * (root.height / 1080) * root.effect.zoom
-                shadow.xOffset: root.effect.shadowOffsetX * (root.height / 1080) * root.effect.zoom
-                shadow.yOffset: root.effect.shadowOffsetY * (root.height / 1080) * root.effect.zoom
-                shadow.color: Qt.rgba(root.effect.shadowColor.r, root.effect.shadowColor.g, root.effect.shadowColor.b, root.effect.shadowColor.a * root.pc)
-            }
             DeskWall {
                 id: wallpaper
                 anchors.fill: parent
                 desk: ws.desktop
+                // the other desktops' rows slide in over the backdrop while it fades in: their sharp picture, a different
+                // size than the blurred one, showed as a mosaic patch; the base layer and the backdrop show there instead
+                visible: !root.effect.backdropBlur || ws.desktop === root.currentDesktop
             }
             // The wallpaper of this desktop blurred the way KWin's blur effect blurs what is behind a window, for the windows it
             // blurs in the normal view: each of their tiles shows its part of it. The passes are KWin's (dual Kawase at the
@@ -816,6 +758,115 @@ FocusScope {
                 acceptedButtons: Qt.LeftButton
                 onTapped: root.effect.activateDesktop(ws.index, root.outName)
             }
+        }
+    }
+
+    // The wallpaper, blurred once into a small texture that is kept while the overview is open. Not created at all when off.
+    // It lies over the desktops' own (sharp) wallpapers, which only show while it fades in or out: with it fully in, the
+    // gaps and edges of the tiles show the same blur as the rest of the screen.
+    Loader {
+        anchors.fill: parent
+        active: root.effect.backdropBlur && root.mine
+        opacity: root.pc
+        // the blurred wallpaper is 1.1 times the screen: at the start it is the size of the picture under it
+        scale: (1 + 0.1 * root.pc) / 1.1
+        sourceComponent: Item {
+            // a quarter of the screen size, so the blur is cheap and happens once
+            readonly property real quarter: 0.25
+            Item {
+                id: wall
+                width: root.width
+                height: root.height
+                DeskWall {
+                    // a little larger than the screen, so the blurred edges stay off screen
+                    anchors.centerIn: parent
+                    width: parent.width * 1.1
+                    height: parent.height * 1.1
+                    desk: root.currentDesktop
+                }
+            }
+            ShaderEffectSource {
+                id: snapshot
+                sourceItem: wall
+                live: false
+                hideSource: true
+                textureSize: Qt.size(Math.max(1, root.width * quarter), Math.max(1, root.height * quarter))
+                // one capture, once the wallpaper item has its content
+                Timer {
+                    id: backdropCapture
+                    interval: 150
+                    running: true
+                    onTriggered: snapshot.scheduleUpdate()
+                }
+            }
+            // the view is kept between openings and the wallpaper may have changed since: each opening captures again
+            readonly property bool shown: root.p > 0
+            onShownChanged: {
+                if (shown) {
+                    snapshot.scheduleUpdate();
+                    backdropCapture.restart();
+                }
+            }
+            MultiEffect {
+                anchors.fill: parent
+                source: snapshot
+                blurEnabled: true
+                blurMax: 64
+                blur: Math.min(1, root.effect.backdropBlurRadius / 64)
+                autoPaddingEnabled: false
+                // the blurred result is kept as one small texture, so nothing is blurred again while the overview animates
+                layer.enabled: true
+                layer.smooth: true
+                layer.textureSize: snapshot.textureSize
+            }
+            // the backdrop colour on top: a tint when it has an alpha, nothing when it is fully transparent
+            Rectangle {
+                anchors.fill: parent
+                color: root.backdropColor
+                opacity: root.backdropColor.a < 1 ? 1 : 0
+            }
+        }
+    }
+
+    // niri's workspace-shadow, only around each desktop: nothing is drawn where the desktop itself is, so the backdrop (blurred
+    // wallpaper or colour) shows there as everywhere else; normalised to 1080 px and sized for the open zoom
+    Repeater {
+        model: root.mine && root.effect.shadowOn ? desktopModel : null
+        delegate: Item {
+            id: wsShadow
+            required property int index
+            x: root.x0
+            y: root.wsY(index)
+            width: root.wsW
+            height: root.wsH
+            visible: y - ext < root.height && y + height + ext > 0
+            readonly property real k: (root.height / 1080) * root.effect.zoom
+            readonly property real ext: Math.ceil(Math.max(0, root.effect.shadowSoftness + root.effect.shadowSpread) * k
+                                                  + Math.max(Math.abs(root.effect.shadowOffsetX), Math.abs(root.effect.shadowOffsetY)) * k) + 2
+            component Part: Item {
+                id: part
+                required property real px
+                required property real py
+                required property real pw
+                required property real ph
+                x: px; y: py; width: pw; height: ph
+                clip: true
+                Kirigami.ShadowedRectangle {
+                    x: -part.px
+                    y: -part.py
+                    width: wsShadow.width
+                    height: wsShadow.height
+                    color: "black"
+                    shadow.size: Math.max(0, root.effect.shadowSoftness + root.effect.shadowSpread) * wsShadow.k
+                    shadow.xOffset: root.effect.shadowOffsetX * wsShadow.k
+                    shadow.yOffset: root.effect.shadowOffsetY * wsShadow.k
+                    shadow.color: Qt.rgba(root.effect.shadowColor.r, root.effect.shadowColor.g, root.effect.shadowColor.b, root.effect.shadowColor.a * root.pc)
+                }
+            }
+            Part { px: -wsShadow.ext; py: -wsShadow.ext; pw: wsShadow.width + 2 * wsShadow.ext; ph: wsShadow.ext }
+            Part { px: -wsShadow.ext; py: wsShadow.height; pw: wsShadow.width + 2 * wsShadow.ext; ph: wsShadow.ext }
+            Part { px: -wsShadow.ext; py: 0; pw: wsShadow.ext; ph: wsShadow.height }
+            Part { px: wsShadow.width; py: 0; pw: wsShadow.ext; ph: wsShadow.height }
         }
     }
 
