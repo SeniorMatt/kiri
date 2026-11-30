@@ -68,6 +68,7 @@ ACTIONS = {
     "toggle-column-tabbed-display": "column-toggle-tabbed",
     "close-window": "window-close",
     "toggle-overview": "overview",
+    "show-hotkey-overlay": "show-hotkey-overlay",
     "expand-column-to-available-width": "column-width-expand",
     "switch-preset-window-height": "window-height-cycle-presets",
     "switch-preset-window-height-back": "window-height-cycle-presets-reverse",
@@ -210,7 +211,6 @@ def convert_pointer_key(niri_key, mod="Meta"):
 UNMAPPED = [
     (r"^(spawn|spawn-sh)$", "starts a program: a Plasma command shortcut (tools/niri2kiri.py --apply makes them)"),
     (r"^screenshot", "screenshots are Spectacle's"),
-    (r"^show-hotkey-overlay$", "Kiri has no hotkey overlay"),
     (r"^(quit|suspend|power-off-monitors|power-on-monitors|change-vt|toggle-touchpad|do-screen-transition)$", "session and hardware actions are Plasma's"),
     (r"^switch-layout$", "keyboard layouts are Plasma's"),
     (r"^toggle-keyboard-shortcuts-inhibit$", "KWin has its own shortcut inhibit key"),
@@ -1097,6 +1097,7 @@ MAPPED_OPTIONS = {
     "animations/off", "animations/on", "animations/slowdown", "animations/window-open", "animations/window-close",
     "animations/window-movement", "animations/window-resize", "animations/horizontal-view-movement",
     "animations/workspace-switch", "animations/overview-open-close",
+    "hotkey-overlay/skip-at-startup", "hotkey-overlay/hide-not-bound",
     "window-rule/open-maximized", "window-rule/open-maximized-to-edges", "window-rule/open-focused", "window-rule/open-on-workspace",
     "window-rule/default-column-display", "window-rule/default-floating-position", "window-rule/min-width", "window-rule/min-height",
     "window-rule/max-width", "window-rule/max-height", "window-rule/opacity", "window-rule/focus-ring", "window-rule/border",
@@ -1110,7 +1111,6 @@ SKIPPED_OPTIONS = {
     "output": "only its layout, background-color, backdrop-color and hot-corners are mapped; the display setup is Plasma's (Display settings)",
     "spawn-at-startup": "programs start with Plasma's autostart",
     "spawn-sh-at-startup": "programs start with Plasma's autostart",
-    "hotkey-overlay": "Kiri has no hotkey overlay",
     "screenshot-path": "screenshots are Spectacle's",
     "layer-rule": "layer-shell surfaces (panels, wallpapers) are Plasma's",
     "debug": "niri debug options",
@@ -1449,6 +1449,10 @@ def read_settings_inner(nodes, warn):
                     except ValueError:
                         pass
             color_setting(child(shadow, "color"), "overviewShadowColor", out, warn)
+    # like niri, a hotkey-overlay block without skip-at-startup shows the overlay at every start
+    for blk in find(nodes, "hotkey-overlay"):
+        out["hotkeyOverlaySkipAtStartup"] = child(blk, "skip-at-startup") is not None
+        out["hotkeyOverlayHideNotBound"] = child(blk, "hide-not-bound") is not None
 
     rules, radius = window_rules(nodes, warn)
     if radius is not None:

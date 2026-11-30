@@ -63,21 +63,7 @@ class Window {
         if (!fillsWidth && !fillsHeight) {
             this.client.hadSlot = true;
         } else {
-            const fillArea = this.getFillArea();
-            if (fillsWidth) {
-                if (this.isFocused() && this.isColumnInView(x, width) && !this.column.grid.desktop.isGestureScrolling() && !this.column.grid.isUserResizing()) {
-                    x = fillArea.x;
-                    width = fillArea.width;
-                } else {
-                    const [overflowLeft, overflowRight] = this.getOverflow();
-                    x -= overflowLeft;
-                    width += overflowLeft + overflowRight;
-                }
-            }
-            if (fillsHeight) {
-                y = fillArea.y;
-                height = fillArea.height;
-            }
+            [x, y, width, height] = this.fillSlot(x, y, width, height);
         }
         // a window that cannot be as big as its slot keeps the slot's top-left corner, like niri's tile
         const maxWidth = this.client.getMaxWidth();
@@ -262,19 +248,36 @@ class Window {
         return this.isFullScreenInGrid() || maximizedMode === MaximizedMode.Vertically || maximizedMode === MaximizedMode.Maximized;
     }
 
-    // a maximized or full-screen window fills its area, like niri's full-screen tile, not the slot
-    public getFilledRect(x: number, y: number, width: number, height: number): number[] {
+    // a maximized or full-screen window fills its area, like niri's full-screen tile, not the slot: all of it while it is
+    // focused and its column is in view, otherwise it reaches past the slot by the column's overflow
+    private fillSlot(x: number, y: number, width: number, height: number): number[] {
+        const fillArea = this.getFillArea();
         if (this.fillsWidth()) {
-            const [overflowLeft, overflowRight] = this.getOverflow();
-            x -= overflowLeft;
-            width += overflowLeft + overflowRight;
+            if (this.isFocused() && this.isColumnInView(x, width) && !this.column.grid.desktop.isGestureScrolling() && !this.column.grid.isUserResizing()) {
+                x = fillArea.x;
+                width = fillArea.width;
+            } else {
+                const [overflowLeft, overflowRight] = this.getOverflow();
+                x -= overflowLeft;
+                width += overflowLeft + overflowRight;
+            }
         }
         if (this.fillsHeight()) {
-            const fillArea = this.getFillArea();
             y = fillArea.y;
             height = fillArea.height;
         }
         return [x, y, width, height];
+    }
+
+    // where the window is for the slot x, y, width, height (the overview draws it there and hands it over to the normal
+    // view there): where `arrange` puts it, and a maximized or full-screen window outside the grid where KWin keeps it
+    // (the whole screen, not the slot, which leaves room for the panels)
+    public getFilledRect(x: number, y: number, width: number, height: number): number[] {
+        if (this.isMaximizedOutsideGrid()) {
+            const frame = this.client.kwinClient.frameGeometry;
+            return [frame.x, frame.y, frame.width, frame.height];
+        }
+        return this.fillSlot(x, y, width, height);
     }
 
     private getFillArea() {

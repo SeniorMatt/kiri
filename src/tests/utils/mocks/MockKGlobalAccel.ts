@@ -4,6 +4,8 @@ class MockKGlobalAccel {
     public onReleased: ((name: string) => void)|null = null;
     public onChanged: ((component: string, name: string) => void)|null = null;
     public readonly registered = new Map<string, number[]>();
+    public readonly descriptions = new Map<string, string>(); // Kiri's actions: name -> friendly name
+    public readonly componentNames = new Map<string, string>(); // component -> friendly name (else the component)
     public readonly lastFlags = new Map<string, number>();
     // KWin's own actions (component "kwin"), as kglobalaccel keeps them: keys and default keys
     public readonly kwinActions = new Map<string, { keys: number[], defaults: number[] }>();
@@ -23,6 +25,7 @@ class MockKGlobalAccel {
         switch (member) {
         case "doRegister":
             this.registered.set(args[0][1], []);
+            this.descriptions.set(args[0][1], args[0][3]);
             resolve(undefined);
             break;
         case "setShortcut": {
@@ -60,6 +63,37 @@ class MockKGlobalAccel {
             this.kwinActions.get(args[0][1])!.keys = args[1];
             resolve(undefined);
             break;
+        case "allComponents": {
+            // the service object's own interface, unlike the other calls here
+            if (path !== "/kglobalaccel" || iface !== "org.kde.KGlobalAccel") {
+                resolve(undefined);
+                break;
+            }
+            const components = new Set(["kiri", "kwin"]);
+            this.otherActions.forEach((keys, id) => components.add(id.split("/")[0]));
+            resolve(Array.from(components).map(component => "/component/" + component.replace(/[.-]/g, "_")));
+            break;
+        }
+        case "allShortcutInfos": {
+            const info = (component: string, action: string, friendly: string, keys: number[]) =>
+                [action, friendly, component, this.componentNames.get(component) ?? component, "default", "Default Context", keys, []];
+            const component = path.substring("/component/".length);
+            const infos: any[][] = [];
+            if (component === "kiri") {
+                this.registered.forEach((keys, name) => infos.push(info("kiri", name, this.descriptions.get(name) ?? name, keys)));
+            } else if (component === "kwin") {
+                this.kwinActions.forEach((action, name) => infos.push(info("kwin", name, name, action.keys)));
+            } else {
+                this.otherActions.forEach((keys, id) => {
+                    const [other, action] = id.split("/");
+                    if (other.replace(/[.-]/g, "_") === component) {
+                        infos.push(info(other, action, action, keys));
+                    }
+                });
+            }
+            resolve(infos);
+            break;
+        }
         case "setInactive":
             this.inactive.add(args[0][0] + "/" + args[0][1]);
             resolve(undefined);

@@ -63,6 +63,10 @@ class OverviewEffect : public QuickSceneEffect
     Q_PROPERTY(bool ringOn READ ringOn NOTIFY optionsChanged)
     Q_PROPERTY(qreal ringWidth READ ringWidth NOTIFY optionsChanged)
     Q_PROPERTY(QColor ringColor READ ringColor NOTIFY optionsChanged)
+    Q_PROPERTY(bool borderOn READ borderOn NOTIFY optionsChanged)
+    Q_PROPERTY(qreal borderWidth READ borderWidth NOTIFY optionsChanged)
+    Q_PROPERTY(QColor borderActiveColor READ borderActiveColor NOTIFY optionsChanged)
+    Q_PROPERTY(QColor borderInactiveColor READ borderInactiveColor NOTIFY optionsChanged)
     Q_PROPERTY(QColor hintColor READ hintColor NOTIFY optionsChanged)
     Q_PROPERTY(bool closing READ isClosing NOTIFY closingChanged)
     // window id -> rect where kiri_motion paints it at the moment the overview opens (see acquire())
@@ -116,6 +120,10 @@ public:
     bool ringOn() const { return m_ringOn; }
     qreal ringWidth() const { return m_ringWidth; }
     QColor ringColor() const { return m_ringColor; }
+    bool borderOn() const { return m_borderOn; }
+    qreal borderWidth() const { return m_borderWidth; }
+    QColor borderActiveColor() const { return m_borderActive; }
+    QColor borderInactiveColor() const { return m_borderInactive; }
     QColor hintColor() const { return m_hintColor; }
     bool isClosing() const { return !m_open; }
     QVariantMap startRects() const { return m_startRects; }
@@ -246,10 +254,14 @@ private:
     BlurMatch m_blur;
     qreal m_shadowSoftness = 40, m_shadowSpread = 10, m_shadowOffsetX = 0, m_shadowOffsetY = 10;
     QColor m_shadowColor = QColor(0, 0, 0, 0x50);
-    // the focus ring and insert hint of the normal view, as set in Kiri's settings
+    // the focus ring, border and insert hint of the normal view, as set in Kiri's settings
     bool m_ringOn = true;
     qreal m_ringWidth = 4;
     QColor m_ringColor = QColor(0x7f, 0xc8, 0xff);
+    bool m_borderOn = false;
+    qreal m_borderWidth = 4;
+    QColor m_borderActive = QColor(0xff, 0xc8, 0x7f);
+    QColor m_borderInactive = QColor(0x50, 0x50, 0x50);
     QColor m_hintColor = QColor(127, 200, 255, 128);
     QColor m_accent;
     // niri's hot-corners: top-left, top-right, bottom-left, bottom-right

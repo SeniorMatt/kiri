@@ -42,15 +42,15 @@ class FocusFollowsMouse {
         }
         // niri does nothing while the pointer is grabbed
         const activeAtEvent = Workspace.activeWindow;
-        queryPointerButtons((buttons, modifiers) => {
+        queryPointerButtons((buttons, modifiers) => queryShowingDesktop(showing => {
             // the answer comes later: it must not take away a focus given since the pointer event.
             // The key has to be down while the pointer moves onto the window; holding it later does not refocus the
             // window the pointer already rests on.
-            if (buttons === 0 && !FocusFollowsMouse.windowDragged() && this.modifierHeld(modifiers) && !overviewActive() && window !== Workspace.activeWindow && Workspace.activeWindow === activeAtEvent &&
+            if (!showing && buttons === 0 && !FocusFollowsMouse.windowDragged() && this.modifierHeld(modifiers) && !overviewActive() && window !== Workspace.activeWindow && Workspace.activeWindow === activeAtEvent &&
                 FocusFollowsMouse.topWindowAt(Workspace.cursorPos) === window) {
                 activateWindow(window, "focus-follows-mouse");
             }
-        });
+        }));
     }
 
     // without the effect the keys are unknown (undefined or -1) and the option acts as if it were off

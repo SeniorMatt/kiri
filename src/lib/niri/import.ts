@@ -41,6 +41,7 @@ namespace NiriImport {
         "toggle-column-tabbed-display": "column-toggle-tabbed",
         "close-window": "window-close",
         "toggle-overview": "overview",
+        "show-hotkey-overlay": "show-hotkey-overlay",
         "expand-column-to-available-width": "column-width-expand",
         "switch-preset-window-height": "window-height-cycle-presets",
         "switch-preset-window-height-back": "window-height-cycle-presets-reverse",
@@ -233,7 +234,6 @@ namespace NiriImport {
     const UNMAPPED: [RegExp, string][] = [
         [/^(spawn|spawn-sh)$/, "starts a program: a Plasma command shortcut (tools/niri2kiri.py --apply makes them)"],
         [/^screenshot/, "screenshots are Spectacle's"],
-        [/^show-hotkey-overlay$/, "Kiri has no hotkey overlay"],
         [/^(quit|suspend|power-off-monitors|power-on-monitors|change-vt|toggle-touchpad|do-screen-transition)$/, "session and hardware actions are Plasma's"],
         [/^switch-layout$/, "keyboard layouts are Plasma's"],
         [/^toggle-keyboard-shortcuts-inhibit$/, "KWin has its own shortcut inhibit key"],
@@ -1095,6 +1095,11 @@ namespace NiriImport {
                 colorSetting(Kdl.child(shadow, "color"), "overviewShadowColor", out, warn);
             }
         }
+        // like niri, a hotkey-overlay block without skip-at-startup shows the overlay at every start
+        for (const block of Kdl.find(nodes, "hotkey-overlay")) {
+            out["hotkeyOverlaySkipAtStartup"] = Kdl.child(block, "skip-at-startup") !== undefined;
+            out["hotkeyOverlayHideNotBound"] = Kdl.child(block, "hide-not-bound") !== undefined;
+        }
         return out;
     }
 
@@ -1190,6 +1195,7 @@ namespace NiriImport {
         "animations/off", "animations/on", "animations/slowdown", "animations/window-open", "animations/window-close",
         "animations/window-movement", "animations/window-resize", "animations/horizontal-view-movement",
         "animations/workspace-switch", "animations/overview-open-close",
+        "hotkey-overlay/skip-at-startup", "hotkey-overlay/hide-not-bound",
     ]);
     const LOOKED_INTO = ["layout", "input", "gestures", "window-rule", "overview", "animations", "hotkey-overlay", "debug"];
     const SKIPPED_OPTIONS: Record<string, string> = {
@@ -1197,7 +1203,6 @@ namespace NiriImport {
         "output": "only its layout, background-color, backdrop-color and hot-corners are mapped; the display setup is Plasma's (Display settings)",
         "spawn-at-startup": "programs start with Plasma's autostart",
         "spawn-sh-at-startup": "programs start with Plasma's autostart",
-        "hotkey-overlay": "Kiri has no hotkey overlay",
         "screenshot-path": "screenshots are Spectacle's",
         "layer-rule": "layer-shell surfaces (panels, wallpapers) are Plasma's",
         "debug": "niri debug options",

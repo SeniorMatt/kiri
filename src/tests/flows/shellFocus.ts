@@ -79,6 +79,21 @@ tests.register("Shell windows: closing KRunner gives the focus back without a wa
     }
 });
 
+tests.register("Shell windows: closing KRunner while KWin shows the desktop does not refocus (Peek at Desktop)", 1, () => {
+    const { workspaceMock, a, b, inside } = shellSetup(false);
+    const shell = shellWindow(shellKinds[0][0], shellKinds[0][1]);
+    workspaceMock.createWindows(shell);
+    workspaceMock.stackingOrder.push(shell);
+    workspaceMock.cursorPos = inside(b).clone();
+    setShowingDesktopForTests(true);
+    try {
+        workspaceMock.removeWindow(shell);
+        Assert.assert(workspaceMock.activeWindow !== a, { message: "no activation, it would end the peek" });
+    } finally {
+        setShowingDesktopForTests(false);
+    }
+});
+
 tests.register("Shell windows: closing KRunner over nothing gives the focus back", 1, () => {
     for (const [resourceClass, props] of shellKinds) {
         const { workspaceMock, a, b, c } = shellSetup();

@@ -115,7 +115,7 @@ Action list = niri `Action` enum, `niri-config/src/binds.rs` 240-540 (every vari
 | toggle-window-rule-opacity | flips the rule's opacity | binds.rs | done | `window-toggle-rule-opacity` (no default key, like niri) | windowRules |
 | set-dynamic-cast-window/monitor, clear-dynamic-cast-target, stop-cast | screencast target | binds.rs | n/a | Plasma screencasts through KWin/xdg-portal | - |
 | switch-layout | keyboard layout | binds.rs | n/a | Plasma keyboard KCM | - |
-| show-hotkey-overlay | list of binds | binds.rs; ui/hotkey_overlay.rs | n/a | left out on purpose; both importers skip the bind with "Kiri has no hotkey overlay" | NiriImport |
+| show-hotkey-overlay | list of binds | binds.rs; ui/hotkey_overlay.rs | done | `show-hotkey-overlay` (Meta+Shift+/): a Plasma-styled card drawn by the script (`QML` HotkeyOverlay.qml), niri's list grouped plus the bound application shortcuts, keys read live from kglobalaccel; typing filters, "Show all" lists every global shortcut. `hotkey-overlay-title` on spawn binds is not read (spawn binds are Plasma's) | hotkeyOverlay (units) |
 | spawn, spawn-sh, spawn-at-startup | run commands | binds.rs, misc.rs | n/a | Plasma custom shortcuts and autostart | - |
 | screenshot, screenshot-screen, screenshot-window, screenshot-path | | binds.rs, misc.rs | n/a | Spectacle | - |
 | quit, suspend, power-off/on-monitors, change-vt, toggle-touchpad, do-screen-transition | session and hardware | binds.rs | n/a | Plasma | - |
@@ -310,7 +310,8 @@ Layer rules (layer_rule.rs): **n/a**, layer-shell surfaces are managed by KWin a
 | config-notification / exit-confirmation / screenshot-ui / recent-windows-close animations | | animations.rs | n/a | no such UI: the importers skip them with a reason (KWin scripts have no config reload notice, Kiri has no exit confirmation, the screenshot UI is Spectacle's, Alt+Tab is KWin's) | NiriImportAnimations |
 | prefer-no-csd | server-side decorations | lib.rs | partial | `hideTitlebars` hides title bars on tiled windows (default on); does not ask clients to drop CSD | hideTitlebars |
 | cursor { xcursor-theme, size, hide-when-typing, hide-after-inactive-ms } | | misc.rs | n/a | Plasma | - |
-| screenshot-path, clipboard, hotkey-overlay options, config-notification, environment, xwayland-satellite, spawn-at-startup | | misc.rs | n/a | | - |
+| hotkey-overlay { skip-at-startup, hide-not-bound } | | misc.rs | done | `hotkeyOverlaySkipAtStartup` (default on: Kiri shows the overlay once, at its first start; the overlay's "Show at startup" box sets it too), `hotkeyOverlayHideNotBound` | NiriImport |
+| screenshot-path, clipboard, config-notification, environment, xwayland-satellite, spawn-at-startup | | misc.rs | n/a | | - |
 | recent-windows (alt-tab MRU UI: debounce, open-delay, highlight, previews, binds) | | recent_windows.rs; ui/mru.rs | n/a | KWin's Alt+Tab is Plasma's; `focus-window-previous` covers the quick toggle | nirActions |
 | switch-events (lid, tablet mode) | | wiki Configuration:-Switch-Events | n/a | Plasma power management | - |
 | outputs (mode, scale, transform, position, vrr, focus-at-startup) | | output.rs | n/a | Plasma Display settings | - |

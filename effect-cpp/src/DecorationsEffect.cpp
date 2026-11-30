@@ -1336,24 +1336,44 @@ void Effect::setDesktopRows(const QString &rows)
     }
 }
 
-void Effect::openSettings(const QString &)
+// kcmshell6 run as a child KWin waits for: KWin may use another platform plugin than the apps it starts
+static void startKcmShell(const QStringList &arguments)
 {
     // not startDetached(): KWin must wait for the child, or every closed settings window stays a zombie
     auto *process = new QProcess();
-    connect(process, &QProcess::finished, process, &QObject::deleteLater);
-    connect(process, &QProcess::errorOccurred, process, [process](QProcess::ProcessError error) {
+    QObject::connect(process, &QProcess::finished, process, &QObject::deleteLater);
+    QObject::connect(process, &QProcess::errorOccurred, process, [process](QProcess::ProcessError error) {
         if (error == QProcess::FailedToStart) {
             process->deleteLater();
         }
     });
-    // the page needs the script's id as its argument (as KWin's script page passes it), so a plain "kcmshell6 kcm_kiri" is not enough
     process->setProgram(QStringLiteral("kcmshell6"));
-    process->setArguments({QStringLiteral("--args"), QStringLiteral("kiri"), QStringLiteral("kwin/effects/configs/kcm_kiri")});
-    // KWin may run with another platform plugin than the apps it starts
+    process->setArguments(arguments);
     QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
     env.insert(QStringLiteral("QT_QPA_PLATFORM"), QStringLiteral("wayland"));
     process->setProcessEnvironment(env);
     process->start();
+}
+
+void Effect::openSettings(const QString &action)
+{
+    // the page needs the script's id as its argument (as KWin's script page passes it), so a plain "kcmshell6 kcm_kiri" is not enough;
+    // a shortcut's name after it (from the hotkey overlay) opens the Shortcuts tab on that shortcut. kcmshell6 splits
+    // --args at spaces, and the names have none
+    static const QRegularExpression actionName(QStringLiteral("^[a-z0-9-]+$"));
+    const QString args = actionName.match(action).hasMatch() ? QStringLiteral("kiri ") + action : QStringLiteral("kiri");
+    startKcmShell({QStringLiteral("--args"), args, QStringLiteral("kwin/effects/configs/kcm_kiri")});
+}
+
+void Effect::openShortcutSettings(const QString &component)
+{
+    // System Settings' Shortcuts page, on a kglobalaccel component ("kwin", "org.kde.konsole.desktop") when given
+    static const QRegularExpression componentName(QStringLiteral("^[A-Za-z0-9._-]+$"));
+    QStringList arguments{QStringLiteral("kcm_keys")};
+    if (componentName.match(component).hasMatch()) {
+        arguments << QStringLiteral("--args") << component;
+    }
+    startKcmShell(arguments);
 }
 
 bool Effect::isX11Window(const QString &id)

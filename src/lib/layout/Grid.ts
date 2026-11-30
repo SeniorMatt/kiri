@@ -365,6 +365,53 @@ class Grid {
         }
     }
 
+    // niri's consume-or-expel-window-left/right for the focused window: it keeps the focus all the way, so no neighbour
+    // is focused or scrolled to while its column is left. An expel keeps the view on the column it came from, a consume
+    // keeps the view where it is (or where it was when the window was opened from the target); then the target is
+    // fitted, except after a consume to the right, where niri's active index already points at the target
+    public consumeOrExpel(window: Window, left: boolean) {
+        const source = window.column;
+        const consume = source.getWindowCount() === 1;
+        const neighbour = left ? this.getLeftColumn(source) : this.getRightColumn(source);
+        const sourceLeft = source.getLeft();
+        let scrollX = this.desktop.getScrollX();
+        if (consume && left && source === this.lastFocusedColumn && this.returnTo !== null && this.returnTo.column === neighbour) {
+            scrollX = this.returnTo.scrollX;
+        }
+        let target: Column;
+        if (consume) {
+            if (neighbour === null) {
+                return;
+            }
+            target = neighbour;
+        } else {
+            target = new Column(this, left ? neighbour : source);
+            target.setWidth(source.getRegularWidth(), false);
+        }
+        const fit = !consume || left;
+        const previous = this.previousFocusedColumn;
+        if (source === this.lastFocusedColumn) {
+            this.lastFocusedColumn = target;
+        }
+        this.returnTo = null;
+        this.opened = null;
+        this.viewRestore = null;
+        window.moveToColumn(target, true, FocusPassing.Type.None);
+        this.previousFocusedColumn = previous;
+        if (!consume) {
+            scrollX += source.getLeft() - sourceLeft;
+        }
+        this.desktop.setScroll(scrollX, false);
+        if (fit) {
+            if (this.desktop.keepsViewOffset()) {
+                this.desktop.fitColumnInView(target);
+            } else {
+                this.desktop.scrollToColumn(target, true, consume ? null : source);
+            }
+        }
+        this.desktop.recenterLoneColumn();
+    }
+
     public onColumnFocused(column: Column, window: Window) {
         const lastFocusedColumn = this.getLastFocusedColumn();
         if (lastFocusedColumn !== null) {

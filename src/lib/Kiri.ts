@@ -1,5 +1,6 @@
 const tabIndicatorsByDesktop = new Map<any, TabIndicator[]>();
 let lastWarpTime = 0;
+let lastWarpTarget: { x: number, y: number } | null = null;
 
 function loadConfig(): Config {
     const config: any = {};
@@ -357,6 +358,23 @@ function plasmaEditMode() {
     return typeof qmlBase === "undefined" ? plasmaEditModeFlag : (qmlBase as any).plasmaEditMode === true;
 }
 
+// true while KWin shows the desktop (Peek at Desktop, Meta+D, the screen edge or the panel widget). The scripting API has
+// no property for it (windows hidden that way are not `hidden`), so qml asks KWin's D-Bus showingDesktop when needed
+// (queryShowingDesktop). Activating a window would end it.
+let showingDesktopFlag = false;
+// the tests set it; the script reads it from qml
+function setShowingDesktopForTests(on: boolean) {
+    showingDesktopFlag = on;
+}
+// calls `callback` with the current state, asked from KWin right now
+function queryShowingDesktop(callback: (showing: boolean) => void) {
+    if (typeof qmlBase === "undefined" || typeof (qmlBase as any).queryShowingDesktop !== "function") {
+        callback(showingDesktopFlag);
+        return;
+    }
+    (qmlBase as any).queryShowingDesktop(callback);
+}
+
 // true while the overview is open: the pointer is not warped and does not give the focus away
 function overviewActive() {
     return typeof qmlBase === "undefined" ? overviewPollingFlag : (qmlBase as any).overviewPolling === true;
@@ -370,6 +388,7 @@ const warpFrame: { provider: (kwinClient: KwinClient) => QmlRect|null|undefined 
 
 function setCursorWarpConfig(config: Config) {
     cursorFollowsFocusOn = config.cursorFollowsFocus;
+    lastWarpTarget = null;
     if (!cursorFollowsFocusOn) {
         warpPending = false;
     }
@@ -459,6 +478,19 @@ function openSettingsWindow() {
     (qmlBase as any).openSettings();
 }
 
+let hotkeyOverlayToggledForTests = 0;
+function toggleHotkeyOverlay() {
+    if (typeof qmlBase === "undefined") {
+        hotkeyOverlayToggledForTests++;
+        return;
+    }
+    (qmlBase as any).toggleHotkeyOverlay();
+}
+
+function getHotkeyOverlayToggledForTests() {
+    return hotkeyOverlayToggledForTests;
+}
+
 function getSettingsOpenedForTests() {
     return settingsOpenedForTests;
 }
@@ -466,6 +498,7 @@ function getSettingsOpenedForTests() {
 // moves the pointer through the compiled effect; without it the pointer goes to the centre of the focused window
 function warpPointerTo(x: number, y: number) {
     lastWarpTime = Date.now();
+    lastWarpTarget = { x: x, y: y };
     if (typeof qmlBase === "undefined") {
         (Workspace as any).warpPointerTo(x, y);
         return;
@@ -473,13 +506,22 @@ function warpPointerTo(x: number, y: number) {
     (qmlBase as any).warpPointer(x, y);
 }
 
-// true when a pointer move is probably the echo of our own warp, which must not run focus-follows-mouse
+// true when a pointer move is probably the echo of our own warp, which must not run focus-follows-mouse: niri's warp
+// is no pointer motion. The echo is known by where it lands, as the windows there may not have taken their new places
+// yet (a window that changes size keeps its old frame until it commits); the active window is looked up where Kiri
+// put it for the same reason
 function recentlyWarped(pos: Readonly<QmlPoint>) {
+    const sinceWarp = Date.now() - lastWarpTime;
+    const target = lastWarpTarget;
+    lastWarpTarget = null; // the first pointer event after the warp is its echo or none comes
+    if (target !== null && sinceWarp <= 500 && Math.abs(pos.x - target.x) <= 1 && Math.abs(pos.y - target.y) <= 1) {
+        return true;
+    }
     const active = Workspace.activeWindow;
-    if (Date.now() - lastWarpTime > 200 || active === null) {
+    if (sinceWarp > 200 || active === null) {
         return false;
     }
-    const g = active.frameGeometry;
+    const g = warpFrame.provider(active) ?? active.frameGeometry;
     return pos.x >= g.x && pos.x < g.x + g.width && pos.y >= g.y && pos.y < g.y + g.height;
 }
 
@@ -602,6 +644,15 @@ class Kiri {
             this.world = new World(this.config, keyBindings, layout);
         }
         return true;
+    }
+
+    // the hotkey overlay's lists, read from kglobalaccel when it opens
+    public hotkeyOverlayModel(done: (model: HotkeyModel) => void) {
+        HotkeyOverlay.collect(this.config.hotkeyOverlayHideNotBound, done);
+    }
+
+    public hotkeyOverlaySkipAtStartup() {
+        return this.config.hotkeyOverlaySkipAtStartup;
     }
 
     // the layout and the view as JSON for the next run of the script

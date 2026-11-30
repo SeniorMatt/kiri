@@ -191,6 +191,19 @@ void OverviewEffect::loadHotCorner()
     if (const auto g = fromColor.match(style("focusRingActiveGradient", QString()).toString()); g.hasMatch()) {
         m_ringColor = kiriColor(g.captured(1), m_ringColor);
     }
+    m_borderOn = style("borderEnabled", false).toBool();
+    m_borderWidth = std::max(0, style("borderWidth", 4).toInt());
+    m_borderActive = kiriColor(style("borderActiveColor", QStringLiteral("#ffc87f")).toString(), QColor(0xff, 0xc8, 0x7f));
+    if (style("borderUseAccent", false).toBool() && m_accent.isValid()) {
+        m_borderActive = m_accent;
+    }
+    if (const auto g = fromColor.match(style("borderActiveGradient", QString()).toString()); g.hasMatch()) {
+        m_borderActive = kiriColor(g.captured(1), m_borderActive);
+    }
+    m_borderInactive = kiriColor(style("borderInactiveColor", QStringLiteral("#505050")).toString(), QColor(0x50, 0x50, 0x50));
+    if (const auto g = fromColor.match(style("borderInactiveGradient", QString()).toString()); g.hasMatch()) {
+        m_borderInactive = kiriColor(g.captured(1), m_borderInactive);
+    }
     m_cornerRadius = std::max(0, style("cornerRadius", 0).toInt());
     m_hintColor = kiriColor(style("insertHintColor", QStringLiteral("#7fc8ff80")).toString(), QColor(127, 200, 255, 128));
     // the accent gives the colour, the configured colour keeps its transparency; a gradient still wins
@@ -1091,22 +1104,24 @@ QVariantMap OverviewEffect::tileLook(const QString &windowId)
     if (texW > 0 && texH > 0) {
         look[QStringLiteral("crop")] = QVariantList{(frame.left() - left) / texW, (frame.top() - top) / texH, frame.width() / texW, frame.height() / texH};
     }
-    if (m_cornerRadius > 0) {
-        bool round = !w->isSpecialWindow() && (w->isNormalWindow() || w->isDialog()) && !w->isFullScreen();
-        if (round) {
-            if (const auto *output = w->screen()) {
-                const auto screen = output->geometry();
-                const auto frame = w->frameGeometry();
-                bool expanded = frame.width() >= screen.width() - 0.5 && frame.height() >= screen.height() - 0.5;
-                if (!expanded && w->isNormalWindow()) {
-                    const auto area = effects->clientArea(MaximizeArea, w);
-                    expanded = area.width() > 0 && frame.width() >= area.width() - 0.5 && frame.height() >= area.height() - 0.5
-                        && frame.left() <= area.left() + 0.5 && frame.top() <= area.top() + 0.5;
-                }
-                round = !expanded;
+    // bare: the normal view paints the window without ring, border and rounded corners, as it fills its screen or its
+    // maximize area (kiri_decorations' expanded windows; a windowed full-screen one keeps them); the overview fades them
+    // out towards the hand-over
+    bool bare = w->isFullScreen() && !w->screen();
+    if (!bare) {
+        if (const auto *output = w->screen()) {
+            const auto screen = output->geometry();
+            bare = frame.width() >= screen.width() - 0.5 && frame.height() >= screen.height() - 0.5;
+            if (!bare && w->isNormalWindow()) {
+                const auto area = effects->clientArea(MaximizeArea, w);
+                bare = area.width() > 0 && frame.width() >= area.width() - 0.5 && frame.height() >= area.height() - 0.5
+                    && frame.left() <= area.left() + 0.5 && frame.top() <= area.top() + 0.5;
             }
         }
-        look[QStringLiteral("round")] = round;
+    }
+    look[QStringLiteral("bare")] = bare;
+    if (m_cornerRadius > 0) {
+        look[QStringLiteral("round")] = !w->isSpecialWindow() && (w->isNormalWindow() || w->isDialog()) && !bare;
     }
     return look;
 }

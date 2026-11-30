@@ -579,3 +579,51 @@ tests.register("Overview: a window dragged out to the left and dropped back gets
         Math.random = random;
     }
 });
+
+// The overview closes onto the layout's rect of a window and the normal view takes over at the window's frame: a full-screen
+// or maximized window must be in the layout exactly where it is, or it jumps on the last frame (by the width of a panel
+// for a full-screen window outside the grid, which the slot leaves room for)
+for (const kind of ["full-screen", "maximized"]) {
+    for (const inGrid of [true, false]) {
+        for (const panel of [0, 48]) {
+            tests.register(`Overview: a ${kind} window is in the layout where it is (${inGrid ? "in" : "outside"} the grid, panel ${panel})`, 1, () => {
+                const config = getDefaultConfig();
+                config.tileFullScreen = inGrid;
+                config.tileMaximized = inGrid;
+                const { qtMock, workspaceMock, world } = init(config, { width: 1600, height: 900 });
+                workspaceMock.panelLeft = panel;
+                overviewCalls.length = 0;
+
+                const clients = workspaceMock.createClientsWithWidths(500, 700, 600);
+                const special = clients[1];
+                workspaceMock.activeWindow = special;
+                if (kind === "full-screen") {
+                    special.fullScreen = true;
+                } else {
+                    special.setMaximize(true, true);
+                }
+                const expected = kind === "full-screen" ? screen : new MockQmlRect(panel, 0, screen.width - panel, screen.height);
+                // also with the view scrolled off the column, where the focused window still fills its area
+                for (const offset of [0, 37]) {
+                    if (offset !== 0) {
+                        world.do((clientManager, desktopManager) => {
+                            const desktop = desktopManager.getCurrentDesktop()!;
+                            desktop.adjustScroll(offset, true);
+                            desktop.forceArrange();
+                        });
+                    }
+                    Assert.equalRects(special.getActualFrameGeometry(), expected, { message: `the window fills its area (offset ${offset})` });
+                    qtMock.fireShortcut("overview");
+                    const layout = overviewLastLayout();
+                    const win = layout.desktops[0].cols.flatMap((col: any) => col.wins).find((w: any) => w.id === String(special.internalId));
+                    Assert.assert(win !== undefined, { message: "the window is in the layout" });
+                    const frame = special.getActualFrameGeometry();
+                    Assert.equalArrays([win.x, win.y, win.w, win.h], [frame.x, frame.y, frame.width, frame.height].map(Math.round),
+                        { message: `the layout's rect is the frame (offset ${offset})` });
+                    qtMock.fireShortcut("overview");
+                    overviewPoll(world, [], false);
+                }
+            });
+        }
+    }
+}

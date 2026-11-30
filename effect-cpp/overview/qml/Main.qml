@@ -126,7 +126,7 @@ FocusScope {
         const look = w => {
             const k = effect.tileLook(w.id);
             const c = k.crop || [0, 0, 1, 1];
-            return { blur: k.blur, round: k.round, cx: c[0], cy: c[1], cw: c[2], ch: c[3] };
+            return { blur: k.blur, round: k.round, bare: k.bare === true, cx: c[0], cy: c[1], cw: c[2], ch: c[3] };
         };
         l.desktops.forEach((d, di) => {
             d.cols.forEach((c, ci) => {
@@ -135,7 +135,7 @@ FocusScope {
                     out.push({ wid: w.id, did: d.id, di: di, lscroll: d.scroll,
                         rx: w.x - l.screen.x, ry: w.y - l.screen.y, rw: w.w, rh: w.h, col: ci, row: wi,
                         colw: c.w, floating: false, shown: !c.tab || w.top === true, active: w.id === l.active, title: w.t || "", cls: w.c || "",
-                        blur: k.blur, round: k.round, cx: k.cx, cy: k.cy, cw: k.cw, ch: k.ch });
+                        blur: k.blur, round: k.round, bare: k.bare, cx: k.cx, cy: k.cy, cw: k.cw, ch: k.ch });
                     blurs[di] = blurs[di] || (k.blur && (!c.tab || w.top === true));
                 });
             });
@@ -144,7 +144,7 @@ FocusScope {
                 out.push({ wid: w.id, did: d.id, di: di, lscroll: d.scroll,
                     rx: w.x - l.screen.x, ry: w.y - l.screen.y, rw: w.w, rh: w.h, col: -1, row: wi,
                     colw: 0, floating: true, shown: true, active: w.id === l.active, title: w.t || "", cls: w.c || "",
-                    blur: k.blur, round: k.round, cx: k.cx, cy: k.cy, cw: k.cw, ch: k.ch });
+                    blur: k.blur, round: k.round, bare: k.bare, cx: k.cx, cy: k.cy, cw: k.cw, ch: k.ch });
                 blurs[di] = blurs[di] || k.blur;
             });
         });
@@ -842,6 +842,7 @@ FocusScope {
             required property string cls
             required property bool blur
             required property bool round
+            required property bool bare
             // where the frame is in the thumbnail's texture, which also holds the shadow
             required property real cx
             required property real cy
@@ -1015,12 +1016,27 @@ FocusScope {
                     fragmentShader: "tile.frag.qsb"
                 }
             }
+            // the border along the frame and the ring around it, as the normal view paints them; a window that fills its
+            // screen or maximize area has neither there, so they fade out towards the hand-over instead of popping
+            readonly property real bw: effect.borderOn && effect.borderWidth > 0 ? Math.max(1, effect.borderWidth * root.zm) : 0
+            readonly property real decoAlpha: bare ? root.p : 1
             Rectangle {
-                // niri: the ring belongs to the focused window and goes with it while it is dragged and dropped
-                visible: effect.ringOn && (tile.active || tile.held)
+                visible: tile.bw > 0
+                opacity: tile.decoAlpha
                 anchors.fill: parent
                 anchors.margins: -border.width
                 radius: tile.rad > 0 ? tile.rad + border.width : 0
+                color: "transparent"
+                border.width: tile.bw
+                border.color: tile.active ? effect.borderActiveColor : effect.borderInactiveColor
+            }
+            Rectangle {
+                // niri: the ring belongs to the focused window and goes with it while it is dragged and dropped
+                visible: effect.ringOn && (tile.active || tile.held)
+                opacity: tile.decoAlpha
+                anchors.fill: parent
+                anchors.margins: -(tile.bw + border.width)
+                radius: tile.rad > 0 ? tile.rad + tile.bw + border.width : 0
                 color: "transparent"
                 border.width: Math.max(1, effect.ringWidth * root.zm)
                 border.color: root.ringColor
@@ -1231,10 +1247,21 @@ FocusScope {
                     }
                 }
                 Rectangle {
-                    visible: effect.ringOn && grabbed.src !== null && (root.dragWid !== "" || grabbed.src.active)
+                    visible: grabbed.src !== null && grabbed.src.bw > 0
+                    opacity: grabbed.src ? grabbed.src.decoAlpha : 1
                     anchors.fill: parent
                     anchors.margins: -border.width
                     radius: grabbed.src && grabbed.src.rad > 0 ? grabbed.src.rad + border.width : 0
+                    color: "transparent"
+                    border.width: grabbed.src ? grabbed.src.bw : 0
+                    border.color: effect.borderActiveColor
+                }
+                Rectangle {
+                    visible: effect.ringOn && grabbed.src !== null && (root.dragWid !== "" || grabbed.src.active)
+                    opacity: grabbed.src ? grabbed.src.decoAlpha : 1
+                    anchors.fill: parent
+                    anchors.margins: -((grabbed.src ? grabbed.src.bw : 0) + border.width)
+                    radius: grabbed.src && grabbed.src.rad > 0 ? grabbed.src.rad + grabbed.src.bw + border.width : 0
                     color: "transparent"
                     border.width: Math.max(1, effect.ringWidth * root.zm)
                     border.color: root.ringColor

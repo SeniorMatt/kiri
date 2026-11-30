@@ -784,6 +784,16 @@ const configDef = [
         default: ".*",
     },
     {
+        name: "hotkeyOverlaySkipAtStartup",
+        type: "Bool",
+        default: true, // niri's hotkey-overlay skip-at-startup; the overlay still shows once, at Kiri's very first start
+    },
+    {
+        name: "hotkeyOverlayHideNotBound",
+        type: "Bool",
+        default: false, // niri's hotkey-overlay hide-not-bound
+    },
+    {
         name: "niriConfigEnabled",
         type: "Bool",
         default: false,

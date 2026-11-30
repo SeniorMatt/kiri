@@ -1,4 +1,5 @@
-const ringCaption = "kiri-ring";
+// Kiri's own windows (rings, tab indicators, the hotkey overlay) are drawn by the script and never tiled
+const ownCaptions = ["kiri-ring", "kiri-hotkeys"];
 
 // a closed tiled X11 window that is mapped again right away (SDL full-screen) keeps its place, full-screen state and focus
 const remapHoldMs = 300;
@@ -113,7 +114,7 @@ class ClientManager {
     }
 
     public addClient(kwinClient: KwinClient, existing = false, outputName?: string) {
-        if (kwinClient.caption.startsWith(ringCaption)) {
+        if (ownCaptions.some(caption => kwinClient.caption.startsWith(caption))) {
             return;
         }
         console.assert(!this.hasClient(kwinClient));
@@ -606,13 +607,19 @@ class ClientManager {
         if (overviewActive()) {
             return;
         }
-        // like niri, the focus goes back to the layout's active window
-        const previous = this.lastFocusedClient;
-        const target = previous !== null && this.clientMap.has(previous) && !previous.minimized &&
-            isOnShownDesktop(previous) ? previous : null;
-        if (target !== null && target !== active) {
-            activateWindow(target, "shell-return");
-        }
+        // like niri, the focus goes back to the layout's active window; not while KWin shows the desktop (the
+        // activation would end Peek at Desktop), KWin is asked once
+        queryShowingDesktop(showing => {
+            if (showing || overviewActive()) {
+                return;
+            }
+            const previous = this.lastFocusedClient;
+            const target = previous !== null && this.clientMap.has(previous) && !previous.minimized &&
+                isOnShownDesktop(previous) ? previous : null;
+            if (target !== null && target !== active) {
+                activateWindow(target, "shell-return");
+            }
+        });
     }
 
     private focusAfterFloatingClose(kwinClient: KwinClient, desktop: Desktop|undefined, kwinPicked: boolean, closedStamp: number) {

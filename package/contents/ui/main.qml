@@ -88,6 +88,8 @@ Item {
     property bool overviewPolling: false
     // true while Plasma's panel or desktop edit mode is on: the overview does not open then
     property bool plasmaEditMode: false
+    // KWin shows the desktop (Peek at Desktop); the scripting API cannot tell: the last answer of queryShowingDesktop
+    property bool showingDesktop: false
     property bool overviewPollPending: false
     property double overviewPollSince: 0
     property bool swipePollPending: false
@@ -266,6 +268,27 @@ Item {
             },
             (error) => { qmlBase.plasmaEditMode = false; },
         )
+    }
+    function queryShowingDesktop(callback) {
+        DBus.SessionBus.asyncCall(
+            {
+                service: "org.kde.KWin",
+                path: "/KWin",
+                iface: "org.freedesktop.DBus.Properties",
+                member: "Get",
+                arguments: [new DBus.string("org.kde.KWin"), new DBus.string("showingDesktop")],
+                signature: "(ss)",
+            },
+            (reply) => {
+                let value = reply ? reply.value : undefined;
+                while (value !== undefined && value !== null && typeof value === "object" && "value" in value) {
+                    value = value.value;
+                }
+                qmlBase.showingDesktop = value === true;
+                callback(value === true);
+            },
+            (error) => callback(qmlBase.showingDesktop),
+        );
     }
     Timer {
         interval: 40
@@ -512,8 +535,48 @@ Item {
         );
     }
 
-    // starts Kiri's settings window through the compiled effect (the script cannot start programs)
-    function openSettings() {
+    // starts Kiri's settings window through the compiled effect (the script cannot start programs); `action` (a
+    // shortcut's name) opens the Shortcuts tab on it. A settings window that is open already is brought forward and
+    // asked to show the action.
+    function openSettings(action) {
+        if (!decorationsEffect) {
+            return;
+        }
+        if (action) {
+            const open = Workspace.windows.filter(w => /^(org\.kde\.)?kcm_kiri$/.test(w.resourceClass));
+            if (open.length > 0) {
+                Workspace.activeWindow = open[0];
+                DBus.SessionBus.asyncCall(
+                    {
+                        service: "org.kde.kiri.Settings",
+                        path: "/Settings",
+                        iface: "org.kde.kiri.Settings",
+                        member: "showShortcut",
+                        arguments: [new DBus.string(action)],
+                        signature: "(s)",
+                    },
+                    (reply) => {},
+                    (error) => {},
+                );
+                return;
+            }
+        }
+        DBus.SessionBus.asyncCall(
+            {
+                service: "org.kde.KWin",
+                path: "/KiriDecorations",
+                iface: "org.kde.kiri.Decorations",
+                member: "openSettings",
+                arguments: [new DBus.string(action || "")],
+                signature: "(s)",
+            },
+            (reply) => {},
+            (error) => {},
+        );
+    }
+
+    // System Settings' Shortcuts page on a kglobalaccel component, through the compiled effect like Kiri's settings
+    function openShortcutSettings(component) {
         if (!decorationsEffect) {
             return;
         }
@@ -522,8 +585,8 @@ Item {
                 service: "org.kde.KWin",
                 path: "/KiriDecorations",
                 iface: "org.kde.kiri.Decorations",
-                member: "openSettings",
-                arguments: [new DBus.string("")],
+                member: "openShortcutSettings",
+                arguments: [new DBus.string(component)],
                 signature: "(s)",
             },
             (reply) => {},
@@ -1069,6 +1132,40 @@ Item {
 
     KGlobalAccelBridge {
         id: kglobalaccel
+    }
+
+    // a Loader: a Plasma without the Plasma QML modules still runs Kiri, only without the overlay
+    Loader {
+        id: hotkeyOverlay
+        source: "HotkeyOverlay.qml"
+        onLoaded: {
+            item.hotkeys = Karousel.HotkeyOverlay;
+            item.loadModel = (done) => qmlBase.karouselInstance.hotkeyOverlayModel(done);
+            item.openAction.connect((name) => qmlBase.openSettings(name));
+            item.openShortcuts.connect((component) => qmlBase.openShortcutSettings(component));
+        }
+        onStatusChanged: {
+            if (status === Loader.Error) {
+                console.log("Kiri: the hotkey overlay could not be loaded");
+            }
+        }
+    }
+
+    function toggleHotkeyOverlay() {
+        if (hotkeyOverlay.item !== null) {
+            hotkeyOverlay.item.toggle();
+        }
+    }
+
+    // after the windows are laid out, so the overlay is not the first thing KWin draws
+    Timer {
+        interval: 1500
+        running: true
+        onTriggered: {
+            if (hotkeyOverlay.item !== null) {
+                hotkeyOverlay.item.showAtStartupIfWanted(qmlBase.karouselInstance.hotkeyOverlaySkipAtStartup());
+            }
+        }
     }
 
     DBusCall {

@@ -734,6 +734,10 @@ class World {
         }
     }
 
+    public toggleHotkeyOverlay() {
+        toggleHotkeyOverlay();
+    }
+
     public openOverview() {
         if (!this.overview.isOpen()) {
             this.toggleOverview();

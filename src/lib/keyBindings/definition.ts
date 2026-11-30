@@ -834,6 +834,12 @@ function getKeyBindings(world: World, actions: Actions): KeyBinding[] {
             action: () => world.toggleSettings(),
         },
         {
+            name: "show-hotkey-overlay",
+            description: "Kiri: Show hotkey overlay",
+            defaultKeys: ["Meta+Shift+/"],
+            action: () => world.toggleHotkeyOverlay(),
+        },
+        {
             name: "overview-open",
             description: "Overview: open",
             action: () => world.openOverview(),

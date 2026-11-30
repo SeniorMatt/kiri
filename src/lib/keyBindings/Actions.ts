@@ -351,29 +351,15 @@ class Actions {
         }
     };
 
-    // niri's consume-or-expel-window-left/right
+    // niri's consume-or-expel-window-left/right: a window alone in its column goes to the bottom of the neighbour, which
+    // keeps its width; one of several gets a column of its own with the width of the one it leaves
     public readonly windowConsumeOrExpelLeft = (cm: ClientManager, dm: DesktopManager, window: Window, column: Column, grid: Grid) => {
-        this.consumeOrExpel(window, column, grid, grid.getLeftColumn(column), grid.getLeftColumn(column));
+        grid.consumeOrExpel(window, true);
     };
 
     public readonly windowConsumeOrExpelRight = (cm: ClientManager, dm: DesktopManager, window: Window, column: Column, grid: Grid) => {
-        this.consumeOrExpel(window, column, grid, grid.getRightColumn(column), column);
+        grid.consumeOrExpel(window, false);
     };
-
-    private consumeOrExpel(window: Window, column: Column, grid: Grid, neighbour: Column|null, newColumnLeftOf: Column|null) {
-        if (column.getWindowCount() === 1) {
-            if (neighbour === null) {
-                return;
-            }
-            window.moveToColumn(neighbour, true, FocusPassing.Type.None);
-        } else {
-            const width = column.getRegularWidth();
-            const newColumn = new Column(grid, newColumnLeftOf);
-            newColumn.setWidth(width, false);
-            window.moveToColumn(newColumn, true, FocusPassing.Type.None);
-        }
-        grid.desktop.autoAdjustScroll();
-    }
 
     public readonly windowConsumeIntoColumn = (cm: ClientManager, dm: DesktopManager, window: Window, column: Column, grid: Grid) => {
         const rightColumn = grid.getRightColumn(column);

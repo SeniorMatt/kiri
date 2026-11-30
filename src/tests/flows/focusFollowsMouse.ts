@@ -285,6 +285,47 @@ tests.register("Focus follows mouse: nothing happens in Plasma's edit mode", 1, 
     }
 });
 
+tests.register("Focus follows mouse: nothing happens while KWin shows the desktop (Peek at Desktop)", 1, () => {
+    // activating a window ends the peek; the pointer starts outside every window when it comes from an edge or the panel
+    const { workspaceMock, client1, client2, ffm } = ffmTestSetup();
+    try {
+        workspaceMock.activeWindow = client1;
+        setShowingDesktopForTests(true);
+        const p = ffmTestCenter(client2);
+        ffmTestHover(workspaceMock, p.x, p.y - 3000);
+        ffmTestHover(workspaceMock, p.x, p.y);
+        ffmTestHover(workspaceMock, p.x + 1, p.y);
+        Assert.assert(workspaceMock.activeWindow === client1, { message: "no activation while the desktop is shown" });
+        setShowingDesktopForTests(false);
+        ffmTestHover(workspaceMock, p.x, p.y - 3000);
+        ffmTestHover(workspaceMock, p.x, p.y);
+        Assert.assert(workspaceMock.activeWindow === client2, { message: "focus follows the pointer again afterwards" });
+    } finally {
+        setShowingDesktopForTests(false);
+        ffm.destroy();
+    }
+});
+
+tests.register("Focus follows mouse: the desktop shown after the pointer event (stale flag) still blocks the activation", 1, () => {
+    const { workspaceMock, client1, client2, ffm } = ffmTestSetup();
+    const originalQmlBase = qmlBase;
+    const pending: ((showing: boolean) => void)[] = [];
+    qmlBase = { queryPointerButtons: (callback: (buttons: number) => void) => callback(0), showingDesktop: false,
+        queryShowingDesktop: (callback: (showing: boolean) => void) => pending.push(callback) } as any;
+    try {
+        workspaceMock.activeWindow = client1;
+        const p = ffmTestCenter(client2);
+        ffmTestHover(workspaceMock, p.x, p.y - 3000);
+        ffmTestHover(workspaceMock, p.x, p.y);
+        Assert.assert(pending.length === 1 && workspaceMock.activeWindow === client1);
+        pending[0](true);
+        Assert.assert(workspaceMock.activeWindow === client1, { message: "KWin's answer says the desktop is shown" });
+    } finally {
+        qmlBase = originalQmlBase;
+        ffm.destroy();
+    }
+});
+
 tests.register("Focus follows mouse skips a window of another activity under the pointer", 1, () => {
     // KWin switches the activity when such a window is activated; only Plasma's activity switcher may do that
     const { workspaceMock } = init(getDefaultConfig());

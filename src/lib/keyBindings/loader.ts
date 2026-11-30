@@ -110,7 +110,7 @@ const NO_REPEAT = new Set([
     "window-close", "overview", "window-toggle-floating", "window-toggle-fullscreen", "window-toggle-windowed-fullscreen", "window-move-to-floating",
     "window-move-to-tiling", "column-toggle-tabbed", "column-display-normal", "column-display-tabbed",
     "column-width-maximize", "column-width-expand", "window-maximize-to-edges", "window-switch-focus-floating-tiling",
-    "desktop-previous-used", "screen-switch", "overview-open", "overview-close",
+    "desktop-previous-used", "screen-switch", "overview-open", "overview-close", "show-hotkey-overlay",
 ]);
 
 const GAINED_DEFAULT_KEYS = new Set([
@@ -505,7 +505,7 @@ function syncTwin(twin: string, wanted: number[], record: Map<string, number[]>,
 }
 
 // actions that were taken out, so they don't linger on Plasma's Shortcuts page
-const RETIRED_ACTIONS = ["show-hotkey-overlay"];
+const RETIRED_ACTIONS: string[] = [];
 
 function removeOldShortcuts() {
     for (const name of RETIRED_ACTIONS) {

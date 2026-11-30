@@ -13,6 +13,7 @@
 #include <QColor>
 #include <QCheckBox>
 #include <QComboBox>
+#include <QDBusConnection>
 #include <QDir>
 #include <QFile>
 #include <QFileDialog>
@@ -20,6 +21,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QLineEdit>
+#include <QListWidget>
 #include <QMessageBox>
 #include <QProcess>
 #include <QTemporaryFile>
@@ -34,7 +36,10 @@
 #include <QPlainTextEdit>
 #include <QPushButton>
 #include <QRadioButton>
+#include <QRegularExpression>
+#include <QScrollArea>
 #include <QSet>
+#include <QStackedWidget>
 #include <QStandardPaths>
 #include <QTimer>
 #include <QTabWidget>
@@ -134,13 +139,27 @@ bool sameValue(QVariant value, QVariant def)
 class KiriConfig : public KCModule
 {
     Q_OBJECT
+    Q_CLASSINFO("D-Bus Interface", "org.kde.kiri.Settings")
 
 public:
-    KiriConfig(const QString &pluginId, QWidget *parent)
+    KiriConfig(const QString &pluginId, const QString &action, QWidget *parent)
         : KCModule(parent, KPluginMetaData())
         , m_id(pluginId)
     {
+        takeOverlayStartupBox();
         createUi();
+        // lets the hotkey overlay show an action in a settings window that is open already
+        QDBusConnection bus = QDBusConnection::sessionBus();
+        if (bus.registerService(QStringLiteral("org.kde.kiri.Settings"))) {
+            m_ownsService = true;
+            bus.registerObject(QStringLiteral("/Settings"), this, QDBusConnection::ExportScriptableSlots);
+        }
+        if (!action.isEmpty()) {
+            // after the window is shown, so the scroll area knows its size
+            QTimer::singleShot(0, this, [this, action] {
+                selectShortcut(action);
+            });
+        }
     }
 
     void load() override
@@ -154,6 +173,24 @@ public:
     {
         KCModule::defaults();
         refreshAll();
+    }
+
+    ~KiriConfig() override
+    {
+        // System Settings keeps running after the page is closed: the next page takes the name over
+        if (m_ownsService) {
+            QDBusConnection::sessionBus().unregisterObject(QStringLiteral("/Settings"));
+            QDBusConnection::sessionBus().unregisterService(QStringLiteral("org.kde.kiri.Settings"));
+        }
+    }
+
+public Q_SLOTS:
+    Q_SCRIPTABLE void showShortcut(const QString &action)
+    {
+        static const QRegularExpression actionName(QStringLiteral("^[a-z0-9-]+$"));
+        if (actionName.match(action).hasMatch()) {
+            selectShortcut(action);
+        }
     }
 
 private Q_SLOTS:
@@ -222,6 +259,54 @@ private:
         addResetButtons(form);
         addImportButton(form);
         addShortcutHints(form);
+    }
+
+    // The hotkey overlay's "Show at startup" box is kept in kirirc (a KWin script cannot write kwinrc) and wins over
+    // hotkeyOverlaySkipAtStartup while that setting is what it was when the box was clicked (see HotkeyOverlay.showNow).
+    // Here it becomes the setting itself, so this page shows what the overlay does.
+    void takeOverlayStartupBox()
+    {
+        KConfigGroup box = KSharedConfig::openConfig(QStringLiteral("kirirc"))->group(QStringLiteral("HotkeyOverlay"));
+        const QString wanted = box.readEntry("showAtStartup", QString());
+        if (wanted.isEmpty()) {
+            return;
+        }
+        KConfigGroup group = KSharedConfig::openConfig(QStringLiteral("kwinrc"))->group(QStringLiteral("Script-") + m_id);
+        const bool skip = group.readEntry("hotkeyOverlaySkipAtStartup", true);
+        if (box.readEntry("settingWas", QString()) == (skip ? QStringLiteral("true") : QStringLiteral("false"))) {
+            group.writeEntry("hotkeyOverlaySkipAtStartup", wanted != QStringLiteral("true"));
+            group.sync();
+        }
+        box.deleteEntry("showAtStartup");
+        box.deleteEntry("settingWas");
+        box.sync();
+    }
+
+    // opened from the hotkey overlay: the Shortcuts tab, on the row of `action`, its key field focused
+    void selectShortcut(const QString &action)
+    {
+        QString key = action;
+        key.replace(QLatin1Char('-'), QLatin1Char('_'));
+        auto *field = widget()->findChild<QWidget *>(QStringLiteral("kcfg_key1_") + key);
+        auto *tabs = widget()->findChild<QTabWidget *>(QStringLiteral("tabContainer"));
+        auto *groups = widget()->findChild<QListWidget *>(QStringLiteral("list_shortcutGroups"));
+        auto *stack = widget()->findChild<QStackedWidget *>(QStringLiteral("stack_shortcuts"));
+        if (!field || !tabs || !groups || !stack) {
+            return;
+        }
+        if (auto *tab = widget()->findChild<QWidget *>(QStringLiteral("tab_Shortcuts"))) {
+            tabs->setCurrentWidget(tab);
+        }
+        for (int i = 0; i < stack->count(); ++i) {
+            if (stack->widget(i)->isAncestorOf(field)) {
+                groups->setCurrentRow(i);
+                if (auto *scroll = stack->widget(i)->findChild<QScrollArea *>()) {
+                    scroll->ensureWidgetVisible(field);
+                }
+                break;
+            }
+        }
+        field->setFocus(Qt::OtherFocusReason);
     }
 
     // "Import niri config..." under the paste box: converts a niri config.kdl with niri2kiri --json and puts the
@@ -755,6 +840,8 @@ private:
 
     static constexpr int ButtonStrip = 28; // px kept free at the right of a form for the reset buttons
     QString m_id;
+    // this page holds org.kde.kiri.Settings (another one open at the same time may not)
+    bool m_ownsService = false;
     QList<KeyRow> m_keyRows;
     QSet<QFormLayout *> m_stripped;
     QHash<const QObject *, QToolButton *> m_anchors;
@@ -779,7 +866,8 @@ protected:
         if (qstrcmp(iface, "KCModule") != 0 || args.isEmpty()) {
             return nullptr;
         }
-        return new KiriConfig(args.at(0).toString(), parentWidget);
+        // "kiri <action>": the second word is a shortcut to show (from the hotkey overlay)
+        return new KiriConfig(args.at(0).toString(), args.size() > 1 ? args.at(1).toString() : QString(), parentWidget);
     }
 };
 
