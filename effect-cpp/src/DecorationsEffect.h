@@ -75,6 +75,7 @@ struct ShadowStyle
     double offsetX = 0, offsetY = 5;
     double softness = 30, spread = 5;
     bool drawBehindWindow = false;
+    bool underTiled = false; // every tiled window's shadow is drawn below all tiled windows
     QColor color = QColor(0, 0, 0, 0x77);
     bool hasInactiveColor = false;
     QColor inactiveColor;
@@ -96,6 +97,7 @@ struct Look
     QColor fullscreenBackdrop;
     int background = -1;
     bool baba = false;
+    bool floating = false; // not tiled (set by the script)
 };
 
 struct Settings
@@ -303,6 +305,9 @@ private:
     };
     QHash<QUuid, AlphaAnim> m_alpha;
     double alphaOf(const QUuid &id) const;
+    bool shadowUnderTiled(KWin::EffectWindow *w) const;
+    KWin::RectF paintedFrameOf(KWin::EffectWindow *w) const;
+    bool m_tiledShadowsDrawn = false; // this screen paint has drawn the shadows of the tiled windows already
     void fadeTo(const QUuid &id, double to);
     void drawInsertHint(const KWin::RenderTarget &renderTarget, const KWin::RenderViewport &viewport, const KWin::Region &deviceRegion);
     QHash<KWin::EffectWindow *, KWin::RectF> m_painted;

@@ -445,4 +445,80 @@
         workspaceMock.setOutputs(["DP-1", screen]);
         Assert.equal(windowOutputs.get(String(a.internalId)), undefined);
     });
+
+    // niri: an output is above or below another only when they overlap in the other axis
+    function directionCase(name: string, second: MockQmlRect, expected: { up: boolean, down: boolean, left: boolean, right: boolean }) {
+        tests.register("Multi-monitor: focus-monitor in directions with " + name, 5, () => {
+            const { qtMock, workspaceMock } = init(getDefaultConfig());
+            workspaceMock.setOutputs(["DP-1", screen], ["DP-2", second]);
+            const [a] = workspaceMock.createClientsWithWidths(300);
+            const [b] = workspaceMock.createClientsWithFrames(new MockQmlRect(second.x + 50, second.y + 50, 300, 300));
+            for (const direction of ["up", "down", "left", "right"] as const) {
+                workspaceMock.activeWindow = a;
+                qtMock.fireShortcut("focus-monitor-" + direction);
+                Assert.equal(workspaceMock.activeWindow === b, expected[direction], { message: direction + " from the first output" });
+            }
+        });
+    }
+    directionCase("side by side outputs", new MockQmlRect(800, 0, 800, 600), { up: false, down: false, left: false, right: true });
+    directionCase("a lower output of a slightly different height", new MockQmlRect(800, 40, 800, 640), { up: false, down: false, left: false, right: true });
+    directionCase("stacked outputs", new MockQmlRect(0, 600, 800, 600), { up: false, down: true, left: false, right: false });
+    directionCase("an output above", new MockQmlRect(0, -600, 800, 600), { up: true, down: false, left: false, right: false });
+    directionCase("an offset output that still shares some width", new MockQmlRect(500, 600, 800, 600), { up: false, down: true, left: false, right: false });
+    directionCase("a diagonal output", new MockQmlRect(800, 600, 800, 600), { up: false, down: false, left: false, right: false });
+
+    // KWin gives the window the output it moved to only after the move was committed, and the focus passes to the
+    // neighbour of the column on its way (the mock does not show these; the nested KWin did)
+    for (const name of ["column-move-to-monitor-right", "window-move-to-monitor-right"]) {
+        tests.register("Multi-monitor: the cursor follows a window sent to the other output (" + name + ")", 5, () => {
+            const config = getDefaultConfig();
+            config.cursorFollowsFocus = true;
+            const { qtMock, workspaceMock } = setup(config);
+            const [a, b] = workspaceMock.createClientsWithWidths(300, 300);
+            workspaceMock.activeWindow = b;
+            workspaceMock.cursorPos = new MockQmlPoint(b.getActualFrameGeometry().x + 20, 200);
+            const warps: MockQmlPoint[] = [];
+            workspaceMock.cursorPosChanged.connect(() => warps.push(new MockQmlPoint(Workspace.cursorPos.x, Workspace.cursorPos.y)));
+            qtMock.fireShortcut(name);
+            inside(b, right(), "the window is on the second output");
+            Assert.equal(workspaceMock.activeWindow, b);
+            for (const warp of warps) {
+                Assert.assert(!rectContainsPoint(a.getActualFrameGeometry(), warp), { message: "the cursor was sent to the window that stayed: " + JSON.stringify([warp.x, warp.y]) });
+            }
+            Assert.assert(rectContainsPoint(b.getActualFrameGeometry(), Workspace.cursorPos), { message: "the cursor is in the moved window" });
+        });
+    }
+    // niri: a touchpad swipe acts on the output under the pointer, with that output's width, not on the focused one
+    tests.register("Multi-monitor: a touchpad swipe scrolls the output under the pointer", 5, () => {
+        const config = getDefaultConfig();
+        config.gestureScroll = true;
+        config.gestureSettleDuration = 0;
+        const { workspaceMock, world } = init(config);
+        workspaceMock.setOutputs(["DP-1", screen], ["DP-2", new MockQmlRect(800, 0, 400, 600)]);
+        const [a, b] = workspaceMock.createClientsWithWidths(500, 500);
+        const [c, d] = workspaceMock.createClientsWithFrames(new MockQmlRect(850, 100, 300, 300), new MockQmlRect(850, 100, 300, 300));
+        workspaceMock.activeWindow = a;
+        const desktops = (world as any).desktopManager;
+        const left = desktops.getDesktopInCurrentActivity(workspaceMock.currentDesktop, "DP-1") as Desktop;
+        const right = desktops.getDesktopInCurrentActivity(workspaceMock.currentDesktop, "DP-2") as Desktop;
+        Assert.assert(left !== right, { message: "two outputs, two strips" });
+        const swipe = (id: number, events: number[][], end: boolean) => world.gestureRaw(JSON.stringify({ id: id, phase: "h", end: end, ev: events }));
+        // the focus is on the first output, the pointer on the second
+        workspaceMock.cursorPos = new MockQmlPoint(1000, 300);
+        swipe(1, [[0, 30], [10, 30]], false);
+        Assert.assert(right.isGestureScrolling(), { message: "the swipe scrolls the output under the pointer" });
+        Assert.assert(!left.isGestureScrolling(), { message: "and not the focused one" });
+        Assert.equal(right.getRawVisual().scale, right.getWorkingWidth() / 1200, { message: "with that output's width" });
+        Assert.assert(right.getWorkingWidth() !== left.getWorkingWidth(), { message: "which is not the other one's" });
+        // the pointer moves to the first output while the fingers are down: the swipe stays where it began
+        workspaceMock.cursorPos = new MockQmlPoint(300, 300);
+        swipe(1, [[20, 30]], false);
+        Assert.assert(right.isGestureScrolling() && !left.isGestureScrolling(), { message: "the swipe stays on the output it began on" });
+        swipe(1, [[30, 0]], true);
+        Assert.assert(!right.isGestureScrolling() && !world.isScrollBusy(), { message: "and ends there" });
+        // the next swipe, on the first output
+        swipe(2, [[1000, 30], [1010, 30]], false);
+        Assert.assert(left.isGestureScrolling() && !right.isGestureScrolling(), { message: "a swipe with the pointer on the first output" });
+        swipe(2, [[1020, 0]], true);
+    });
 }

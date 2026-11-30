@@ -1037,6 +1037,7 @@ Look Effect::parseLook(const QVariantMap &m) const
     sh.softness = std::max(0.0, real(m, "shadowSoftness", 30));
     sh.spread = real(m, "shadowSpread", 5);
     sh.drawBehindWindow = flag(m, "shadowDrawBehindWindow", false);
+    sh.underTiled = flag(m, "shadowUnderTiled", false);
     sh.color = colorOr(str(m, "shadowColor", QStringLiteral("#00000077")), QColor(0, 0, 0, 0x77));
     sh.hasInactiveColor = parseColor(str(m, "shadowInactiveColor"), sh.inactiveColor);
 
@@ -1095,6 +1096,7 @@ void Effect::applyOverride(Look &look, const QVariantMap &rule) const
     if (rule.contains(QStringLiteral("drawBorderWithBackground"))) {
         look.background = flag(rule, "drawBorderWithBackground", false) ? 1 : 0;
     }
+    look.floating = flag(rule, "floating", false);
     if (rule.contains(QStringLiteral("babaIsFloat"))) {
         look.baba = flag(rule, "babaIsFloat", false);
     }
@@ -1466,6 +1468,7 @@ void Effect::setGradient(KWin::GLShader *shader, int layer, const Gradient &g, c
 // the hint is drawn under the dragged window, which stays on top of it like in niri
 KIRI_PAINT_RET Effect::paintScreen(const KWin::RenderTarget &renderTarget, const KWin::RenderViewport &viewport, int mask, const KWin::Region &deviceRegion, KWin::LogicalOutput *screen)
 {
+    m_tiledShadowsDrawn = false;
     const bool result = KIRI_CALL(OffscreenEffect::paintScreen(renderTarget, viewport, mask, deviceRegion, screen));
     if (!m_insertHint.isEmpty() && isActive()) {
         KWin::Region region = deviceRegion;
@@ -1479,6 +1482,33 @@ KIRI_PAINT_RET Effect::paintScreen(const KWin::RenderTarget &renderTarget, const
         drawInsertHint(renderTarget, viewport, region);
     }
     KIRI_RET(result);
+}
+
+// a tiled window: Kiri's shadow is drawn for it and it is not floating (Kiri keeps floating windows above the tiled ones)
+bool Effect::shadowUnderTiled(KWin::EffectWindow *w) const
+{
+    return decorated(w) && lookOf(w).shadow.on && lookOf(w).shadow.underTiled && !lookOf(w).floating && !w->keepAbove() && !w->data(CaptureRole).toBool();
+}
+
+// where paintWindow puts the window this frame (the same offsets, without the scale)
+KWin::RectF Effect::paintedFrameOf(KWin::EffectWindow *w) const
+{
+    KWin::RectF f = w->frameGeometry();
+    QPointF at = f.topLeft();
+    if (const auto parkIt = m_park.constFind(w->internalId()); parkIt != m_park.constEnd()) {
+        at = parkedPosition(w, *parkIt);
+    }
+    if (const auto visualIt = m_visualPositions.constFind(w->internalId()); visualIt != m_visualPositions.constEnd()) {
+        at = *visualIt;
+    } else if (const auto releaseIt = m_releasing.constFind(w->internalId()); releaseIt != m_releasing.constEnd()) {
+        const double factor = NiriAnim::timeFactor();
+        const double k = releaseIt->start < 0 ? 1.0 : (factor > 0 ? NiriAnim::moveSpring().value((m_frameTime - releaseIt->start) / factor) : 0);
+        at += releaseIt->offset * k;
+    }
+    if (m_anyBaba) {
+        at.setY(at.y() + babaOffset(w));
+    }
+    return KWin::RectF(at.x(), at.y(), f.width(), f.height());
 }
 
 double Effect::alphaOf(const QUuid &id) const
@@ -1908,8 +1938,11 @@ KIRI_PAINT_RET Effect::drawWindow(const KWin::RenderTarget &renderTarget, const 
         KIRI_RET(true);
     }
     const double radius = radiusFor(w);
-    if (radius > 0) {
-        const double scale = w->screen()->scale();
+    // with Kiri's own shadow the one in the window's texture would be a second one under it: the decoration's, and a
+    // client's (GTK's client-side shadow, KWindowShadow) around a window without a decoration
+    const bool hideShadow = decorated(w) && lookOf(w).shadow.on;
+    if (radius > 0 || hideShadow) {
+        const double scale = w->screen() ? w->screen()->scale() : 1.0;
         const auto frame = kiriScaled(KWin::snapToPixels(w->frameGeometry(), scale), scale);
         const auto expanded = kiriScaled(KWin::snapToPixels(w->expandedGeometry(), scale), scale);
         redirect(w);
@@ -1920,6 +1953,7 @@ KIRI_PAINT_RET Effect::drawWindow(const KWin::RenderTarget &renderTarget, const 
         m_cornerShader->setUniform("windowExpandedSize", QVector2D(expanded.width(), expanded.height()));
         m_cornerShader->setUniform("windowTopLeft", QVector2D(frame.x() - expanded.x(), frame.y() - expanded.y()));
         m_cornerShader->setUniform("outlineWidth", float(std::ceil(scale)));
+        m_cornerShader->setUniform("hideShadow", hideShadow ? 1.0f : 0.0f);
         KWin::ShaderManager::instance()->popShader();
     } else {
         unredirect(w);
@@ -1930,7 +1964,23 @@ KIRI_PAINT_RET Effect::drawWindow(const KWin::RenderTarget &renderTarget, const 
         const KWin::RectF painted(f.x() + data.xTranslation(), f.y() + data.yTranslation(), f.width() * data.xScale(), f.height() * data.yScale());
         drawBackdrop(renderTarget, viewport, w, painted, deviceRegion, data.opacity());
         if (decorated(w) && lookOf(w).shadow.on) {
-            drawShadow(renderTarget, viewport, w, painted, deviceRegion, data.opacity() * (1.0 - expandedProgress(w)));
+            if (shadowUnderTiled(w) && !w->isDeleted() && data.opacity() >= 0.999) {
+                // "Shadows stay under tiled windows": the first tiled window painted in this screen paint draws the shadows of all
+                // of them, so none falls on a tiled neighbour (floating windows, above the tiled ones, still cast onto them)
+                if (!m_tiledShadowsDrawn) {
+                    m_tiledShadowsDrawn = true;
+                    for (KWin::EffectWindow *other : KWin::effects->stackingOrder()) {
+                        if (other == w || !shadowUnderTiled(other) || other->isDeleted() || other->isMinimized() || !other->isOnCurrentDesktop()
+                            || !other->isVisible() || isParked(other)) {
+                            continue;
+                        }
+                        drawShadow(renderTarget, viewport, other, paintedFrameOf(other), deviceRegion, alphaOf(other->internalId()) * (1.0 - expandedProgress(other)));
+                    }
+                    drawShadow(renderTarget, viewport, w, painted, deviceRegion, alphaOf(w->internalId()) * (1.0 - expandedProgress(w)));
+                }
+            } else {
+                drawShadow(renderTarget, viewport, w, painted, deviceRegion, data.opacity() * (1.0 - expandedProgress(w)));
+            }
         }
     }
     if (!m_insertHint.isEmpty() && !m_hintWindow.isNull() && w->internalId() == m_hintWindow && isActive() && !w->data(CaptureRole).toBool()) {

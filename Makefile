@@ -36,7 +36,7 @@ package: build
 	mkdir -p ./kiri-pkg-tmp/kiri_${subst .,_,${VERSION}}
 	cp -r ./package ./effect ./effect-cpp ./kiri-pkg-tmp/kiri_${subst .,_,${VERSION}}/
 	cp ./tools/install.sh ./tools/uninstall.sh ./tools/kiri-mode ./tools/kiri-update ./tools/niri2kiri.py ./LICENSE ./README.md ./kiri-pkg-tmp/kiri_${subst .,_,${VERSION}}/
-	cp -r ./tools/systemd ./kiri-pkg-tmp/kiri_${subst .,_,${VERSION}}/
+	cp -r ./tools/systemd ./tools/man ./kiri-pkg-tmp/kiri_${subst .,_,${VERSION}}/
 	rm -rf ./kiri-pkg-tmp/kiri_${subst .,_,${VERSION}}/effect-cpp/build
 	tar -czf ./kiri_${subst .,_,${VERSION}}.tar.gz -C ./kiri-pkg-tmp kiri_${subst .,_,${VERSION}}
 	rm -rf ./kiri-pkg-tmp

@@ -20,5 +20,6 @@ target_link_libraries(kcm_kiri PRIVATE
     Qt6::Widgets
     Qt6::UiTools
     Qt6::DBus)
+target_include_directories(kcm_kiri PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../common)
 set_target_properties(kcm_kiri PROPERTIES PREFIX "")
 install(TARGETS kcm_kiri DESTINATION ${KDE_INSTALL_QTPLUGINDIR}/kwin/effects/configs)

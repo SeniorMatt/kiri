@@ -535,3 +535,14 @@ tests.register("A max-height rule leaves the rest of the slot empty", 3, () => {
     Assert.equal(Math.round(small.getActualFrameGeometry().y), Math.round(other.getActualFrameGeometry().y + slot + gapV));
 });
 
+
+tests.register("A rule's opacity ends when the script stops", 2, () => {
+    const config = getDefaultConfig();
+    config.windowRules = '[{ "appId": "glass", "opacity": 0.5 }]';
+    const { world, workspaceMock } = init(config);
+    const glass = createClassClient("glass");
+    workspaceMock.createWindows(glass);
+    Assert.equal(glass.opacity, 0.5);
+    world.destroy();
+    Assert.equal(glass.opacity, 1);
+});

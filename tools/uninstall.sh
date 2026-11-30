@@ -159,6 +159,11 @@ command -v systemctl >/dev/null 2>&1 && systemctl --user daemon-reload >/dev/nul
 rm -rf "$data/kiri" "${XDG_CACHE_HOME:-$HOME/.cache}/kiri-update"
 rm -f "$HOME/.local/bin/kiri-update"
 rm -f "$HOME/.local/bin/niri2kiri" "$HOME/.local/bin/kiri-mode" "$data/applications/kiri-mode.desktop"
+# man pages and shell completions
+for t in kiri-mode kiri-update niri2kiri; do
+    rm -f "$data/man/man1/$t.1" "$data/bash-completion/completions/$t" "$data/zsh/site-functions/_$t" "$config_dir/fish/completions/$t.fish"
+done
+rmdir "$data/man/man1" "$data/man" "$data/bash-completion/completions" "$data/bash-completion" "$data/zsh/site-functions" "$data/zsh" "$config_dir/fish/completions" "$config_dir/fish" 2>/dev/null || true
 $purge && delete_group "$config/kglobalshortcutsrc" "services][kiri-mode.desktop"
 command -v kbuildsycoca6 >/dev/null 2>&1 && kbuildsycoca6 --noincremental >/dev/null 2>&1 || true
 
@@ -170,15 +175,15 @@ plugins=$(find "$plugindir/kwin/effects/plugins" /usr/lib/qt6/plugins/kwin/effec
 if [ -n "$plugins" ]; then
     echo "Removing the compiled effects (sudo rm):"
     echo "$plugins"
-    for f in $plugins; do $SUDO rm -f "$f"; done
+    for f in $plugins; do $SUDO rm -f "$f" || echo "Could not remove $f (sudo failed); remove it yourself." >&2; done
     relogin=true
 fi
 settings_pages=$(find "$plugindir/kwin/effects/configs" /usr/lib/qt6/plugins/kwin/effects/configs /usr/lib64/qt6/plugins/kwin/effects/configs /usr/lib/*/qt6/plugins/kwin/effects/configs -name 'kcm_kiri.so' 2>/dev/null | sort -u || true)
-for f in $settings_pages; do $SUDO rm -f "$f"; done
+for f in $settings_pages; do $SUDO rm -f "$f" || echo "Could not remove $f (sudo failed); remove it yourself." >&2; done
 # the effects built into /usr (install.sh outside atomic distros) put their shaders there too; left behind, they block
 # a package (the AUR's kwin-kiri) from installing
 shaders=$(find /usr/share/kwin/shaders /usr/local/share/kwin/shaders -name 'kiri_*' 2>/dev/null || true)
-for f in $shaders; do $SUDO rm -f "$f"; done
+for f in $shaders; do $SUDO rm -f "$f" || echo "Could not remove $f (sudo failed); remove it yourself." >&2; done
 rm -rf "${XDG_CACHE_HOME:-$HOME/.cache}/kiri-build"
 # atomic distros: effects in the home dir, the plugin path files and the build container
 home_effects=$(find "$own_plugins/kwin" -name 'kiri_*.so' -o -name 'kcm_kiri.so' 2>/dev/null || true)
@@ -189,8 +194,9 @@ if [ -n "$home_effects" ]; then
 fi
 find "$HOME/.local/lib/qt6" -type d -empty -delete 2>/dev/null || true
 rmdir "$data/kwin/shaders" 2>/dev/null || true
+rm -f "$config_dir/environment.d/kiri.conf" "$config_dir/plasma-workspace/env/kiri.sh" \
+    "$config_dir/environment.d/kiri-path.conf" "$config_dir/plasma-workspace/env/kiri-path.sh"
 rmdir "$data/kwin/shaders" "$HOME/.local/lib" "$sysd" "$config_dir/systemd" "$config_dir/environment.d" "$config_dir/plasma-workspace/env" "$config_dir/plasma-workspace" 2>/dev/null || true
-rm -f "$config_dir/environment.d/kiri.conf" "$config_dir/plasma-workspace/env/kiri.sh"
 if command -v toolbox >/dev/null 2>&1 && toolbox list -c 2>/dev/null | awk '$2 == "kiri-build" { f = 1 } END { exit !f }'; then
     toolbox rm --force kiri-build >/dev/null 2>&1 && echo "Removed the kiri-build toolbox."
 fi
@@ -222,6 +228,7 @@ if $purge; then
     delete_group "$config/kglobalshortcutsrc" kiri
     delete_group "$config/kwinrc" Script-kiri
     d Plugins kiriEnabled
+    rm -f "$config/kiri-settings-backup"
     q org.kde.KWin /KWin org.kde.KWin.reconfigure
     echo "Deleted Kiri's settings and shortcuts."
 else

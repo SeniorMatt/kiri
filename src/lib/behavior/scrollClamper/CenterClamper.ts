@@ -6,8 +6,8 @@ class CenterClamper {
         }
         const lastColumn = desktop.grid.getLastColumn()!;
 
-        const minScroll = Math.round((firstColumn.getWidth() - desktop.tilingArea.width) / 2);
-        const maxScroll = Math.round(desktop.grid.getWidth() - (desktop.tilingArea.width + lastColumn.getWidth()) / 2);
+        const minScroll = Math.round(firstColumn.getLeft() - (desktop.tilingArea.width - firstColumn.getWidth()) / 2);
+        const maxScroll = Math.round(lastColumn.getLeft() - (desktop.tilingArea.width - lastColumn.getWidth()) / 2);
         return clamp(x, minScroll, maxScroll);
     }
 }

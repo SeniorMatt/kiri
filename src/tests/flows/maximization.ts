@@ -342,3 +342,20 @@
         tiled => !tiled,
     );
 }
+
+tests.register("A full-screen window that rejoins a column after a minimize is laid out with it", 2, () => {
+    const config = getDefaultConfig();
+    config.tileFullScreen = false;
+    const { qtMock, workspaceMock, world } = init(config);
+    const [a, b, c] = workspaceMock.createClients(3);
+    workspaceMock.activeWindow = b;
+    qtMock.fireShortcut("window-consume-or-expel-left"); // a and b share a column
+    workspaceMock.activeWindow = c;
+    a.minimized = true;
+    a.fullScreen = true; // a client may ask for it while it is minimized
+    a.minimized = false; // it joins the column again, which ends its full-screen mode
+    let window: any = null;
+    world.do(clientManager => { window = clientManager.findTiledWindow(a); });
+    Assert.assert(!a.fullScreen);
+    Assert.assert(!window.skipArrange, { message: "the layout must keep placing the window" });
+});

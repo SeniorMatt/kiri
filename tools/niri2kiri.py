@@ -1,27 +1,13 @@
 #!/usr/bin/env python3
 """Turn a niri config.kdl into Kiri's shortcuts and settings.
 
-Usage: niri2kiri.py config.kdl [kglobalshortcutsrc]            print the [kiri] shortcut section
-       niri2kiri.py config.kdl --settings                      print the [Script-kiri] settings section
-       niri2kiri.py config.kdl [kglobalshortcutsrc] --apply    write both with kwriteconfig6
-       niri2kiri.py config.kdl --apply                         also makes Plasma command shortcuts of the spawn / spawn-sh binds
-                                                               (~/.local/share/applications/kiri-bind-*.desktop with X-KDE-Shortcuts);
-                                                               --no-spawn leaves them out, --remove-spawn removes them again and stops
-       niri2kiri.py config.kdl --json                          settings, keys and skipped lines as JSON (for tests)
-       niri2kiri.py config.kdl --input [--apply]               the niri `input` block for Plasma: show (or, with --apply, write)
-                                                               touchpad natural-scroll/tap/accel-profile (kcminputrc), key repeat
-                                                               (kcminputrc) and xkb layouts/options (kxkbrc). Only with --input.
-
-       niri2kiri.py --karousel [kglobalshortcutsrc] [--apply]  bring your Karousel shortcuts over (no niri config needed): reads the
-                                                               karousel-* keys of the [kwin] group, imports the ones you changed
-                                                               (and unchanged ones where Kiri's action has no key of its own),
-                                                               shows them, and with --apply writes them like the niri binds do;
-                                                               Kiri actions that had an imported key lose it (\"none\")
+Run "niri2kiri --help" for the usage, or "man niri2kiri".
 
 With --apply the keys go into Kiri's own key fields (kwinrc [Script-kiri], key1_<action> and key2_<action>), which a
 running Kiri picks up like its other settings: no new login needed. Without --apply the [kiri] section for
 kglobalshortcutsrc is printed (Kiri has to have run once for that). Things Kiri can't do are listed on stderr.
 """
+import argparse
 import colorsys
 from decimal import Decimal
 import json
@@ -32,6 +18,33 @@ import shlex
 import subprocess
 import sys
 from pathlib import Path
+
+PROG = "niri2kiri"
+
+
+def die(message, code=1):
+    """A runtime failure: one line on stderr, exit status 1."""
+    print(f"{PROG}: {message}", file=sys.stderr)
+    sys.exit(code)
+
+
+def tool_version():
+    """The installed Kiri version, else the repository's metadata.json, else "unknown"."""
+    data = Path(os.environ.get("XDG_DATA_HOME") or "~/.local/share").expanduser()
+    here = Path(__file__).resolve().parent
+    for source in (data / "kiri" / "version", here.parent / "package" / "metadata.json", here / "package" / "metadata.json"):
+        try:
+            text = source.read_text()
+        except OSError:
+            continue
+        found = re.search(r'"Version": *"([^"]*)"', text) if source.suffix == ".json" else None
+        value = found.group(1) if found else text.strip()
+        if value:
+            return value
+    return "unknown"
+
+
+DEFAULT_SHORTCUTS = str(Path(os.environ.get("XDG_CONFIG_HOME") or "~/.config") / "kglobalshortcutsrc")
 
 ACTIONS = {
     "focus-column-left": "focus-left",
@@ -534,7 +547,11 @@ def stale_key_fields(kwinrc, keep):
 
 def read_kiri_section(path):
     entries, inside = {}, False
-    for line in Path(path).expanduser().read_text().splitlines():
+    try:
+        lines = Path(path).expanduser().read_text().splitlines()
+    except OSError:
+        return entries
+    for line in lines:
         if line.startswith("["):
             inside = line.strip() == "[kiri]"
             continue
@@ -551,7 +568,7 @@ def shortcut_lines(config, shortcuts_file, warn):
     skipped = [line for line in skipped if not is_spawn_line(line)]
     entries = read_kiri_section(shortcuts_file)
     if not entries:
-        sys.exit(f"no [kiri] section in {shortcuts_file}, enable Kiri once first")
+        die(f"no [kiri] section in {shortcuts_file}, enable Kiri once first")
     out = {}
     for name in sorted(entries):
         default, description = entries[name]
@@ -1676,14 +1693,14 @@ def kwrite(file, group, key, value):
 
 def main_karousel(pos, apply):
     warn = lambda msg: print("# skipped:", msg, file=sys.stderr)
-    path = pos[0] if pos else "~/.config/kglobalshortcutsrc"
+    path = pos[0] if pos else DEFAULT_SHORTCUTS
     try:
         binds = karousel_binds(path, warn)
     except OSError as error:
-        sys.exit(f"can't read {path}: {error}")
+        die(f"can't read {path}: {error}")
     fields = key_fields(binds)
     if not fields:
-        sys.exit(f"no changed karousel-* shortcuts in the [kwin] group of {path}")
+        die(f"no changed karousel-* shortcuts in the [kwin] group of {path}")
     if not read_kiri_section(path):
         warn("no [kiri] section in the file (enable Kiri once first): can't check for keys that Kiri's own actions already use")
     for action, (keep, lost) in sorted(clashes(binds, path).items()):
@@ -1703,17 +1720,249 @@ def main_karousel(pos, apply):
         print("(nothing written; add --apply)")
 
 
+DEFAULT_CONFIG = str(Path(os.environ.get("XDG_CONFIG_HOME") or "~/.config") / "niri" / "config.kdl")
+
+SHELLS = ("bash", "zsh", "fish")
+OPTIONS = ["--settings", "--json", "--apply", "--no-spawn", "--remove-spawn", "--karousel", "--input", "--quiet",
+           "--color", "--completion", "--version", "--help"]
+
+COMPLETIONS = {
+    "bash": """# bash completion for niri2kiri
+_niri2kiri() {
+    local cur=${COMP_WORDS[COMP_CWORD]} prev=${COMP_WORDS[COMP_CWORD-1]}
+    case $prev in
+        --color) mapfile -t COMPREPLY < <(compgen -W "auto always never" -- "$cur"); return ;;
+        --completion) mapfile -t COMPREPLY < <(compgen -W "bash zsh fish" -- "$cur"); return ;;
+    esac
+    if [[ $cur == -* ]]; then
+        mapfile -t COMPREPLY < <(compgen -W "--settings --json --apply --no-spawn --remove-spawn --karousel --input -q --quiet --color= --completion -V --version -h --help" -- "$cur")
+        [[ ${COMPREPLY[0]} == *= ]] && compopt -o nospace 2>/dev/null
+    else
+        mapfile -t COMPREPLY < <(compgen -f -- "$cur")
+    fi
+}
+complete -o filenames -F _niri2kiri niri2kiri
+""",
+    "zsh": """#compdef niri2kiri
+# zsh completion for niri2kiri
+_arguments -s \\
+    '--settings[print the [Script-kiri] settings section]' \\
+    '--json[print settings, keys and skipped lines as JSON]' \\
+    '--apply[write the result with kwriteconfig6]' \\
+    '--no-spawn[with --apply: no Plasma shortcuts for spawn binds]' \\
+    '--remove-spawn[remove the shortcuts made from spawn binds and stop]' \\
+    '--karousel[bring your Karousel shortcuts over]' \\
+    '--input[the niri input block for Plasma]' \\
+    '(-q --quiet)'{-q,--quiet}'[do not list what Kiri cannot do]' \\
+    '--color=[colour the help]:when:(auto always never)' \\
+    '--completion=[print a completion script]:shell:(bash zsh fish)' \\
+    '(- *)'{-h,--help}'[show help and exit]' \\
+    '(- *)'{-V,--version}'[show the version and exit]' \\
+    '*:file:_files'
+""",
+    "fish": """# fish completion for niri2kiri
+complete -c niri2kiri -l settings -d 'Print the [Script-kiri] settings section'
+complete -c niri2kiri -l json -d 'Print settings, keys and skipped lines as JSON'
+complete -c niri2kiri -l apply -d 'Write the result with kwriteconfig6'
+complete -c niri2kiri -l no-spawn -d 'With --apply: no Plasma shortcuts for spawn binds'
+complete -c niri2kiri -l remove-spawn -d 'Remove the shortcuts made from spawn binds'
+complete -c niri2kiri -l karousel -d 'Bring your Karousel shortcuts over'
+complete -c niri2kiri -l input -d 'The niri input block for Plasma'
+complete -c niri2kiri -s q -l quiet -d 'Do not list what Kiri cannot do'
+complete -c niri2kiri -l color -x -a 'auto always never' -d 'Colour the help'
+complete -c niri2kiri -l completion -x -a 'bash zsh fish' -d 'Print a completion script'
+complete -c niri2kiri -s h -l help -d 'Show help and exit'
+complete -c niri2kiri -s V -l version -d 'Show the version and exit'
+""",
+}
+
+
+class Parser(argparse.ArgumentParser):
+    def error(self, message):
+        print(f"{PROG}: {message}\nTry '{PROG} --help' for more information.", file=sys.stderr)
+        sys.exit(2)
+
+
+def use_color(when):
+    if when == "always":
+        return True
+    if when == "never":
+        return False
+    return sys.stdout.isatty() and not os.environ.get("NO_COLOR")
+
+
+def build_parser(bold):
+    b = (lambda text: f"\033[1m{text}\033[0m") if bold else (lambda text: text)
+
+    class Formatter(argparse.RawDescriptionHelpFormatter):
+        def __init__(self, prog):
+            super().__init__(prog, max_help_position=26, width=80)
+
+        def add_usage(self, usage, actions, groups, prefix=None):
+            super().add_usage(usage, actions, groups, b("Usage:") + " ")
+
+        def start_section(self, heading):
+            super().start_section(b(heading))
+
+    epilog = f"""
+{b("Examples:")}
+  niri2kiri                       Print the [kiri] shortcut section for
+                                  ~/.config/niri/config.kdl.
+  niri2kiri --settings            Show the settings it would write.
+  niri2kiri --apply               Write shortcuts and settings now.
+  niri2kiri --json my.kdl         JSON for a script (the settings page).
+  niri2kiri --input --apply       Take touchpad and keyboard settings too.
+  niri2kiri --karousel --apply    Import your Karousel shortcuts.
+  niri2kiri --remove-spawn        Remove the shortcuts made from spawn binds.
+
+{b("Exit status:")}
+  0   Success.
+  1   Runtime failure: a file is missing or unreadable, kwriteconfig6 failed,
+      no [kiri] section yet (start Kiri once first).
+  2   Usage error: unknown option, bad argument.
+
+{b("Files:")}
+  ~/.config/niri/config.kdl     The default CONFIG (under $XDG_CONFIG_HOME).
+  ~/.config/kglobalshortcutsrc  The default SHORTCUTSRC.
+  ~/.config/kwinrc              Where --apply writes Kiri's settings and keys.
+
+{b("Environment:")}
+  XDG_CONFIG_HOME   Base of the default paths. NO_COLOR disables --color=auto.
+
+{b("See also:")}
+  kiri-mode(1), kiri-update(1), man niri2kiri
+  https://github.com/SeniorMatt/kiri
+"""
+    parser = Parser(
+        prog=PROG,
+        usage=("niri2kiri [OPTIONS] [CONFIG [SHORTCUTSRC]]\n"
+               "       niri2kiri --karousel [OPTIONS] [SHORTCUTSRC]\n"
+               "       niri2kiri --remove-spawn"),
+        description=("Convert a niri config.kdl into Kiri's shortcuts and settings. Without options\n"
+                     "it prints the [kiri] section for kglobalshortcutsrc; nothing is written\n"
+                     "until you give --apply. Things Kiri cannot do are listed on stderr as\n"
+                     "\"# skipped: ...\". The settings page's \"Import niri config...\" button runs\n"
+                     "this tool with --json."),
+        epilog=epilog,
+        formatter_class=Formatter,
+        add_help=False,
+        allow_abbrev=False,
+    )
+    args = parser.add_argument_group("Arguments")
+    args.add_argument("paths", nargs="*", metavar="CONFIG [SHORTCUTSRC]",
+                      help="niri config (default: $XDG_CONFIG_HOME/niri/config.kdl) and the shortcuts file to read "
+                           "(default: $XDG_CONFIG_HOME/kglobalshortcutsrc)")
+    out = parser.add_argument_group("Output")
+    out.add_argument("--settings", action="store_true", help="print the [Script-kiri] settings section")
+    out.add_argument("--json", action="store_true",
+                     help="print settings, shortcutKeys, keyFields and skipped as one JSON object")
+    app = parser.add_argument_group("Apply")
+    app.add_argument("--apply", action="store_true",
+                     help="write settings and keys to kwinrc, and Plasma command shortcuts for the spawn binds "
+                          "(~/.local/share/applications/kiri-bind-*.desktop)")
+    app.add_argument("--no-spawn", action="store_true", help="with --apply: leave the spawn binds out")
+    app.add_argument("--remove-spawn", action="store_true", help="remove those shortcuts again and stop")
+    kar = parser.add_argument_group("Karousel import")
+    kar.add_argument("--karousel", action="store_true",
+                     help="bring your Karousel shortcuts over (no niri config needed): the karousel-* keys of the [kwin] "
+                          "group you changed; shows them, with --apply writes them")
+    inp = parser.add_argument_group("Input")
+    inp.add_argument("--input", action="store_true",
+                     help="the niri input block for Plasma: touchpad natural-scroll, tap and accel-profile and key "
+                          "repeat (kcminputrc), xkb layouts and options (kxkbrc); with --apply writes them")
+    gen = parser.add_argument_group("General")
+    gen.add_argument("-q", "--quiet", action="store_true", help="do not list the things Kiri cannot do (# skipped)")
+    gen.add_argument("--color", metavar="WHEN", default="auto", help="colour the help: auto (default), always or never")
+    gen.add_argument("--completion", metavar="SHELL", help="print a completion script for bash, zsh or fish")
+    gen.add_argument("-h", "--help", action="store_true", help="show this help and exit")
+    gen.add_argument("-V", "--version", action="store_true", help="show the version and exit")
+    return parser
+
+
+class QuietStderr:
+    """Drops the "# skipped" notes (--quiet); errors still get through. print() writes a line in pieces."""
+
+    def __init__(self, real):
+        self.real = real
+        self.dropping = False
+
+    def write(self, text):
+        if self.dropping or text.startswith("# skipped"):
+            self.dropping = text != "\n"
+            return len(text)
+        return self.real.write(text)
+
+    def __getattr__(self, name):
+        return getattr(self.real, name)
+
+
 def main():
+    # --color is needed before the help is built; the real check comes with the full parse
+    when = "auto"
+    for index, arg in enumerate(sys.argv[1:], 1):
+        if arg == "--":
+            break
+        if arg.startswith("--color="):
+            when = arg[8:]
+        elif arg == "--color" and index < len(sys.argv) - 1:
+            when = sys.argv[index + 1]
+    if when not in ("auto", "always", "never"):
+        when = "auto"
+    parser = build_parser(use_color(when))
     argv = sys.argv[1:]
-    flags = {a for a in argv if a.startswith("--")}
-    pos = [a for a in argv if not a.startswith("--")]
+    tail = []
+    if "--" in argv:  # everything after -- is a file name
+        tail = argv[argv.index("--") + 1:]
+        argv = argv[:argv.index("--")]
+    ns, extra = parser.parse_known_intermixed_args(argv)
+    ns.paths = ns.paths + tail
+    for arg in extra:
+        parser.error(f"unknown option '{arg}'" if arg.startswith("-") else f"unexpected argument '{arg}'")
+    if ns.color not in ("auto", "always", "never"):
+        parser.error(f"invalid argument '{ns.color}' for '--color' (use auto, always or never)")
+    if ns.help:
+        parser.print_help()
+        return
+    if ns.version:
+        print(f"{PROG} {tool_version()}")
+        return
+    if ns.completion is not None:
+        if ns.completion not in SHELLS:
+            parser.error(f"unknown shell '{ns.completion}' (use bash, zsh or fish)")
+        sys.stdout.write(COMPLETIONS[ns.completion])
+        return
+    if ns.quiet:
+        sys.stderr = QuietStderr(sys.stderr)
+    try:
+        run(parser, ns)
+    except subprocess.CalledProcessError as error:
+        die(f"{' '.join(map(str, error.cmd[:1]))} failed (exit {error.returncode})")
+    except FileNotFoundError as error:
+        die(f"{error.filename or error}: not found" if error.filename else str(error))
+    except BrokenPipeError:
+        sys.stderr = None
+        os._exit(1)
+    except KeyboardInterrupt:
+        sys.exit(130)
+
+
+def run(parser, ns):
+    pos = ns.paths
+    flags = {"--" + name.replace("_", "-") for name in ("settings", "json", "apply", "no_spawn", "remove_spawn", "karousel", "input")
+             if getattr(ns, name)}
     if "--karousel" in flags:
         if len(pos) > 1 or flags - {"--karousel", "--apply"}:
-            sys.exit(__doc__.strip())
+            parser.error("--karousel takes at most SHORTCUTSRC and only --apply with it")
         return main_karousel(pos, "--apply" in flags)
-    if not 1 <= len(pos) <= 2 or flags - {"--settings", "--apply", "--input", "--no-spawn", "--remove-spawn", "--json"}:
-        sys.exit(__doc__.strip())
-    shortcuts_file = pos[1] if len(pos) == 2 else "~/.config/kglobalshortcutsrc"
+    if len(pos) > 2:
+        parser.error(f"unexpected argument '{pos[2]}'")
+    pos = [str(Path(p).expanduser()) for p in (pos or [DEFAULT_CONFIG])]
+    if "--remove-spawn" not in flags:
+        if not Path(pos[0]).is_file():
+            die(f"can't read {pos[0]}: no such file (pass the path of your niri config.kdl)")
+        if len(pos) == 2 and not Path(pos[1]).is_file():
+            die(f"can't read {pos[1]}: no such file")
+    shortcuts_file = pos[1] if len(pos) == 2 else DEFAULT_SHORTCUTS
     warn = lambda msg: print("# skipped:", msg, file=sys.stderr)
 
     if "--json" in flags:

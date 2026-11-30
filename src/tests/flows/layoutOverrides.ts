@@ -80,3 +80,13 @@
         Assert.equal(backgrounds()["DP-1"], "#445566", { message: "the background of the desktop that is shown on the output" });
     });
 }
+
+{
+    tests.register("Layout override: wrong value types in a desktop's layout do not break the layout", 1, () => {
+        const config = getDefaultConfig();
+        config.desktopLayouts = JSON.stringify({ "Desktop 1": { defaultColumnWidth: 0.5, presetHeights: [1], gapsInnerHorizontal: "wide" } });
+        const { workspaceMock } = init(config);
+        const [a] = workspaceMock.createClientsWithWidths(300);
+        Assert.assert(isFinite(a.getActualFrameGeometry().x) && isFinite(a.getActualFrameGeometry().width));
+    });
+}

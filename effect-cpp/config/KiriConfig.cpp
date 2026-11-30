@@ -55,6 +55,8 @@
 
 #include <cmath>
 
+#include "SettingsBackup.h"
+
 namespace
 {
 
@@ -172,6 +174,19 @@ public:
         KCModule::load();
         refreshAll();
         refreshKeyHints();
+    }
+
+    void save() override
+    {
+        KCModule::save();
+        // a reset to the defaults can leave the group empty: that is deliberate, so install.sh must not bring the old settings back
+        auto rc = KSharedConfig::openConfig(QStringLiteral("kwinrc"));
+        rc->reparseConfiguration();
+        if (rc->group(QStringLiteral("Script-") + m_id).keyList().isEmpty()) {
+            SettingsBackup::clear();
+        } else {
+            SettingsBackup::sync();
+        }
     }
 
     void defaults() override

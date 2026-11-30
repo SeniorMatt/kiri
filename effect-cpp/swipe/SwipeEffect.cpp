@@ -377,10 +377,12 @@ void SwipeEffect::lockVisual()
     // windows stood still and then jumped to where the fingers had got to
     m_began = m_known;
     m_bridgeSince = m_began ? nowSeconds() : 0.0;
+    // Drag first: setCatchUp compares what was painted with windowOffset(), which reads shift(), and that is the settle's
+    // (still the old view, a screen width away) until the state is Drag. The windows then flew in from a whole travel away
+    m_visual = Visual::Drag;
     if (m_began) {
         setCatchUp(painted);
     }
-    m_visual = Visual::Drag;
     effects->setProperty("kiriSwipeVisual", true);
 }
 

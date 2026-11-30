@@ -5,20 +5,27 @@ namespace ClientState {
         private readonly desktopManager: DesktopManager;
         private readonly config: ClientManager.Config;
         private readonly signalManager: SignalManager;
+        private raisedKeepAbove = false; // Kiri set keepAbove, so it takes it back
 
         constructor(world: World, pinManager: PinManager, desktopManager: DesktopManager, kwinClient: KwinClient, config: ClientManager.Config) {
             this.kwinClient = kwinClient;
             this.pinManager = pinManager;
             this.desktopManager = desktopManager;
             this.config = config;
+            setWindowFloating(String(kwinClient.internalId), true);
             if (config.floatingKeepAbove) {
+                this.raisedKeepAbove = !kwinClient.keepAbove;
                 kwinClient.keepAbove = true;
             }
             this.signalManager = Pinned.initSignalManager(world, pinManager, kwinClient);
         }
 
         public destroy(passFocus: FocusPassing.Type) {
+            setWindowFloating(String(this.kwinClient.internalId), false);
             this.signalManager.destroy();
+            if (this.raisedKeepAbove) {
+                this.kwinClient.keepAbove = false;
+            }
             this.pinManager.removeClient(this.kwinClient);
             for (const desktop of this.desktopManager.getDesktopsForClient(this.kwinClient)) {
                 desktop.onPinsChanged();

@@ -1,11 +1,13 @@
 #!/bin/sh
-# Switches between Kiri mode and Plasma mode without logging out:
-#   kiri-mode kiri | plasma | toggle | status
+# kiri-mode: switch between Kiri mode and Plasma mode without logging out.
+#   kiri-mode [OPTIONS] kiri | plasma | toggle | status | completion SHELL | help [COMMAND]
+# Run "kiri-mode --help" for the full description, or "man kiri-mode".
+#
 # Your Plasma settings stay the truth in kwinrc. Kiri mode loads the Kiri script and the kiri_* effects at runtime,
 # unloads Plasma's Slide, Overview, Geometry change, Fade, Scale, Glide and Maximize, and sets the few settings that have
 # no runtime switch (focus policy, desktop wrap-around, desktop rows, window snapping and edge tiling), keeping your values in [Kiri-mode] of kwinrc.
-# Plasma mode undoes all of that. The mode is "Plasma Plugins kiriEnabled" in kwinrc, so the next login starts in the
-# same mode. Options: --no-osd (no on-screen message).
+# Plasma mode undoes all of that. The mode is "Plasma kiriEnabled" in kwinrc, so the next login starts in the
+# same mode.
 #
 # Speed: a switch is a few dozen D-Bus calls and one write of kwinrc. Every call goes through dbus-send (a qdbus6 or
 # kwriteconfig6 process costs 15-40 ms each), the settings are read from kwinrc once and written back in one go, and
@@ -14,14 +16,325 @@
 # itself when it starts, and a reconfigure would load Plasma's effects again that were just unloaded.
 set -e
 
-osd=true
-cmd=
-for arg in "$@"; do
-    case $arg in
-        --no-osd) osd=false ;;
-        *) cmd=$arg ;;
+PROG=kiri-mode
+COMMANDS="kiri plasma toggle status completion help"
+
+# ---- command line ----
+tool_version() {
+    _v=$(cat "${XDG_DATA_HOME:-$HOME/.local/share}/kiri/version" 2>/dev/null) || _v=
+    if [ -z "$_v" ]; then
+        _d=$(dirname "$0")
+        for _f in "$_d/../package/metadata.json" "$_d/package/metadata.json"; do
+            _v=$(sed -n 's/.*"Version": *"\([^"]*\)".*/\1/p' "$_f" 2>/dev/null | head -1)
+            [ -n "$_v" ] && break
+        done
+    fi
+    printf '%s\n' "${_v:-unknown}"
+}
+usage_error() { # message
+    printf '%s: %s\nTry '"'"'%s --help'"'"' for more information.\n' "$PROG" "$1" "$PROG" >&2
+    exit 2
+}
+setup_color() {
+    case $color in
+        always) _c=1 ;;
+        never) _c=0 ;;
+        auto) if [ -t 1 ] && [ -z "${NO_COLOR:-}" ]; then _c=1; else _c=0; fi ;;
+        *) usage_error "invalid argument '$color' for '--color' (use auto, always or never)" ;;
     esac
+    if [ "$_c" = 1 ]; then B=$(printf '\033[1m'); N=$(printf '\033[0m'); else B= N=; fi
+}
+
+help_main() {
+    cat <<HELP
+${B}Usage:${N} kiri-mode [OPTIONS] COMMAND
+
+Switch the running Plasma session between Kiri mode and Plasma mode without
+logging out. Kiri mode loads the Kiri KWin script and the kiri_* effects,
+unloads the Plasma effects they replace and sets the few window settings that
+have no runtime switch (focus policy, desktop wrap-around and rows, window
+snapping, edge tiling). Plasma mode undoes all of it. Your own values are kept
+in the [Kiri-mode] group of kwinrc, and the mode itself is stored there too, so
+the next login starts in the mode you left.
+
+${B}Commands:${N}
+  kiri                  Switch to Kiri mode.
+  plasma                Switch to Plasma mode.
+  toggle                Switch to the other mode. This is what the shortcut
+                        Meta+Ctrl+Shift+K runs.
+  status                Show the current mode, whether the Kiri script is
+                        loaded and which effects are loaded.
+  completion SHELL      Print a completion script for bash, zsh or fish.
+  help [COMMAND]        Show this help, or the help of one command.
+
+${B}Options:${N}
+  -q, --quiet           Print nothing on standard output. With status only
+                        the exit status tells the mode.
+      --no-osd          Do not show the on-screen message after a switch.
+      --json            Print the status as JSON.
+      --color=WHEN      Colour the output: auto (default), always or never.
+                        auto colours only a terminal and honours NO_COLOR.
+  -h, --help            Show this help and exit.
+  -V, --version         Show the version and exit.
+
+Options may come before or after the command; -- ends the options.
+
+${B}JSON output${N} (status --json), one object on one line:
+  mode            "kiri" or "plasma"
+  script_loaded   true when KWin has the Kiri script loaded
+  effects_loaded  array of the Kiri and Plasma effects Kiri switches that are
+                  loaded now
+
+${B}Examples:${N}
+  kiri-mode toggle              Switch to the other mode.
+  kiri-mode plasma --no-osd     Go back to Plasma without the message.
+  kiri-mode -q status && echo "in Kiri mode"
+  kiri-mode status --json       Machine-readable state.
+
+${B}Exit status:${N}
+  0   Success. For status: Kiri mode is active.
+  1   A runtime failure (no D-Bus tool found, KWin not reachable).
+  2   Usage error: unknown command or option, missing argument.
+  3   Only for status: Plasma mode is active (like systemctl is-active).
+
+${B}Files:${N}
+  ~/.config/kwinrc              Holds the mode (Plugins kiriEnabled) and your
+                                saved values ([Kiri-mode]).
+  ~/.local/share/kiri/version   The installed Kiri version.
+
+${B}See also:${N}
+  kiri-update(1), niri2kiri(1)
+  https://github.com/SeniorMatt/kiri
+HELP
+}
+
+help_command() { # command
+    case $1 in
+        kiri)
+            cat <<HELP
+${B}Usage:${N} kiri-mode [OPTIONS] kiri
+
+Switch to Kiri mode: load the Kiri script and effects, unload the Plasma
+effects they replace, apply Kiri's window settings and remember yours.
+Does nothing visible when Kiri mode is already active.
+
+${B}Options:${N}
+      --no-osd      Do not show the on-screen message.
+
+${B}Exit status:${N}  0 done, 1 runtime failure, 2 usage error.
+${B}See also:${N}     kiri-mode plasma, kiri-mode --help
+HELP
+            ;;
+        plasma)
+            cat <<HELP
+${B}Usage:${N} kiri-mode [OPTIONS] plasma
+
+Switch to Plasma mode: unload the Kiri script and effects, give back your
+saved window settings, desktops and Plasma's own effects.
+
+${B}Options:${N}
+      --no-osd      Do not show the on-screen message.
+
+${B}Exit status:${N}  0 done, 1 runtime failure, 2 usage error.
+${B}See also:${N}     kiri-mode kiri, kiri-mode --help
+HELP
+            ;;
+        toggle)
+            cat <<HELP
+${B}Usage:${N} kiri-mode [OPTIONS] toggle
+
+Switch to Plasma mode when Kiri mode is active, otherwise to Kiri mode. The
+shortcut Meta+Ctrl+Shift+K runs this command.
+
+${B}Options:${N}
+      --no-osd      Do not show the on-screen message.
+
+${B}Exit status:${N}  0 done, 1 runtime failure, 2 usage error.
+${B}See also:${N}     kiri-mode --help
+HELP
+            ;;
+        status)
+            cat <<HELP
+${B}Usage:${N} kiri-mode [OPTIONS] status
+
+Show the current mode, whether the Kiri script is loaded and which of the
+effects Kiri and Plasma switch are loaded. Nothing is changed.
+
+${B}Options:${N}
+  -q, --quiet       Print nothing; only the exit status tells the mode.
+      --json        Print one JSON object: {"mode":"kiri"|"plasma",
+                    "script_loaded":true|false,"effects_loaded":[...]}.
+      --color=WHEN  auto, always or never.
+
+${B}Exit status:${N}
+  0   Kiri mode is active.
+  3   Plasma mode is active.
+  1   Runtime failure.  2  Usage error.
+
+${B}See also:${N}     kiri-mode --help
+HELP
+            ;;
+        completion)
+            cat <<HELP
+${B}Usage:${N} kiri-mode completion SHELL
+
+Print a completion script for bash, zsh or fish on standard output.
+install.sh installs them for you. To do it by hand, save the output as:
+
+  bash   ~/.local/share/bash-completion/completions/kiri-mode
+  fish   ~/.config/fish/completions/kiri-mode.fish
+  zsh    ~/.local/share/zsh/site-functions/_kiri-mode
+         and put that directory on fpath before compinit in ~/.zshrc:
+         fpath=(~/.local/share/zsh/site-functions \$fpath)
+
+${B}Exit status:${N}  0 done, 2 unknown shell or missing argument.
+${B}See also:${N}     kiri-mode --help
+HELP
+            ;;
+        help)
+            cat <<HELP
+${B}Usage:${N} kiri-mode help [COMMAND]
+
+Show the main help, or the help of one command. kiri-mode COMMAND --help does
+the same.
+
+${B}Exit status:${N}  0 done, 2 unknown command.
+HELP
+            ;;
+        *) usage_error "unknown command '$1'" ;;
+    esac
+}
+
+print_completion() { # shell
+    case $1 in
+        bash)
+            cat <<'COMP'
+# bash completion for kiri-mode
+_kiri_mode() {
+    local cur=${COMP_WORDS[COMP_CWORD]} prev=${COMP_WORDS[COMP_CWORD-1]}
+    case $prev in
+        --color) mapfile -t COMPREPLY < <(compgen -W "auto always never" -- "$cur"); return ;;
+        completion) mapfile -t COMPREPLY < <(compgen -W "bash zsh fish" -- "$cur"); return ;;
+        help) mapfile -t COMPREPLY < <(compgen -W "kiri plasma toggle status completion help" -- "$cur"); return ;;
+    esac
+    if [[ $cur == -* ]]; then
+        mapfile -t COMPREPLY < <(compgen -W "-q --quiet --no-osd --json --color= -h --help -V --version" -- "$cur")
+        [[ ${COMPREPLY[0]} == *= ]] && compopt -o nospace 2>/dev/null
+    else
+        mapfile -t COMPREPLY < <(compgen -W "kiri plasma toggle status completion help" -- "$cur")
+    fi
+}
+complete -F _kiri_mode kiri-mode
+COMP
+            ;;
+        zsh)
+            cat <<'COMP'
+#compdef kiri-mode
+# zsh completion for kiri-mode
+_arguments -s \
+    '(-q --quiet)'{-q,--quiet}'[print nothing on standard output]' \
+    '--no-osd[do not show the on-screen message]' \
+    '--json[print the status as JSON]' \
+    '--color=[colour the output]:when:(auto always never)' \
+    '(- *)'{-h,--help}'[show help and exit]' \
+    '(- *)'{-V,--version}'[show the version and exit]' \
+    '1:command:((kiri\:"switch to Kiri mode" plasma\:"switch to Plasma mode" toggle\:"switch to the other mode" status\:"show the current mode" completion\:"print a completion script" help\:"show help"))' \
+    '*::argument:->args'
+case $state in
+    args)
+        case $words[1] in
+            completion) _values shell bash zsh fish ;;
+            help) _values command kiri plasma toggle status completion help ;;
+        esac
+        ;;
+esac
+COMP
+            ;;
+        fish)
+            cat <<'COMP'
+# fish completion for kiri-mode
+complete -c kiri-mode -f
+complete -c kiri-mode -n __fish_use_subcommand -a kiri -d 'Switch to Kiri mode'
+complete -c kiri-mode -n __fish_use_subcommand -a plasma -d 'Switch to Plasma mode'
+complete -c kiri-mode -n __fish_use_subcommand -a toggle -d 'Switch to the other mode'
+complete -c kiri-mode -n __fish_use_subcommand -a status -d 'Show the current mode'
+complete -c kiri-mode -n __fish_use_subcommand -a completion -d 'Print a completion script'
+complete -c kiri-mode -n __fish_use_subcommand -a help -d 'Show help'
+complete -c kiri-mode -n '__fish_seen_subcommand_from completion' -a 'bash zsh fish'
+complete -c kiri-mode -n '__fish_seen_subcommand_from help' -a 'kiri plasma toggle status completion help'
+complete -c kiri-mode -s q -l quiet -d 'Print nothing on standard output'
+complete -c kiri-mode -l no-osd -d 'No on-screen message'
+complete -c kiri-mode -l json -d 'Print the status as JSON'
+complete -c kiri-mode -l color -x -a 'auto always never' -d 'Colour the output'
+complete -c kiri-mode -s h -l help -d 'Show help and exit'
+complete -c kiri-mode -s V -l version -d 'Show the version and exit'
+COMP
+            ;;
+        '') usage_error "missing argument: completion needs a shell (bash, zsh or fish)" ;;
+        *) usage_error "unknown shell '$1' (use bash, zsh or fish)" ;;
+    esac
+}
+
+osd=true quiet=false json=false color=auto want_help=false want_version=false
+cmd= arg1= nargs=0
+while [ $# -gt 0 ]; do
+    case $1 in
+        -h | --help) want_help=true ;;
+        -V | --version) want_version=true ;;
+        -q | --quiet) quiet=true ;;
+        --no-osd) osd=false ;;
+        --json) json=true ;;
+        --color=*) color=${1#--color=} ;;
+        --color)
+            [ $# -ge 2 ] || usage_error "option '--color' requires an argument"
+            color=$2
+            shift
+            ;;
+        --)
+            shift
+            break
+            ;;
+        --*) usage_error "unknown option '$1'" ;;
+        -?*) usage_error "unknown option '$1'" ;;
+        *)
+            if [ -z "$cmd" ]; then cmd=$1
+            elif [ "$nargs" -eq 0 ]; then arg1=$1 nargs=1
+            else usage_error "unexpected argument '$1'"
+            fi
+            ;;
+    esac
+    shift
 done
+# after --: the rest are positional
+for _a in "$@"; do
+    if [ -z "$cmd" ]; then cmd=$_a
+    elif [ "$nargs" -eq 0 ]; then arg1=$_a nargs=1
+    else usage_error "unexpected argument '$_a'"
+    fi
+done
+setup_color
+if $want_version; then echo "kiri-mode $(tool_version)"; exit 0; fi
+if $want_help; then
+    if [ "$cmd" = help ] || [ -z "$cmd" ]; then help_main; else help_command "$cmd"; fi
+    exit 0
+fi
+case $cmd in
+    '')
+        printf 'Usage: kiri-mode [OPTIONS] COMMAND\n' >&2
+        printf 'Commands: kiri, plasma, toggle, status, completion, help\n' >&2
+        printf 'Try '"'"'kiri-mode --help'"'"' for more information.\n' >&2
+        exit 2
+        ;;
+    help)
+        if [ -n "$arg1" ]; then help_command "$arg1"; else help_main; fi
+        exit 0
+        ;;
+    completion) print_completion "$arg1"; exit 0 ;;
+    kiri | plasma | toggle | status)
+        [ "$nargs" -eq 0 ] || usage_error "unexpected argument '$arg1'"
+        ;;
+    *) usage_error "unknown command '$cmd'" ;;
+esac
 
 # two switches at once (the shortcut pressed twice quickly) would mix their steps: the second waits for the first
 if [ "$cmd" != status ] && command -v flock >/dev/null 2>&1; then
@@ -523,14 +836,24 @@ case $cmd in
     plasma) go_plasma ;;
     toggle) if [ "$(current)" = kiri ]; then go_plasma; else go_kiri; fi ;;
     status)
-        echo "$(current) mode"
-        if script_loaded; then echo "script: loaded"; else echo "script: not loaded"; fi
+        mode=$(current)
+        if script_loaded; then sl=true; else sl=false; fi
         loaded=$(loaded_effects) || loaded=
         on=
         for e in $KIRI_EFFECTS slide overview kwin4_effect_geometry_change fade scale glide maximize fullscreen; do
             if [ -n "$loaded" ]; then has "$e" && on="$on $e"; else fx isEffectLoaded "$e" && on="$on $e"; fi
         done
-        echo "effects:${on:- none}"
+        if $quiet; then
+            :
+        elif $json; then
+            list=
+            for e in $on; do list="$list${list:+,}\"$e\""; done
+            printf '{"mode":"%s","script_loaded":%s,"effects_loaded":[%s]}\n' "$mode" "$sl" "$list"
+        else
+            echo "${B}$mode mode${N}"
+            if [ "$sl" = true ]; then echo "script: loaded"; else echo "script: not loaded"; fi
+            echo "effects:${on:- none}"
+        fi
+        [ "$mode" = kiri ] || exit 3
         ;;
-    *) echo "usage: kiri-mode kiri|plasma|toggle|status [--no-osd]" >&2; exit 2 ;;
 esac

@@ -705,18 +705,22 @@ class Column {
         };
     }
 
-    public arrangeZ() {
-        for (const window of this.windows.iterator()) {
-            if (window === this.focusTaker) {
-                break;
-            }
-            window.raise();
+    // The windows from the lowest to the highest, in niri's render order (Column::tiles_in_render_order, front to back): the
+    // active tile, then the tiles above it in column order, then the ones below it. Only the active tile's shadow falls on the others
+    public zOrder() {
+        const windows = Array.from(this.windows.iterator());
+        const active = this.getFocusTaker() ?? windows[0];
+        if (active === undefined) {
+            return [];
         }
-        for (const window of this.windows.iteratorReverse()) {
+        const index = windows.indexOf(active);
+        const frontToBack = [active, ...windows.slice(0, index), ...windows.slice(index + 1)];
+        return frontToBack.reverse();
+    }
+
+    public arrangeZ() {
+        for (const window of this.zOrder()) {
             window.raise();
-            if (window === this.focusTaker) {
-                break;
-            }
         }
     }
 

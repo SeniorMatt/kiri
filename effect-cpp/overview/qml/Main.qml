@@ -155,6 +155,25 @@ FocusScope {
         function onOptionsChanged() { root.syncModel(); }
     }
 
+    // a window changed size or shadow after the layout was made: its tile crops the thumbnail to the frame again
+    Connections {
+        target: root.effect
+        function onWindowLookChanged(windowId) {
+            const key = windowId.replace(/[{}]/g, "");
+            for (let i = 0; i < winModel.count; i++) {
+                const w = winModel.get(i);
+                if (w.wid.replace(/[{}]/g, "") !== key) {
+                    continue;
+                }
+                const k = root.effect.tileLook(w.wid);
+                const c = k.crop || [0, 0, 1, 1];
+                if (w.cx !== c[0] || w.cy !== c[1] || w.cw !== c[2] || w.ch !== c[3] || w.bare !== (k.bare === true)) {
+                    winModel.set(i, { cx: c[0], cy: c[1], cw: c[2], ch: c[3], bare: k.bare === true, shadow: k.shadow === true });
+                }
+            }
+        }
+    }
+
     ListModel { id: winModel }
     property var modelIndex: ({})
 
@@ -956,7 +975,14 @@ FocusScope {
             readonly property real rad: round ? Math.min(root.effect.cornerRadius * root.zm, Math.min(width, height) / 2) : 0
             readonly property Item wsRow: { wsRows.count; return wsRows.itemAt(di); }
             readonly property bool blurOn: blur && wsRow !== null && wsRow.blurReady
-            readonly property bool shaded: rad > 0 || blurOn
+            // the window's own (decoration) shadow, in the thumbnail's texture around the frame: drawn when Kiri's is off, as the
+            // normal view shows it, instead of cropping it away
+            readonly property bool nativeShadow: !shadow && !bare && (cw < 0.9999 || ch < 0.9999)
+            readonly property real padL: nativeShadow ? cx / cw * width : 0
+            readonly property real padT: nativeShadow ? cy / ch * height : 0
+            readonly property real padR: nativeShadow ? (1 - cx - cw) / cw * width : 0
+            readonly property real padB: nativeShadow ? (1 - cy - ch) / ch * height : 0
+            readonly property bool shaded: rad > 0 || blurOn || nativeShadow
 
             property bool ready: false
             Component.onCompleted: {
@@ -1085,8 +1111,14 @@ FocusScope {
             readonly property bool overDocks: kwinWindow !== null && root.dockTop >= 0 && kwinWindow.stackingOrder > root.dockTop
             z: held ? 100 : (overDocks ? 45 : (floating ? 10 : 0))
             // the held window is drawn by the overlay; this one stays (opacity, never visible) so its place and handlers live on
-            opacity: dragging || root.pressWid === wid ? 0 : (held && !floating ? root.dragAlpha : 1) * openT
-                * (root.query === "" || title.toLowerCase().indexOf(root.query) !== -1 || cls.toLowerCase().indexOf(root.query) !== -1 ? 1 : 0.2)
+            opacity: dragging || root.pressWid === wid ? 0 : (held && !floating ? root.dragAlpha : 1) * openT * filterAlpha
+            // the search: tiles that do not match fade to a fifth, and back, in a short ease instead of snapping on each key; a tile
+            // that is pressed, dragged or on its way to the desktop is never dimmed, and at the closed end of the zoom every tile is
+            // fully opaque whatever the query, so the close ends on the real desktop with nothing to pop in
+            readonly property bool matches: root.query === "" || title.toLowerCase().indexOf(root.query) !== -1 || cls.toLowerCase().indexOf(root.query) !== -1
+            property real dim: matches || root.effect.closing || root.pressWid === wid || root.dragWid === wid ? 1 : 0.2
+            Behavior on dim { NumberAnimation { duration: Math.max(0, root.effect.animMs(150)); easing.type: Easing.OutCubic } }
+            readonly property real filterAlpha: dim + (1 - dim) * (1 - root.pc)
             visible: root.mine && (shown || dragging || held) && x < root.width && x + width > 0 && y < root.height && y + height > 0
 
             WinShadow {
@@ -1102,12 +1134,19 @@ FocusScope {
             }
             // rounds the corners and draws the blurred wallpaper behind a translucent window, in one pass
             Loader {
-                anchors.fill: parent
+                x: -tile.padL
+                y: -tile.padT
+                width: tile.width + tile.padL + tile.padR
+                height: tile.height + tile.padT + tile.padB
                 active: tile.shaded
                 sourceComponent: ShaderEffect {
                     property var source: thumb
                     property var blurred: tile.blurOn ? tile.wsRow.blurTex : null
-                    property vector2d tileSize: Qt.vector2d(width, height)
+                    property vector2d tileSize: Qt.vector2d(tile.width, tile.height)
+                    property vector2d pad: Qt.vector2d(tile.padL, tile.padT)
+                    property vector2d itemSize: Qt.vector2d(width, height)
+                    property real nativeShadow: tile.nativeShadow ? 1 : 0
+                    property real outlineWidth: Math.ceil(root.dpr) / root.dpr * root.zm
                     property real radius: tile.rad
                     property real blurMix: tile.blurOn ? 1 : 0
                     readonly property var info: tile.blurOn ? tile.wsRow.blurInfo : null
@@ -1308,7 +1347,7 @@ FocusScope {
         property real grabY: 0
         readonly property string wid: root.dragWid !== "" ? root.dragWid : root.pressWid
         readonly property Item src: { tiles.count; return wid !== "" ? root.tileOf(wid) : null; }
-        readonly property bool shaded: src !== null && (src.rad > 0 || blurOn)
+        readonly property bool shaded: src !== null && (src.rad > 0 || blurOn || src.nativeShadow)
         // the desktop under the window's middle: its blurred wallpaper is what is behind the window, as in the normal view
         readonly property Item under: {
             wsRows.count;
@@ -1319,7 +1358,7 @@ FocusScope {
         x: root.dragWid !== "" ? root.dragX - grabX : root.pressX0 + root.pressOffX
         y: root.dragWid !== "" ? root.dragY - grabY : root.pressY0 + root.pressOffY
         visible: wid !== "" && root.mine && x < root.width && x + width > 0 && y < root.height && y + height > 0
-        opacity: root.dragFloating ? 1 : root.dragAlpha
+        opacity: (root.dragFloating ? 1 : root.dragAlpha) * (src ? src.filterAlpha : 1)
         z: 1000
         // built afresh for every press, so a thumbnail never keeps the previous window
         Loader {
@@ -1338,12 +1377,19 @@ FocusScope {
                     visible: !grabbed.shaded
                 }
                 Loader {
-                    anchors.fill: parent
+                    x: grabbed.src ? -grabbed.src.padL : 0
+                    y: grabbed.src ? -grabbed.src.padT : 0
+                    width: parent.width + (grabbed.src ? grabbed.src.padL + grabbed.src.padR : 0)
+                    height: parent.height + (grabbed.src ? grabbed.src.padT + grabbed.src.padB : 0)
                     active: grabbed.shaded
                     sourceComponent: ShaderEffect {
                         property var source: heldThumb
                         property var blurred: grabbed.blurOn ? grabbed.under.blurTex : null
-                        property vector2d tileSize: Qt.vector2d(width, height)
+                        property vector2d tileSize: Qt.vector2d(grabbed.width, grabbed.height)
+                        property vector2d pad: grabbed.src ? Qt.vector2d(grabbed.src.padL, grabbed.src.padT) : Qt.vector2d(0, 0)
+                        property vector2d itemSize: Qt.vector2d(width, height)
+                        property real nativeShadow: grabbed.src && grabbed.src.nativeShadow ? 1 : 0
+                        property real outlineWidth: Math.ceil(root.dpr) / root.dpr * root.zm
                         property real radius: grabbed.src ? grabbed.src.rad : 0
                         property real blurMix: grabbed.blurOn ? 1 : 0
                         property vector4d blurRect: grabbed.blurOn

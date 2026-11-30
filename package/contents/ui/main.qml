@@ -246,11 +246,17 @@ Item {
         );
     }
     // plasmashell sends no signal when the edit mode changes, so it is asked twice a second (no D-Bus activation exists for it)
+    property bool editModePending: false
     Timer {
         interval: 500
         repeat: true
         running: true
-        onTriggered: DBus.SessionBus.asyncCall(
+        onTriggered: {
+            if (qmlBase.editModePending) {
+                return; // plasmashell has not answered the last question
+            }
+            qmlBase.editModePending = true;
+            DBus.SessionBus.asyncCall(
             {
                 service: "org.kde.plasmashell",
                 path: "/PlasmaShell",
@@ -264,10 +270,12 @@ Item {
                 while (value !== undefined && value !== null && typeof value === "object" && "value" in value) {
                     value = value.value;
                 }
+                qmlBase.editModePending = false;
                 qmlBase.plasmaEditMode = value === true;
             },
-            (error) => { qmlBase.plasmaEditMode = false; },
-        )
+            (error) => { qmlBase.editModePending = false; qmlBase.plasmaEditMode = false; },
+            );
+        }
     }
     function queryShowingDesktop(callback) {
         DBus.SessionBus.asyncCall(

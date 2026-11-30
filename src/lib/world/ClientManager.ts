@@ -567,6 +567,8 @@ class ClientManager {
         this.toggledManually.delete(kwinClient);
         this.focusStamps.delete(kwinClient);
         this.floatingFrames.delete(kwinClient);
+        this.floatingPresetIndex.width.delete(kwinClient);
+        this.floatingPresetIndex.height.delete(kwinClient);
         this.floatingFocusOrder = this.floatingFocusOrder.filter(c => c !== kwinClient);
         setVisualPosition(String(kwinClient.internalId), null);
         if (shellClosed) {
@@ -1126,6 +1128,20 @@ class ClientManager {
     }
 
     private warpedToTiled: { client: KwinClient, time: number }|null = null;
+    private lastWarpReturn = 0;
+    private static readonly warpReturnGapMs = 1000;
+
+    // `kwinClient` is a dialog or other transient of `parent`, directly or through other transients
+    private static isTransientOf(kwinClient: KwinClient, parent: KwinClient) {
+        let current = kwinClient.transientFor;
+        for (let depth = 0; current !== null && depth < 32; depth++) {
+            if (current === parent) {
+                return true;
+            }
+            current = current.transientFor;
+        }
+        return false;
+    }
 
     public onClientFocused(kwinClient: KwinClient) {
         this.desktopManager.setForcedOutput(null);
@@ -1148,11 +1164,16 @@ class ClientManager {
         // a floating window that gets the focus right after a warp to a tiled window under it gives it back
         const warped = this.warpedToTiled;
         this.warpedToTiled = null;
-        if (warped !== null && warped.client !== kwinClient && Date.now() - warped.time < 800 &&
+        const now = Date.now();
+        if (warped !== null && warped.client !== kwinClient && now - warped.time < 800 &&
             // not after a switch to another desktop or a minimize, where KWin's pick is the user's
             isOnShownDesktop(warped.client) && !warped.client.minimized &&
 
-            this.isFloating(kwinClient) && !KiriFocus.peek(kwinClient) && this.clientMap.has(warped.client)) {
+            this.isFloating(kwinClient) && !KiriFocus.peek(kwinClient) && this.clientMap.has(warped.client) &&
+            // a dialog of the window (X11 modal ones take every activation of their parent) is KWin's choice, and one
+            // return per second at most: KWin may hand the focus back at once, and that must never become a loop
+            !ClientManager.isTransientOf(kwinClient, warped.client) && now - this.lastWarpReturn >= ClientManager.warpReturnGapMs) {
+            this.lastWarpReturn = now;
             KiriFocus.mark(warped.client);
             activateWindow(warped.client, "client-manager");
             return;

@@ -221,7 +221,7 @@ class Desktop {
         if (this.config.alwaysCenterSingleColumn) {
             const column = this.grid.getFirstColumn();
             if (column !== null && column === this.grid.getLastColumn()) {
-                return Math.round((column.getWidth() - this.tilingArea.width) / 2);
+                return Math.round(column.getLeft() - (this.tilingArea.width - column.getWidth()) / 2);
             }
         }
         return this.config.clamper.clampScrollX(this, x);

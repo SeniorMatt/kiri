@@ -7,6 +7,7 @@
 #pragma once
 
 #include "NiriAnim.h"
+#include "SettingsBackup.h"
 
 #include <KConfigGroup>
 #include <KConfigWatcher>
@@ -24,6 +25,7 @@ inline void load()
 {
     auto file = KSharedConfig::openConfig(QStringLiteral("kwinrc"));
     file->reparseConfiguration();
+    SettingsBackup::sync();
     const KConfigGroup g = file->group(QStringLiteral("Script-kiri"));
     static const Config defaults;
     Config &c = config();

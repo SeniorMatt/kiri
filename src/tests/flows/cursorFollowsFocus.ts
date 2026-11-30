@@ -173,3 +173,25 @@ tests.register("Cursor follows focus: the warp goes to the visible part of a win
     Assert.equal(cursorWarpTarget({ x: 10, y: 150 }, { x: 700, y: 100, width: 100, height: 200 }, false)!.y, 150);
     Assert.equal(cursorWarpTarget({ x: 10, y: 150 }, { x: 700, y: 100, width: 100, height: 200 }, true)!.y, 200);
 });
+
+// Zoom (X11): a tiled main window with a modal dialog; KWin hands every activation of the main window to the dialog.
+// Kiri used to give the focus back to the main window (the pointer had been warped to it) and KWin hung in that loop.
+tests.register("Cursor follows focus: a modal dialog that takes the focus back does not start a loop", 1, () => {
+    const config = getDefaultConfig();
+    config.cursorFollowsFocus = true;
+    const { qtMock, workspaceMock } = init(config);
+    const [client1, main] = workspaceMock.createClients(2);
+    const dialog = new MockKwinClient(new MockQmlRect(150, 150, 100, 100), main);
+    (dialog as any).modal = true;
+    (dialog as any).dialog = true;
+    workspaceMock.createWindows(dialog);
+    main.modalDialog = dialog;
+    qtMock.fireShortcut("focus-1");
+    Assert.assert(workspaceMock.activeWindow === client1, { message: "invalid test setup" });
+
+    let activations = 0;
+    workspaceMock.windowActivated.connect(() => { activations++; });
+    qtMock.fireShortcut("focus-2");
+    Assert.assert(workspaceMock.activeWindow === dialog, { message: "KWin's choice, the dialog, keeps the focus" });
+    Assert.assert(activations < 10, { message: `a few activations, got ${activations}` });
+});

@@ -495,7 +495,11 @@ class ClientWrapper {
         setWindowOpacity(String(this.kwinClient.internalId), null);
         setWindowUrgent(String(this.kwinClient.internalId), false);
         setWindowDecorations(String(this.kwinClient.internalId), null);
+        setWindowFloating(String(this.kwinClient.internalId), false);
         this.stateManager.destroy(passFocus);
+        if (this.opacityApplied && this.kwinClient.opacity !== 1 && !this.isGone()) {
+            this.kwinClient.opacity = 1; // a rule's opacity must not outlive the script
+        }
         this.signalManager.destroy();
         if (this.rulesSignalManager !== null) {
             this.rulesSignalManager.destroy();

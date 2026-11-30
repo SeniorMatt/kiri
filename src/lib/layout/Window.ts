@@ -26,6 +26,8 @@ class Window {
         this.skipArrange = this.isMaximizedOutsideGrid();
         this.updateLayering();
         column.onWindowAdded(this, true, after);
+        // sharing a column ends a window's full-screen or maximized mode, and nothing is listening to that yet
+        this.skipArrange = this.isMaximizedOutsideGrid();
     }
 
     public moveToColumn(targetColumn: Column, bottom: boolean, passFocus: FocusPassing.Type, after?: Window|null) {
@@ -127,6 +129,7 @@ class Window {
             this.column.grid.desktop.forceArrange();
         }
         this.column.onWindowFocused(this);
+        this.column.grid.arrangeZ();
     }
 
     public raise() {

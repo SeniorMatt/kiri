@@ -98,7 +98,11 @@ class MockWorkspace {
         return rect;
     }
 
-    public raiseWindow(kwinClient: KwinClient) {}
+    // every raise, in order (the stacking order itself is the one the test puts in `stackingOrder`)
+    public readonly raised: KwinClient[] = [];
+    public raiseWindow(kwinClient: KwinClient) {
+        this.raised.push(kwinClient);
+    }
 
     // the compiled effect's pointer warp (see warpPointerTo); like KWin, the move is announced
     public readonly warps: { x: number, y: number }[] = [];
@@ -377,5 +381,9 @@ class MockWorkspace {
         }
         this._activeWindow = activeWindow;
         this.windowActivated.fire(activeWindow);
+        const dialog = activeWindow === null ? null : (activeWindow as MockKwinClient).modalDialog ?? null;
+        if (dialog !== null && this._activeWindow === activeWindow && this.windows.includes(dialog)) {
+            this.activeWindow = dialog;
+        }
     }
 }

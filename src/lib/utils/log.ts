@@ -52,9 +52,40 @@ function gotoDesktop(desktop: KwinDesktop, cause: string, output: Output = Works
     }
 }
 
+// Backstop against focus ping-pong: when KWin answers an activation with another one (a modal dialog that takes the focus
+// back from its parent) and Kiri reacts to that, the script's own activation signals back into the script and KWin's
+// main thread never returns (the whole session hangs). Activations nest at most `maxActivationDepth` deep (KWin emits
+// windowActivated inside the assignment), and at most `maxActivations` happen per `activationWindowMs`.
+const activationTimes: number[] = [];
+const maxActivations = 5000;
+const activationWindowMs = 1000;
+const maxActivationDepth = 8;
+let activationDepth = 0;
+// for the tests: a mock runs far faster than KWin, and every test starts with a fresh script
+function resetActivationGuard() {
+    activationTimes.length = 0;
+    activationDepth = 0;
+}
+
+function activationAllowed(cause: string) {
+    const now = Date.now();
+    while (activationTimes.length > 0 && now - activationTimes[0] > activationWindowMs) {
+        activationTimes.shift();
+    }
+    if (activationTimes.length >= maxActivations || activationDepth >= maxActivationDepth) {
+        log("too many window activations in a row, not activating (" + cause + ")");
+        return false;
+    }
+    activationTimes.push(now);
+    return true;
+}
+
 // Workspace.activeWindow = ..., logged when the window is on another desktop: KWin then switches to that desktop,
 // which can undo a desktop switch that is still running
 function activateWindow(kwinClient: KwinClient, cause: string) {
+    if (!activationAllowed(cause)) {
+        return;
+    }
     if (!isOnCurrentActivity(kwinClient)) {
         // KWin would switch the activity to show it; only Plasma's activity switcher does that
         log("not activating a window of another activity:", cause);
@@ -63,7 +94,12 @@ function activateWindow(kwinClient: KwinClient, cause: string) {
     if (!isOnShownDesktop(kwinClient)) {
         log("activating a window of another desktop:", cause, "desktop", desktopLabel(kwinClient.desktops[0]), "now on", desktopLabel(currentDesktopOn(kwinClient.output)));
     }
-    Workspace.activeWindow = kwinClient;
+    activationDepth++;
+    try {
+        Workspace.activeWindow = kwinClient;
+    } finally {
+        activationDepth--;
+    }
 }
 
 function logDesktopChange(output: Output|undefined) {

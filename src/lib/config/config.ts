@@ -97,6 +97,7 @@ interface Config {
     shadowSoftness: number;
     shadowSpread: number;
     shadowDrawBehindWindow: boolean;
+    shadowUnderTiled: boolean;
     shadowColor: string;
     shadowInactiveColor: string;
     insertHintEnabled: boolean;

@@ -48,9 +48,95 @@ echo "-- install"
 relogin
 sleep 3
 check "install: kiri-mode installed" test -x "$HOME/.local/bin/kiri-mode"
+check "install: ~/.local/bin in the session PATH" grep -qx "PATH=$HOME/.local/bin\${PATH:+:\$PATH}" "$HOME/.config/environment.d/kiri-path.conf"
+check "install: PATH env script adds ~/.local/bin once" eq "$(PATH=/usr/bin:$HOME/.local/bin sh -c ". $HOME/.config/plasma-workspace/env/kiri-path.sh; echo \$PATH")$(PATH=/usr/bin sh -c ". $HOME/.config/plasma-workspace/env/kiri-path.sh; echo \$PATH")" "/usr/bin:$HOME/.local/bin$HOME/.local/bin:/usr/bin"
+check "install: automatic updates on by default" test ! -e "$HOME/.local/share/kiri/updates-off"
 check "install: desktop file has the shortcut" grep -q "X-KDE-Shortcuts=Meta+Ctrl+Shift+K" "$HOME/.local/share/applications/kiri-mode.desktop"
 check "install: kwinrc does not switch Plasma effects off" eq "$(rk Plugins fadeEnabled)$(rk Plugins slideEnabled)" true
 check "install: kiri effects not enabled in kwinrc" eq "$(rk Plugins kiri_motionEnabled)" ""
+
+rc_is() { want=$1; shift; "$@" >/dev/null 2>&1; [ $? = "$want" ]; }
+stdout_has() { pat=$1; shift; "$@" 2>/dev/null | grep -q -- "$pat"; }
+stderr_has() { pat=$1; shift; "$@" 2>&1 >/dev/null | grep -q -- "$pat"; }
+stderr_empty() { [ -z "$("$@" 2>&1 >/dev/null)" ]; }
+echo "-- command line of the three tools: help, version, errors, completions, man pages"
+for t in kiri-mode kiri-update niri2kiri; do
+    check "$t: -h exits 0 and prints Usage on stdout" sh -c "$t -h | grep -q '^Usage: $t'"
+    check "$t: --help exits 0, stdout only" rc_is 0 "$t" --help
+    check "$t: --help prints nothing on stderr" stderr_empty "$t" --help
+    check "$t: --help has the man-style sections" sh -c "$t --help | grep -q '^Examples:' && $t --help | grep -q '^Exit status:' && $t --help | grep -q '^See also:'"
+    check "$t: --help fits 80 columns" sh -c "$t --help | awk 'length > 80 { bad = 1 } END { exit bad }'"
+    check "$t: -V prints '$t VERSION'" sh -c "$t -V | grep -q '^$t [0-9]'"
+    check "$t: --version exits 0" rc_is 0 "$t" --version
+    check "$t: unknown option exits 2" rc_is 2 "$t" --foo
+    check "$t: unknown option message" stderr_has "^$t: unknown option '--foo'" "$t" --foo
+    check "$t: unknown option gives the Try line" stderr_has "^Try '$t --help' for more information" "$t" --foo
+    check "$t: nothing on stdout for an error" sh -c "[ -z \"\$($t --foo 2>/dev/null)\" ]"
+done
+for t in kiri-mode kiri-update; do
+    check "$t: no command exits 2" rc_is 2 "$t"
+    check "$t: unknown command exits 2" rc_is 2 "$t" frobnicate
+    check "$t: unknown command message" stderr_has "unknown command 'frobnicate'" "$t" frobnicate
+    check "$t: help exits 0" rc_is 0 "$t" help
+    check "$t: help COMMAND exits 0" sh -c "$t help status | grep -q '^Usage: $t .*status'"
+    check "$t: COMMAND --help exits 0" sh -c "$t status --help | grep -q '^Usage: $t .*status'"
+    check "$t: help with an unknown command exits 2" rc_is 2 "$t" help frobnicate
+    check "$t: --color without value exits 2" rc_is 2 "$t" status --color
+    check "$t: --color=bogus exits 2" rc_is 2 "$t" --color=bogus status
+    check "$t: -- ends the options" rc_is 2 "$t" -- --help
+    check "$t: --color=never has no escape codes" sh -c "[ -z \"\$($t --color=never --help | grep -c \"\$(printf '\\033')\" | grep -v '^0$')\" ]"
+    check "$t: --color=always bolds the headings" sh -c "$t --color=always --help | grep -q \"\$(printf '\\033')\\[1mUsage:\""
+    check "$t: NO_COLOR keeps --color=auto plain" sh -c "NO_COLOR=1 $t --color=auto --help | grep -vq \"\$(printf '\\033')\""
+    check "$t: completion needs a shell (exit 2)" rc_is 2 "$t" completion
+    check "$t: completion rejects an unknown shell (exit 2)" rc_is 2 "$t" completion tcsh
+done
+for t in kiri-update; do
+    for c in check install kwin enable disable status log completion help; do
+        check "$t: $c --help exits 0" sh -c "$t $c --help | grep -q '^Usage: $t'"
+    done
+done
+for c in kiri plasma toggle status completion help; do
+    check "kiri-mode: $c --help exits 0" sh -c "kiri-mode $c --help | grep -q '^Usage: kiri-mode'"
+done
+check "kiri-mode: options after the command (status --no-osd -q)" rc_is 0 sh -c "kiri-mode status --no-osd -q || [ \$? = 3 ]"
+check "kiri-update: -y rejected for status (exit 2)" rc_is 2 kiri-update -y status
+check "kiri-update: --force rejected for check (exit 2)" rc_is 2 kiri-update check --force
+check "kiri-update: log -n needs a number (exit 2)" rc_is 2 kiri-update log -n abc
+check "kiri-update: old spelling 'on' still works" rc_is 0 kiri-update on
+check "kiri-update: old spelling 'off' still works" rc_is 0 kiri-update off
+check "kiri-update: 'enable' works" rc_is 0 kiri-update enable
+check "kiri-update: status exits 0" rc_is 0 kiri-update status
+check "kiri-update: status --json is valid JSON" sh -c "kiri-update status --json | python3 -m json.tool"
+check "kiri-update: status --json has the documented keys" sh -c "kiri-update status --json | python3 -c 'import json, sys; d = json.load(sys.stdin); assert {\"version\", \"latest\", \"last_check\", \"kwin_built\", \"kwin_running\", \"effects_current\", \"automatic\", \"units\", \"log\"} <= set(d)'"
+check "kiri-update: status -q prints nothing" sh -c "[ -z \"\$(kiri-update -q status)\" ]"
+check "kiri-update: log exits 0" rc_is 0 kiri-update log -n 5
+check "kiri-update: install with an unreachable server exits 1" rc_is 1 env KIRI_UPDATE_API=file:///nonexistent kiri-update install
+check "niri2kiri: a missing config exits 1 with a message" stderr_has "^niri2kiri: can't read /nonexistent/x.kdl" niri2kiri /nonexistent/x.kdl
+check "niri2kiri: a missing config exits 1" rc_is 1 niri2kiri /nonexistent/x.kdl
+check "niri2kiri: an extra argument exits 2" rc_is 2 niri2kiri a b c
+check "niri2kiri: --completion needs a known shell (exit 2)" rc_is 2 niri2kiri --completion tcsh
+check "niri2kiri: --json of the repository's default config" sh -c "niri2kiri --json '$repo/src/tests/fixtures/niri-default.kdl' 2>/dev/null | python3 -m json.tool"
+check "niri2kiri: default config path is used" sh -c "mkdir -p '$HOME/.config/niri' && cp '$repo/src/tests/fixtures/niri-default.kdl' '$HOME/.config/niri/config.kdl' && niri2kiri --json 2>/dev/null | python3 -m json.tool; r=\$?; rm -rf '$HOME/.config/niri'; exit \$r"
+check "niri2kiri: -q hides the skipped lines" stderr_empty niri2kiri -q --json "$repo/src/tests/fixtures/niri-default.kdl"
+check "niri2kiri: -- ends the options" stderr_has "can't read --json" niri2kiri -- --json
+datadir=${XDG_DATA_HOME:-$HOME/.local/share}
+for t in kiri-mode kiri-update niri2kiri; do
+    check "install: man page $t.1 installed" test -s "$datadir/man/man1/$t.1"
+    check "install: bash completion for $t" test -s "$datadir/bash-completion/completions/$t"
+    check "install: zsh completion for $t" test -s "$datadir/zsh/site-functions/_$t"
+    check "install: fish completion for $t" test -s "$HOME/.config/fish/completions/$t.fish"
+    check "install: bash completion of $t parses (bash -n)" bash -n "$datadir/bash-completion/completions/$t"
+    if command -v man >/dev/null 2>&1; then
+        check "install: $t's man page renders without warnings (man)" sh -c "[ -z \"\$(MANWIDTH=80 man --warnings -l '$datadir/man/man1/$t.1' 2>&1 >/dev/null)\" ]"
+        check "install: man finds $t through PATH" sh -c "man -w $t | grep -q '$t.1'"
+    elif command -v groff >/dev/null 2>&1; then
+        check "install: $t's man page renders without warnings (groff)" sh -c "[ -z \"\$(groff -man -ww -Tutf8 -z '$datadir/man/man1/$t.1' 2>&1)\" ]"
+    fi
+    if command -v zsh >/dev/null 2>&1; then check "install: zsh completion of $t parses (zsh -n)" zsh -n "$datadir/zsh/site-functions/_$t"; fi
+    if command -v fish >/dev/null 2>&1; then check "install: fish completion of $t parses (fish --no-execute)" fish --no-execute "$HOME/.config/fish/completions/$t.fish"; fi
+done
+check "install: bash completion completes kiri-mode commands" bash -c ". '$datadir/bash-completion/completions/kiri-mode'; COMP_WORDS=(kiri-mode to); COMP_CWORD=1; _kiri_mode; [ \"\${COMPREPLY[0]}\" = toggle ]"
+check "install: bash completion completes niri2kiri options" bash -c ". '$datadir/bash-completion/completions/niri2kiri'; COMP_WORDS=(niri2kiri --rem); COMP_CWORD=1; _niri2kiri; [ \"\${COMPREPLY[0]}\" = --remove-spawn ]"
 
 kiri_state() {
     check "$1: kiri mode" eq "$(rk Plugins kiriEnabled)" true
@@ -143,6 +229,15 @@ kiri-mode plasma --no-osd; sleep 1
 kiri-mode toggle --no-osd; sleep 1
 kiri_state "toggle"
 check "status says kiri" eq "$(kiri-mode status | head -1)" "kiri mode"
+check "status exits 0 in Kiri mode" rc_is 0 kiri-mode -q status
+check "status --json is valid JSON" sh -c "kiri-mode status --json | python3 -m json.tool"
+check "status --json says kiri, script loaded" sh -c "kiri-mode status --json | python3 -c 'import json, sys; d = json.load(sys.stdin); assert d[\"mode\"] == \"kiri\" and d[\"script_loaded\"] is True and \"kiri_motion\" in d[\"effects_loaded\"]'"
+check "status -q prints nothing" sh -c '[ -z "$(kiri-mode -q status)" ]'
+kiri-mode plasma --no-osd; sleep 1
+check "status exits 3 in Plasma mode" rc_is 3 kiri-mode -q status
+check "status --json says plasma" sh -c "kiri-mode status --json 2>/dev/null | python3 -c 'import json, sys; d = json.load(sys.stdin); assert d[\"mode\"] == \"plasma\" and d[\"script_loaded\"] is False'"
+kiri-mode toggle --no-osd; sleep 1
+check "toggle from Plasma goes to Kiri mode" rc_is 0 kiri-mode -q status
 echo "-- user changes focus policy in Kiri mode, then switches to Plasma"
 w Windows FocusPolicy FocusFollowsMouse
 kiri-mode plasma --no-osd; sleep 1
@@ -169,7 +264,11 @@ dump >"$HOME/after.txt"
 check "uninstall: kwinrc as before install" diff "$HOME/before.txt" "$HOME/after.txt"
 diff "$HOME/before.txt" "$HOME/after.txt"
 check "uninstall: kiri-mode removed" test ! -e "$HOME/.local/bin/kiri-mode"
+for t in kiri-mode kiri-update niri2kiri; do
+    check "uninstall: man page and completions of $t removed" sh -c "! test -e '$datadir/man/man1/$t.1' && ! test -e '$datadir/bash-completion/completions/$t' && ! test -e '$datadir/zsh/site-functions/_$t' && ! test -e '$HOME/.config/fish/completions/$t.fish'"
+done
 check "uninstall: desktop file removed" test ! -e "$HOME/.local/share/applications/kiri-mode.desktop"
+check "uninstall: PATH files removed" sh -c '! test -e "$1" && ! test -e "$2"' - "$HOME/.config/environment.d/kiri-path.conf" "$HOME/.config/plasma-workspace/env/kiri-path.sh"
 check "uninstall: script not loaded" script_off
 check "uninstall: kiri_motion unloaded" not_loaded kiri_motion
 check "uninstall: slide loaded" is_loaded slide
@@ -187,6 +286,49 @@ check "migrated: kiri mode" script_on
 kiri-mode plasma --no-osd; sleep 1
 check "migrated: plasma restores focus policy" eq "$(rk Windows FocusPolicy)" FocusUnderMouse
 check "migrated: plasma restores rollover" eq "$(rk Windows RollOverDesktops)" true
+echo "-- settings backup: a script removal in System Settings loses [Script-kiri], install.sh brings it back"
+backup=$HOME/.config/kiri-settings-backup
+bk() { kreadconfig6 --file "$backup" --group Script-kiri --key "$1"; }
+kiri-mode kiri --no-osd; sleep 3
+w Script-kiri animationsSlowdown 2.5; w Script-kiri gestureScroll false
+qdbus6 org.kde.KWin /KWin org.kde.KWin.reconfigure >/dev/null 2>&1; sleep 3
+check "backup: written while Kiri runs" eq "$(bk animationsSlowdown)" 2.5
+check "backup: has every key" eq "$(bk gestureScroll)" false
+kpackagetool6 --type=KWin/Script --remove kiri >/dev/null 2>&1
+echo "     after the removal: [Script-kiri] has $(awk '/^\[/{g=($0=="[Script-kiri]");next} g&&NF' "$HOME/.config/kwinrc" | wc -l) lines"
+kwriteconfig6 --file kwinrc --group Script-kiri --delete-group >/dev/null 2>&1 || true
+sed -i '/^\[Script-kiri\]/,/^$/d' "$HOME/.config/kwinrc"
+qdbus6 org.kde.KWin /KWin org.kde.KWin.reconfigure >/dev/null 2>&1; sleep 3
+check "backup: kept when the group is gone" eq "$(bk animationsSlowdown)" 2.5
+check "backup: group really gone" eq "$(rk Script-kiri animationsSlowdown)" ""
+(cd "$repo" && sh tools/install.sh </dev/null >"$HOME/install3.log" 2>&1); grep "Restored" "$HOME/install3.log"
+check "backup: install says it restored" grep -q "^Restored [0-9]* Kiri settings from " "$HOME/install3.log"
+check "backup: setting is back" eq "$(rk Script-kiri animationsSlowdown)" 2.5
+check "backup: second setting is back" eq "$(rk Script-kiri gestureScroll)" false
+(cd "$repo" && sh tools/install.sh </dev/null >"$HOME/install4.log" 2>&1)
+check "backup: no restore when kwinrc has settings" sh -c '! grep -q "^Restored" "$HOME/install4.log"'
+# a deliberate reset: the settings page removes the backup, then nothing is restored
+rm -f "$backup"; sed -i '/^\[Script-kiri\]/,/^$/d' "$HOME/.config/kwinrc"
+(cd "$repo" && sh tools/install.sh </dev/null >"$HOME/install5.log" 2>&1)
+check "backup: no backup, no restore" eq "$(rk Script-kiri animationsSlowdown)" ""
+w Script-kiri animationsSlowdown 3; qdbus6 org.kde.KWin /KWin org.kde.KWin.reconfigure >/dev/null 2>&1; sleep 3
+check "backup: written again" eq "$(bk animationsSlowdown)" 3
+echo "-- automatic updates: --no-updates / --updates, and the question (Enter = yes)"
+(cd "$repo" && sh tools/install.sh --no-updates </dev/null >"$HOME/install6.log" 2>&1)
+check "updates: --no-updates turns them off" test -e "$HOME/.local/share/kiri/updates-off"
+(cd "$repo" && sh tools/install.sh </dev/null >"$HOME/install7.log" 2>&1)
+check "updates: a later install without a flag keeps them off" test -e "$HOME/.local/share/kiri/updates-off"
+(cd "$repo" && sh tools/install.sh --updates </dev/null >"$HOME/install8.log" 2>&1)
+check "updates: --updates turns them on" test ! -e "$HOME/.local/share/kiri/updates-off"
+if command -v script >/dev/null 2>&1; then
+    (cd "$repo" && printf 'y\nn\nn\n' | script -qec "sh tools/install.sh" /dev/null >"$HOME/install9.log" 2>&1)
+    check "updates: the question asks" grep -q "Turn on automatic updates? \[Y/n\]" "$HOME/install9.log"
+    check "updates: answering n turns them off" test -e "$HOME/.local/share/kiri/updates-off"
+    (cd "$repo" && printf 'y\n\nn\n' | script -qec "sh tools/install.sh" /dev/null >"$HOME/install10.log" 2>&1)
+    check "updates: Enter turns them on" test ! -e "$HOME/.local/share/kiri/updates-off"
+fi
+(cd "$repo" && sh tools/uninstall.sh --yes --purge </dev/null >"$HOME/uninstall2.log" 2>&1)
+check "uninstall --purge: backup removed" test ! -e "$backup"
 stop_kwin
 echo "failures: $fail"
 exit $fail

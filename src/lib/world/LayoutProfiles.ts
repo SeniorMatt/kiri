@@ -27,13 +27,13 @@ class LayoutProfiles {
         this.base = build(config);
         const desktopLayouts = LayoutProfiles.parseObject(config.desktopLayouts);
         for (const name of Object.keys(desktopLayouts)) {
-            this.desktops.set(name.toLowerCase(), LayoutProfiles.pick(desktopLayouts[name]));
+            this.desktops.set(name.toLowerCase(), this.pick(desktopLayouts[name]));
         }
         const outputOverrides = LayoutProfiles.parseObject(config.outputOverrides);
         for (const id of Object.keys(outputOverrides)) {
             const entry = outputOverrides[id];
             if (entry !== null && typeof entry === "object") {
-                this.outputs.push({ id: id.toLowerCase(), layout: LayoutProfiles.pick(entry.layout) });
+                this.outputs.push({ id: id.toLowerCase(), layout: this.pick(entry.layout) });
             }
         }
     }
@@ -51,11 +51,13 @@ class LayoutProfiles {
         }
     }
 
-    private static pick(layout: any): Record<string, any> {
+    // a value of the wrong type (defaultColumnWidth: 0.5, a gap given as text) would break the layout code: it is ignored
+    private pick(layout: any): Record<string, any> {
         const result: Record<string, any> = {};
         if (layout !== null && typeof layout === "object") {
+            const base = this.config as any;
             for (const key of Object.keys(layout)) {
-                if (LayoutProfiles.KEYS.test(key)) {
+                if (LayoutProfiles.KEYS.test(key) && (base[key] === undefined || typeof base[key] === typeof layout[key])) {
                     result[key] = layout[key];
                 }
             }

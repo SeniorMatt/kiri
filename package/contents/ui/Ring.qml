@@ -65,6 +65,10 @@ QtWin.Window {
     // that reads it, so it is updated by hand when something that matters changes.
     property var parts: []
     function updateParts() {
+        if (!wanted) {
+            watchCovering([]); // a ring that is not drawn follows nothing
+            return;
+        }
         watchCovering(Panels.coveringWindows(Workspace.stackingOrder, target));
         parts = Panels.visibleParts(ringRect.x, ringRect.y, width, height, Panels.panelsAbove(Workspace.stackingOrder, target, panelArea));
     }
@@ -130,7 +134,15 @@ QtWin.Window {
         }
     }
 
-    onWantedChanged: wanted ? show() : hide()
+    onWantedChanged: {
+        if (wanted) {
+            updateParts();
+            show();
+        } else {
+            hide();
+            updateParts();
+        }
+    }
     Component.onCompleted: if (wanted) show()
 
     function attach(w) {

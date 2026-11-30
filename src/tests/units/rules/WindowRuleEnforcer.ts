@@ -13,6 +13,9 @@ tests.register("WindowRuleEnforcer", 1, () => {
         { tiledByDefault: true, resourceClass: "kruler", caption: "anything", shouldTile: false },
         { tiledByDefault: true, resourceClass: "zoom", caption: "something", shouldTile: true },
         { tiledByDefault: true, resourceClass: "zoom", caption: "zoom", shouldTile: false },
+        { tiledByDefault: true, resourceClass: "firefox", caption: "Picture-in-Picture", shouldTile: false },
+        { tiledByDefault: true, resourceClass: "org.mozilla.firefox", caption: "Picture-in-Picture", shouldTile: false },
+        { tiledByDefault: true, resourceClass: "firefox", caption: "Mozilla Firefox", shouldTile: true },
     ];
 
     const enforcer = new WindowRuleEnforcer(JSON.parse(defaultWindowRules), false);

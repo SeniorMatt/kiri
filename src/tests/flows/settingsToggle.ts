@@ -42,3 +42,42 @@ tests.register("The settings window floats centered above the strip with the foc
     Assert.equalArrays(center(frame), center(area as MockQmlRect));
     Assert.assert(other.keepAbove === false);
 });
+
+tests.register("Settings shortcut pressed again while the settings window starts does not start another", 1, () => {
+    const { qtMock, workspaceMock } = init(getDefaultConfig());
+    workspaceMock.createClients(1);
+    const before = getSettingsOpenedForTests();
+    qtMock.fireShortcut("settings-toggle");
+    qtMock.fireShortcut("settings-toggle");
+    qtMock.fireShortcut("settings-toggle");
+    Assert.equal(getSettingsOpenedForTests(), before + 1);
+});
+
+tests.register("Settings shortcut starts the settings window again after it was closed", 1, () => {
+    const { qtMock, workspaceMock } = init(getDefaultConfig());
+    workspaceMock.createClients(1);
+    const before = getSettingsOpenedForTests();
+    qtMock.fireShortcut("settings-toggle");
+    const settings = createSettingsWindow();
+    workspaceMock.createWindows(settings);
+    workspaceMock.removeWindow(settings);
+    qtMock.fireShortcut("settings-toggle");
+    Assert.equal(getSettingsOpenedForTests(), before + 2);
+});
+
+tests.register("Settings shortcut starts the settings window again when the first start never showed a window", 1, () => {
+    const { qtMock, workspaceMock } = init(getDefaultConfig());
+    workspaceMock.createClients(1);
+    const before = getSettingsOpenedForTests();
+    const realNow = Date.now;
+    try {
+        const start = realNow();
+        Date.now = () => start;
+        qtMock.fireShortcut("settings-toggle");
+        Date.now = () => start + 11000;
+        qtMock.fireShortcut("settings-toggle");
+    } finally {
+        Date.now = realNow;
+    }
+    Assert.equal(getSettingsOpenedForTests(), before + 2);
+});

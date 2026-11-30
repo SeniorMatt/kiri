@@ -588,11 +588,28 @@ class Actions {
         grid.desktop.profile.columnResizer.minimizeWidth(column);
     };
 
+    // niri: a preset width or height switch takes a window maximized to the edges back to the column's own size first; the
+    // width it had while maximized is the starting point of the cycle
+    private leaveMaximized(window: Window, column: Column, grid: Grid, keepWidth = false) {
+        if (!window.fillsWidth() && !window.fillsHeight() || (window.client.getMaximizedMode() ?? MaximizedMode.Unmaximized) === MaximizedMode.Unmaximized) {
+            return;
+        }
+        const fullWidth = column.getWidth();
+        window.client.setMaximize(false, false);
+        window.presetHeightIndex = null;
+        column.widthBeforeMaximize = undefined;
+        if (!keepWidth && column.getWidth() !== fullWidth) {
+            column.setWidth(fullWidth, true, false, true);
+        }
+    }
+
     public readonly cyclePresetWidths = (cm: ClientManager, dm: DesktopManager, window: Window, column: Column, grid: Grid) => {
+        this.leaveMaximized(window, column, grid);
         grid.desktop.profile.presetWidths.cycle(column, true);
     };
 
     public readonly cyclePresetWidthsReverse = (cm: ClientManager, dm: DesktopManager, window: Window, column: Column, grid: Grid) => {
+        this.leaveMaximized(window, column, grid);
         grid.desktop.profile.presetWidths.cycle(column, false);
     };
 
@@ -627,6 +644,7 @@ class Actions {
 
     // niri's switch-preset-window-height
     private cycleHeight(window: Window, column: Column, grid: Grid, reverse: boolean) {
+        this.leaveMaximized(window, column, grid, true);
         const presets = grid.desktop.profile.presetHeights.getOrdered(grid.desktop.tilingArea.height);
         const len = presets.length;
         if (len === 0) {
@@ -920,10 +938,12 @@ class Actions {
         }
         const wasFocused = window.isFocused();
         column.homeOutput = undefined;
-        column.moveToGrid(newGrid, newGrid.getLastFocusedColumn() ?? newGrid.getLastColumn());
-        if (wasFocused) {
-            window.focus();
-        }
+        holdCursorWarp(() => {
+            column.moveToGrid(newGrid, newGrid.getLastFocusedColumn() ?? newGrid.getLastColumn());
+            if (wasFocused) {
+                window.focus();
+            }
+        });
     };
 
     public readonly windowMoveToMonitor = (direction: Actions.MonitorDirection, cm: ClientManager, dm: DesktopManager, window: Window, column: Column, oldGrid: Grid) => {
@@ -944,11 +964,13 @@ class Actions {
         const newColumn = new Column(newGrid, newGrid.getLastFocusedColumn() ?? newGrid.getLastColumn());
         const fromWidth = column.getRegularWidth();
         const fixed = column.fixedWidth;
-        window.moveToColumn(newColumn, true, wasFocused ? FocusPassing.Type.Immediate : FocusPassing.Type.None);
-        newColumn.refitToArea(fromArea.width, fromWidth, fixed, fromArea.height);
-        if (wasFocused) {
-            window.focus();
-        }
+        holdCursorWarp(() => {
+            window.moveToColumn(newColumn, true, wasFocused ? FocusPassing.Type.Immediate : FocusPassing.Type.None);
+            newColumn.refitToArea(fromArea.width, fromWidth, fixed, fromArea.height);
+            if (wasFocused) {
+                window.focus();
+            }
+        });
     };
 
     public readonly floatingMoveToMonitor = (direction: Actions.MonitorDirection, cm: ClientManager, dm: DesktopManager, active: KwinClient) => {

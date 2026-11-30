@@ -75,6 +75,14 @@ Effect::~Effect()
             unredirect(it.key());
         }
         it->itemEffect.reset();
+        // a window still opening or closing would keep the roles pointing at this (deleted) effect, and Plasma's own
+        // open/close effects would skip it
+        if (it.key()->data(KWin::WindowAddedGrabRole).value<void *>() == this) {
+            it.key()->setData(KWin::WindowAddedGrabRole, QVariant());
+        }
+        if (it.key()->data(KWin::WindowClosedGrabRole).value<void *>() == this) {
+            it.key()->setData(KWin::WindowClosedGrabRole, QVariant());
+        }
     }
     windows.clear();
 }

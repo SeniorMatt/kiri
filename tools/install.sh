@@ -10,10 +10,12 @@
 # packages and to remove effects an older install put into the system plugin folder.
 # On atomic distros (Kinoite, Bazzite, Aurora, Kalpa, KDE Linux; /usr is read-only) no sudo is needed at all: the
 # effects are built in a toolbox/distrobox container called kiri-build.
-# It also installs kiri-update (daily release check, rebuild of the effects after a KWin update; kiri-update off stops it).
+# It also installs kiri-update (daily release check, rebuild of the effects after a KWin update; kiri-update off stops it)
+# and asks whether to turn it on, and adds ~/.local/bin to the session's PATH so every shell finds kiri-mode and kiri-update.
 # It lists what it is going to do and asks first, and asks to log out at the end when KWin needs a new session.
 #   ./install.sh --no-build    skip the compiled effects
-#   ./install.sh --yes         no questions
+#   ./install.sh --yes         no questions (automatic updates stay as they were: on for a first install)
+#   ./install.sh --updates / --no-updates   turn automatic updates on / off without asking
 #   ./install.sh --no-sudo     never use sudo; exit 4 if it would be needed (what kiri-update runs)
 #   ./install.sh --effects-only   only rebuild the effects for the current KWin (what kiri-update runs after a KWin update)
 # On NixOS it only points to the flake (README, "NixOS"). KIRI_SKIP_SYSTEM_CHECKS=1 builds there by hand anyway, inside
@@ -53,11 +55,14 @@ build=true
 yes=false
 nosudo=false
 effects_only=false
+updates=
 for arg in "$@"; do
     case $arg in
         --no-build) build=false ;;
         --yes) yes=true ;;
         --no-sudo) nosudo=true ;;
+        --updates) updates=on ;;
+        --no-updates) updates=off ;;
         --effects-only) effects_only=true; yes=true ;;
         *) echo "install.sh: unknown option $arg" >&2; exit 2 ;;
     esac
@@ -339,12 +344,20 @@ fi
 echo "  - install the Kiri KWin script into $data/kwin/scripts/kiri"
 $effects_only || $nixos || echo "  - add kiri-update (daily check for a new Kiri, rebuild of the effects after a KWin update; kiri-update off stops it)"
 echo "  - add the kiri-mode command to ~/.local/bin and a \"Switch Kiri / Plasma\" shortcut (Meta+Ctrl+Shift+K)"
+$effects_only || echo "  - add ~/.local/bin to your session's PATH (~/.config/environment.d/kiri-path.conf), so every shell finds them"
 echo "  - switch to Kiri mode. Your Plasma settings stay as they are; Kiri's own apply only in Kiri mode,"
 echo "    and kiri-mode plasma (or uninstall.sh) brings Plasma's back"
 if ! $yes && $tty; then
     printf 'Go on? [Y/n] '
     read -r answer </dev/tty || answer=
     case $answer in [nN]*) echo "Nothing changed."; exit 0 ;; esac
+    if [ -z "$updates" ] && ! $effects_only; then
+        echo "Automatic updates: once a day kiri-update looks for a new Kiri release and asks before installing it,"
+        echo "and after a KWin update it rebuilds Kiri's effects so they keep working. kiri-update off/on changes it later."
+        printf 'Turn on automatic updates? [Y/n] '
+        read -r answer </dev/tty || answer=
+        case $answer in [nN]*) updates=off ;; *) updates=on ;; esac
+    fi
 fi
 echo
 rm -rf "$builddir"
@@ -455,16 +468,26 @@ if $build && [ -d "$cpp" ]; then
         for e in kiri_decorations kiri_desktop_switch kiri_motion kiri_swipe kiri_overview; do
             qd org.kde.KWin /Effects org.kde.kwin.Effects.unloadEffect $e >/dev/null 2>&1 || true
         done
-        # remove first: a new file instead of overwriting one KWin may have mapped
+        # move the old ones away first (a new file instead of overwriting one KWin may have mapped); they come back if the
+        # install fails
+        mkdir -p "$builddir/old"
         for f in $(find "$effectdir" -name 'kiri_*.so' 2>/dev/null) "$plugindir/kwin/effects/configs/kcm_kiri.so"; do
-            rm -f "$f"
+            [ -f "$f" ] && mv -f "$f" "$builddir/old/$(basename "$f")"
         done
-        for f in $sys_old; do $SUDO rm -f "$f"; done
+        restore_old() {
+            for f in "$builddir"/old/kiri_*.so; do [ -f "$f" ] && mv -f "$f" "$effectdir/"; done
+            [ -f "$builddir/old/kcm_kiri.so" ] && mv -f "$builddir/old/kcm_kiri.so" "$plugindir/kwin/effects/configs/"
+            return 0
+        }
+        # a failing sudo (no terminal, no rights) must not leave the install half done
+        for f in $sys_old; do
+            $SUDO rm -f "$f" || echo "Could not remove $f; remove it yourself (sudo rm) or the effect loads twice." >&2
+        done
         if $atomic; then
             mkdir -p "$HOME/.local"
-            cp -a "$builddir/b/stage$HOME/.local/." "$HOME/.local/"
+            cp -a "$builddir/b/stage$HOME/.local/." "$HOME/.local/" || { restore_old; fail_log; exit 1; }
         else
-            cmake --install "$builddir" >>"$log" 2>&1 || { fail_log; exit 1; }
+            cmake --install "$builddir" >>"$log" 2>&1 || { restore_old; fail_log; exit 1; }
         fi
         use_plugin_path "$plugindir"
         compiled=true
@@ -507,6 +530,17 @@ if [ -f "$data/kwin/scripts/kiri/metadata.json" ]; then
     else
         # a full path, so System Settings finds the page even before QT_PLUGIN_PATH reaches the session
         sed -i "s#\"kwin/effects/configs/kcm_kiri\"#\"$plugindir/kwin/effects/configs/kcm_kiri\"#" "$data/kwin/scripts/kiri/metadata.json"
+    fi
+fi
+# System Settings > KWin Scripts deletes the whole [Script-kiri] group when a script called kiri is removed (the one from
+# the KDE Store too); Kiri keeps a copy in ~/.config/kiri-settings-backup and puts it back when no setting is left
+cfgdir=${XDG_CONFIG_HOME:-$HOME/.config}
+backup=$cfgdir/kiri-settings-backup
+if [ -f "$backup" ] && ! awk '/^\[/{g=($0=="[Script-kiri]");next} g&&/^[^#;]*=/{f=1} END{exit !f}' "$cfgdir/kwinrc" 2>/dev/null; then
+    n=$(awk '/^\[/{g=($0=="[Script-kiri]");next} g&&/^[^#;]*=/{n++} END{print n+0}' "$backup")
+    if [ "$n" -gt 0 ]; then
+        { echo; echo "[Script-kiri]"; awk '/^\[/{g=($0=="[Script-kiri]");next} g&&/^[^#;]*=/' "$backup"; } >>"$cfgdir/kwinrc"
+        echo "Restored $n Kiri settings from $backup"
     fi
 fi
 step 94 "Installing the animation effect"
@@ -590,7 +624,7 @@ Type=Application
 Name=Switch Kiri / Plasma
 Comment=Switch between Kiri mode and Plasma mode
 Icon=kiri
-Exec=$bin/kiri-mode toggle
+Exec="$bin/kiri-mode" toggle
 Terminal=false
 StartupNotify=false
 Categories=Utility;
@@ -598,6 +632,16 @@ X-KDE-GlobalAccel-CommandShortcut=true
 ${shortcut:+X-KDE-Shortcuts=$shortcut}
 DESKTOP
 command -v kbuildsycoca6 >/dev/null 2>&1 && kbuildsycoca6 --noincremental >/dev/null 2>&1 || true
+# ~/.local/bin in the session's PATH, for every shell (bash, zsh and fish don't all add it themselves): environment.d is
+# read at login by Plasma's systemd session, Plasma's env script is the second way; terminals get it after a new login
+if ! $effects_only; then
+    cfg=${XDG_CONFIG_HOME:-$HOME/.config}
+    mkdir -p "$cfg/environment.d" "$cfg/plasma-workspace/env"
+    # shellcheck disable=SC2016
+    printf 'PATH=%s${PATH:+:$PATH}\n' "$bin" >"$cfg/environment.d/kiri-path.conf"
+    # shellcheck disable=SC2016
+    printf 'case ":$PATH:" in *":%s:"*) ;; *) export PATH="%s${PATH:+:$PATH}" ;; esac\n' "$bin" "$bin" >"$cfg/plasma-workspace/env/kiri-path.sh"
+fi
 
 # ---- kiri-update: daily release check, rebuild of the effects after a KWin update ----------------------------------
 # not on NixOS: it can't rebuild outside the nix shell (run this again in it after a KWin update)
@@ -628,6 +672,18 @@ ${watch}Unit=kiri-update-kwin.service
 [Install]
 WantedBy=default.target
 UNIT
+# man pages and shell completions of the three commands (the completions come from the commands themselves)
+xdg_data=${XDG_DATA_HOME:-$HOME/.local/share}
+xdg_conf=${XDG_CONFIG_HOME:-$HOME/.config}
+mkdir -p "$xdg_data/man/man1" "$xdg_data/bash-completion/completions" "$xdg_data/zsh/site-functions" "$xdg_conf/fish/completions"
+for t in kiri-mode kiri-update niri2kiri; do
+    install -m 644 "$(src_file man/$t.1)" "$xdg_data/man/man1/$t.1" 2>/dev/null || true
+    [ -x "$bin/$t" ] || continue
+    if [ "$t" = niri2kiri ]; then sub=--completion; else sub=completion; fi
+    "$bin/$t" $sub bash >"$xdg_data/bash-completion/completions/$t" 2>/dev/null || rm -f "$xdg_data/bash-completion/completions/$t"
+    "$bin/$t" $sub zsh >"$xdg_data/zsh/site-functions/_$t" 2>/dev/null || rm -f "$xdg_data/zsh/site-functions/_$t"
+    "$bin/$t" $sub fish >"$xdg_conf/fish/completions/$t.fish" 2>/dev/null || rm -f "$xdg_conf/fish/completions/$t.fish"
+done
 # a copy of this release: kiri-update rebuilds the effects from it without downloading anything
 version=$(sed -n 's/.*"Version": *"\([^"]*\)".*/\1/p' "$root/package/metadata.json" | head -1)
 rel=$statedir/release
@@ -636,13 +692,18 @@ if [ "$root" != "$rel" ] && [ "$here" != "$rel" ]; then
     mkdir -p "$rel.new/systemd"
     cp -r "$root/package" "$root/effect" "$root/effect-cpp" "$rel.new/"
     rm -rf "$rel.new/effect-cpp/build"
+    cp -r "$(src_file man)" "$rel.new/man" 2>/dev/null || true
     for f in install.sh uninstall.sh kiri-mode niri2kiri.py kiri-update; do cp "$(src_file "$f")" "$rel.new/$f"; done
     cp "$sysd"/kiri-update.service "$sysd"/kiri-update.timer "$sysd"/kiri-update-kwin.service "$sysd"/kiri-update-login.service "$rel.new/systemd/"
     rm -rf "$rel"
     mv "$rel.new" "$rel"
 fi
 [ -n "$version" ] && echo "$version" >"$statedir/version"
-if [ ! -e "$statedir/updates-off" ]; then "$bin/kiri-update" on >/dev/null 2>&1 || true; fi
+case $updates in
+    on) "$bin/kiri-update" on >/dev/null 2>&1 || true ;;
+    off) "$bin/kiri-update" off >/dev/null 2>&1 || true ;;
+    *) if [ ! -e "$statedir/updates-off" ]; then "$bin/kiri-update" on >/dev/null 2>&1 || true; fi ;;
+esac
 fi
 
 # ---- start in Kiri mode (settings and effects switch at runtime where KWin allows it) ----------------------------
@@ -702,7 +763,7 @@ fi
 # zsh and fish don't add ~/.local/bin to PATH by themselves
 case ":$PATH:" in
     *":$bin:"*) ;;
-    *) echo "Note: $bin is not in your PATH, so a terminal doesn't find kiri-mode. Run it as $bin/kiri-mode, or add $bin to PATH." ;;
+    *) echo "Note: terminals find kiri-mode and kiri-update after your next login. Until then run them as $bin/kiri-update." ;;
 esac
 $relogin || exit 0
 if $applied; then

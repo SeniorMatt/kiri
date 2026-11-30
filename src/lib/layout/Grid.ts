@@ -254,6 +254,52 @@ class Grid {
         if (focusedWindow !== null) {
             focusedWindow.client.ensureTransientsVisible(this.desktop.clientArea);
         }
+        this.arrangeZ();
+    }
+
+    // The tiled windows stacked like niri draws them (ScrollingSpace::render, front to back): the active column, then the
+    // columns before it, then the ones after it; inside a column see Column.zOrder. Windows are raised only when the
+    // order is not right already, so a focus change that KWin answered with a raise is put right and nothing else moves.
+    public arrangeZ() {
+        const columns = Array.from(this.columns.iterator());
+        const active = this.getLastFocusedColumn() ?? columns[0];
+        if (active === undefined) {
+            return;
+        }
+        const index = columns.indexOf(active);
+        const frontToBack = [active, ...columns.slice(0, index), ...columns.slice(index + 1)];
+        const wanted: KwinClient[] = [];
+        for (const column of frontToBack.reverse()) {
+            for (const window of column.zOrder()) {
+                if (!window.client.isGone()) {
+                    wanted.push(window.client.kwinClient);
+                }
+            }
+        }
+        // a floating window (or one on another output) has the focus: raising the tiles would put them over it
+        const activeWindow = Workspace.activeWindow;
+        if (activeWindow !== null && !wanted.includes(activeWindow)) {
+            return;
+        }
+        const stack = Workspace.stackingOrder;
+        let last = -1;
+        let right = true;
+        for (const kwinClient of wanted) {
+            const position = stack.indexOf(kwinClient);
+            if (position < 0) {
+                continue;
+            }
+            if (position < last) {
+                right = false;
+                break;
+            }
+            last = position;
+        }
+        if (!right) {
+            for (const kwinClient of wanted) {
+                Workspace.raiseWindow(kwinClient);
+            }
+        }
     }
 
     // maximizeSingleColumn: with one or two columns, adding or removing one changes the width of the other

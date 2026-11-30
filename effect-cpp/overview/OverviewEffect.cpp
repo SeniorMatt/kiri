@@ -62,7 +62,22 @@ OverviewEffect::OverviewEffect()
     m_clock.start();
     KiriDBus::registerObject(QStringLiteral("/KiriOverview"), this);
     setSource(QUrl(QStringLiteral("qrc:/kiri/overview/qml/Main.qml")));
-    connect(effects, &EffectsHandler::windowAdded, this, [this](EffectWindow *w) {
+    // a window's frame or shadow changes after the layout that sized its tile (the client commits its new size later): the
+    // tile crops its thumbnail to the frame, so it looks the window up again, or the crop shows the transparent margin
+    auto watchLook = [this](EffectWindow *w) {
+        const auto changed = [this](EffectWindow *window) {
+            if (isRunning()) {
+                Q_EMIT windowLookChanged(window->internalId().toString());
+            }
+        };
+        connect(w, &EffectWindow::windowFrameGeometryChanged, this, changed);
+        connect(w, &EffectWindow::windowExpandedGeometryChanged, this, changed);
+    };
+    for (EffectWindow *w : effects->stackingOrder()) {
+        watchLook(w);
+    }
+    connect(effects, &EffectsHandler::windowAdded, this, [this, watchLook](EffectWindow *w) {
+        watchLook(w);
         if (isRunning()) {
             holdWindow(w);
         }
@@ -458,10 +473,21 @@ double OverviewEffect::progressVelocity() const
     return (m_progressSpring.value(s + dt) - m_progressSpring.value(s)) / dt;
 }
 
+// The time an animation starts on the animation clock. While nothing moves no frames are painted, so the next frame would
+// count the whole idle gap (up to 100 ms) as animation time and the animation would skip its first frames: an idle
+// overview, with no windows repainting, closed with a jump. Start counting from now instead.
+qint64 OverviewEffect::animStart()
+{
+    if (!m_moving && m_lastFrame > 0) {
+        m_lastFrame = std::max(m_lastFrame, now());
+    }
+    return m_anim;
+}
+
 void OverviewEffect::startProgress(double to, double velocity)
 {
     m_progressSpring = makeProgress(m_progress, to, velocity);
-    m_progressStart = m_anim;
+    m_progressStart = animStart();
     m_progressAnimating = true;
     effects->addRepaintFull();
 }
@@ -470,7 +496,7 @@ void OverviewEffect::startWorkspace(Ws &ws, double to)
 {
     ws.target = to;
     ws.spring = makeWorkspace(ws.index, to, 0);
-    ws.start = m_anim;
+    ws.start = animStart();
     ws.animating = true;
     effects->addRepaintFull();
 }
@@ -581,7 +607,7 @@ bool OverviewEffect::tick()
         Scroll &sc = it.value();
         if (!sc.animating && t >= sc.localUntil && std::abs(sc.shown - sc.target) > 0.5) {
             sc.spring = makeView(sc.shown, sc.target, 0);
-            sc.start = m_anim;
+            sc.start = animStart();
             sc.animating = true;
         }
         if (sc.animating) {
@@ -728,7 +754,7 @@ void OverviewEffect::applyLayout(const QString &layout)
                 it->target = scroll;
                 if (t >= it->localUntil) {
                     it->spring = makeView(it->shown, scroll, 0);
-                    it->start = m_anim;
+                    it->start = animStart();
                     it->animating = true;
                 }
             }
@@ -1166,6 +1192,11 @@ double OverviewEffect::openDuration() const
     return NiriAnim::openAnim().duration() * NiriAnim::timeFactor() * 1000.0;
 }
 
+double OverviewEffect::animMs(double ms) const
+{
+    return ms * NiriAnim::timeFactor();
+}
+
 QVariantMap OverviewEffect::blurPasses() const
 {
     const BlurMatch::Passes passes = BlurMatch::passes();
@@ -1266,7 +1297,7 @@ void OverviewEffect::endTouchpadScroll()
     const int target = int(std::lround(end));
     ws.target = target;
     ws.spring = makeWorkspace(ws.index, target, velocity);
-    ws.start = m_anim;
+    ws.start = animStart();
     ws.animating = true;
     queue(jsonString({{"t", "goto"}, {"i", target}, {"o", m_swipeOutput}}));
     ws.pendingCurrent = target;

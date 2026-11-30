@@ -7,6 +7,8 @@ class World {
     private readonly keyBindings: KeyBindings;
     private readonly actions: Actions;
     private keyBindingsReleased = false;
+    private settingsStartedAt = 0;
+    private static readonly settingsStartTimeout = 10000;
     private readonly screenResizedDelayer: Delayer;
     private readonly gestureEndDelayer: Delayer;
     private readonly gestureAnimationTimer: QmlTimer;
@@ -616,11 +618,25 @@ class World {
     }
 
     private getGestureDesktop() {
-        return this.gestureDesktop !== null ? this.gestureDesktop : this.desktopManager.getCurrentDesktop();
+        return this.gestureDesktop !== null ? this.gestureDesktop : this.getDesktopUnderPointer();
+    }
+
+    // niri's touchpad gestures act on the output under the pointer, whichever output has the focus, and work with that
+    // output's width
+    private getDesktopUnderPointer() {
+        const cursor = Workspace.cursorPos;
+        const output = Workspace.screens.find(screen => {
+            const geometry = Workspace.clientArea(ClientAreaOption.ScreenArea, screen, currentDesktopOn(screen));
+            return cursor.x >= geometry.x && cursor.x < geometry.x + geometry.width && cursor.y >= geometry.y && cursor.y < geometry.y + geometry.height;
+        });
+        if (output === undefined) {
+            return this.desktopManager.getCurrentDesktop();
+        }
+        return this.desktopManager.getDesktopInCurrentActivity(currentDesktopOn(output), output.name) ?? this.desktopManager.getCurrentDesktop();
     }
 
     private endGestureOnOtherDesktop() {
-        if (this.gestureDesktop !== null && this.gestureAnimation !== null && this.gestureDesktop !== this.desktopManager.getCurrentDesktop()) {
+        if (this.gestureDesktop !== null && this.gestureAnimation !== null && this.gestureDesktop !== this.getDesktopUnderPointer()) {
             const desktop = this.gestureDesktop;
             const animation = this.gestureAnimation;
             this.stopGestureAnimation();
@@ -722,16 +738,27 @@ class World {
         }
     }
 
-    // the settings-toggle shortcut: closes Kiri's settings window when there is one, otherwise starts it
+    // the settings-toggle shortcut: closes Kiri's settings window when there is one, otherwise starts it. While a
+    // started one has not shown its window yet, more presses do nothing, so a quick double press opens only one.
     public toggleSettings() {
         const open = Workspace.windows.filter(window => Clients.isKiriSettings(window));
         if (open.length === 0) {
+            if (this.settingsStartedAt !== 0 && Date.now() - this.settingsStartedAt < World.settingsStartTimeout) {
+                return;
+            }
+            this.settingsStartedAt = Date.now();
             openSettingsWindow();
             return;
         }
+        this.settingsStartedAt = 0;
         for (const window of open) {
             window.closeWindow();
         }
+    }
+
+    // a settings window showed up: the next press of the settings shortcut may start one again once it is gone
+    public onSettingsWindowAdded() {
+        this.settingsStartedAt = 0;
     }
 
     public toggleHotkeyOverlay() {
@@ -834,7 +861,7 @@ class World {
     private gestureFocusTarget(desktop: Desktop) {
         this.do((clientManager, desktopManager) => {
             const focusedWindow = Workspace.activeWindow === null ? null : clientManager.findTiledWindow(Workspace.activeWindow);
-            desktop.gestureScrollFinish(focusedWindow, Workspace.activeWindow !== null && focusedWindow === null, desktop === desktopManager.getCurrentDesktop());
+            desktop.gestureScrollFinish(focusedWindow, Workspace.activeWindow !== null && focusedWindow === null, desktop === this.getDesktopUnderPointer());
         });
     }
 
@@ -845,7 +872,7 @@ class World {
             this.gestureDesktop = null;
             if (currentDesktop !== undefined) {
                 // the focus does not follow a swipe on a desktop that is not the current one
-                currentDesktop.gestureScrollFinish(focusedWindow, Workspace.activeWindow !== null && focusedWindow === null, currentDesktop === desktopManager.getCurrentDesktop());
+                currentDesktop.gestureScrollFinish(focusedWindow, Workspace.activeWindow !== null && focusedWindow === null, currentDesktop === this.getDesktopUnderPointer());
             }
         });
     }

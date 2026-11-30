@@ -163,33 +163,29 @@ class DesktopManager {
     }
 
 
-    // niri's focus-monitor-*: the output next to the active one in a direction
+    // niri's focus-monitor-*: the output next to the active one in a direction. Like niri, only an output that overlaps
+    // the active one in the other axis counts (side by side outputs are not above or below each other); the nearest wins
     public getOutputInDirection(fromName: string, dx: number, dy: number) {
-        const center = (screen: Output) => {
-            const kwinDesktop = currentDesktopOn(screen);
-            const area = Workspace.clientArea(ClientAreaOption.ScreenArea, screen, kwinDesktop);
-            return { x: area.x + area.width / 2, y: area.y + area.height / 2 };
-        };
+        const areaOf = (screen: Output) => Workspace.clientArea(ClientAreaOption.ScreenArea, screen, currentDesktopOn(screen));
         const from = Workspace.screens.find(screen => screen.name === fromName);
         if (from === undefined) {
             return null;
         }
-        const origin = center(from);
+        const fromArea = areaOf(from);
+        const origin = { x: fromArea.x + fromArea.width / 2, y: fromArea.y + fromArea.height / 2 };
         let best: Output | null = null;
-        let bestScore = Infinity;
+        let bestAlong = Infinity;
         for (const screen of Workspace.screens) {
             if (screen === from) {
                 continue;
             }
-            const c = center(screen);
-            const along = (c.x - origin.x) * dx + (c.y - origin.y) * dy;
-            if (along <= 0) {
-                continue;
-            }
-            const across = Math.abs((c.x - origin.x) * dy) + Math.abs((c.y - origin.y) * dx);
-            const score = along + across * 2;
-            if (score < bestScore) {
-                bestScore = score;
+            const area = areaOf(screen);
+            const along = (area.x + area.width / 2 - origin.x) * dx + (area.y + area.height / 2 - origin.y) * dy;
+            const overlaps = dx !== 0
+                ? area.y < fromArea.y + fromArea.height && area.y + area.height > fromArea.y
+                : area.x < fromArea.x + fromArea.width && area.x + area.width > fromArea.x;
+            if (along > 0 && overlaps && along < bestAlong) {
+                bestAlong = along;
                 best = screen;
             }
         }

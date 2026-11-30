@@ -121,6 +121,8 @@ public:
     // niri's window-open animation (0 -> 1) after ms, and its length in ms
     Q_INVOKABLE double openCurve(double ms) const;
     Q_INVOKABLE double openDuration() const;
+    // a fixed duration in ms scaled by the animation speed setting
+    Q_INVOKABLE double animMs(double ms) const;
     qreal shadowSoftness() const { return m_shadowSoftness; }
     qreal shadowSpread() const { return m_shadowSpread; }
     qreal shadowOffsetX() const { return m_shadowOffsetX; }
@@ -221,6 +223,8 @@ Q_SIGNALS:
     void startRectsChanged();
     void searchTextChanged();
     void optionsChanged();
+    // a window's frame or shadow changed: its tile's crop needs another look
+    void windowLookChanged(const QString &windowId);
 
 private:
     int m_generation = KiriDBus::newGeneration();
@@ -313,6 +317,7 @@ private:
     bool acquire();
     void startOpen();
     double progressVelocity() const;
+    qint64 animStart();
     void startProgress(double to, double velocity);
     // where the desktops of one output are: it moves on its own with the screen's desktops, so each output has its own
     struct Ws

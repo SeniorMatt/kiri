@@ -412,3 +412,29 @@ tests.register("Closing an unfocused floating window does not move the focus", 1
     workspaceMock.removeWindow(floating);
     Assert.equal(workspaceMock.activeWindow, focused);
 });
+
+tests.register("A closed floating window leaves no preset index behind", 2, () => {
+    const { qtMock, workspaceMock, world } = init(getDefaultConfig());
+    const [tiled, floating] = workspaceMock.createClients(2);
+    workspaceMock.activeWindow = floating;
+    qtMock.fireShortcut("window-toggle-floating");
+    const clientManager = (world as any).clientManager;
+    clientManager.cycleFloatingSizePreset(floating, true, true, [300, 400]);
+    clientManager.cycleFloatingSizePreset(floating, false, true, [300, 400]);
+    Assert.equal(clientManager.floatingPresetIndex.width.size, 1);
+    workspaceMock.removeWindow(floating);
+    Assert.equal(clientManager.floatingPresetIndex.width.size + clientManager.floatingPresetIndex.height.size, 0);
+});
+
+tests.register("keepAbove that Kiri set on a floating window ends when the script stops", 3, () => {
+    const config = getDefaultConfig();
+    config.floatingKeepAbove = true;
+    const { qtMock, workspaceMock, world } = init(config);
+    const [tiled, floating] = workspaceMock.createClients(2);
+    workspaceMock.activeWindow = floating;
+    qtMock.fireShortcut("window-toggle-floating");
+    Assert.assert(floating.keepAbove);
+    world.destroy();
+    Assert.assert(!floating.keepAbove);
+    Assert.assert(!tiled.keepAbove);
+});

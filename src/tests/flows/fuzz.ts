@@ -53,6 +53,7 @@ function withoutKiriLog<T>(f: () => T): T {
         private readonly fullScreenSize = { width: 800, height: 600 };
 
         constructor(private readonly seed: number, dynamic: boolean, ffm: boolean) {
+            resetActivationGuard(); // the seeds run far faster than KWin would activate windows
             this.config = getDefaultConfig();
             this.config.dynamicDesktops = dynamic;
             this.config.focusFollowsMouse = ffm;
@@ -196,7 +197,8 @@ function withoutKiriLog<T>(f: () => T): T {
                 const name = this.pick(this.shortcuts);
                 description = "shortcut " + name;
                 this.qtMock.fireShortcut(name);
-                if (name.startsWith("grid-scroll") || name.startsWith("columns-squeeze")) {
+                // niri keeps the view when a window consumes into the column to its right, even if that column sticks out
+                if (name.startsWith("grid-scroll") || name.startsWith("columns-squeeze") || name === "window-consume-or-expel-right") {
                     this.viewDetached = this.signature(); // niri's scroll actions move the view without the focus
                 }
             } else if (roll < 70) {

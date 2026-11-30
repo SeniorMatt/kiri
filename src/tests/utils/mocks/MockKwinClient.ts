@@ -41,6 +41,8 @@ class MockKwinClient {
     public readonly dialog: boolean = false;
     public readonly modal: boolean = false;
     public pid = 1;
+    // like KWin's X11 modal dialogs: activating this window activates that one instead (right after the signal for this one)
+    public modalDialog: MockKwinClient|null = null;
     public x11 = true; // Kiri asks the compiled effect; tests answer from here
 
     private _maximizedVertically = false;

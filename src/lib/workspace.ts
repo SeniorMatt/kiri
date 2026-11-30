@@ -61,6 +61,9 @@ function initWorkspaceSignalHandlers(world: World, focusPasser: FocusPassing.Pas
     const manager = new SignalManager();
 
     manager.connect(Workspace.windowAdded, (kwinClient: KwinClient) => {
+        if (Clients.isKiriSettings(kwinClient)) {
+            world.onSettingsWindowAdded();
+        }
         world.do((clientManager, desktopManager) => {
             clientManager.addClient(kwinClient);
         });

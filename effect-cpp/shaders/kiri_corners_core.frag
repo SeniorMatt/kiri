@@ -24,6 +24,7 @@ uniform vec2 windowSize;         // frame geometry size
 uniform vec2 windowExpandedSize; // expanded geometry size (frame plus shadow)
 uniform vec2 windowTopLeft;      // offset of the frame inside the expanded geometry
 uniform float outlineWidth;      // device pixels of the decoration's outline, just outside the frame
+uniform float hideShadow;        // 1: Kiri draws its own shadow, so the one in the texture (decoration's, client's) is dropped
 
 #ifdef HAS_POSITION0
 bool yInverted = true;
@@ -78,7 +79,7 @@ void main(void)
         // past the texture there is nothing (a window without a decoration has no shadow): clamping would smear the
         // window's own edge pixels into the cut corner
         vec4 behind = vec4(0.0);
-        if (uv.x >= 0.0 && uv.x <= 1.0 && uv.y >= 0.0 && uv.y <= 1.0) {
+        if (hideShadow < 0.5 && uv.x >= 0.0 && uv.x <= 1.0 && uv.y >= 0.0 && uv.y <= 1.0) {
             behind = texture(sampler, vec2(uv.x, yInverted ? uv.y : 1.0 - uv.y));
         }
         float cover = inFrame ? clamp(0.5 - dist, 0.0, 1.0) : 0.0;

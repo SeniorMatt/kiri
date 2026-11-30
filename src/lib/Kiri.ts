@@ -85,6 +85,7 @@ interface WindowDecorationRule {
     fullscreenBackdropColor?: string;
     drawBorderWithBackground?: boolean;
     babaIsFloat?: boolean;
+    floating?: boolean; // set by Kiri for a window that is not tiled
     focusRing?: { enabled?: boolean, width?: number, useAccent?: boolean, activeColor?: string, inactiveColor?: string, urgentColor?: string, activeGradient?: string, inactiveGradient?: string, urgentGradient?: string };
     border?: { enabled?: boolean, width?: number, useAccent?: boolean, activeColor?: string, inactiveColor?: string, urgentColor?: string, activeGradient?: string, inactiveGradient?: string, urgentGradient?: string };
     shadow?: { enabled?: boolean, offsetX?: number, offsetY?: number, softness?: number, spread?: number, drawBehindWindow?: boolean, color?: string, inactiveColor?: string };
@@ -96,14 +97,25 @@ const urgentWindows = new Set<string>();
 let lastWindowDecorationsJson = "{}";
 let lastUrgentWindowsJson = "[]";
 
-function setWindowDecorations(id: string, rule: WindowDecorationRule | null) {
-    if (rule === null || Object.keys(rule).length === 0) {
-        windowDecorations.delete(id);
-    } else {
-        windowDecorations.set(id, rule);
+// windows that are not tiled (floating, pinned): the effect keeps their shadows above the tiled windows
+const floatingWindows = new Set<string>();
+
+function setWindowFloating(id: string, floating: boolean) {
+    if (floating === floatingWindows.has(id)) {
+        return;
     }
+    if (floating) {
+        floatingWindows.add(id);
+    } else {
+        floatingWindows.delete(id);
+    }
+    publishWindowDecorations();
+}
+
+function publishWindowDecorations() {
     const obj: Record<string, WindowDecorationRule> = {};
     windowDecorations.forEach((v, k) => { obj[k] = v; });
+    floatingWindows.forEach(id => { obj[id] = Object.assign({}, obj[id], { floating: true }); });
     const json = JSON.stringify(obj);
     if (json !== lastWindowDecorationsJson) {
         lastWindowDecorationsJson = json;
@@ -111,6 +123,15 @@ function setWindowDecorations(id: string, rule: WindowDecorationRule | null) {
             (qmlBase as any).windowDecorations = json;
         }
     }
+}
+
+function setWindowDecorations(id: string, rule: WindowDecorationRule | null) {
+    if (rule === null || Object.keys(rule).length === 0) {
+        windowDecorations.delete(id);
+    } else {
+        windowDecorations.set(id, rule);
+    }
+    publishWindowDecorations();
 }
 
 function setWindowUrgent(id: string, urgent: boolean) {
@@ -403,6 +424,18 @@ function requestCursorWarp(both = false) {
     }
 }
 
+// while an action hands the focus around on its way (a column sent to another output first gives the focus to its
+// neighbour), the pending warp waits for the focus that stays
+let cursorWarpHolds = 0;
+function holdCursorWarp<T>(action: () => T): T {
+    cursorWarpHolds++;
+    try {
+        return action();
+    } finally {
+        cursorWarpHolds--;
+    }
+}
+
 function cancelCursorWarp() {
     warpPending = false;
     warpBoth = false;
@@ -426,8 +459,20 @@ function cursorWarpTarget(cursor: { x: number, y: number }, rect: { x: number, y
     return { x: centerX, y: centerY };
 }
 
+function warpView(frame: { x: number, y: number, width: number, height: number }, own: Output) {
+    const centerX = frame.x + frame.width / 2;
+    const centerY = frame.y + frame.height / 2;
+    for (const output of Workspace.screens) {
+        const area = Workspace.clientArea(ClientAreaOption.ScreenArea, output, currentDesktopOn(output));
+        if (centerX >= area.x && centerX < area.x + area.width && centerY >= area.y && centerY < area.y + area.height) {
+            return area;
+        }
+    }
+    return Workspace.clientArea(ClientAreaOption.ScreenArea, own, currentDesktopOn(own));
+}
+
 function flushCursorWarp() {
-    if (!warpPending) {
+    if (!warpPending || cursorWarpHolds > 0) {
         return;
     }
     const both = warpBoth;
@@ -454,7 +499,8 @@ function flushCursorWarp() {
     warpPending = false;
     warpBoth = false;
     const frame = placed ?? active.frameGeometry;
-    const view = Workspace.clientArea(ClientAreaOption.ScreenArea, active.output, currentDesktopOn(active.output));
+    // the output the window is going to be on: its own may still be the one it left
+    const view = warpView(frame, active.output);
     const x1 = Math.max(frame.x, view.x);
     const y1 = Math.max(frame.y, view.y);
     const x2 = Math.min(frame.x + frame.width, view.x + view.width);

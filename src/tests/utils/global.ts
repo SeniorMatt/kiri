@@ -31,6 +31,7 @@ function init(config: Config, screenSize: { width: number, height: number } = { 
     runLog = [];
 
     windowDecorations.clear(); // the per-window looks of an earlier test's windows
+    floatingWindows.clear();
     lastWindowDecorationsJson = "{}";
     outputBackgrounds = {};
     setOverviewPolling(false); // a test that left the overview open must not change the next one

@@ -51,6 +51,11 @@ const defaultWindowRules = `[
         "tile": false
     },
     {
+        "class": "(org\\\\.mozilla\\\\.)?(firefox|firefox-esr|librewolf|zen|floorp|waterfox)",
+        "caption": "Picture-in-Picture",
+        "tile": false
+    },
+    {
         "class": "jetbrains-.*",
         "caption": "splash",
         "tile": false
@@ -678,6 +683,11 @@ const configDef = [
     },
     {
         name: "shadowDrawBehindWindow",
+        type: "Bool",
+        default: false,
+    },
+    {
+        name: "shadowUnderTiled",
         type: "Bool",
         default: false,
     },
