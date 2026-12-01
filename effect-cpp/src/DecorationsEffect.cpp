@@ -6,6 +6,7 @@
 #include "DecorationsEffect.h"
 
 #include <core/output.h>
+#include <scene/scene.h>
 #include <input.h>
 #include <input_event.h>
 #include <pointer_input.h>
@@ -393,7 +394,12 @@ double Effect::tabProgress(const TabGroup &group) const
 
 void Effect::prePaintScreen(KWin::ScreenPrePaintData &data)
 {
-    m_frameTime = clock();
+    // A screencast paints the scene again with a view of its own, on its own timer: the animations belong to the output's
+    // frames, the screencast shows the time of the last of them
+    m_screencastPass = data.view && !data.view->backendOutput();
+    if (!m_screencastPass) {
+        m_frameTime = clock();
+    }
     KWin::OffscreenEffect::prePaintScreen(data);
 }
 
@@ -483,6 +489,11 @@ void Effect::warmShaders()
 
 void Effect::postPaintScreen()
 {
+    if (m_screencastPass) {
+        // the animations are advanced (and their repaints asked for) by the output's frames only
+        KWin::OffscreenEffect::postPaintScreen();
+        return;
+    }
     if (!m_warmed && std::chrono::steady_clock::now() - m_clockStart > std::chrono::seconds(6)) {
         warmShaders();
     }
@@ -784,6 +795,7 @@ Effect::Effect()
         m_windowOpacities.remove(w->internalId());
         m_parkPainted.remove(w->internalId());
         m_textureView.remove(w->internalId());
+        m_viewDrawsWindow.remove(w->internalId());
         m_painted.remove(w);
         m_alpha.remove(w->internalId());
         m_expanded.remove(w);
@@ -1884,13 +1896,22 @@ void Effect::prePaintWindow(KWin::RenderView *view, KWin::EffectWindow *w, KWin:
         }
     }
     // The redirect texture is rendered once and shared by every view that paints the window (the output, a screencast), but
-    // what a view draws of the window depends on the view (the items it leaves to a hardware plane or filters out, the
-    // framebuffer and damage it paints into): a texture rendered for one view and reused by the next one showed the blur and
-    // the ring and nothing of the window in a screen recording. Whenever another view paints the window than the one before,
-    // the texture is rendered again for it.
-    if (const void *previous = m_textureView.value(w->internalId(), nullptr); previous != view) {
-        m_textureView.insert(w->internalId(), view);
-        if (previous) {
+    // what a view draws of the window depends on the view: one leaves the window to a hardware plane or filters it out, the
+    // other paints it. A texture rendered for the one and reused by the other showed the blur and the ring and nothing of the
+    // window in a screen recording. So the texture is rendered again when another view paints the window than the one before
+    // AND the two differ in whether they draw it. Rendering it again for every change of view cost the GPU a second render of
+    // every window each frame while a recording ran, which made the recording (and the screen) miss frames.
+    {
+        const QUuid id = w->internalId();
+        bool drawn = true;
+        if (KWin::WindowItem *item = w->windowItem()) {
+            drawn = view->shouldRenderItem(item) && !view->shouldRenderHole(item);
+        }
+        const auto before = m_viewDrawsWindow.constFind(id);
+        const bool changed = before != m_viewDrawsWindow.constEnd() && m_textureView.value(id, nullptr) != view && *before != drawn;
+        m_textureView.insert(id, view);
+        m_viewDrawsWindow.insert(id, drawn);
+        if (changed) {
             QMetaObject::invokeMethod(this, "handleWindowDamaged", Qt::DirectConnection, Q_ARG(KWin::EffectWindow *, w));
         }
     }

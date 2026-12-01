@@ -1,6 +1,6 @@
 #!/bin/sh
 # Removes what install.sh put on this machine: the Kiri script, the kiri_animations effect, the compiled
-# effects (kiri_decorations, kiri_desktop_switch, kiri_motion, kiri_swipe, kiri_overview) and the build cache, and turns Plasma's own effects back on.
+# effects (kiri_decorations, kiri_desktop_switch, kiri_motion, kiri_swipe, kiri_mirror, kiri_overview) and the build cache, and turns Plasma's own effects back on.
 # On atomic distros it also removes the effects in ~/.local/lib/qt6/plugins, the QT_PLUGIN_PATH files and the kiri-build container.
 # It lists what it is going to do and asks first, then asks again whether to delete your Kiri settings and
 # shortcuts too. Keep them if you only want Kiri gone for a while: installing it again brings everything back as
@@ -122,7 +122,7 @@ if [ -f "$twins" ]; then
     IFS=$old_ifs
     rm -f "$twins"
 fi
-for e in kiri_animations kiri_decorations kiri_desktop_switch kiri_motion kiri_swipe kiri_overview; do
+for e in kiri_animations kiri_decorations kiri_desktop_switch kiri_motion kiri_swipe kiri_mirror kiri_overview; do
     d Plugins ${e}Enabled
     q org.kde.KWin /Effects org.kde.kwin.Effects.unloadEffect $e
 done

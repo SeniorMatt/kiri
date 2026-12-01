@@ -353,7 +353,7 @@ fi
 DBUS_SEND=false
 command -v dbus-send >/dev/null 2>&1 && DBUS_SEND=true
 $DBUS_SEND || [ -n "$QDBUS" ] || { echo "kiri-mode: dbus-send or qdbus6 (qdbus-qt6) not found" >&2; exit 1; }
-KIRI_EFFECTS="kiri_decorations kiri_desktop_switch kiri_motion kiri_swipe kiri_overview kiri_animations"
+KIRI_EFFECTS="kiri_decorations kiri_desktop_switch kiri_motion kiri_swipe kiri_mirror kiri_overview kiri_animations"
 # Plasma effects Kiri replaces, with whether Plasma has them on by default
 PLASMA_EFFECTS="slide:true overview:true kwin4_effect_geometry_change:true fade:false scale:true glide:false maximize:true fullscreen:true"
 
@@ -763,7 +763,7 @@ effects_kiri() {
     for pair in $PLASMA_EFFECTS; do
         if [ -z "$loaded" ] || has "${pair%%:*}"; then fx unloadEffect "${pair%%:*}" || true; fi
     done
-    for e in kiri_decorations kiri_desktop_switch kiri_motion kiri_swipe kiri_overview; do
+    for e in kiri_decorations kiri_desktop_switch kiri_motion kiri_swipe kiri_mirror kiri_overview; do
         has $e || fx loadEffect $e || true
     done
     if ! has kiri_motion && ! has kiri_animations; then

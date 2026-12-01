@@ -760,7 +760,7 @@ Item {
     // (tools/kiri-mode) does the same from outside and covers a script that was stopped without getting to do it.
     property var unloadedPlasmaEffects: []
     readonly property var plasmaEffects: ["slide", "overview", "kwin4_effect_geometry_change", "fade", "scale", "glide", "maximize", "fullscreen"]
-    readonly property var kiriEffects: ["kiri_decorations", "kiri_desktop_switch", "kiri_motion", "kiri_swipe", "kiri_overview"]
+    readonly property var kiriEffects: ["kiri_decorations", "kiri_desktop_switch", "kiri_motion", "kiri_swipe", "kiri_mirror", "kiri_overview"]
 
     function effectCall(member, name, callback) {
         DBus.SessionBus.asyncCall(

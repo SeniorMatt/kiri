@@ -465,7 +465,7 @@ if $build && [ -d "$cpp" ]; then
         step 88 "Installing the effects"
         if [ -n "$sys_old" ]; then bar_clear; echo "Removing the effects of an older install from the system folders (sudo) ..."; fi
         # let KWin let go of the old plugins before replacing the files
-        for e in kiri_decorations kiri_desktop_switch kiri_motion kiri_swipe kiri_overview; do
+        for e in kiri_decorations kiri_desktop_switch kiri_motion kiri_swipe kiri_mirror kiri_overview; do
             qd org.kde.KWin /Effects org.kde.kwin.Effects.unloadEffect $e >/dev/null 2>&1 || true
         done
         # move the old ones away first (a new file instead of overwriting one KWin may have mapped); they come back if the
@@ -492,7 +492,7 @@ if $build && [ -d "$cpp" ]; then
         use_plugin_path "$plugindir"
         compiled=true
         bar_clear
-        echo "Built and installed the compiled effects (kiri_decorations, kiri_desktop_switch, kiri_motion, kiri_swipe, kiri_overview)."
+        echo "Built and installed the compiled effects (kiri_decorations, kiri_desktop_switch, kiri_motion, kiri_swipe, kiri_mirror, kiri_overview)."
     elif $atomic && grep -q KIRI-VERSION-MISMATCH "$log"; then
         bar_clear
         echo "The $boxtool container has $(grep -o 'container=[^ ]*' "$log" | head -1 | cut -d= -f2) but your KWin is $kwinver: an effect built for another KWin can crash it, so none was installed." >&2
@@ -583,7 +583,7 @@ for k in effectsEnabled motionEnabled swipeEnabled overviewEnabled decorations01
     [ -n "$(kreadconfig6 --file kwinrc --group Kiri-install --key $k)" ] && old_install=true
 done
 if [ "$(kreadconfig6 --file kwinrc --group Kiri-install --key modeSwitch)" != done ]; then
-    if $old_install; then for e in slide overview kwin4_effect_geometry_change fade scale glide maximize kiri_animations kiri_decorations kiri_desktop_switch kiri_motion kiri_swipe kiri_overview; do
+    if $old_install; then for e in slide overview kwin4_effect_geometry_change fade scale glide maximize kiri_animations kiri_decorations kiri_desktop_switch kiri_motion kiri_swipe kiri_mirror kiri_overview; do
         d Plugins ${e}Enabled
     done; fi
     # the values saved by older versions are the user's, now kept in [Kiri-mode]
@@ -711,7 +711,7 @@ step 99 "Starting Kiri mode"
 applied=false
 if qd org.kde.KWin /KWin org.kde.KWin.reconfigure >/dev/null 2>&1; then
     applied=true
-    for e in kiri_animations kiri_decorations kiri_desktop_switch kiri_motion kiri_swipe kiri_overview; do
+    for e in kiri_animations kiri_decorations kiri_desktop_switch kiri_motion kiri_swipe kiri_mirror kiri_overview; do
         qd org.kde.KWin /Effects org.kde.kwin.Effects.unloadEffect $e >/dev/null 2>&1 || true
     done
     # a new version of the script: stop the running one, kiri-mode starts it again

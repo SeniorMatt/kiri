@@ -1,0 +1,12 @@
+{
+    "KPlugin": {
+        "Authors": [ { "Name": "Senior Matthew" } ],
+        "Category": "Tests",
+        "Description": "Gives a whole-output screen recording the frame the screen already shows instead of rendering the scene (and its blur) a second time",
+        "EnabledByDefault": false,
+        "License": "GPL-3.0",
+        "Name": "Kiri screencast mirror",
+        "Version": "1.2",
+        "Website": "https://github.com/SeniorMatt/kiri"
+    }
+}

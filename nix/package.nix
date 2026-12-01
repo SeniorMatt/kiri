@@ -154,7 +154,7 @@ stdenv.mkDerivation {
     popd
 
     # the settings page is optional in effect-cpp: fail here rather than ship a package without it
-    for f in plugins/kiri_decorations plugins/kiri_desktop_switch plugins/kiri_motion plugins/kiri_swipe \
+    for f in plugins/kiri_decorations plugins/kiri_desktop_switch plugins/kiri_motion plugins/kiri_swipe plugins/kiri_mirror \
         plugins/kiri_overview configs/kcm_kiri; do
       test -f "$out/${plugins}/kwin/effects/$f.so" || { echo "missing $f.so" >&2; exit 1; }
     done
