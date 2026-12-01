@@ -159,15 +159,28 @@ class Window {
     // the window shares its column now: it is neither maximized nor full screen (a windowed full screen stays), and it is
     // not maximized again when it gets the focus back
     public leaveMaximizedAndFullScreen() {
+        this.leavingMode = true; // the changes below must not make the window leave the column it is joining
+        try {
+            this.leaveModes();
+        } finally {
+            this.leavingMode = false;
+        }
+    }
+
+    private leavingMode = false;
+
+    private leaveModes() {
         const client = this.client;
         this.focusedState.maximizedMode = MaximizedMode.Unmaximized;
         this.focusedState.fullScreen = false;
-        if ((client.getMaximizedMode() ?? MaximizedMode.Unmaximized) !== MaximizedMode.Unmaximized) {
-            client.setMaximize(false, false);
-        }
+        // full screen first: the layout reacts to the end of the maximized mode, and a window that still looks full-screen
+        // then is taken for one that must leave the shared column again
         if (client.kwinClient.fullScreen && !client.windowedFullScreen) {
             client.setFullScreen(false);
             client.leavingFullScreen = client.kwinClient.fullScreen;
+        }
+        if ((client.getMaximizedMode() ?? MaximizedMode.Unmaximized) !== MaximizedMode.Unmaximized) {
+            client.setMaximize(false, false);
         }
     }
 
@@ -215,7 +228,7 @@ class Window {
         const scrollBefore = this.column.grid.desktop.getScrollX();
         this.skipArrange = this.isMaximizedOutsideGrid();
         this.updateLayering();
-        if ((this.fillsWidth() || this.fillsHeight()) && this.column.getWindowCount() > 1 && !this.column.isTabbed()) {
+        if (!this.leavingMode && (this.fillsWidth() || this.fillsHeight()) && this.column.getWindowCount() > 1 && !this.column.isTabbed()) {
             const newColumn = new Column(this.column.grid, this.column);
             this.moveToColumn(newColumn, true, FocusPassing.Type.None);
         }

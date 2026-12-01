@@ -6,3 +6,4 @@ run-ts-tmp.js
 /node_modules
 /.idea
 *.kwinscript
+__pycache__/

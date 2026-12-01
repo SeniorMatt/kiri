@@ -476,7 +476,7 @@ class ClientManager {
         return this.closedSlot !== null;
     }
 
-    private expireClosedSlot() {
+    public expireClosedSlot() {
         const slot = this.closedSlot;
         this.closedSlot = null;
         this.remapTimer.stop();
@@ -486,7 +486,8 @@ class ClientManager {
         }
         const grid = slot.grid;
         if (slot.focused && this.focusCounter === slot.focusCounter) {
-            const target = grid.getLastFocusedWindow();
+            // the column that got the focus on the way may never have had a focused window of its own
+            const target = grid.getLastFocusedWindow() ?? grid.getLastFocusedColumn()?.getWindowToFocus() ?? null;
             if (target !== null) {
                 target.focus();
             }
@@ -1595,6 +1596,10 @@ class ClientManager {
 
     private removeAllClients() {
         for (const kwinClient of Array.from(this.clientMap.keys())) {
+            const client = this.clientMap.get(kwinClient);
+            if (client !== undefined) {
+                client.scriptStopping = true;
+            }
             this.removeClient(kwinClient, FocusPassing.Type.None);
         }
     }

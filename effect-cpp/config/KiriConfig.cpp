@@ -55,6 +55,7 @@
 
 #include <cmath>
 
+#include "ReconfigureEffects.h"
 #include "SettingsBackup.h"
 
 namespace
@@ -179,6 +180,8 @@ public:
     void save() override
     {
         KCModule::save();
+        // KConfigLoader sends no change notification: tell the effects, or they keep the old values until KWin restarts
+        ReconfigureEffects::send();
         // a reset to the defaults can leave the group empty: that is deliberate, so install.sh must not bring the old settings back
         auto rc = KSharedConfig::openConfig(QStringLiteral("kwinrc"));
         rc->reparseConfiguration();

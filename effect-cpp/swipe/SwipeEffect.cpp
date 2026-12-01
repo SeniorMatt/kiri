@@ -111,6 +111,7 @@ bool SwipeEffect::supported()
 
 void SwipeEffect::swipeGestureBegin(PointerSwipeGestureBeginEvent *event)
 {
+    stashPrevious();
     m_queue.clear();
     m_ended = false;
     m_pointerSwipe = false;
@@ -176,6 +177,7 @@ void SwipeEffect::pointerButton(PointerButtonEvent *event)
         if (m_pointer || !PointerGrab::mayStart(event->modifiers)) {
             return;
         }
+        stashPrevious();
         m_queue.clear();
         m_ended = false;
         m_cumulative = QPointF();
@@ -186,7 +188,9 @@ void SwipeEffect::pointerButton(PointerButtonEvent *event)
         m_consume = true;
         m_phase = Phase::Pending;
         m_id++;
-    } else if (m_pointer && event->buttons == Qt::NoButton) {
+    } else if (m_pointer) {
+        // niri ends the grab when the middle button is released, whatever other buttons are still held (waiting for all of
+        // them left the drag running with no button down)
         m_pointer = false;
         if (m_phase == Phase::Horizontal) {
             finish(event->timestamp);
@@ -308,13 +312,14 @@ void SwipeEffect::swipeGestureCancelled(PointerSwipeGestureCancelEvent *event)
     finish(event->time);
 }
 
-QString SwipeEffect::poll()
+// what poll() reports for the swipe that is running now; forceEnd: it is over (a new one starts on top of it)
+QString SwipeEffect::snapshot(bool forceEnd) const
 {
     static const char phases[] = {'i', 'p', 'h', 'v'};
     QString out = QStringLiteral("{\"id\":%1,\"f\":%4,\"phase\":\"%2\",\"end\":%3,\"d0\":%5,\"ptr\":%6,\"ev\":[")
                       .arg(m_id)
                       .arg(QLatin1Char(phases[static_cast<int>(m_phase)]))
-                      .arg(m_ended ? QStringLiteral("true") : QStringLiteral("false"))
+                      .arg(m_ended || forceEnd ? QStringLiteral("true") : QStringLiteral("false"))
                       .arg(m_fingers)
                       .arg(m_d0, 0, 'f', 3)
                       .arg(m_pointerSwipe ? QStringLiteral("true") : QStringLiteral("false"));
@@ -322,6 +327,27 @@ QString SwipeEffect::poll()
         out += QStringLiteral("%1[%2,%3]").arg(i ? QStringLiteral(",") : QString()).arg(m_queue[i].ms, 0, 'f', 3).arg(m_queue[i].dx, 0, 'f', 4);
     }
     out += QStringLiteral("]}");
+    return out;
+}
+
+// a swipe that begins before the script has polled the end of the one before would drop that end: the old swipe is
+// kept as it is, marked ended, and poll() hands it over first, so the script always sees every swipe through to its end
+void SwipeEffect::stashPrevious()
+{
+    if (m_phase != Phase::Idle) {
+        if (m_backlog.size() >= 8) {
+            m_backlog.removeFirst();
+        }
+        m_backlog.append(snapshot(true));
+    }
+}
+
+QString SwipeEffect::poll()
+{
+    if (!m_backlog.isEmpty()) {
+        return m_backlog.takeFirst();
+    }
+    const QString out = snapshot(false);
     m_queue.clear();
     if (m_ended) {
         m_phase = Phase::Idle;
@@ -380,6 +406,7 @@ void SwipeEffect::lockVisual()
     // Drag first: setCatchUp compares what was painted with windowOffset(), which reads shift(), and that is the settle's
     // (still the old view, a screen width away) until the state is Drag. The windows then flew in from a whole travel away
     m_visual = Visual::Drag;
+    m_visualId = m_id;
     if (m_began) {
         setCatchUp(painted);
     }
@@ -464,6 +491,10 @@ bool SwipeEffect::command(const QString &json)
 {
     const QJsonObject o = QJsonDocument::fromJson(json.toUtf8()).object();
     const QString m = o.value(QStringLiteral("m")).toString();
+    // a call about an older swipe (its end arrived after a newer swipe had begun) must not act on the newer one's picture
+    if (o.contains(QStringLiteral("id")) && o.value(QStringLiteral("id")).toInt() != m_visualId) {
+        return false;
+    }
     if (m == QLatin1String("begin")) {
         // a flick can end before this call arrives: the picture is then held and still has to follow the release
         if (m_visual != Visual::Drag && !(m_visual == Visual::Held && (!m_began || m_bridgeSince > 0.0))) {

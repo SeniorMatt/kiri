@@ -151,7 +151,9 @@ class World {
         if (layout !== null) {
             this.clientManager.prepareRestore(layout.floating, layout.manual, layout.floatingFrames);
         }
+        ClientState.Tiled.savedOwnFrames = new Map((layout?.ownFrames ?? []).map(saved => [saved.id, saved]));
         this.addExistingClients(layout);
+        ClientState.Tiled.savedOwnFrames = new Map();
         if (layout !== null) {
             this.restoreLayout(layout);
         }
@@ -316,9 +318,24 @@ class World {
             });
         }
         const floating = this.clientManager.captureFloating();
+        // where tiled windows were before Kiri tiled them, and where the tile is now: the next run tells a window that
+        // has not yet moved back (a fast switch) from one the user moved
+        const ownFrames: World.Layout["ownFrames"] = [];
+        for (const [, desktop] of this.desktopManager.getKeyedDesktops()) {
+            for (const column of desktop.grid.getColumns()) {
+                for (const window of column.getWindows()) {
+                    const id = String(window.client.kwinClient.internalId);
+                    const own = ClientState.Tiled.ownFrames.get(id);
+                    if (own !== undefined) {
+                        const tile = roundQtRect(window.client.kwinClient.frameGeometry);
+                        ownFrames.push({ id, own: [own.x, own.y, own.width, own.height], tile: [tile.x, tile.y, tile.width, tile.height], at: Date.now() });
+                    }
+                }
+            }
+        }
         const previousDesktop = this.getPreviousDesktop(this.getFocusedOutput());
         return {
-            columns, views, floating: floating.floating, manual: floating.manual, floatingFrames: floating.floatingFrames,
+            columns, views, floating: floating.floating, manual: floating.manual, floatingFrames: floating.floatingFrames, ownFrames,
             namedDesktops: this.dynamicDesktops.captureNamed(),
             previousDesktop: previousDesktop !== null && Workspace.desktops.includes(previousDesktop) ? previousDesktop.id : undefined,
         };
@@ -440,7 +457,8 @@ class World {
         }
         // like niri, every desktop stays laid out
         for (const desktop of this.desktopManager.getAllDesktops()) {
-            if (desktop !== currentDesktop) {
+            // a desktop KWin removed but has not said so yet is dead: it goes when KWin's desktop list changes
+            if (desktop !== currentDesktop && Workspace.desktops.includes(desktop.kwinDesktop)) {
                 desktop.arrange();
             }
         }
@@ -695,7 +713,7 @@ class World {
                     }
                     if (this.gestureVisualId !== swipe.id && currentDesktop.isRawGesture()) {
                         this.gestureVisualId = swipe.id;
-                        swipeCall("begin", currentDesktop.getRawVisual());
+                        swipeCall("begin", Object.assign({ id: swipe.id }, currentDesktop.getRawVisual()));
                     }
                 }
             });
@@ -704,6 +722,14 @@ class World {
             this.gestureEndDelayer.stop();
             this.gestureRelease();
         }
+    }
+
+    // the effect that delivers raw swipes went away (unloaded, a mode switch, KWin restarted it) while fingers were on
+    // the touchpad: its end never comes, so the view would stay where the fingers left it, between two columns
+    public gestureRawLost() {
+        this.gestureEndDelayer.stop();
+        this.gestureRelease();
+        this.overview.gestureEnd();
     }
 
     // a new swipe starts on the view where it is now, as niri's does
@@ -819,13 +845,13 @@ class World {
                 desktop.setScroll(to, raw !== null);
             });
             if (visual) {
-                swipeCall("cancel", {});
+                swipeCall("cancel", { id: this.gestureRawId });
             }
             this.gestureAnimationDone();
             return;
         }
         if (visual && raw !== null) {
-            swipeCall("release", { from: from, to: to, v: raw.velocity });
+            swipeCall("release", { id: this.gestureRawId, from: from, to: to, v: raw.velocity });
             this.do(() => desktop.setScroll(to, true));
             // niri moves the focus when the fingers are lifted
             this.gestureFocusTarget(desktop);
@@ -979,5 +1005,6 @@ namespace World {
         views: { desktop: string, scrollX: number, focused: string | null }[];
         namedDesktops?: string[];
         previousDesktop?: string;
+        ownFrames?: { id: string, own: number[], tile: number[], at: number }[];
     }
 }

@@ -13,21 +13,12 @@ tests.register("Destroy", 5, () => {
     Assert.fullyVisible(client1.getActualFrameGeometry());
     Assert.notFullyVisible(client2.getActualFrameGeometry());
 
-    // client0 is expected to move onto the screen (left edge)
-    const expectedFrame0 = client1.getActualFrameGeometry().clone();
-    expectedFrame0.x = 0;
-
-    // client1 is expected to stay put
-    const expectedFrame1 = client1.getActualFrameGeometry().clone();
-
-    // client2 is expected to move onto the screen (right edge)
-    const expectedFrame2 = client2.getActualFrameGeometry().clone();
-    expectedFrame2.x = screen.width - expectedFrame2.width;
-
+    // every window is back where it was before it was tiled, on the screen
     world.destroy();
-    Assert.equalRects(client0.getActualFrameGeometry(), expectedFrame0);
-    Assert.equalRects(client1.getActualFrameGeometry(), expectedFrame1);
-    Assert.equalRects(client2.getActualFrameGeometry(), expectedFrame2);
+    for (const client of [client0, client1, client2]) {
+        const frame = client.getActualFrameGeometry();
+        Assert.assert(frame.x >= 0 && rectRight(frame) <= screen.width, { message: `${frame} is not on the screen` });
+    }
 });
 
 tests.register("A destroyed focus passer does not touch the focus", 5, () => {
@@ -47,4 +38,98 @@ tests.register("A destroyed focus passer does not touch the focus", 5, () => {
     } finally {
         MockQmlTimer.deferred = false;
     }
+});
+
+tests.register("The script stopping gives back the window's own layering and keeps full screen and maximize", 10, () => {
+    const config = getDefaultConfig();
+    const { workspaceMock, world } = init(config);
+    const below = new MockKwinClient(new MockQmlRect(0, 0, 300, 300));
+    below.keepBelow = true;
+    const above = new MockKwinClient(new MockQmlRect(0, 0, 300, 300));
+    above.keepAbove = true;
+    const plain = new MockKwinClient(new MockQmlRect(0, 0, 300, 300));
+    const full = new MockKwinClient(new MockQmlRect(0, 0, 300, 300));
+    workspaceMock.createWindows(below, above, plain, full);
+    Assert.equal(below.keepBelow, true);
+    Assert.equal(above.keepAbove, false); // tiled windows are not above
+    Assert.equal(plain.keepBelow, true); // Kiri's own layering
+    full.fullScreen = true;
+    world.destroy();
+    Assert.equal(below.keepBelow, true);
+    Assert.equal(below.keepAbove, false);
+    Assert.equal(above.keepAbove, true);
+    Assert.equal(above.keepBelow, false);
+    Assert.equal(plain.keepBelow, false);
+    Assert.equal(full.fullScreen, true);
+});
+
+tests.register("The script stopping puts windows back where they were before they were tiled", 10, () => {
+    const config = getDefaultConfig();
+    const { workspaceMock, world } = init(config);
+    const a = new MockKwinClient(new MockQmlRect(100, 120, 400, 300));
+    const b = new MockKwinClient(new MockQmlRect(140, 150, 500, 350));
+    workspaceMock.createWindows(a, b);
+    Assert.assert(a.getActualFrameGeometry().x !== 100 || a.getActualFrameGeometry().height !== 300);
+    world.destroy();
+    Assert.equalRects(a.getActualFrameGeometry(), new MockQmlRect(100, 120, 400, 300));
+    Assert.equalRects(b.getActualFrameGeometry(), new MockQmlRect(140, 150, 500, 350));
+});
+
+tests.register("The script stopping maximizes a window that was maximized when it was tiled", 5, () => {
+    const config = getDefaultConfig();
+    const { workspaceMock, world } = init(config);
+    const maximized = new MockKwinClient(new MockQmlRect(100, 120, 400, 300));
+    maximized.setMaximize(true, true);
+    const normal = new MockKwinClient(new MockQmlRect(140, 150, 500, 350));
+    workspaceMock.createWindows(maximized, normal);
+    Assert.equal(maximized.maximizedVertically, false); // tiled windows are not maximized
+    world.destroy();
+    Assert.equal(maximized.maximizedVertically, true);
+    Assert.equal(maximized.maximizedHorizontally, true);
+    Assert.equal(normal.maximizedVertically, false);
+});
+
+tests.register("Ten fast round trips keep the place a window had before it was tiled", 10, () => {
+    const config = getDefaultConfig();
+    const { workspaceMock, world: first } = init(config);
+    const a = new MockKwinClient(new MockQmlRect(100, 120, 400, 300));
+    const b = new MockKwinClient(new MockQmlRect(140, 150, 500, 350));
+    workspaceMock.createWindows(a, b);
+    let world: World = first;
+    for (let i = 0; i < 10; i++) {
+        const tiles = [a, b].map(client => client.getActualFrameGeometry().clone());
+        const json = JSON.stringify(world.captureLayout());
+        world.destroy();
+        // the clients have not applied the move back yet when the script starts again
+        [a, b].forEach((client, index) => { client.frameGeometry = tiles[index]; });
+        world = new World(config, null, Kiri.parseState(json));
+    }
+    world.destroy();
+    Assert.equalRects(a.getActualFrameGeometry(), new MockQmlRect(100, 120, 400, 300));
+    Assert.equalRects(b.getActualFrameGeometry(), new MockQmlRect(140, 150, 500, 350));
+});
+
+tests.register("The script stopping puts a full-screen window on its screen", 5, () => {
+    const config = getDefaultConfig();
+    const { workspaceMock, world } = init(config);
+    const [a, b] = workspaceMock.createClients(2);
+    workspaceMock.activeWindow = a;
+    b.fullScreen = true;
+    workspaceMock.activeWindow = a; // b waits away from the screen
+    world.destroy();
+    Assert.equal(b.fullScreen, true);
+    Assert.equalRects(b.getActualFrameGeometry(), Workspace.clientArea(ClientAreaOption.FullScreenArea, b.output, Workspace.currentDesktop));
+});
+
+tests.register("A window that was quick-tiled before Kiri started joins the layout", 5, () => {
+    const config = getDefaultConfig();
+    const { workspaceMock, world } = init(config);
+    const quick = new MockKwinClient(new MockQmlRect(960, 0, 960, 1036));
+    quick.pin(new MockQmlRect(960, 0, 960, 1036));
+    const other = new MockKwinClient(new MockQmlRect(100, 100, 400, 300));
+    workspaceMock.createWindows(quick, other);
+    Assert.equal(quick.tile, null);
+    world.do((clientManager) => {
+        Assert.assert(clientManager.findTiledWindow(quick) !== null, { message: "the quick-tiled window is in the layout" });
+    });
 });

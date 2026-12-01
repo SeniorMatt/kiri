@@ -110,6 +110,7 @@ check "kiri-update: status --json is valid JSON" sh -c "kiri-update status --jso
 check "kiri-update: status --json has the documented keys" sh -c "kiri-update status --json | python3 -c 'import json, sys; d = json.load(sys.stdin); assert {\"version\", \"latest\", \"last_check\", \"kwin_built\", \"kwin_running\", \"effects_current\", \"automatic\", \"units\", \"log\"} <= set(d)'"
 check "kiri-update: status -q prints nothing" sh -c "[ -z \"\$(kiri-update -q status)\" ]"
 check "kiri-update: log exits 0" rc_is 0 kiri-update log -n 5
+check "kiri-update: a release answer that is not JSON prints no traceback" sh -c "echo 'not json' >'$HOME/rel.json'; ! KIRI_UPDATE_API=file://'$HOME'/rel.json kiri-update install 2>&1 | grep -q Traceback"
 check "kiri-update: install with an unreachable server exits 1" rc_is 1 env KIRI_UPDATE_API=file:///nonexistent kiri-update install
 check "niri2kiri: a missing config exits 1 with a message" stderr_has "^niri2kiri: can't read /nonexistent/x.kdl" niri2kiri /nonexistent/x.kdl
 check "niri2kiri: a missing config exits 1" rc_is 1 niri2kiri /nonexistent/x.kdl
@@ -118,6 +119,8 @@ check "niri2kiri: --completion needs a known shell (exit 2)" rc_is 2 niri2kiri -
 check "niri2kiri: --json of the repository's default config" sh -c "niri2kiri --json '$repo/src/tests/fixtures/niri-default.kdl' 2>/dev/null | python3 -m json.tool"
 check "niri2kiri: default config path is used" sh -c "mkdir -p '$HOME/.config/niri' && cp '$repo/src/tests/fixtures/niri-default.kdl' '$HOME/.config/niri/config.kdl' && niri2kiri --json 2>/dev/null | python3 -m json.tool; r=\$?; rm -rf '$HOME/.config/niri'; exit \$r"
 check "niri2kiri: -q hides the skipped lines" stderr_empty niri2kiri -q --json "$repo/src/tests/fixtures/niri-default.kdl"
+check "niri2kiri: an unclosed type annotation does not hang" sh -c "printf '(' >'$HOME/bad.kdl' && timeout 10 niri2kiri --json '$HOME/bad.kdl' >/dev/null 2>&1"
+check "niri2kiri: a multi-line spawn-sh bind makes a valid .desktop file (no raw line break)" python3 -I -c "import importlib.util as u; sp = u.spec_from_file_location('n', '$repo/tools/niri2kiri.py'); n = u.module_from_spec(sp); sp.loader.exec_module(n); t = n.spawn_files([('Meta+M', ['sh', '-c', 'echo a' + chr(10) + ' echo b'])]); assert all(l == '' or '=' in l or l[0] in '[#' for v in t.values() for l in v.split(chr(10))), t"
 check "niri2kiri: -- ends the options" stderr_has "can't read --json" niri2kiri -- --json
 datadir=${XDG_DATA_HOME:-$HOME/.local/share}
 for t in kiri-mode kiri-update niri2kiri; do

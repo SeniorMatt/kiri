@@ -279,7 +279,8 @@ def tokenize(text):
         elif c in "{};=":
             toks.append((c, "")); i += 1
         elif c == "(":  # type annotation like (u8)
-            i = text.find(")", i) + 1
+            end = text.find(")", i)
+            i = i + 1 if end < 0 else end + 1
         else:
             m = re.compile(r'r(#*)"').match(text, i)
             if m:
@@ -1548,7 +1549,8 @@ def exec_arg(arg):
 
 
 def desktop_string(value):
-    return value.replace("\\", "\\\\")  # the file format reads \\ as one backslash
+    # the file format reads \\ as one backslash and \n, \r, \t as control characters: a raw line break would end the value
+    return value.replace("\\", "\\\\").replace("\n", "\\n").replace("\r", "\\r").replace("\t", "\\t")
 
 
 def spawn_files(spawns):

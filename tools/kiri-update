@@ -477,21 +477,28 @@ fetch_release() {
         rm -f "$json"; log "release check failed (offline?)"; return 1
     fi
     # shellcheck disable=SC2046
-    set -- $(python3 -I - "$json" <<'PY'
+    set -- $(python3 -I - "$json" 2>/dev/null <<'PY'
 import json, sys
-d = json.load(open(sys.argv[1]))
-tag = str(d.get("tag_name", "")).lstrip("v")
+try:
+    d = json.load(open(sys.argv[1]))
+    assets = d.get("assets", [])
+    tag = str(d.get("tag_name", "")).lstrip("v")
+except (OSError, ValueError, AttributeError):
+    print("- - - -")
+    sys.exit(0)
 url = digest = name = "-"
-for a in d.get("assets", []):
-    n = a.get("name", "")
+for a in assets if isinstance(assets, list) else []:
+    if not isinstance(a, dict):
+        continue
+    n = str(a.get("name", ""))
     if n.startswith("kiri_") and n.endswith(".tar.gz"):
         url, name = a.get("browser_download_url") or "-", n
         dg = a.get("digest") or ""
         digest = dg[7:] if dg.startswith("sha256:") else "-"
         break
-print(tag or "-", url, digest, name)
+print(tag.replace(" ", "") or "-", url.replace(" ", "%20"), digest, name.replace(" ", "_"))
 PY
-    ) 2>/dev/null
+    )
     rm -f "$json"
     tag=${1:--} url=${2:--} digest=${3:--} asset=${4:--}
     date '+%F %T' >"$state/last-check"

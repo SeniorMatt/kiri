@@ -41,8 +41,8 @@
         Assert.assert(perOp < limitMs, { message: `${name} took ${perOp.toFixed(1)} ms, over ${limitMs} ms` });
     }
 
-    function scenario(total: number, check: boolean) {
-        const { qtMock, workspaceMock, world, clients } = setup(total, 3);
+    function scenario(total: number, check: boolean, desktops = 3) {
+        const { qtMock, workspaceMock, world, clients } = setup(total, desktops);
         const ffm = new FocusFollowsMouse(() => false, 100);
         const results: Record<string, number> = {};
         try {
@@ -116,6 +116,10 @@
         } finally {
             world.destroy();
         }
+    });
+
+    tests.register("Perf: operations with 60 windows on 10 desktops", 1, () => {
+        withoutKiriLog(() => scenario(60, true, 10));
     });
 
     tests.register("Perf: operations with 40 windows on 3 desktops", 1, () => {

@@ -9,13 +9,20 @@ namespace ClientState {
         private pendingMaximized: MaximizedMode | null = null;
         private readonly userResize: { grid: Grid | null } = { grid: null };
         private readonly fullScreenFrame = { pending: false };
+        // where each tiled window was before it was tiled (by id), and what the last run of the script saved
+        public static readonly ownFrames = new Map<string, QmlRect>();
+        public static savedOwnFrames = new Map<string, { own: number[], tile: number[], at: number }>();
+        private static readonly fastSwitchMs = 10000;
         private static readonly maxExternalFrameGeometryChangedIntervalMs = 1000;
 
         constructor(world: World, client: ClientWrapper, grid: Grid, placement?: Tiled.Placement) {
             if (client.ownNoBorder === null) {
                 client.ownNoBorder = client.kwinClient.noBorder;
             }
-            this.defaultState = { skipSwitcher: client.kwinClient.skipSwitcher, noBorder: client.ownNoBorder };
+            this.defaultState = { skipSwitcher: client.kwinClient.skipSwitcher, noBorder: client.ownNoBorder, keepAbove: client.kwinClient.keepAbove, keepBelow: client.kwinClient.keepBelow, frame: Tiled.ownFrame(client, Tiled.ownArea(client)), maximized: Tiled.wasMaximized(client, Tiled.ownArea(client)) };
+            if (this.defaultState.frame !== null) {
+                Tiled.ownFrames.set(String(client.kwinClient.internalId), this.defaultState.frame);
+            }
             Tiled.prepareClientForTiling(client, grid.config);
 
             let column: Column;
@@ -73,6 +80,7 @@ namespace ClientState {
             const grid = window.column.grid;
             const client = window.client;
             window.destroy(passFocus);
+            Tiled.ownFrames.delete(String(client.kwinClient.internalId));
 
             Tiled.restoreClientAfterTiling(client, grid.config, this.defaultState, grid.desktop.clientArea);
         }
@@ -434,6 +442,48 @@ namespace ClientState {
             window.moveToColumn(newColumn, true, passFocus);
         }
 
+        // the area of the screen the window is on now (not of the grid it is tiled in: that may be another screen)
+        private static ownArea(client: ClientWrapper) {
+            return Workspace.clientArea(ClientAreaOption.MaximizeArea, client.kwinClient.output, Clients.getKwinDesktopApprox(client.kwinClient));
+        }
+
+        // maximized when it was tiled (Kiri un-maximizes tiled windows; Plasma mode maximizes it again)
+        private static wasMaximized(client: ClientWrapper, area: QmlRect) {
+            const kwinClient = client.kwinClient;
+            if (kwinClient.fullScreen || kwinClient.tile !== null || !kwinClient.maximizable) {
+                return false;
+            }
+            if (client.getMaximizedMode() !== undefined) {
+                return client.getMaximizedMode() === MaximizedMode.Maximized;
+            }
+            const frame = roundQtRect(kwinClient.frameGeometry);
+            return frame.width >= area.width && frame.height >= area.height;
+        }
+
+        // where the window was before it was tiled: Plasma mode puts it back there (null: full screen or maximized, or off this screen)
+        private static ownFrame(client: ClientWrapper, area: QmlRect) {
+            const kwinClient = client.kwinClient;
+            if (kwinClient.fullScreen || kwinClient.tile !== null || (client.getMaximizedMode() ?? MaximizedMode.Unmaximized) !== MaximizedMode.Unmaximized) {
+                return null;
+            }
+            let frame = roundQtRect(kwinClient.frameGeometry);
+            // the last run of the script (a fast switch) put the window back, but it has not moved yet: still the tile
+            const saved = Tiled.savedOwnFrames.get(String(kwinClient.internalId));
+            if (saved !== undefined && Date.now() - saved.at < Tiled.fastSwitchMs) {
+                const near = (index: number, value: number) => Math.abs(saved.tile[index] - value) <= 1;
+                // a client takes the move and the size at different times: either may still be the tile's
+                if ((near(0, frame.x) && near(1, frame.y)) || (near(2, frame.width) && near(3, frame.height))) {
+                    frame = Qt.rect(saved.own[0], saved.own[1], saved.own[2], saved.own[3]);
+                }
+            }
+            if (frame.width <= 0 || frame.height <= 0 || Tiled.wasMaximized(client, area)) {
+                return null;
+            }
+            const centerX = frame.x + frame.width / 2;
+            const centerY = frame.y + frame.height / 2;
+            return centerX >= area.x && centerX <= rectRight(area) && centerY >= area.y && centerY <= rectBottom(area) ? frame : null;
+        }
+
         private static prepareClientForTiling(client: ClientWrapper, config: LayoutConfig) {
             if (config.skipSwitcher) {
                 client.kwinClient.skipSwitcher = true;
@@ -455,6 +505,7 @@ namespace ClientState {
 
             if (client.kwinClient.tile !== null) {
                 client.setMaximize(false, true); // disable quick tile mode
+                client.kwinClient.tile = null; // a window that Plasma quick-tiled before Kiri started joins the layout
             }
             client.setMaximize(false, false);
         }
@@ -463,21 +514,47 @@ namespace ClientState {
             if (config.skipSwitcher) {
                 client.kwinClient.skipSwitcher = defaultState.skipSwitcher;
             }
+            // the window's own layering comes back (a pinned window stays above, a window sent below stays below)
             if (config.tiledKeepBelow) {
-                client.kwinClient.keepBelow = false;
+                client.kwinClient.keepBelow = defaultState.keepBelow;
+            }
+            if (defaultState.keepAbove) {
+                client.kwinClient.keepAbove = true;
             }
             if (config.offScreenOpacity < 1.0) {
                 client.setBaseOpacity(1.0);
             }
-            client.setFullScreen(false);
+            // the script stopping (Plasma mode) leaves a full-screen or maximized window as it is
+            if (!client.scriptStopping) {
+                client.setFullScreen(false);
+            }
             if (config.hideTitlebars && !client.keepTitlebarHidden) {
                 client.setNoBorder(defaultState.noBorder);
                 client.ownNoBorder = null;
             }
-            if (client.kwinClient.tile === null) {
+            if (client.kwinClient.tile === null && !client.scriptStopping) {
                 client.setMaximize(false, false);
             }
-            if (!client.keepTitlebarHidden) {
+            if (client.scriptStopping && client.kwinClient.fullScreen) {
+                // a full-screen window waits outside its screen while another window is shown (on another screen's rows
+                // too): it goes back onto its screen
+                const area = roundQtRect(Workspace.clientArea(ClientAreaOption.FullScreenArea, client.kwinClient.output, Clients.getKwinDesktopApprox(client.kwinClient)));
+                const frame = roundQtRect(client.kwinClient.frameGeometry);
+                const centerX = frame.x + frame.width / 2;
+                const centerY = frame.y + frame.height / 2;
+                const outside = centerX < area.x || centerX > rectRight(area) || centerY < area.y || centerY > rectBottom(area);
+                const apart = client.windowedFullScreen ? outside : !rectEquals(frame, area);
+                if (apart) {
+                    // KWin takes no frame for a full-screen window: leaving and entering full screen puts it back
+                    client.setFullScreen(false);
+                    client.setFullScreen(true);
+                }
+            } else if (client.scriptStopping && defaultState.maximized && !client.kwinClient.fullScreen) {
+                client.setMaximize(true, true);
+            } else if (client.scriptStopping && defaultState.frame !== null && !client.kwinClient.fullScreen && client.getMaximizedMode() !== MaximizedMode.Maximized) {
+                const frame = defaultState.frame;
+                client.place(frame.x, frame.y, frame.width, frame.height);
+            } else if (!client.keepTitlebarHidden) {
                 client.ensureVisible(screenSize);
             }
         }
@@ -494,6 +571,10 @@ namespace ClientState {
         export interface WindowState {
             skipSwitcher: boolean;
             noBorder: boolean;
+            keepAbove: boolean;
+            keepBelow: boolean;
+            frame: QmlRect | null;
+            maximized: boolean;
         }
     }
 }

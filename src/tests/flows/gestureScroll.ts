@@ -152,6 +152,24 @@ tests.register("Gesture scroll (raw swipe): no cap, 1:1 at working width / 1200"
     Assert.assert(Math.abs((x0 - clients[0].getActualFrameGeometry().x) - 460 * perUnit) < 1, { message: "reverse follows at once" });
 });
 
+tests.register("Gesture scroll (raw swipe): the effect going away mid-swipe settles the view", 1, () => {
+    const config = getDefaultConfig();
+    config.gestureScroll = true;
+    config.gestureSettleDuration = 0;
+    const { qtMock, workspaceMock, world } = init(config);
+
+    const clients = workspaceMock.createClientsWithWidths(600, 600, 600, 600);
+    workspaceMock.activeWindow = clients[0];
+    const x0 = clients[0].getActualFrameGeometry().x;
+    const perUnit = screen.width / 1200;
+    world.gestureRaw(JSON.stringify({ id: 1, phase: "h", end: false, ev: [[1000, 20], [1010, 20], [1020, 20]] }));
+    Assert.assert(world.isScrollBusy(), { message: "the swipe is running" });
+    Assert.assert(Math.abs((x0 - clients[0].getActualFrameGeometry().x) - 60 * perUnit) < 1, { message: "the view follows" });
+    world.gestureRawLost();
+    Assert.assert(!world.isScrollBusy(), { message: "the swipe is over" });
+    world.gestureRawLost(); // nothing running: harmless
+});
+
 tests.register("Gesture scroll (raw swipe): wobble and vertical swipes do nothing", 1, () => {
     const config = getDefaultConfig();
     config.gestureScroll = true;

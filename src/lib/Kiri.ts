@@ -5,7 +5,7 @@ let lastWarpTarget: { x: number, y: number } | null = null;
 function loadConfig(): Config {
     const config: any = {};
     for (const entry of getConfigDef()) {
-        config[entry.name] = KWin.readConfig(entry.name, entry.default);
+        config[entry.name] = sanitizeConfigNumber(entry.type, KWin.readConfig(entry.name, entry.default), entry.default);
     }
     config.shortcutKeys = readShortcutKeys(name => KWin.readConfig(name, ""));
     NiriImport.apply(config);
@@ -485,6 +485,10 @@ function flushCursorWarp() {
     if (active !== null && active.desktops.length > 0 && !isOnShownDesktop(active)) {
         return;
     }
+    // KWin may still name the desktop it is removing as the current one; the warp waits for the one it switches to
+    if (Workspace.screens.some(output => !Workspace.desktops.includes(currentDesktopOn(output)))) {
+        return;
+    }
     // niri does not warp while the overview is up
     if (overviewActive() || active === null || active.desktopWindow || active.dock || active.minimized || Clients.isShellUi(active)) {
         warpPending = false;
@@ -643,6 +647,10 @@ class Kiri {
         this.world.gestureScrollFinish(delayed);
     }
 
+    public gestureRawLost() {
+        this.world.gestureRawLost();
+    }
+
     public overviewWarm() {
         this.world.overviewWarm();
     }
@@ -723,6 +731,7 @@ class Kiri {
                 views: Array.isArray(data.views) ? data.views : [],
                 namedDesktops: Array.isArray(data.namedDesktops) ? data.namedDesktops.filter((id: unknown) => typeof id === "string") : [],
                 previousDesktop: typeof data.previousDesktop === "string" ? data.previousDesktop : undefined,
+                ownFrames: Array.isArray(data.ownFrames) ? data.ownFrames.filter((f: any) => f !== null && typeof f.id === "string" && Array.isArray(f.own) && Array.isArray(f.tile) && typeof f.at === "number") : [],
             };
         } catch (error: any) {
             log("the saved state is not valid:", error);
@@ -735,4 +744,36 @@ class Kiri {
         this.focusFollowsMouse = null;
         this.world.destroy();
     }
+}
+
+// for the tests: KWin gives every script run fresh module state, a test run that goes on in the same process does not
+function resetModuleStateForTests() {
+    for (const map of [windowDecorations, visualPositions, parkedPositions, windowOutputs, windowOpacities, tabIndicatorsByDesktop] as Map<any, any>[]) {
+        map.clear();
+    }
+    urgentWindows.clear();
+    floatingWindows.clear();
+    lastWindowDecorationsJson = "{}";
+    lastUrgentWindowsJson = "[]";
+    lastVisualPositionsJson = "{}";
+    lastParkedPositionsJson = "{}";
+    lastWindowOutputsJson = "{}";
+    lastWindowOpacitiesJson = "{}";
+    lastTabIndicatorsJson = "[]";
+    lastTabGroupsJson = "[]";
+    lastInsertHintJson = "null";
+    lastWarpTime = 0;
+    lastWarpTarget = null;
+    warpPending = false;
+    warpBoth = false;
+    warpRequestedAt = 0;
+    cursorWarpHolds = 0;
+    showingDesktopFlag = false;
+    plasmaEditModeFlag = false;
+    kiriSwitchOutput = null;
+    kwinSwitch = null;
+    desktopCause = null;
+    shortcutEvent = null;
+    lastDesktopLabels.clear();
+    resetActivationGuard();
 }

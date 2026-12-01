@@ -337,7 +337,12 @@ Item {
                     swipeTimer.running = false;
                 }
             },
-            (error) => { qmlBase.swipePollPending = false; swipeTimer.running = false; },
+            (error) => {
+                qmlBase.swipePollPending = false;
+                swipeTimer.running = false;
+                // the effect is gone: a swipe that was running will never end
+                if (qmlBase.karouselInstance) qmlBase.karouselInstance.gestureRawLost();
+            },
         );
     }
     Timer {

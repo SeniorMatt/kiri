@@ -30,6 +30,7 @@
 #include <memory>
 #include <QPointF>
 #include <QString>
+#include <QStringList>
 
 namespace KWin
 {
@@ -73,6 +74,10 @@ private:
     enum class Phase { Idle, Pending, Horizontal, Vertical };
     struct Sample { double ms; double dx; };
     void finish(std::chrono::microseconds time);
+    QString snapshot(bool forceEnd) const;
+    void stashPrevious();
+    QStringList m_backlog; // ended swipes the script has not been told about yet
+    int m_visualId = 0;    // the swipe the picture belongs to
     void performClick();
 
     // what is painted: every scrolling window at its frame x when the swipe locked + shift()

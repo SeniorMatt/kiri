@@ -827,6 +827,12 @@ go_plasma() {
         w Desktops Rows "$rows"
         flush
     fi
+    # the user's own desktops are back (or were never changed): nothing of them is kept in kwinrc until Kiri mode starts again
+    n=$(r Kiri-mode desktopCount 0)
+    i=1
+    while [ "$i" -le "$n" ]; do d Kiri-mode "desktopName_$i"; i=$((i + 1)); done
+    d Kiri-mode desktopCount
+    flush
     effects_plasma
     show "Plasma mode"
 }

@@ -14,8 +14,8 @@ class MockKwinClient {
     public readonly transient: boolean;
     public move = false;
     public resize = false;
-    public readonly fullScreenable: boolean = true;
-    public readonly maximizable: boolean = true;
+    public fullScreenable = true;
+    public maximizable = true;
     private readonly firstOutput: Output = Workspace.activeScreen;
 
     // like KWin: the output that has the center of the frame (with several outputs)
@@ -28,18 +28,18 @@ class MockKwinClient {
     }
     public resourceClass = "app";
     public resourceName = "app";
-    public readonly dock: boolean = false;
-    public readonly normalWindow: boolean = true;
+    public dock = false;
+    public normalWindow = true;
     public desktopWindow = false;
     public hidden = false;
-    public readonly managed: boolean = true;
-    public readonly popupWindow: boolean = false;
-    public readonly appletPopup: boolean = false;
-    public readonly notification: boolean = false;
-    public readonly criticalNotification: boolean = false;
-    public readonly onScreenDisplay: boolean = false;
-    public readonly dialog: boolean = false;
-    public readonly modal: boolean = false;
+    public managed = true;
+    public popupWindow = false;
+    public appletPopup = false;
+    public notification = false;
+    public criticalNotification = false;
+    public onScreenDisplay = false;
+    public dialog = false;
+    public modal = false;
     public pid = 1;
     // like KWin's X11 modal dialogs: activating this window activates that one instead (right after the signal for this one)
     public modalDialog: MockKwinClient|null = null;
@@ -115,7 +115,9 @@ class MockKwinClient {
             ),
         );
 
-        const area = Workspace.clientArea(ClientAreaOption.MaximizeArea, this.output, (Workspace as MockWorkspace).currentDesktopForScreen(this.output));
+        // KWin itself maximizes against a live desktop, even while it is still removing the current one
+        const current = (Workspace as MockWorkspace).currentDesktopForScreen(this.output);
+        const area = Workspace.clientArea(ClientAreaOption.MaximizeArea, this.output, Workspace.desktops.includes(current) ? current : Workspace.desktops[0]);
         this.frameGeometry = new MockQmlRect(
             horizontally ? area.x        : this.windowedFrameGeometry.x,
             vertically   ? area.y        : this.windowedFrameGeometry.y,
@@ -364,6 +366,18 @@ class MockKwinClient {
         if (!rectEquals(frameGeometry, oldFrameGeometry)) {
             this.frameGeometryChanged.fire(oldFrameGeometry);
         }
+    }
+
+    // the app resizes its own window (KWin keeps the top left corner)
+    public resizeWindowTo(width: number, height: number) {
+        const frame = this._frameGeometry;
+        this.setFrameByKwin(new MockQmlRect(frame.x, frame.y, width, height));
+    }
+
+    // KWin or the user moves the window without the script's doing
+    public moveByApp(x: number, y: number) {
+        const frame = this._frameGeometry;
+        this.setFrameByKwin(new MockQmlRect(x, y, frame.width, frame.height));
     }
 
     private setFrameByKwin(frameGeometry: MockQmlRect) {

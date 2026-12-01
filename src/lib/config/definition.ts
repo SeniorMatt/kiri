@@ -825,3 +825,17 @@ const configDef = [
 function getConfigDef() {
     return configDef;
 }
+
+// a number typed into kwinrc by hand (or imported) can be absurd: 99999999999 px of gap overflows KWin's integer geometry
+// and throws the windows off the screen. Numbers keep to +-100000, anything that is not a number is the default
+function sanitizeConfigNumber(type: string, value: unknown, fallback: unknown) {
+    if (type !== "UInt" && type !== "Int" && type !== "Double") {
+        return value;
+    }
+    const n = Number(value);
+    if (typeof value === "boolean" || value === "" || value === null || value === undefined || !isFinite(n)) {
+        return fallback;
+    }
+    const limit = 100000;
+    return Math.min(limit, Math.max(type === "UInt" ? 0 : -limit, n));
+}

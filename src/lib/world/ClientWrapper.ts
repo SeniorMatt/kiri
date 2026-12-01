@@ -26,6 +26,7 @@ class ClientWrapper {
     // asked to leave full-screen mode; KWin reports it only once the client answers, until then Kiri lays the window out
     // as it will be
     public leavingFullScreen = false;
+    public scriptStopping = false; // the script is stopping: full-screen and maximized windows stay so
     private lastPlacementTime = 0;
     private parked = false;
     public userResizeIgnored = false;
@@ -352,8 +353,10 @@ class ClientWrapper {
         activateWindow(this.kwinClient, "focus");
     }
 
-    public isFocused() {
-        return Workspace.activeWindow === this.kwinClient;
+    // the focus is on this window or on a dialog that belongs to it: its column is still the focused one (a dialog
+    // is not in the strip, the window it belongs to is)
+    public isFocused(): boolean {
+        return Workspace.activeWindow === this.kwinClient || this.transients.some(transient => transient.isFocused());
     }
 
     public raise() {
@@ -490,12 +493,6 @@ class ClientWrapper {
     public destroy(passFocus: FocusPassing.Type) {
         this.partialCommitDelayer.destroy();
         Clients.setOwnNoBorder(this.kwinClient, null);
-        setParkedPosition(String(this.kwinClient.internalId), null);
-        setWindowOutput(String(this.kwinClient.internalId), null);
-        setWindowOpacity(String(this.kwinClient.internalId), null);
-        setWindowUrgent(String(this.kwinClient.internalId), false);
-        setWindowDecorations(String(this.kwinClient.internalId), null);
-        setWindowFloating(String(this.kwinClient.internalId), false);
         this.stateManager.destroy(passFocus);
         if (this.opacityApplied && this.kwinClient.opacity !== 1 && !this.isGone()) {
             this.kwinClient.opacity = 1; // a rule's opacity must not outlive the script
@@ -510,6 +507,13 @@ class ClientWrapper {
         for (const transient of this.transients) {
             transient.transientFor = null;
         }
+        // last: handing the focus on (above) re-applies the rules of the windows that are still known, this one included
+        setParkedPosition(String(this.kwinClient.internalId), null);
+        setWindowOutput(String(this.kwinClient.internalId), null);
+        setWindowOpacity(String(this.kwinClient.internalId), null);
+        setWindowUrgent(String(this.kwinClient.internalId), false);
+        setWindowDecorations(String(this.kwinClient.internalId), null);
+        setWindowFloating(String(this.kwinClient.internalId), false);
     }
 
     private static initSignalManager(client: ClientWrapper) {

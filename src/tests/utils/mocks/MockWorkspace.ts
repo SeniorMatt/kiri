@@ -85,6 +85,10 @@ class MockWorkspace {
     }
 
     public clientArea(option: ClientAreaOption, output: Output, kwinDesktop: KwinDesktop) {
+        // like KWin: a desktop that was removed is a dead object and the call fails
+        if (this.removedDesktops.has(kwinDesktop)) {
+            throw new Error("Could not convert argument 2 to KWin::VirtualDesktop*");
+        }
         let rect = output === undefined ? screen : this.getOutputRect(output);
         if (option === ClientAreaOption.FullArea && this.outputRects.size > 0) {
             const rects = Array.from(this.outputRects.values());
@@ -123,33 +127,45 @@ class MockWorkspace {
         this.desktopsChanged.fire();
     }
 
+    private readonly removedDesktops = new Set<KwinDesktop>();
+
     public removeDesktop(desktop: KwinDesktop) {
         const index = this.desktops.indexOf(desktop);
         if (index < 0) {
             return;
         }
         this.desktops.splice(index, 1);
-        for (const window of this.windows) {
-            if (window.desktops.includes(desktop)) {
-                window.desktops = window.desktops.filter(d => d !== desktop);
-                if (window.desktops.length === 0) {
-                    window.desktops = [this.desktops[Math.max(0, index - 1)]];
+        // KWin deletes the desktop before it says so: its properties are gone when the signal handlers run
+        (desktop as any).id = undefined;
+        this.removedDesktops.add(desktop);
+        const fallback = this.desktops[Math.max(0, index - 1)];
+        const moveWindows = () => {
+            for (const window of this.windows) {
+                if (window.desktops.includes(desktop)) {
+                    const left = window.desktops.filter(d => d !== desktop);
+                    window.desktops = left.length === 0 ? [fallback] : left; // one change, like KWin
                 }
             }
-        }
-        if (this.perScreenDesktops) {
-            for (const output of this.screens) {
-                if (this.currentDesktopForScreen(output) === desktop) {
-                    const next = this.desktops[Math.max(0, index - 1)];
-                    this.outputDesktops.set(output.name, next);
-                    this.currentDesktopChanged.fire(desktop, next, output);
+        };
+        const switchCurrent = () => {
+            if (this.perScreenDesktops) {
+                for (const output of this.screens) {
+                    if (this.currentDesktopForScreen(output) === desktop) {
+                        this.outputDesktops.set(output.name, fallback);
+                        this.currentDesktopChanged.fire(desktop, fallback, output);
+                    }
                 }
+            } else if (this._currentDesktop === desktop) {
+                this._currentDesktop = fallback;
+                this.fireDesktopChanged(desktop, this._currentDesktop);
             }
-        } else if (this._currentDesktop === desktop) {
-            this._currentDesktop = this.desktops[Math.max(0, index - 1)];
-            this.fireDesktopChanged(desktop, this._currentDesktop);
-        }
-        this.desktopsChanged.fire();
+        };
+        // KWin does not say in which order the script hears about the windows, the current desktop and the list
+        runOneOf(
+            () => { moveWindows(); switchCurrent(); this.desktopsChanged.fire(); },
+            () => { this.desktopsChanged.fire(); moveWindows(); switchCurrent(); },
+            () => { switchCurrent(); moveWindows(); this.desktopsChanged.fire(); },
+        );
     }
 
     public createWindows(...kwinClients: MockKwinClient[]) {
@@ -233,7 +249,7 @@ class MockWorkspace {
         window.interactiveMoveResizeFinished.fire();
     }
 
-    private static pressClock = 0;
+    public static pressClock = 0;
 
     public resizeWindow(window: MockKwinClient, edgeResize: boolean, leftEdge: boolean, topEdge: boolean, ...deltas: QmlSize[]) {
         const frame = window.getFrameGeometryCopy();

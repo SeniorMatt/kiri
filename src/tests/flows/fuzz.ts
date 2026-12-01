@@ -45,15 +45,20 @@ function withoutKiriLog<T>(f: () => T): T {
         private viewDetached: string | null = null;
         private readonly twoOutputs: boolean; // every third seed has a second output to the right of the first one
         private secondOutput = true;
+        private readonly extended: boolean; // the second set of actions (special windows, desktops, activities, panels, flags of the clients)
+        private extraCounter = 0;
+        private readonly selfResized = new Set<MockKwinClient>(); // asked to change by the app: a client that answers with another size keeps it (niri's tile that does not fit), Kiri does not fight it
+        private readonly changedHidden = new Set<MockKwinClient>(); // resized or moved by the app while its desktop was not shown: the layout catches up when it is shown
 
         private signature() {
             const current = this.workspaceMock.currentDesktop;
-            return `${this.workspaceMock.activeWindow}/${current.id}`; // the view stays where the user scrolled it until the focus moves
+            return `${(this.workspaceMock.activeWindow as MockKwinClient | null)?.internalId}/${current.id}`; // the view stays where the user scrolled it until the focus moves
         }
         private readonly fullScreenSize = { width: 800, height: 600 };
 
         constructor(private readonly seed: number, dynamic: boolean, ffm: boolean) {
-            resetActivationGuard(); // the seeds run far faster than KWin would activate windows
+            resetModuleStateForTests(); // so that a seed replays alone like it did in the series
+            this.extended = process.env.FUZZ_EXTENDED !== "0" && seed % 5 !== 0;
             this.config = getDefaultConfig();
             this.config.dynamicDesktops = dynamic;
             this.config.focusFollowsMouse = ffm;
@@ -105,6 +110,8 @@ function withoutKiriLog<T>(f: () => T): T {
             Assert.assert(this.shortcuts.length > 50, { message: "the shortcuts are registered" });
         }
 
+        public isClosed(w: MockKwinClient) { return this.closed.has(w); }
+
         public destroy() {
             this.ffm?.destroy();
             this.world.destroy();
@@ -152,8 +159,8 @@ function withoutKiriLog<T>(f: () => T): T {
         private settleActivation() {
             const active = this.workspaceMock.activeWindow as MockKwinClient | null;
             const current = this.workspaceMock.currentDesktop;
-            if (active !== null && (this.closed.has(active) || active.minimized || !active.desktops.includes(current))) {
-                const candidates = this.liveWindows().filter(w => w.desktops.includes(current) && !w.minimized);
+            if (active !== null && (this.closed.has(active) || active.minimized || !this.onCurrent(active))) {
+                const candidates = this.liveWindows().filter(w => this.onCurrent(w) && !w.minimized && this.activatable(w));
                 this.workspaceMock.activeWindow = candidates.length > 0 ? this.pick(candidates) : null;
             }
         }
@@ -163,7 +170,9 @@ function withoutKiriLog<T>(f: () => T): T {
             const live = this.liveWindows();
             const roll = this.int(100);
             let description: string;
-            if (roll < (live.length > 24 ? 3 : 12)) {
+            if (this.extended && this.chance(0.3)) {
+                description = this.extraStep();
+            } else if (roll < (live.length > 24 ? 3 : 12)) {
                 description = this.open();
             } else if (roll < 17) {
                 const active = wm.activeWindow as MockKwinClient | null;
@@ -185,7 +194,7 @@ function withoutKiriLog<T>(f: () => T): T {
                 if (live.length > 0) {
                     const target = this.pick(live);
                     description = "activate " + target;
-                    if (!target.desktops.includes(wm.currentDesktop) && this.chance(0.8)) {
+                    if (target.desktops.length > 0 && !target.desktops.includes(wm.currentDesktop) && this.chance(0.8)) {
                         wm.currentDesktop = target.desktops[0]; // KWin follows the window to its desktop
                     }
                     if (target.minimized) {
@@ -196,6 +205,7 @@ function withoutKiriLog<T>(f: () => T): T {
             } else if (roll < 68) {
                 const name = this.pick(this.shortcuts);
                 description = "shortcut " + name;
+                if (process.env.FUZZ_PRE !== undefined) { console.log("PRE " + description); }
                 this.qtMock.fireShortcut(name);
                 // niri keeps the view when a window consumes into the column to its right, even if that column sticks out
                 if (name.startsWith("grid-scroll") || name.startsWith("columns-squeeze") || name === "window-consume-or-expel-right") {
@@ -213,6 +223,10 @@ function withoutKiriLog<T>(f: () => T): T {
                     const target = this.pick(live);
                     const wantFull = !target.fullScreen;
                     description = `${target} full-screen ${wantFull}`;
+                    if (!this.onCurrent(target)) { this.changedHidden.add(target); } // its frame changes while its desktop is not shown: the layout catches up when it is
+                    // a window that leaves full-screen mode with a windowed frame as big as the screen (the screen shrank
+                    // meanwhile) is taken for a full-screen frame, and its frame is left to KWin until the next layout
+                    if (!wantFull) { this.selfResized.add(target); }
                     target.fullScreen = wantFull;
                 } else { description = "full-screen nothing"; }
             } else if (roll < 77) {
@@ -264,6 +278,30 @@ function withoutKiriLog<T>(f: () => T): T {
                 if (this.chance(0.3)) {
                     this.config.dynamicDesktops = !this.config.dynamicDesktops;
                 }
+                if (this.extended && this.chance(0.6)) {
+                    // the settings page changed something that shapes the layout
+                    const config: any = this.config;
+                    const changes = [
+                        () => { const modes = ["scrollingLazy", "scrollingCentered", "scrollingGrouped", "scrollingOnOverflow"]; const mode = this.pick(modes); modes.forEach(name => config[name] = name === mode); },
+                        () => config.tileMaximized = !config.tileMaximized,
+                        () => config.tileFullScreen = !config.tileFullScreen,
+                        () => config.hideTitlebars = !config.hideTitlebars,
+                        () => config.centerGridWhenFits = !config.centerGridWhenFits,
+                        () => config.alwaysCenterSingleColumn = !config.alwaysCenterSingleColumn,
+                        () => config.gapsInnerHorizontal = this.pick([0, 4, 8, 16]),
+                        () => config.gapsInnerVertical = this.pick([0, 4, 8, 16]),
+                        () => config.gapsOuterTop = this.pick([0, 8, 24]),
+                        () => config.gapsOuterBottom = this.pick([0, 8, 24]),
+                        () => config.gapsOuterLeft = this.pick([0, 8, 32]),
+                        () => config.defaultColumnWidth = this.pick(["", "50%", "400px", "0.8"]),
+                        () => config.presetWidths = this.pick(["50%, 100%", "33.333%, 50%, 66.667%", "300px, 600px"]),
+                        () => config.skipSwitcher = !config.skipSwitcher,
+                        () => config.focusFollowsMouse = !config.focusFollowsMouse,
+                        () => config.cursorFollowsFocus = !config.cursorFollowsFocus,
+                        () => config.windowRules = this.pick(["[]", JSON.stringify([{ isFocused: false, opacity: 0.9 }]), JSON.stringify([{ isFloating: true, shadow: { enabled: true } }, { isUrgent: true, focusRing: { activeColor: "#ff0000" } }])]),
+                    ];
+                    for (let i = 0; i < 1 + this.int(3); i++) { this.pick(changes)(); }
+                }
                 description = "reload, dynamic desktops " + this.config.dynamicDesktops;
                 const json = JSON.stringify(this.world.captureLayout());
                 this.world.destroy();
@@ -287,7 +325,208 @@ function withoutKiriLog<T>(f: () => T): T {
                 this.close(client);
             }
             this.settleActivation();
+            // a window that was closed and may come back (X11 apps that re-map) holds its slot for 300 ms, with the view
+            // where it was and the focus where KWin put it; the timer is not run by the mock when the slot is made inside
+            // a signal, so the fuzzer lets the hold end before it checks
+            this.world.do((cm) => {
+                if (cm.hasClosedSlot() && this.chance(0.85)) {
+                    description += " + slot hold ends";
+                    cm.expireClosedSlot();
+                }
+            });
+            this.settleActivation();
             return description;
+        }
+
+
+        // on the current desktop (a window on all desktops included) and activity
+        private onCurrent(w: MockKwinClient) {
+            const wm = this.workspaceMock;
+            return (w.desktops.length === 0 || w.desktops.includes(wm.currentDesktop)) &&
+                (w.activities.length === 0 || w.activities.includes(wm.currentActivity));
+        }
+
+        // KWin never picks a dock, a popup or a splash screen for the focus
+        private activatable(w: MockKwinClient) {
+            return !w.dock && !w.popupWindow && w.normalWindow || w.dialog;
+        }
+
+        private addWindow(client: MockKwinClient, activate: boolean) {
+            client.caption = "X" + (this.extraCounter++);
+            client.closeWindow = () => { this.pendingClose.push(client); };
+            this.workspaceMock.stackingOrder.push(client);
+            if (activate) {
+                this.workspaceMock.createWindows(client);
+            } else {
+                this.workspaceMock.windows.push(client);
+                this.workspaceMock.windowAdded.fire(client);
+            }
+        }
+
+        private randomFrame() {
+            return new MockQmlRect(this.int(300), this.int(300), 60 + this.int(700), 60 + this.int(500));
+        }
+
+        private extraStep(): string {
+            const wm = this.workspaceMock;
+            const live = this.liveWindows();
+            const some = () => live.length > 0 ? this.pick(live) : null;
+            const roll = this.int(100);
+            if (roll < 8) {
+                // an app that opens many windows at once
+                const n = 3 + this.int(8);
+                for (let i = 0; i < n; i++) {
+                    const client = new MockKwinClient(this.randomFrame());
+                    this.addWindow(client, this.chance(0.6));
+                }
+                return `burst of ${n}`;
+            } else if (roll < 24) {
+                const parent = some();
+                const kind = this.pick(["dialog", "modal dialog", "splash", "popup", "dock", "skip-taskbar", "pip", "fixed", "notification", "all-desktops", "transient", "slow", "twostep", "heightstep", "keepsvisible"]);
+                const client = new MockKwinClient(this.randomFrame(), ["dialog", "modal dialog", "transient"].includes(kind) ? parent : null);
+                let activate = true;
+                switch (kind) {
+                case "dialog": client.dialog = true; client.normalWindow = false; break;
+                case "modal dialog": client.dialog = true; client.normalWindow = false; client.modal = true; break;
+                case "splash": client.normalWindow = false; activate = this.chance(0.3); break;
+                case "popup": client.popupWindow = true; client.normalWindow = false; activate = false; break;
+                case "dock": client.dock = true; client.normalWindow = false; activate = false; break;
+                case "skip-taskbar": client.skipTaskbar = true; break;
+                case "pip": client.skipTaskbar = true; client.keepAbove = true; client.desktops = []; client.resizeWindowTo(320, 180); break;
+                case "fixed": client.fixedSize = true; client.resizeWindowTo(300, 200); client.minSize = new MockQmlSize(300, 200); client.maxSize = new MockQmlSize(300, 200); break;
+                case "notification": client.notification = true; client.normalWindow = false; activate = false; break;
+                case "all-desktops": client.desktops = []; break;
+                case "slow": client.slowClient = true; break;
+                case "twostep": client.twoStep = true; break;
+                case "heightstep": client.heightStep = 20; break;
+                case "keepsvisible": client.keepsVisible = true; break;
+                }
+                this.addWindow(client, activate);
+                return `open ${kind}` + (parent !== null && client.transient ? " for " + parent : "");
+            } else if (roll < 30) {
+                const target = some();
+                if (target === null) { return "app resizes nothing"; }
+                const width = 50 + this.int(900), height = 50 + this.int(700);
+                if (!this.onCurrent(target)) { this.changedHidden.add(target); }
+                this.selfResized.add(target);
+                target.resizeWindowTo(width, height);
+                return `${target} resizes itself to ${width}x${height}`;
+            } else if (roll < 34) {
+                const slow = live.filter(w => w.slowClient);
+                slow.forEach(w => w.commitRequestedGeometry());
+                return `${slow.length} slow clients commit`;
+            } else if (roll < 40) {
+                const target = some();
+                if (target === null) { return "flag nothing"; }
+                const flag = this.pick(["keepAbove", "keepBelow", "skipTaskbar", "demandsAttention", "noBorder"]);
+                const value = !(target as any)[flag];
+                (target as any)[flag] = value;
+                return `${target} ${flag} ${value}`;
+            } else if (roll < 48) {
+                const target = some();
+                if (target === null) { return "move nothing"; }
+                const choice = this.int(4);
+                if (choice === 0) {
+                    target.desktops = [];
+                    return `${target} on all desktops`;
+                } else if (choice === 1 && wm.desktops.length > 1) {
+                    const two = [this.pick(wm.desktops), this.pick(wm.desktops)];
+                    target.desktops = [...new Set(two)];
+                    return `${target} on ${target.desktops.length} desktops`;
+                } else {
+                    const desktop = this.pick(wm.desktops);
+                    target.desktops = [desktop];
+                    return `${target} sent to ${desktop.name}`;
+                }
+            } else if (roll < 56) {
+                const choice = this.int(3);
+                if (choice === 0 && wm.desktops.length < 7) {
+                    const position = this.int(wm.desktops.length + 1);
+                    wm.createDesktop(position, "New " + (this.extraCounter++));
+                    return `desktop created at ${position}`;
+                } else if (choice === 1 && wm.desktops.length > 1) {
+                    const desktop = this.pick(wm.desktops);
+                    wm.removeDesktop(desktop);
+                    return `desktop ${desktop.name} removed`;
+                } else {
+                    const desktop = this.pick(wm.desktops);
+                    desktop.name = "Renamed " + (this.extraCounter++);
+                    wm.desktopsChanged.fire();
+                    return `desktop renamed to ${desktop.name}`;
+                }
+            } else if (roll < 62) {
+                const choice = this.int(3);
+                if (choice === 0 && wm.activities.length < 3) {
+                    wm.activities.push("activity-" + (this.extraCounter++));
+                    wm.activitiesChanged.fire();
+                    return "activity added";
+                } else if (choice === 1 && wm.activities.length > 1) {
+                    const gone = this.pick(wm.activities);
+                    wm.activities.splice(wm.activities.indexOf(gone), 1);
+                    const windowsFirst = this.chance(0.5);
+                    const fixWindows = () => {
+                        for (const w of [...wm.windows]) {
+                            if (w.activities.includes(gone)) {
+                                w.activities = w.activities.filter(a => a !== gone);
+                                if (w.activities.length === 0) { w.activities = [wm.activities[0]]; }
+                                w.activitiesChanged.fire();
+                            }
+                        }
+                    };
+                    if (windowsFirst) { fixWindows(); }
+                    if (wm.currentActivity === gone) {
+                        wm.currentActivity = wm.activities[0];
+                        wm.currentActivityChanged.fire();
+                    }
+                    wm.activitiesChanged.fire();
+                    if (!windowsFirst) { fixWindows(); }
+                    return `activity ${gone} removed`;
+                } else {
+                    const next = this.pick(wm.activities);
+                    wm.currentActivity = next;
+                    wm.currentActivityChanged.fire();
+                    return `activity switched to ${next}`;
+                }
+            } else if (roll < 66) {
+                const target = some();
+                if (target === null || wm.activities.length < 2) { return "activity nothing"; }
+                const activities = this.chance(0.3) ? [] : [this.pick(wm.activities)];
+                target.activities = activities;
+                target.activitiesChanged.fire();
+                return `${target} on activities ${activities}`;
+            } else if (roll < 74) {
+                wm.panelLeft = this.pick([0, 0, 24, 48, 100]);
+                if (this.chance(0.7)) { wm.virtualScreenSizeChanged.fire(); }
+                return `panel ${wm.panelLeft}`;
+            } else if (roll < 80) {
+                // rotation: width and height swap
+                screen = new MockQmlRect(0, 0, screen.height, screen.width);
+                wm.outputRects.set("DP-1", screen);
+                if (this.twoOutputs && this.secondOutput) {
+                    wm.outputRects.set("DP-2", new MockQmlRect(screen.width, 0, screen.width, screen.height));
+                }
+                wm.virtualScreenSizeChanged.fire();
+                return `rotated to ${screen.width}x${screen.height}`;
+            } else if (roll < 86) {
+                const target = some();
+                if (target === null || !this.twoOutputs || !this.secondOutput) { return "move to output nothing"; }
+                const rect = wm.getOutputRect(this.pick(wm.screens));
+                if (!this.onCurrent(target)) { this.changedHidden.add(target); }
+                target.moveByApp(rect.x + this.int(100), rect.y + this.int(100));
+                return `${target} moved to output at ${rect.x}`;
+            } else if (roll < 92) {
+                const target = some();
+                if (target === null) { return "escape nothing"; }
+                target.hidden = !target.hidden;
+                return `${target} hidden ${target.hidden}`;
+            } else {
+                const target = some();
+                if (target === null) { return "caption nothing"; }
+                target.caption = target.caption + "'";
+                target.captionChanged.fire();
+                target.windowClassChanged.fire();
+                return `${target} caption changed`;
+            }
         }
 
         // KWin squeezes the windows of an unplugged output into the others
@@ -333,6 +572,11 @@ function withoutKiriLog<T>(f: () => T): T {
             return frame.width >= screen.width && frame.height >= screen.height;
         }
 
+        // a window that resized itself and keeps a width other than its column's
+        private refuses(client: MockKwinClient, column: Column) {
+            return this.selfResized.has(client) && Math.abs(client.getActualFrameGeometry().width - column.getWidth()) > 2;
+        }
+
         public checkInvariants() {
             const wm = this.workspaceMock;
             const fail = (message: string): never => { throw new FuzzFailure(message); };
@@ -341,6 +585,9 @@ function withoutKiriLog<T>(f: () => T): T {
             let clientManager!: ClientManager;
             this.world.do((cm, dm) => { clientManager = cm; desktopManager = dm; });
             const currentDesktop = desktopManager.getCurrentDesktop();
+            for (const c of [...this.changedHidden]) {
+                if (this.closed.has(c) || this.onCurrent(c)) { this.changedHidden.delete(c); }
+            }
 
             for (const [key, desktop] of desktopManager.getKeyedDesktops()) {
                 for (const column of desktop.grid.getColumns()) {
@@ -368,7 +615,7 @@ function withoutKiriLog<T>(f: () => T): T {
             for (const [key, desktop] of desktopManager.getKeyedDesktops()) {
                 for (const column of desktop.grid.getColumns()) {
                     const clients = column.getWindows().map(window => window.client.kwinClient as MockKwinClient);
-                    if (column.isTabbed() || clients.some(c => c.fullScreen || c.maximizedHorizontally || c.maximizedVertically || c.minimized || c.slowClient || this.coversScreen(c))) {
+                    if (column.isTabbed() || clients.some(c => c.fullScreen || c.maximizedHorizontally || c.maximizedVertically || c.minimized || c.slowClient || this.coversScreen(c) || this.changedHidden.has(c) || this.refuses(c, column))) {
                         continue;
                     }
                     const frames = clients.map(c => c.getActualFrameGeometry());
@@ -387,7 +634,7 @@ function withoutKiriLog<T>(f: () => T): T {
                 let previous: { right: number, name: string } | null = null;
                 for (const column of desktop.grid.getColumns()) {
                     const clients = column.getWindows().map(window => window.client.kwinClient as MockKwinClient);
-                    if (clients.some(c => c.fullScreen || c.maximizedHorizontally || c.maximizedVertically || c.minimized || c.slowClient || this.coversScreen(c))) {
+                    if (clients.some(c => c.fullScreen || c.maximizedHorizontally || c.maximizedVertically || c.minimized || c.slowClient || this.coversScreen(c) || this.changedHidden.has(c) || this.refuses(c, column))) {
                         previous = null;
                         continue;
                     }
@@ -428,6 +675,20 @@ function withoutKiriLog<T>(f: () => T): T {
                 }
             }
 
+            // what Kiri tells the effect is dropped with the window
+            const liveIds = new Set(wm.windows.map(w => String(w.internalId)));
+            const stale: [string, Iterable<string>][] = [
+                ["decorations", windowDecorations.keys()], ["urgent", urgentWindows], ["floating", floatingWindows], ["visual", visualPositions.keys()],
+                ["parked", parkedPositions.keys()], ["outputs", windowOutputs.keys()], ["opacities", windowOpacities.keys()],
+            ];
+            for (const [name, ids] of stale) {
+                for (const id of ids) {
+                    if (!liveIds.has(id)) {
+                        fail(`the ${name} of a window that is gone is still kept (${id})`);
+                    }
+                }
+            }
+
             const active = wm.activeWindow as MockKwinClient | null;
             if (active !== null) {
                 if (this.closed.has(active)) {
@@ -436,7 +697,7 @@ function withoutKiriLog<T>(f: () => T): T {
                 if (active.minimized) {
                     fail(`the active window ${active} is minimized`);
                 }
-                if (!active.desktops.includes(wm.currentDesktop)) {
+                if (!this.onCurrent(active)) {
                     fail(`the active window ${active} is not on the current desktop`);
                 }
                 const tiled = clientManager.findTiledWindow(active);
@@ -448,7 +709,7 @@ function withoutKiriLog<T>(f: () => T): T {
                     // not content
                     const slack = column.getOverflow().reduce((a, b) => a + b, 0);
                     if (column.getWidth() <= range.getWidth() && (column.getLeft() < range.getLeft() - slack || column.getRight() > range.getRight() + slack)) {
-                        fail(`the focused column [${column.getLeft()}, ${column.getRight()}] is outside the view [${range.getLeft()}, ${range.getRight()}]`);
+                        fail(`the focused column of ${active} as ${tiled.client.kwinClient} (${column.getWindows().map(w => w.client.kwinClient)}) [${column.getLeft()}, ${column.getRight()}] is outside the view [${range.getLeft()}, ${range.getRight()}] (Kiri thinks the focus is on ${currentDesktop.grid.getLastFocusedColumn()?.getWindows().map(w => w.client.kwinClient)})`);
                     }
                 }
             }
@@ -456,12 +717,15 @@ function withoutKiriLog<T>(f: () => T): T {
             if (this.config.dynamicDesktops) {
                 const desktops = wm.desktops;
                 const last = desktops[desktops.length - 1];
-                if (clientManager.isDesktopOccupied(last)) {
+                // what keeps a desktop alive: a window, a dialog, a name given by the user (windows on all desktops do not count)
+                const occupied = (desktop: KwinDesktop) => clientManager.isDesktopOccupied(desktop) || this.world.dynamicDesktops.isNamed(desktop) ||
+                    wm.windows.some(w => (w.normalWindow || w.dialog) && !w.desktopWindow && !w.dock && w.desktops.includes(desktop));
+                if (occupied(last) && !this.world.dynamicDesktops.isNamed(last)) {
                     fail("the last desktop is not empty");
                 }
                 for (const desktop of desktops.slice(0, -1)) {
-                    if (desktop !== wm.currentDesktop && !clientManager.isDesktopOccupied(desktop)) {
-                        fail(`the empty desktop ${desktop.name} is in the middle`);
+                    if (desktop !== wm.currentDesktop && !occupied(desktop)) {
+                        fail(`the empty desktop ${desktop.name} (number ${desktops.indexOf(desktop) + 1} of ${desktops.length}, current ${desktops.indexOf(wm.currentDesktop) + 1}) is in the middle`);
                     }
                 }
             }
@@ -475,6 +739,7 @@ function withoutKiriLog<T>(f: () => T): T {
         const originalScreen = screen;
         const originalNow = Date.now;
         Math.random = mulberry32(seed);
+        MockWorkspace.pressClock = 0; // so that a single seed replays like it ran in the series
         // a clock of its own: Kiri's rate limits and "the screen is settling" windows depend on the time between events
         let clock = 1.7e12;
         Date.now = () => clock;
@@ -484,6 +749,7 @@ function withoutKiriLog<T>(f: () => T): T {
         try {
             const dynamic = seed % 2 === 1;
             const ffm = seed % 3 === 0;
+            if (process.env.FUZZ_LEAKS !== undefined) { console.log(`SEED ${seed}`); }
             run = new FuzzRun(seed, dynamic, ffm);
             for (step = 0; step < steps; step++) {
                 last = "?";
@@ -491,6 +757,7 @@ function withoutKiriLog<T>(f: () => T): T {
                 // a person is not quicker than the 200 ms in which Kiri treats a focus change as KWin's pick of a
                 // closing window
                 clock += r < 0.7 ? 300 : r < 0.95 ? 700 : 5000;
+                if (process.env.FUZZ_LEAKS !== undefined) { console.log(`STEP ${step}`); }
                 last = run.step();
                 run.log.push(last);
                 if (process.env.FUZZ_TRACE !== undefined) { console.log(`${step}: ${last}\n${run.dump()}`); }
@@ -507,8 +774,12 @@ function withoutKiriLog<T>(f: () => T): T {
         } finally {
             Math.random = original;
             Date.now = originalNow;
-            screen = originalScreen;
+            // the windows are taken away while the screen of the run is still there (the mock needs it)
             try { run?.destroy(); } catch (e) { /* the failure above is the one to report */ }
+            screen = originalScreen;
+            if (process.env.FUZZ_LEAKS !== undefined && seed % 20 === 0) {
+                console.log(`LEAKS seed ${seed}: decorations ${windowDecorations.size} urgent ${urgentWindows.size} floating ${floatingWindows.size} visual ${visualPositions.size} parked ${parkedPositions.size} outputs ${windowOutputs.size} opacities ${windowOpacities.size} tabInd ${tabIndicatorsByDesktop.size} heap ${Math.round((process as any).memoryUsage().heapUsed / 1e6)} MB`);
+            }
         }
     }
 
@@ -524,7 +795,7 @@ function withoutKiriLog<T>(f: () => T): T {
             withoutKiriLog(() => runSeed(Number(only), steps));
             return;
         }
-        for (let seed = 1; seed <= seeds; seed++) {
+        for (let seed = env("FUZZ_FROM", 1); seed <= seeds; seed++) {
             withoutKiriLog(() => runSeed(seed, steps));
         }
         console.log(`fuzz: ${seeds} seeds x ${steps} steps passed`);

@@ -76,6 +76,10 @@ class DesktopManager {
         if (!this.desktopFilter.shouldWorkOnDesktop(kwinDesktop)) {
             return undefined;
         }
+        // KWin may still name a desktop it has just removed (the current desktop, or a window's) before it says so
+        if (!Workspace.desktops.includes(kwinDesktop)) {
+            return undefined;
+        }
         const name = this.existingOutputName(outputName);
         const desktopKey = DesktopManager.getDesktopKey(activity, kwinDesktop, name);
         const desktop = this.desktops.get(desktopKey);
@@ -157,6 +161,14 @@ class DesktopManager {
         for (const desktop of this.kwinDesktops) {
             if (!newDesktops.has(desktop)) {
                 this.removeKwinDesktop(desktop);
+            }
+        }
+        // KWin has already deleted a removed desktop when it says so, and its id can no longer be read: whatever still
+        // points at a desktop that is gone goes too, or the next layout pass asks KWin about a dead object
+        for (const [key, desktop] of Array.from(this.desktops)) {
+            if (!newDesktops.has(desktop.kwinDesktop)) {
+                desktop.destroy();
+                this.desktops.delete(key);
             }
         }
         this.kwinDesktops = newDesktops;

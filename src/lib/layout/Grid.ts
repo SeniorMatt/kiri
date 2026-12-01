@@ -500,14 +500,20 @@ class Grid {
     }
 
     public evacuateTail(targetGrid: Grid, startColumn: Column) {
-        for (const column of this.columns.iteratorFrom(startColumn)) {
-            column.moveToGrid(targetGrid, targetGrid.getLastColumn());
+        // a snapshot: moving a column makes KWin and Kiri move windows around, and the list changes under a live walk
+        for (const column of Array.from(this.columns.iteratorFrom(startColumn))) {
+            if (column.grid === this) {
+                column.moveToGrid(targetGrid, targetGrid.getLastColumn());
+            }
         }
     }
 
     public evacuate(targetGrid: Grid) {
         const focused = this.getLastFocusedColumn();
-        for (const column of this.columns.iterator()) {
+        for (const column of Array.from(this.columns.iterator())) {
+            if (column.grid !== this) {
+                continue;
+            }
             column.moveToGrid(targetGrid, targetGrid.getLastColumn());
         }
         if (focused !== null && focused.grid === targetGrid && targetGrid.getLastFocusedColumn() === null) {
