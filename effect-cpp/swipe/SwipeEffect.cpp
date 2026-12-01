@@ -183,6 +183,7 @@ SwipeEffect::~SwipeEffect()
 {
     if (m_visual != Visual::Off) {
         effects->setProperty("kiriSwipeVisual", false);
+        effects->setProperty("kiriSwipeSettling", false);
         effects->addRepaintFull();
     }
     input()->uninstallInputEventSpy(this);
@@ -511,6 +512,10 @@ void SwipeEffect::lockVisual()
 void SwipeEffect::stopVisual()
 {
     m_visual = Visual::Off;
+    if (m_settlingFlag) {
+        m_settlingFlag = false;
+        effects->setProperty("kiriSwipeSettling", false);
+    }
     m_g0.clear();
     m_catch.clear();
     m_glide.clear();
@@ -670,6 +675,12 @@ void SwipeEffect::prePaintScreen(ScreenPrePaintData &data)
         }
     }
     checkRelayout();
+    // kiri_motion animates what the layout changes besides the position (sizes, heights) once the view only settles
+    const bool settling = m_visual == Visual::Settle;
+    if (settling != m_settlingFlag) {
+        m_settlingFlag = settling;
+        effects->setProperty("kiriSwipeSettling", settling);
+    }
     if (m_bridgeSince > 0.0 && m_frameTime - m_bridgeSince > BridgeTimeout) {
         // the script did not take this swipe over (Plasma mode, or a swipe it does not scroll): what the last begin said
         // is not trusted any more, and the windows glide back to their places instead of staying where they were put

@@ -239,7 +239,7 @@ void Effect::takeSnapshot(KWin::EffectWindow *w, WindowState &s)
 // Kiri asked for a new geometry: the old contents are saved now, while the old buffer is still there
 void Effect::onAboutToChange(KWin::EffectWindow *w)
 {
-    if (KWin::effects->property("kiriSwipeVisual").toBool()) {
+    if (KWin::effects->property("kiriSwipeVisual").toBool() && !KWin::effects->property("kiriSwipeSettling").toBool()) {
         return;
     }
     auto it = m_windows.find(w);
@@ -400,14 +400,23 @@ void Effect::onGeometryChanged(KWin::EffectWindow *w, const KWin::RectF &old)
         s.lastSize = frame.size();
         return;
     }
+    // kiri_swipe paints the scrolling view. Once it only settles, a change of size or height (a neighbour in a stacked
+    // column closed, a width changed) is still animated here, with the sideways part left to the swipe
+    bool swipeOwnsX = false;
     if (KWin::effects->property("kiriSwipeVisual").toBool()) {
-        // kiri_swipe paints the scrolling view; a window that only moves with the view keeps its animation
-        if (frame.size() != old.size() || !(s.moving || s.resizing)) {
-            stopWindow(w, s);
+        // parking and unparking is the swipe's too (parkLift)
+        const bool sizeOrHeight = frame.size() != old.size() || (std::fabs(old.y() - frame.y()) >= 0.5 && !parked(old) && !parked(frame));
+        if (sizeOrHeight && KWin::effects->property("kiriSwipeSettling").toBool()) {
+            swipeOwnsX = true;
+        } else {
+            // a window that only moves with the view keeps its animation
+            if (frame.size() != old.size() || !(s.moving || s.resizing)) {
+                stopWindow(w, s);
+            }
+            s.lastChange = t;
+            s.lastSize = frame.size();
+            return;
         }
-        s.lastChange = t;
-        s.lastSize = frame.size();
-        return;
     }
 
     const bool fast = s.lastChange >= 0 && t - s.lastChange < StreamGap;
@@ -438,6 +447,9 @@ void Effect::onGeometryChanged(KWin::EffectWindow *w, const KWin::RectF &old)
     const QSizeF visualSize = s.resizing ? paintedSize(s, old, t) : old.size();
 
     QPointF newOffset = old.topLeft() - frame.topLeft() + offset;
+    if (swipeOwnsX) {
+        newOffset.setX(0);
+    }
     // a move into or out of the parking place is the view moving: it only slides sideways. A column coming back is painted
     // at its height in view from the start; one leaving is painted at that height (parkLift) until the slide is over
     const bool lifted = s.moving && s.parkLift > 0;

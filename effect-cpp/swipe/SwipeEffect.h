@@ -96,6 +96,7 @@ private:
     QHash<EffectWindow *, Glide> m_glide;
     QHash<EffectWindow *, QPointer<EffectWindow>> m_ghosts; // closed windows that are still painted by an effect
     double m_springTo = 0;
+    bool m_settlingFlag = false;
     void lockVisual();
     void stopVisual();
     double shift() const;

@@ -222,6 +222,7 @@ private:
     void registerPointerBinds();
     void invokeShortcut(const QString &shortcut);
     void bind(Qt::KeyboardModifiers modifiers, const QString &trigger, const QString &shortcut, int cooldownMs);
+    bool decoratable(KWin::EffectWindow *w) const;
     bool decorated(KWin::EffectWindow *w) const;
     double radiusFor(KWin::EffectWindow *w) const;
     double expandedProgress(KWin::EffectWindow *w) const;

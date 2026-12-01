@@ -150,7 +150,7 @@ kiri_state() {
     check "$1: fade unloaded" not_loaded fade
     check "$1: focus policy ClickToFocus" eq "$(rk Windows FocusPolicy)" ClickToFocus
     check "$1: rollover false" eq "$(rk Windows RollOverDesktops)" false
-    check "$1: rows 3" eq "$(rk Desktops Rows)" 3
+    check "$1: rows follow the live desktop count (dynamic desktops)" eq "$(rk Desktops Rows)" "$(qdbus6 org.kde.KWin /VirtualDesktopManager org.freedesktop.DBus.Properties.Get org.kde.KWin.VirtualDesktopManager count)"
     check "$1: user focus policy kept" eq "$(rk Kiri-mode focusPolicy)" FocusUnderMouse
     check "$1: user rollover kept" eq "$(rk Kiri-mode rollOver)" true
     check "$1: user rows kept" eq "$(rk Kiri-mode rows)" 1

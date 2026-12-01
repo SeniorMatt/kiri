@@ -1780,7 +1780,7 @@ static bool isPlasmaShell(KWin::EffectWindow *w)
 }
 
 // windows that get a ring, a border and rounded corners; like niri, floating windows too. Menus, panels, pop-ups and windows that skip the taskbar are left alone
-bool Effect::decorated(KWin::EffectWindow *w) const
+bool Effect::decoratable(KWin::EffectWindow *w) const
 {
     if (!isActive() || w->isSpecialWindow() || isPlasmaShell(w)) {
         return false;
@@ -1791,7 +1791,13 @@ bool Effect::decorated(KWin::EffectWindow *w) const
     if (w->caption().startsWith(QLatin1String("kiri-ring-"))) {
         return false;
     }
-    return expandedProgress(w) < 1.0;
+    return true;
+}
+
+// decoratable and not expanded (maximized, full-screen)
+bool Effect::decorated(KWin::EffectWindow *w) const
+{
+    return decoratable(w) && expandedProgress(w) < 1.0;
 }
 
 double Effect::radiusFor(KWin::EffectWindow *w) const
@@ -1864,7 +1870,10 @@ void Effect::prePaintWindow(KWin::RenderView *view, KWin::EffectWindow *w, KWin:
     {
         const QUuid id = w->internalId();
         const bool fullScreen = KWin::effects->activeFullScreenEffect() != nullptr;
-        const bool still = !fullScreen && decorated(w);
+        // forced for the expanded (maximized, full-screen) window too, not only while it is decorated: the first frame of the
+        // way back is painted transformed (shrinking from its old size) while it still counts as expanded, and blur, not
+        // being forced then, skipped the window for that frame
+        const bool still = !fullScreen && decoratable(w);
         if (still) {
             w->setData(KWin::WindowForceBlurRole, QVariant(true));
             m_forcedBlur.insert(id);

@@ -590,6 +590,17 @@ apply_settings() {
     keep_user_value centerSnapZone Windows CenterSnapZone 0
     keep_user_value electricBorderMaximize Windows ElectricBorderMaximize false
     keep_user_value electricBorderTiling Windows ElectricBorderTiling false
+    if dynamic_on; then
+        # the script keeps Rows at the live desktop count (KWin saves that to kwinrc), so kwinrc's value is the user's
+        # only when coming from Plasma mode: kept in [Kiri-mode] rows and put back by go_plasma, never touched here
+        if $from_plasma || [ -z "$(r Kiri-mode rows)" ]; then
+            cur=$(r Desktops Rows)
+            [ -n "$cur" ] || cur=$UNSET
+            w Kiri-mode rows "$cur"
+        fi
+        w Kiri-mode rowsDynamic true
+        return 0
+    fi
     number=$(r Desktops Number 1)
     rows=$(r Desktops Rows 1)
     if [ "$number" -gt 1 ] && [ "$rows" -lt "$number" ]; then
@@ -605,7 +616,25 @@ restore_settings() {
     give_back centerSnapZone Windows CenterSnapZone
     give_back electricBorderMaximize Windows ElectricBorderMaximize
     give_back electricBorderTiling Windows ElectricBorderTiling
-    give_back rows Desktops Rows
+    if [ "$(r Kiri-mode rowsDynamic)" = true ]; then
+        # the user's rows go back after the user's desktops (go_plasma): KWin changes them with the desktop count
+        user_rows=$(r Kiri-mode rows)
+        d Kiri-mode rows
+        d Kiri-mode rowsDynamic
+        d Kiri-mode rowsApplied
+    else
+        give_back rows Desktops Rows
+    fi
+}
+user_rows=''
+live_rows() { # rows: the user's value (or UNSET)
+    [ "$1" != "$UNSET" ] || set -- 1
+    if $DBUS_SEND; then
+        dbus-send --session --print-reply --dest=org.kde.KWin /VirtualDesktopManager org.freedesktop.DBus.Properties.Set \
+            string:org.kde.KWin.VirtualDesktopManager string:rows variant:uint32:"$1" >/dev/null 2>&1 || true
+    else
+        $QDBUS org.kde.KWin /VirtualDesktopManager org.freedesktop.DBus.Properties.Set org.kde.KWin.VirtualDesktopManager rows "$1" >/dev/null 2>&1 || true
+    fi
 }
 apply_rows() {
     rows=$(r Desktops Rows 0)
@@ -809,7 +838,8 @@ go_plasma() {
     # kwinrc first: the script sets the user's settings in KWin again when it stops (applyWindowSettings in main.qml)
     restore_settings
     flush
-    rows=$(r Desktops Rows)
+    back_rows=$(r Desktops Rows) # apply_rows below sets $rows itself
+    [ -z "$user_rows" ] || back_rows=$user_rows
     was_loaded=false
     if script_loaded; then
         was_loaded=true
@@ -821,10 +851,13 @@ go_plasma() {
     # without a script that stopped, KWin reads the settings again itself (it holds the compositor for a moment)
     if ! $was_loaded && $settings_changed; then reconfigure; fi
     apply_rows
-    if restore_user_desktops && [ -n "$rows" ]; then
-        # KWin saves its desktops to kwinrc when they change, rows and all (written again even when they look the same)
+    restore_user_desktops || true
+    if [ -n "$back_rows" ]; then
+        # KWin saves its desktops to kwinrc when they change, rows and all (written again even when they look the same),
+        # and the script set them to the desktop count: the user's rows go back live and into kwinrc, last
+        live_rows "$back_rows"
         if rc_var Desktops Rows; then unset "$_var"; fi
-        w Desktops Rows "$rows"
+        if [ "$back_rows" = "$UNSET" ]; then d Desktops Rows; else w Desktops Rows "$back_rows"; fi
         flush
     fi
     # the user's own desktops are back (or were never changed): nothing of them is kept in kwinrc until Kiri mode starts again
