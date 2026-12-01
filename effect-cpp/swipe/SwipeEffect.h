@@ -127,6 +127,12 @@ private:
     double m_d0 = 0.0; // reported to the script with the first events
 
     bool m_pointer = false;  // the swipe is a Mod+middle drag of the pointer, not fingers on the touchpad
+    class SwipeFilter;
+    friend class SwipeFilter;
+    std::unique_ptr<SwipeFilter> m_swipeFilter;
+    bool m_overviewSwipe = false; // the overview effect takes the 3-finger swipe that runs
+    bool m_overviewSent = false; // the overview effect was told about the 4-finger swipe that runs
+    int m_overviewSeq = 0;
     bool m_pointerSwipe = false; // the swipe that poll() reports is one
     bool m_consume = false;  // the middle button's press went to the drag, so its release does too
     class PointerFilter;

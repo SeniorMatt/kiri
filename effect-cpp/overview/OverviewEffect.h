@@ -17,6 +17,7 @@
 #include "KiriDBus.h"
 #include "effect/effectwindow.h"
 #include "effect/quickeffect.h"
+#include "input_event_spy.h"
 
 #include <KConfigWatcher>
 #include <QColor>
@@ -93,6 +94,12 @@ class OverviewEffect : public QuickSceneEffect
 public:
     OverviewEffect();
     ~OverviewEffect() override;
+
+    // the touchpad's two-finger scrolling, as the pointer reports it (KWin hands the scene whole wheel steps only)
+    void fingerAxis(PointerAxisEvent *event);
+    // the axis event that the scene is being handed now is a touchpad scroll, which fingerScroll() already took
+    Q_INVOKABLE bool fingerAxisNow() const { return m_fingerAxis; }
+    bool eventFilter(QObject *watched, QEvent *event) override;
 
     QString layout() const { return m_layout; }
     qreal progress() const { return m_progress; }
@@ -233,6 +240,8 @@ Q_SIGNALS:
     void optionsChanged();
     // a window's frame or shadow changed: its tile's crop needs another look
     void windowLookChanged(const QString &windowId);
+    // a two-finger scroll step in px (as libinput reports it; vertical is positive downwards), at a global position
+    void fingerScroll(qreal dx, qreal dy, bool inverted, int modifiers, qreal x, qreal y);
 
 private:
     int m_generation = KiriDBus::newGeneration();
@@ -357,6 +366,19 @@ private:
 
     bool m_open = false;
     bool m_gesture = false;
+    // the 4-finger swipe as kiri_swipe sees it, so the zoom follows the fingers in the same frame (the script's round trip is
+    // two frames behind): its travel, and whether the script has begun this gesture (it sent the layout), which arms it
+    bool m_direct = false;
+    bool m_directArmed = false;
+    double m_directPos = 0;
+    int m_directSeq = 0;
+    double m_directStart = 0;
+    bool m_fingerAxis = false;
+    std::unique_ptr<InputEventSpy> m_axisSpy;
+    QString setGestureProgress(double p);
+    void applyDirect();
+    void threeFingers(int kind, double d);
+    int m_threeSeq = 0;
 
     double m_progress = 0;
     NiriAnim::Anim m_progressSpring;

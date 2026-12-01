@@ -193,7 +193,8 @@ private:
     void finishedSwitching(bool releaseFullScreen = true);
     bool eventFilter(QObject *watched, QEvent *event) override;
     DesktopSwitchScreen *getDesktopSwitchScreen(LogicalOutput *screen);
-    void swipeFinish(std::chrono::microseconds time);
+    void swipeDiscardRelease();
+    void swipeFinish(std::chrono::microseconds time, bool cancelled = false);
     void swipeApplyRelease();
     void swipeUpdateScreen(double row);
 
@@ -206,6 +207,7 @@ private:
     bool m_swipeNatural = false;
     NiriSwipe::WorkspaceGesture::Release m_swipeRelease{};
     bool m_swipeReleasePending = false;
+    bool m_swipeReleaseCancelled = false; // the swipe that is waiting to be applied was cancelled, not ended
     KConfigWatcher::Ptr m_animWatch;
     bool m_swipePointer = false;
 

@@ -783,6 +783,7 @@ Effect::Effect()
         m_windowOutputs.remove(w->internalId());
         m_windowOpacities.remove(w->internalId());
         m_parkPainted.remove(w->internalId());
+        m_textureView.remove(w->internalId());
         m_painted.remove(w);
         m_alpha.remove(w->internalId());
         m_expanded.remove(w);
@@ -1882,6 +1883,17 @@ void Effect::prePaintWindow(KWin::RenderView *view, KWin::EffectWindow *w, KWin:
             w->setData(KWin::WindowForceBlurRole, QVariant());
         }
     }
+    // The redirect texture is rendered once and shared by every view that paints the window (the output, a screencast), but
+    // what a view draws of the window depends on the view (the items it leaves to a hardware plane or filters out, the
+    // framebuffer and damage it paints into): a texture rendered for one view and reused by the next one showed the blur and
+    // the ring and nothing of the window in a screen recording. Whenever another view paints the window than the one before,
+    // the texture is rendered again for it.
+    if (const void *previous = m_textureView.value(w->internalId(), nullptr); previous != view) {
+        m_textureView.insert(w->internalId(), view);
+        if (previous) {
+            QMetaObject::invokeMethod(this, "handleWindowDamaged", Qt::DirectConnection, Q_ARG(KWin::EffectWindow *, w));
+        }
+    }
     OffscreenEffect::prePaintWindow(view, w, data);
 }
 
@@ -2035,7 +2047,14 @@ KIRI_PAINT_RET Effect::drawWindow(const KWin::RenderTarget &renderTarget, const 
     if (dim < 1.0) {
         data.multiplyOpacity(dim);
     }
-    const bool result = KIRI_CALL(OffscreenEffect::drawWindow(renderTarget, viewport, w, mask, deviceRegion, data));
+    bool result = KIRI_CALL(OffscreenEffect::drawWindow(renderTarget, viewport, w, mask, deviceRegion, data));
+    if (!result) {
+        // A false from here ends the whole screen paint at this window, and a screencast sends the half-painted frame (the
+        // wallpaper and whatever was below this window); the output just skips the frame, so it is never seen live. Draw the
+        // window itself, without the redirect, and carry on.
+        qCWarning(KIRI_DECO) << "redirected drawing of" << w->caption() << "failed, drawing it directly";
+        result = KIRI_CALL(KWin::effects->drawWindow(renderTarget, viewport, w, mask, deviceRegion, data));
+    }
     if (dim < 1.0) {
         data.setOpacity(opacity);
     }

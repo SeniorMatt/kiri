@@ -13,7 +13,7 @@ chmod 700 "$XDG_RUNTIME_DIR"
 fail=0
 check() { # description condition-command...
     desc=$1; shift
-    if "$@" >/dev/null 2>&1; then echo "ok   $desc"; else echo "FAIL $desc"; fail=$((fail + 1)); fi
+    if "$@" >/dev/null 2>"$HOME/chk.err"; then echo "ok   $desc"; else echo "FAIL $desc $(tail -3 "$HOME/chk.err")"; fail=$((fail + 1)); fi
 }
 rk() { kreadconfig6 --file kwinrc --group "$1" --key "$2"; }
 loaded() { qdbus6 org.kde.KWin /Effects org.kde.kwin.Effects.isEffectLoaded "$1"; }
@@ -21,14 +21,31 @@ is_loaded() { [ "$(loaded "$1")" = true ]; }
 not_loaded() { [ "$(loaded "$1")" != true ]; }
 script_on() { [ "$(qdbus6 org.kde.KWin /Scripting org.kde.kwin.Scripting.isScriptLoaded kiri)" = true ]; }
 script_off() { ! script_on; }
-eq() { [ "$1" = "$2" ]; }
+eq() { [ "$1" = "$2" ] || { echo "   got [$1] want [$2]" >&2; false; }; }
+diff_show() { diff "$@" >&2; }
 dump() { for g in Plugins Windows Desktops; do awk -v g="[$g]" '/^\[/ { on = ($0 == g) } on && NF && !/^Id_/' "$HOME/.config/kwinrc" | sort; done; }
+# KWin's live options (what edge tiling and snapping really use), read by a script that calls a D-Bus method nobody serves
+live_opts() {
+    cat >"$HOME/opts.js" <<'JS'
+callDBus("org.kiri.Probe", "/p", "org.kiri.Probe", "report", "OPT tiling=" + options.electricBorderTiling + " max=" + options.electricBorderMaximize + " border=" + options.borderSnapZone + " win=" + options.windowSnapZone + " center=" + options.centerSnapZone);
+callDBus("org.kde.KWin", "/Scripting", "org.kde.kwin.Scripting", "unloadScript", "kiri-optprobe");
+JS
+    timeout 6 dbus-monitor "interface='org.kiri.Probe'" >"$HOME/opts.out" 2>&1 &
+    sleep 1
+    qdbus6 org.kde.KWin /Scripting org.kde.kwin.Scripting.unloadScript kiri-optprobe >/dev/null 2>&1
+    _id=$(qdbus6 org.kde.KWin /Scripting org.kde.kwin.Scripting.loadScript "$HOME/opts.js" kiri-optprobe)
+    qdbus6 org.kde.KWin /Scripting/Script$_id org.kde.kwin.Script.run >/dev/null
+    sleep 1.5
+    grep -o 'OPT.*' "$HOME/opts.out" | tr -d '"' | tail -1
+    wait
+}
 wait_effect() { for _ in $(seq 1 30); do is_loaded "$1" && return 0; sleep 0.5; done; return 1; }
 
 # the user's Plasma settings before Kiri: wrap-around on, focus under mouse, fade chosen, one row of three desktops
 w() { kwriteconfig6 --file kwinrc --group "$1" --key "$2" "$3"; }
 w Windows FocusPolicy FocusUnderMouse; w Windows RollOverDesktops true
 w Desktops Number 3; w Desktops Rows 1; w Plugins fadeEnabled true
+w Windows BorderSnapZone 15; w Script-kiri focusFollowsMouse true
 dump >"$HOME/before.txt"
 
 start_kwin() {
@@ -154,6 +171,9 @@ kiri_state() {
     check "$1: user focus policy kept" eq "$(rk Kiri-mode focusPolicy)" FocusUnderMouse
     check "$1: user rollover kept" eq "$(rk Kiri-mode rollOver)" true
     check "$1: user rows kept" eq "$(rk Kiri-mode rows)" 1
+    check "$1: edge tiling and snapping off in kwinrc" eq "$(rk Windows ElectricBorderTiling)$(rk Windows ElectricBorderMaximize)$(rk Windows BorderSnapZone)$(rk Windows WindowSnapZone)$(rk Windows CenterSnapZone)" falsefalse000
+    check "$1: user snap zone kept" eq "$(rk Kiri-mode borderSnapZone)" 15
+    check "$1: edge tiling and snapping off in KWin" eq "$(live_opts)" "OPT tiling=false max=false border=0 win=0 center=0"
 }
 plasma_state() {
     check "$1: plasma mode" eq "$(rk Plugins kiriEnabled)" false
@@ -166,6 +186,8 @@ plasma_state() {
     check "$1: focus policy back" eq "$(rk Windows FocusPolicy)" FocusUnderMouse
     check "$1: rollover back" eq "$(rk Windows RollOverDesktops)" true
     check "$1: rows back" eq "$(rk Desktops Rows)" 1
+    check "$1: edge tiling and snapping back in kwinrc (default keys removed)" eq "$(rk Windows ElectricBorderTiling)$(rk Windows ElectricBorderMaximize)$(rk Windows WindowSnapZone)$(rk Windows CenterSnapZone)/$(rk Windows BorderSnapZone)" "/15"
+    check "$1: edge tiling and snapping back in KWin" eq "$(live_opts)" "OPT tiling=true max=true border=15 win=10 center=0"
     check "$1: saved values gone" eq "$(rk Kiri-mode focusPolicy)$(rk Kiri-mode rows)" ""
 }
 kiri_state "after install"
@@ -175,6 +197,13 @@ for step in plasma kiri plasma; do
     sleep 1
     if [ $step = kiri ]; then kiri_state "$step"; else plasma_state "$step"; fi
 done
+echo "-- Plasma mode switched on without kiri-mode (KWin Scripts page): the values saved before stay the user's"
+kiri-mode kiri --no-osd; sleep 2
+w Plugins kiriEnabled false
+kiri-mode kiri --no-osd; sleep 2
+kiri-mode plasma --no-osd; sleep 1
+plasma_state "after a leftover Kiri mode"
+check "after a leftover Kiri mode: user desktops back" eq "$(qdbus6 org.kde.KWin /VirtualDesktopManager org.freedesktop.DBus.Properties.Get org.kde.KWin.VirtualDesktopManager count)" 3
 echo "-- fast switching: the effects are all there after every switch to Kiri"
 for round in 1 2 3 4 5 6; do
     kiri-mode plasma --no-osd
@@ -264,7 +293,7 @@ kiri-mode kiri --no-osd; sleep 1
 (cd "$repo" && sh tools/uninstall.sh --yes </dev/null >"$HOME/uninstall.log" 2>&1); tail -2 "$HOME/uninstall.log"
 sleep 1
 dump >"$HOME/after.txt"
-check "uninstall: kwinrc as before install" diff "$HOME/before.txt" "$HOME/after.txt"
+check "uninstall: kwinrc as before install" diff_show "$HOME/before.txt" "$HOME/after.txt"
 diff "$HOME/before.txt" "$HOME/after.txt"
 check "uninstall: kiri-mode removed" test ! -e "$HOME/.local/bin/kiri-mode"
 for t in kiri-mode kiri-update niri2kiri; do

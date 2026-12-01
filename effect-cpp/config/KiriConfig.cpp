@@ -7,15 +7,20 @@
 #include <KConfigLoader>
 #include <KGlobalAccel>
 #include <KGlobalShortcutInfo>
+#include <KKeySequenceWidget>
 #include <KPluginFactory>
 #include <KSharedConfig>
 
 #include <QColor>
+#include <QBuffer>
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDBusConnection>
 #include <QFontDatabase>
 #include <QDBusInterface>
+#include <QDBusPendingCallWatcher>
+#include <QDBusPendingReply>
+#include <QElapsedTimer>
 #include <QDBusObjectPath>
 #include <QDBusReply>
 #include <algorithm>
@@ -143,6 +148,24 @@ bool sameValue(QVariant value, QVariant def)
     return value == def;
 }
 
+// The page uses Qt's own widgets and KKeySequenceWidget. A plain QUiLoader looks for that one in the Designer plugins,
+// which means loading all of them (and the libraries they pull in: KIO, KNewStuff, Sonnet, Qt Quick ...) at every start.
+class UiLoader : public QUiLoader
+{
+public:
+    using QUiLoader::QUiLoader;
+
+    QWidget *createWidget(const QString &className, QWidget *parent, const QString &name) override
+    {
+        if (className == QLatin1String("KKeySequenceWidget")) {
+            auto *w = new KKeySequenceWidget(parent);
+            w->setObjectName(name);
+            return w;
+        }
+        return QUiLoader::createWidget(className, parent, name);
+    }
+};
+
 } // namespace
 
 class KiriConfig : public KCModule
@@ -155,7 +178,9 @@ public:
         : KCModule(parent, KPluginMetaData())
         , m_id(pluginId)
     {
+        widget()->installEventFilter(this); // the Show event starts the work that waits for the window
         createUi();
+        QTimer::singleShot(1000, this, &KiriConfig::afterShow); // in case the window is never shown (no Show event)
         // lets the hotkey overlay show an action in a settings window that is open already
         QDBusConnection bus = QDBusConnection::sessionBus();
         if (bus.registerService(QStringLiteral("org.kde.kiri.Settings"))) {
@@ -194,6 +219,7 @@ public:
 
     void defaults() override
     {
+        buildShortcuts(); // its fields must go back to the defaults too
         KCModule::defaults();
         refreshAll();
     }
@@ -219,10 +245,9 @@ public Q_SLOTS:
 private Q_SLOTS:
     void keyChanged()
     {
-        for (int i = 0; i < m_keyRows.size(); ++i) {
-            if (sender() == m_keyRows[i].field[0] || sender() == m_keyRows[i].field[1]) {
-                refreshKeyRow(i);
-            }
+        const auto it = m_keyRowOf.constFind(sender());
+        if (it != m_keyRowOf.constEnd()) {
+            refreshKeyRow(*it);
         }
     }
 
@@ -272,17 +297,133 @@ private:
 
         KConfigGroup group = KSharedConfig::openConfig(QStringLiteral("kwinrc"))->group(QStringLiteral("Script-") + m_id);
         m_loader = new KConfigLoader(group, &xml, this);
-        auto *loader = new QUiLoader(this);
-        QWidget *form = loader->load(&ui, widget());
+        m_uiLoader = new UiLoader(this);
+        m_uiLoader->clearPluginPaths();
+        // The Shortcuts tab is four fifths of the page (hundreds of key fields): it is cut out of the file and built after
+        // the window is shown, or when it is first needed.
+        QByteArray data = ui.readAll();
+        const QByteArray shortcuts = cutShortcutsTab(data);
+        QBuffer buffer(&data);
+        buffer.open(QIODevice::ReadOnly);
+        QWidget *form = m_uiLoader->load(&buffer, widget());
         if (!form) {
-            return fail(tr("Error loading the settings page: %1").arg(loader->errorString()));
+            return fail(tr("Error loading the settings page: %1").arg(m_uiLoader->errorString()));
         }
         layout->addWidget(form);
+        m_form = form;
         addConfig(m_loader, form);
+        auto *tabs = form->findChild<QTabWidget *>();
+        if (tabs) {
+            m_pageUnits.resize(tabs->count());
+            m_pageButtons.resize(tabs->count());
+            // wide enough for every tab to show without the tab bar's scroll arrows
+            form->setMinimumWidth(tabs->tabBar()->sizeHint().width() + 48);
+        }
+        QWidget *holder = shortcuts.isEmpty() ? nullptr : form->findChild<QWidget *>(QStringLiteral("tab_Shortcuts"));
+        if (holder && holder->layout() && tabs && tabs->indexOf(holder) >= 0) {
+            m_shortcutsUi = shortcuts;
+            m_shortcutsHolder = holder;
+            m_shortcutsTab = tabs->indexOf(holder);
+            connect(tabs, &QTabWidget::currentChanged, this, [this](int index) {
+                if (index == m_shortcutsTab) {
+                    buildShortcuts();
+                }
+            });
+        } else if (!shortcuts.isEmpty()) {
+            return fail(tr("Error loading the settings page: %1").arg(QStringLiteral("tab_Shortcuts")));
+        } else {
+            m_shortcutsBuilt = true;
+        }
         addResetButtons(form);
         addImportButton(form);
-        addShortcutHints(form);
-        addOverlayControls(form);
+        if (m_shortcutsBuilt) {
+            setupShortcuts(form);
+        }
+    }
+
+    // Cuts the Shortcuts tab out of the page's XML and returns a file with only that tab (renamed, so the empty tab
+    // that stays in the page keeps the name); empty when the file does not look as expected. The connection between
+    // the group list and the page stack goes with it.
+    static QByteArray cutShortcutsTab(QByteArray &data)
+    {
+        const QByteArray open = "<widget class=\"QWidget\" name=\"tab_Shortcuts\">";
+        const int start = data.indexOf(open);
+        if (start < 0) {
+            return {};
+        }
+        // the end of the widget element: count <widget ...> against </widget>
+        int depth = 0;
+        int end = -1;
+        for (int pos = start; pos < data.size();) {
+            const int next = data.indexOf("<widget ", pos);
+            const int close = data.indexOf("</widget>", pos);
+            if (close < 0) {
+                break;
+            }
+            if (next >= 0 && next < close) {
+                ++depth;
+                pos = next + 8;
+            } else {
+                --depth;
+                pos = close + 9;
+                if (depth == 0) {
+                    end = pos;
+                    break;
+                }
+            }
+        }
+        const int titleEnd = data.indexOf("</attribute>", start);
+        if (end < 0 || titleEnd < 0 || titleEnd > end) {
+            return {};
+        }
+        QByteArray page = data.mid(start, end - start);
+        page.replace(0, open.size(), "<widget class=\"QWidget\" name=\"page_Shortcuts\">");
+        const QByteArray connectionOpen = "<connection><sender>list_shortcutGroups</sender>";
+        QByteArray connection;
+        const int c = data.indexOf(connectionOpen);
+        if (c >= 0) {
+            const int ce = data.indexOf("</connection>", c);
+            if (ce >= 0) {
+                connection = data.mid(c, ce + 13 - c);
+                data.remove(c, ce + 13 - c);
+            }
+        }
+        // what stays: the tab with its title and an empty layout (no margins: the page has its own)
+        const QByteArray placeholder = data.mid(start, titleEnd + 12 - start) + "<layout class=\"QVBoxLayout\"><property name=\"margin\"><number>0</number></property>"
+                                                                                  "<property name=\"spacing\"><number>0</number></property></layout></widget>";
+        data.replace(start, end - start, placeholder);
+        return QByteArray("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<ui version=\"4.0\"><class>KiriShortcuts</class>") + page + "<connections>" + connection
+            + "</connections></ui>";
+    }
+
+    // the Shortcuts tab: load it into the empty tab, bind its settings, add the reset buttons and the key hints
+    void buildShortcuts()
+    {
+        if (m_shortcutsBuilt) {
+            return;
+        }
+        m_shortcutsBuilt = true;
+        QBuffer buffer(&m_shortcutsUi);
+        buffer.open(QIODevice::ReadOnly);
+        QWidget *page = m_uiLoader->load(&buffer, m_shortcutsHolder);
+        m_shortcutsUi.clear();
+        if (!page) {
+            return;
+        }
+        static_cast<QBoxLayout *>(m_shortcutsHolder->layout())->addWidget(page);
+        m_shortcutsPageLayout = page->layout();
+        addConfig(m_loader, page);
+        // the manager fills the new fields from the file, like the others
+        addResetButtons(page);
+        setupShortcuts(page);
+        refreshAll();
+        startWork();
+    }
+
+    void setupShortcuts(QWidget *root)
+    {
+        addShortcutHints(root);
+        addOverlayControls(root);
     }
 
     // The hotkey overlay's check boxes (the last column of the Shortcuts tab, and the Programs page) are
@@ -351,36 +492,98 @@ private:
         connect(show, &QCheckBox::toggled, this, [this, index] { overlayRowChanged(index); });
     }
 
-    // programs that have a shortcut in System Settings (kglobalshortcutsrc: a group per .desktop file with "_launch")
-    void addProgramsPage(QWidget *form)
+    // programs that have a shortcut in System Settings (kglobalshortcutsrc: a group per .desktop file with "_launch").
+    // Asking kglobalacceld takes a while, so it happens in the background after the window is shown, and the page is
+    // added to the list when it is ready.
+    struct Program
     {
-        auto *groups = form->findChild<QListWidget *>(QStringLiteral("list_shortcutGroups"));
-        auto *stack = form->findChild<QStackedWidget *>(QStringLiteral("stack_shortcuts"));
-        if (!groups || !stack) {
-            return;
-        }
-        struct Program
-        {
-            QString id, name, key;
-        };
-        QList<Program> programs;
-        QDBusInterface accel(QStringLiteral("org.kde.kglobalaccel"), QStringLiteral("/kglobalaccel"), QStringLiteral("org.kde.KGlobalAccel"));
-        const QDBusReply<QList<QDBusObjectPath>> paths = accel.call(QStringLiteral("allComponents"));
-        for (const QDBusObjectPath &path : paths.value()) {
-            QDBusInterface component(QStringLiteral("org.kde.kglobalaccel"), path.path(), QStringLiteral("org.kde.kglobalaccel.Component"));
-            const QString id = component.property("uniqueName").toString();
-            if (!id.endsWith(QLatin1String(".desktop")) || id == QLatin1String("kiri-mode.desktop")) {
-                continue;
+        QString id, name, key;
+    };
+
+    // one step of the background job; true when it did something and has more to do right now
+    bool programsStep()
+    {
+        switch (m_progStage) {
+        case 0: {
+            if (!m_shortcutsBuilt) {
+                return false;
             }
-            const auto keys = KGlobalAccel::self()->globalShortcut(id, QStringLiteral("_launch"));
-            if (keys.isEmpty() || keys.first().isEmpty()) {
-                continue;
+            if (!m_form || !m_form->findChild<QListWidget *>(QStringLiteral("list_shortcutGroups")) || !m_form->findChild<QStackedWidget *>(QStringLiteral("stack_shortcuts"))) {
+                m_progStage = 4;
+                return false;
             }
-            const QString name = component.property("friendlyName").toString();
-            programs.append({id, name.isEmpty() ? id : name, keys.first().toString(QKeySequence::PortableText)});
+            m_progStage = 1;
+            auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(QDBusMessage::createMethodCall(QStringLiteral("org.kde.kglobalaccel"), QStringLiteral("/kglobalaccel"),
+                                                                                                                              QStringLiteral("org.kde.KGlobalAccel"), QStringLiteral("allComponents"))),
+                                                        this);
+            connect(watcher, &QDBusPendingCallWatcher::finished, this, [this](QDBusPendingCallWatcher *w) {
+                w->deleteLater();
+                const QDBusPendingReply<QList<QDBusObjectPath>> reply = *w;
+                // a component's path is its name with every other character turned into "_": only .desktop files matter here
+                QList<QDBusObjectPath> wanted;
+                if (reply.isValid()) {
+                    const QList<QDBusObjectPath> paths = reply.value();
+                    for (const QDBusObjectPath &path : paths) {
+                        if (path.path().endsWith(QLatin1String("_desktop"))) {
+                            wanted << path;
+                        }
+                    }
+                }
+                m_progPending = wanted.size();
+                m_progStage = wanted.isEmpty() ? 4 : 2;
+                for (const QDBusObjectPath &path : std::as_const(wanted)) {
+                    auto *props = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(QDBusMessage::createMethodCall(QStringLiteral("org.kde.kglobalaccel"), path.path(),
+                                                                                                                                    QStringLiteral("org.freedesktop.DBus.Properties"), QStringLiteral("GetAll"))
+                                                                                                      << QStringLiteral("org.kde.kglobalaccel.Component")),
+                                                              this);
+                    connect(props, &QDBusPendingCallWatcher::finished, this, [this](QDBusPendingCallWatcher *pw) {
+                        pw->deleteLater();
+                        const QDBusPendingReply<QVariantMap> got = *pw;
+                        if (got.isValid()) {
+                            const QVariantMap map = got.value();
+                            const QString id = map.value(QStringLiteral("uniqueName")).toString();
+                            if (id.endsWith(QLatin1String(".desktop")) && id != QLatin1String("kiri-mode.desktop")) {
+                                m_progCandidates.append({id, map.value(QStringLiteral("friendlyName")).toString(), QString()});
+                            }
+                        }
+                        if (--m_progPending == 0) {
+                            m_progStage = 3;
+                            scheduleWork();
+                        }
+                    });
+                }
+            });
+            return false;
         }
+        case 3: {
+            if (m_progIndex < m_progCandidates.size()) {
+                Program program = m_progCandidates.at(m_progIndex++);
+                const auto keys = KGlobalAccel::self()->globalShortcut(program.id, QStringLiteral("_launch"));
+                if (!keys.isEmpty() && !keys.first().isEmpty()) {
+                    program.key = keys.first().toString(QKeySequence::PortableText);
+                    if (program.name.isEmpty()) {
+                        program.name = program.id;
+                    }
+                    m_programs.append(program);
+                }
+                return true;
+            }
+            m_progStage = 4;
+            addProgramsPage();
+            return false;
+        }
+        default:
+            return false; // 1, 2: waiting for kglobalacceld's answers; 4: done
+        }
+    }
+
+    void addProgramsPage()
+    {
+        auto *groups = m_form->findChild<QListWidget *>(QStringLiteral("list_shortcutGroups"));
+        auto *stack = m_form->findChild<QStackedWidget *>(QStringLiteral("stack_shortcuts"));
+        QList<Program> programs = m_programs;
         std::sort(programs.begin(), programs.end(), [](const Program &a, const Program &b) { return a.name.localeAwareCompare(b.name) < 0; });
-        if (programs.isEmpty()) {
+        if (programs.isEmpty() || !groups || !stack) {
             return;
         }
 
@@ -414,30 +617,27 @@ private:
         outer->addStretch();
         auto *scroll = new QScrollArea;
         scroll->setFrameShape(QFrame::NoFrame);
+        scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
         scroll->setWidgetResizable(true);
         scroll->setWidget(page);
         groups->addItem(tr("Programs"));
         stack->addWidget(scroll);
+        refreshOverlay();
     }
 
-    void addOverlayControls(QWidget *form)
+    void addOverlayControls(QWidget *root)
     {
-        m_overlayEntries = form->findChild<QPlainTextEdit *>(QStringLiteral("kcfg_hotkeyOverlayEntries"));
+        m_overlayEntries = root->findChild<QPlainTextEdit *>(QStringLiteral("kcfg_hotkeyOverlayEntries"));
         if (!m_overlayEntries) {
             return;
         }
-        const auto boxes = form->findChildren<QCheckBox *>(QRegularExpression(QStringLiteral("^overlayShow_")));
+        const auto boxes = root->findChildren<QCheckBox *>(QRegularExpression(QStringLiteral("^overlayShow_")));
         for (QCheckBox *show : boxes) {
             addOverlayRow(show->objectName().mid(12).replace(QLatin1Char('_'), QLatin1Char('-')), show->property("overlayDefault").toBool(), show);
         }
-        addProgramsPage(form);
         connect(m_overlayEntries, &QPlainTextEdit::textChanged, this, [this] { refreshOverlay(); });
         refreshOverlay();
-        fitShortcutPages(form);
-        // wide enough for every tab to show without the tab bar's scroll arrows
-        if (auto *tabs = form->findChild<QTabWidget *>()) {
-            form->setMinimumWidth(tabs->tabBar()->sizeHint().width() + 48);
-        }
+        fitShortcutPages(root);
     }
 
     // the grids shrink to the page (long names and warnings wrap), so they never need a horizontal scroll bar
@@ -454,6 +654,7 @@ private:
     // opened from the hotkey overlay: the Shortcuts tab, on the row of `action`, its key field focused
     void selectShortcut(const QString &action)
     {
+        buildShortcuts();
         QString key = action;
         key.replace(QLatin1Char('-'), QLatin1Char('_'));
         auto *field = widget()->findChild<QWidget *>(QStringLiteral("kcfg_key1_") + key);
@@ -518,6 +719,7 @@ private:
 
     void importNiri(QWidget *form)
     {
+        buildShortcuts();
         QWidget *box = form->window();
         const QString tool = findConverter();
         if (tool.isEmpty()) {
@@ -653,8 +855,11 @@ private:
     {
         QString action; // the config name's tail ("focus_left")
         QWidget *field[2] = {nullptr, nullptr};
-        QLabel *warning = nullptr;
+        QLabel *warning = nullptr; // made when the row first has something to say
+        QGridLayout *grid = nullptr;
+        int gridRow = 0;
         QStringList active; // keys now active in System Settings, one per field
+        bool queued = false;
     };
 
     // the keys kglobalacceld has for Kiri's actions, from kglobalshortcutsrc: "keys,default keys,friendly name"
@@ -686,6 +891,32 @@ private:
             && (twins.contains(info.uniqueName()) || info.uniqueName().startsWith(QLatin1String("Switch to Desktop ")));
     }
 
+    // a small line under the name, so the grid needs no column for it
+    void makeWarning(KeyRow &row)
+    {
+        QLayoutItem *item = row.grid->itemAtPosition(row.gridRow, 0);
+        if (!item || !item->widget()) {
+            return;
+        }
+        row.warning = new QLabel;
+        QPalette pal = row.warning->palette();
+        pal.setColor(QPalette::WindowText, QColor(0xc0, 0x6a, 0x00));
+        row.warning->setPalette(pal);
+        row.warning->setFont(QFontDatabase::systemFont(QFontDatabase::SmallestReadableFont));
+        row.warning->setWordWrap(true);
+        row.warning->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+        row.warning->setVisible(false);
+        QWidget *name = item->widget();
+        row.grid->removeWidget(name);
+        auto *cell = new QWidget;
+        auto *box = new QVBoxLayout(cell);
+        box->setContentsMargins(0, 0, 0, 0);
+        box->setSpacing(0);
+        box->addWidget(name);
+        box->addWidget(row.warning);
+        row.grid->addWidget(cell, row.gridRow, 0);
+    }
+
     void addShortcutHints(QWidget *form)
     {
         QHash<QString, KeyRow> rows;
@@ -710,30 +941,13 @@ private:
             }
             int r, c, rs, cs;
             grid->getItemPosition(grid->indexOf(row.field[0]), &r, &c, &rs, &cs);
-            row.warning = new QLabel;
-            QPalette pal = row.warning->palette();
-            pal.setColor(QPalette::WindowText, QColor(0xc0, 0x6a, 0x00));
-            row.warning->setPalette(pal);
-            row.warning->setFont(QFontDatabase::systemFont(QFontDatabase::SmallestReadableFont));
-            row.warning->setWordWrap(true);
-            row.warning->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
-            row.warning->setVisible(false);
-            // a small line under the name, so the grid needs no column for it
-            if (QLayoutItem *item = grid->itemAtPosition(r, 0); item && item->widget()) {
-                QWidget *name = item->widget();
-                grid->removeWidget(name);
-                auto *cell = new QWidget;
-                auto *box = new QVBoxLayout(cell);
-                box->setContentsMargins(0, 0, 0, 0);
-                box->setSpacing(0);
-                box->addWidget(name);
-                box->addWidget(row.warning);
-                grid->addWidget(cell, r, 0);
-            }
+            row.grid = grid;
+            row.gridRow = r;
             m_keyRows.append(row);
         }
         for (int i = 0; i < m_keyRows.size(); ++i) {
             for (QWidget *w : m_keyRows[i].field) {
+                m_keyRowOf.insert(w, i);
                 connect(w, SIGNAL(keySequenceChanged(QKeySequence)), this, SLOT(keyChanged()));
             }
         }
@@ -742,9 +956,10 @@ private:
 
     void refreshKeyHints()
     {
-        const auto active = activeKeys();
+        // what System Settings has now is read when the first row is done, the rows follow one by one in the background
+        m_activeStale = true;
+        m_conflicts.clear();
         for (int i = 0; i < m_keyRows.size(); ++i) {
-            m_keyRows[i].active = active.value(m_keyRows[i].action);
             refreshKeyRow(i);
         }
     }
@@ -765,9 +980,94 @@ private:
         button->setPalette(pal);
     }
 
+    // Looking at kglobalacceld for clashes takes about a millisecond per key (and a page has hundreds), so rows are
+    // queued and done in the background, a few milliseconds at a time, after the window is shown.
     void refreshKeyRow(int i)
     {
+        if (!m_keyRows[i].queued) {
+            m_keyRows[i].queued = true;
+            m_dirtyRows.append(i);
+        }
+        scheduleWork();
+    }
+
+    void scheduleWork()
+    {
+        if (m_workStarted && !m_workScheduled) {
+            m_workScheduled = true;
+            QTimer::singleShot(0, this, &KiriConfig::work);
+        }
+    }
+
+    // the window is shown: the Shortcuts tab follows a moment later (the window gets painted first), then the hints
+    void afterShow()
+    {
+        if (m_shortcutsBuilt) {
+            startWork();
+        } else {
+            QTimer::singleShot(100, this, [this] { buildShortcuts(); });
+        }
+    }
+
+    // runs when the window is shown (or a little later when it never is); stops for events every 8 ms
+    void startWork()
+    {
+        if (!m_workStarted) {
+            m_workStarted = true;
+            scheduleWork();
+        }
+    }
+
+    void work()
+    {
+        m_workScheduled = false;
+        QElapsedTimer clock;
+        clock.start();
+        while (clock.elapsed() < 8) {
+            if (!m_dirtyRows.isEmpty()) {
+                const int i = m_dirtyRows.takeFirst();
+                m_keyRows[i].queued = false;
+                processKeyRow(i);
+            } else if (!programsStep()) {
+                if (m_dirtyRows.isEmpty()) {
+                    m_conflicts.clear(); // answers may differ the next time
+                }
+                return;
+            }
+        }
+        scheduleWork();
+    }
+
+    // the other actions that have this key (cached until the queue is empty)
+    QStringList othersWith(const QString &key, const QString &action)
+    {
+        const QString cacheKey = key + QLatin1Char('\n') + action;
+        const auto it = m_conflicts.constFind(cacheKey);
+        if (it != m_conflicts.constEnd()) {
+            return *it;
+        }
+        const QString kiriComponent = QStringLiteral("kiri");
+        const auto infos = KGlobalAccel::globalShortcutsByKey(QKeySequence::fromString(key, QKeySequence::PortableText));
+        QStringList others;
+        for (const KGlobalShortcutInfo &info : infos) {
+            const bool same = info.componentUniqueName() == kiriComponent && info.uniqueName().replace(QLatin1Char('-'), QLatin1Char('_')) == action;
+            if (!same && !isTwin(info)) {
+                others << info.friendlyName();
+            }
+        }
+        others.removeDuplicates();
+        m_conflicts.insert(cacheKey, others);
+        return others;
+    }
+
+    void processKeyRow(int i)
+    {
+        if (m_activeStale) {
+            m_activeStale = false;
+            m_active = activeKeys();
+        }
         KeyRow &row = m_keyRows[i];
+        row.active = m_active.value(row.action);
         QStringList shown;
         for (int slot = 0; slot < 2; ++slot) {
             const QKeySequence own = row.field[slot]->property("keySequence").value<QKeySequence>();
@@ -781,37 +1081,33 @@ private:
             }
         }
         QStringList warnings;
-        const QString kiriComponent = QStringLiteral("kiri");
         for (const QString &key : std::as_const(shown)) {
-            const auto infos = KGlobalAccel::globalShortcutsByKey(QKeySequence::fromString(key, QKeySequence::PortableText));
-            QStringList others;
-            for (const KGlobalShortcutInfo &info : infos) {
-                const bool same = info.componentUniqueName() == kiriComponent && info.uniqueName().replace(QLatin1Char('-'), QLatin1Char('_')) == row.action;
-                if (!same && !isTwin(info)) {
-                    others << info.friendlyName();
-                }
-            }
-            others.removeDuplicates();
+            const QStringList others = othersWith(key, row.action);
             if (!others.isEmpty()) {
                 warnings << tr("%1 is also %2").arg(key, others.join(QLatin1String(", ")));
             }
+        }
+        if (!row.warning && !warnings.isEmpty()) {
+            makeWarning(row);
+        }
+        if (!row.warning) {
+            return;
         }
         row.warning->setText(warnings.join(QLatin1String("; ")));
         row.warning->setVisible(!warnings.isEmpty());
         row.warning->setToolTip(warnings.isEmpty() ? QString() : tr("Both actions use this key; only one of them gets it. Change one of them in System Settings > Shortcuts."));
     }
 
-    void addResetButtons(QWidget *form)
+    // the widgets under `root` (the whole page, or the Shortcuts tab when that is built later)
+    void addResetButtons(QWidget *root)
     {
-        auto *tabs = form->findChild<QTabWidget *>();
+        auto *tabs = m_form->findChild<QTabWidget *>();
         if (!tabs) {
             return;
         }
-        m_pageUnits.resize(tabs->count());
-        m_pageButtons.resize(tabs->count());
-
+        const int firstUnit = m_units.size();
         QHash<QWidget *, int> radioUnits; // radio buttons of one group box are one setting
-        const auto widgets = form->findChildren<QWidget *>();
+        const auto widgets = root->findChildren<QWidget *>();
         for (QWidget *w : widgets) {
             if (!w->objectName().startsWith(QLatin1String("kcfg_"))) {
                 continue;
@@ -876,7 +1172,7 @@ private:
                 connect(w, s.prop.notify, this, slot);
             }
         }
-        for (int u = 0; u < m_units.size(); ++u) {
+        for (int u = firstUnit; u < m_units.size(); ++u) {
             connect(m_units[u].button, &QToolButton::clicked, this, [this, u] {
                 resetUnit(u);
             });
@@ -884,13 +1180,16 @@ private:
 
         // "Reset page" at the bottom right of every tab
         for (int i = 0; i < tabs->count(); ++i) {
+            if (m_pageButtons[i] || (i == m_shortcutsTab && !m_shortcutsBuilt)) {
+                continue;
+            }
             auto *button = new QPushButton(QIcon::fromTheme(QStringLiteral("edit-undo")), tr("Reset page"));
             button->setToolTip(tr("Reset every setting on this page to its default"));
             auto *row = new QHBoxLayout;
             row->setContentsMargins(6, 0, 6, 6);
             row->addStretch();
             row->addWidget(button);
-            static_cast<QBoxLayout *>(tabs->widget(i)->layout())->addLayout(row);
+            static_cast<QBoxLayout *>(i == m_shortcutsTab && m_shortcutsPageLayout ? m_shortcutsPageLayout : tabs->widget(i)->layout())->addLayout(row);
             m_pageButtons[i] = button;
             connect(button, &QPushButton::clicked, this, [this, i] {
                 for (int u : std::as_const(m_pageUnits[i])) {
@@ -898,7 +1197,9 @@ private:
                 }
             });
         }
-        refreshAll();
+        if (root == m_form) {
+            refreshAll();
+        }
     }
 
     int newUnit(int page)
@@ -943,6 +1244,9 @@ private:
 public:
     bool eventFilter(QObject *o, QEvent *e) override
     {
+        if (e->type() == QEvent::Show && o == widget()) {
+            QTimer::singleShot(0, this, &KiriConfig::afterShow);
+        }
         switch (e->type()) {
         case QEvent::Move:
         case QEvent::Resize:
@@ -988,6 +1292,9 @@ private:
     void refreshPage(int page)
     {
         const auto &units = m_pageUnits[page];
+        if (!m_pageButtons[page]) {
+            return;
+        }
         m_pageButtons[page]->setEnabled(!std::all_of(units.begin(), units.end(), [this](int u) { return unitIsDefault(u); }));
     }
 
@@ -1028,6 +1335,26 @@ private:
     // this page holds org.kde.kiri.Settings (another one open at the same time may not)
     bool m_ownsService = false;
     QList<KeyRow> m_keyRows;
+    QHash<const QObject *, int> m_keyRowOf;
+    QList<int> m_dirtyRows;
+    QHash<QString, QStringList> m_active;
+    QHash<QString, QStringList> m_conflicts;
+    bool m_activeStale = true;
+    bool m_workStarted = false;
+    bool m_workScheduled = false;
+    QWidget *m_form = nullptr;
+    QUiLoader *m_uiLoader = nullptr;
+    // the Shortcuts tab is loaded after the others (see createUi); this is its file until then
+    QByteArray m_shortcutsUi;
+    QWidget *m_shortcutsHolder = nullptr;
+    QLayout *m_shortcutsPageLayout = nullptr;
+    int m_shortcutsTab = -1;
+    bool m_shortcutsBuilt = false;
+    int m_progStage = 0;
+    int m_progPending = 0;
+    int m_progIndex = 0;
+    QList<Program> m_progCandidates;
+    QList<Program> m_programs;
     QList<OverlayRow> m_overlayRows;
     QPlainTextEdit *m_overlayEntries = nullptr;
     bool m_overlaySync = false;

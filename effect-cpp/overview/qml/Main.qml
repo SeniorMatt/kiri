@@ -29,7 +29,7 @@ FocusScope {
     readonly property color hintColor: effect.hintColor
     readonly property color ringColor: effect.ringColor
     readonly property real moveThreshold: 256 // layout px of pointer travel (scaled by the zoom)
-    readonly property real moveAlpha: 0.75
+    readonly property real moveAlpha: 1 // the held window stays fully opaque, so it always reads as on top (niri uses 0.75)
     // the screen's scale: KWin's blur works in device pixels
     readonly property real dpr: Screen.devicePixelRatio > 0 ? Screen.devicePixelRatio : 1
 
@@ -1642,6 +1642,24 @@ FocusScope {
         z: 200
     }
 
+    // niri's overview_scroll_swipe_gesture: the fingers' travel moves the desktops and the view one to one
+    Connections {
+        target: root.effect
+        function onFingerScroll(dx, dy, inverted, modifiers, gx, gy) {
+            if (!root.mine || modifiers !== 0) {
+                return;
+            }
+            const sg = root.targetScreen.geometry;
+            if (gx < sg.x || gx >= sg.x + sg.width || gy < sg.y || gy >= sg.y + sg.height) {
+                return;
+            }
+            const under = root.desktopAt(gy - sg.y);
+            if (under >= 0) {
+                const inv = inverted ? -1 : 1;
+                root.effect.touchpadScroll(-inv * dx * root.width / 1200, inv * dy, root.lay.desktops[under].id, root.outName);
+            }
+        }
+    }
     property real wheelY: 0
     property real wheelX: 0
     property real wheelLast: 0
@@ -1649,16 +1667,15 @@ FocusScope {
     WheelHandler {
         acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
         onWheel: event => {
+            // a touchpad scroll: KWin hands the scene whole wheel steps (and drops small travel), so the effect passes the
+            // travel itself (onFingerScroll)
+            if (root.effect.fingerAxisNow()) {
+                return;
+            }
             const inv = event.inverted ? -1 : 1;
             const mods = event.modifiers & ~Qt.KeypadModifier;
             const under = root.desktopAt(point.position.y);
             const underId = under >= 0 ? root.lay.desktops[under].id : "";
-            if (event.pixelDelta.x !== 0 || event.pixelDelta.y !== 0) {
-                if (mods === Qt.NoModifier && underId !== "") {
-                    root.effect.touchpadScroll(-inv * event.pixelDelta.x * root.width / 1200, -inv * event.pixelDelta.y, underId, root.outName);
-                }
-                return;
-            }
             if (mods !== Qt.NoModifier && mods !== Qt.ShiftModifier) {
                 return;
             }

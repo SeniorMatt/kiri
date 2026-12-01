@@ -553,10 +553,16 @@ keep_user_value() { # name group key kiriValue
     cur=$(r "$2" "$3")
     [ -n "$cur" ] || cur=$UNSET # the user has not set it: KWin's default is given back by deleting the key
     saved=$(r Kiri-mode "$1")
-    if $from_plasma || [ "$cur" != "$4" ]; then
+    left=$(r Kiri-mode "${1}Applied")
+    if [ -n "$saved" ] && [ -n "$left" ] && [ "$cur" = "$left" ]; then
+        # Kiri mode was left without giving the values back (Plasma mode switched on in KWin Scripts, the script removed):
+        # what is there is still Kiri's, the saved value is the user's
+        :
+    elif $from_plasma || [ "$cur" != "$4" ]; then
         w Kiri-mode "$1" "$cur"
     elif [ -z "$saved" ]; then
-        w Kiri-mode "$1" "$cur"
+        # Kiri's own value with nothing saved: the user's is lost, KWin's default is the safest to give back
+        if [ "$1" = rows ]; then w Kiri-mode "$1" "$cur"; else w Kiri-mode "$1" "$UNSET"; fi
     fi
     w Kiri-mode "${1}Applied" "$4"
     [ "$cur" = "$4" ] || settings_changed=true
@@ -576,7 +582,7 @@ give_back() { # name group key
 }
 
 apply_settings() {
-    if [ "$(r Script-kiri focusFollowsMouse true)" = true ]; then
+    if [ "$(r Script-kiri focusFollowsMouse false)" = true ]; then
         keep_user_value focusPolicy Windows FocusPolicy ClickToFocus
         # KWin's "mouse precedence": after a close it focuses the window under the still pointer, even with click to
         # focus (activateNextWindow); niri gives the focus back to the window that had it before
@@ -593,7 +599,7 @@ apply_settings() {
     if dynamic_on; then
         # the script keeps Rows at the live desktop count (KWin saves that to kwinrc), so kwinrc's value is the user's
         # only when coming from Plasma mode: kept in [Kiri-mode] rows and put back by go_plasma, never touched here
-        if $from_plasma || [ -z "$(r Kiri-mode rows)" ]; then
+        if [ "$(r Kiri-mode rowsDynamic)" != true ] && { $from_plasma || [ -z "$(r Kiri-mode rows)" ]; }; then
             cur=$(r Desktops Rows)
             [ -n "$cur" ] || cur=$UNSET
             w Kiri-mode rows "$cur"
@@ -814,7 +820,8 @@ start_script() {
 go_kiri() {
     [ "$(current)" = plasma ] && from_plasma=true
     # before Kiri's dynamic desktops change them (and once when an older Kiri mode never saved them)
-    if $from_plasma || [ -z "$(r Kiri-mode desktopCount)" ]; then save_user_desktops "$(live_desktops)"; fi
+    # (not when a Kiri mode that was left without go_plasma still has the user's saved)
+    if [ -z "$(r Kiri-mode desktopCount)" ]; then save_user_desktops "$(live_desktops)"; fi
     w Plugins kiriEnabled true
     apply_settings
     # kwinrc first, in one write: the script reads the settings when it starts and sets them in KWin (see

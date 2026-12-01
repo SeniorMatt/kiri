@@ -1,9 +1,9 @@
 # Kiri's settings page for System Settings (Window Management > KWin Scripts > Kiri > Configure).
 # It shows the same config.ui and main.xml as KWin's generic script page, plus reset buttons.
 find_package(Qt6 QUIET COMPONENTS UiTools DBus)
-find_package(KF6 QUIET COMPONENTS KCMUtils ConfigWidgets GlobalAccel)
+find_package(KF6 QUIET COMPONENTS KCMUtils ConfigWidgets GlobalAccel XmlGui)
 
-if(NOT Qt6UiTools_FOUND OR NOT Qt6DBus_FOUND OR NOT KF6KCMUtils_FOUND OR NOT KF6ConfigWidgets_FOUND OR NOT KF6GlobalAccel_FOUND)
+if(NOT Qt6UiTools_FOUND OR NOT Qt6DBus_FOUND OR NOT KF6KCMUtils_FOUND OR NOT KF6ConfigWidgets_FOUND OR NOT KF6GlobalAccel_FOUND OR NOT KF6XmlGui_FOUND)
     message(WARNING "Qt6 UiTools, KF6 KCMUtils or ConfigWidgets not found: skipping Kiri's settings page (KWin's generic one is used)")
     return()
 endif()
@@ -17,6 +17,7 @@ target_link_libraries(kcm_kiri PRIVATE
     KF6::ConfigWidgets
     KF6::GlobalAccel
     KF6::CoreAddons
+    KF6::XmlGui
     Qt6::Widgets
     Qt6::UiTools
     Qt6::DBus)

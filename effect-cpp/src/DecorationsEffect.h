@@ -250,6 +250,7 @@ private:
     QSet<QUuid> m_urgent;
     // windows this effect has told the blur effect to keep blurring
     QSet<QUuid> m_forcedBlur;
+    QHash<QUuid, const void *> m_textureView; // the view (output, screencast, ...) that last painted each window: its redirect texture is rendered again when another one paints it
     bool blurredBehind(KWin::EffectWindow *w);
     KWin::BlurMatch m_blur;
 #ifdef KIRI_BORDER_RADIUS
