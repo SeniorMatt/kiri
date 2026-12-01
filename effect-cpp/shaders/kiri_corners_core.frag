@@ -24,6 +24,7 @@ uniform vec2 windowSize;         // frame geometry size
 uniform vec2 windowExpandedSize; // expanded geometry size (frame plus shadow)
 uniform vec2 windowTopLeft;      // offset of the frame inside the expanded geometry
 uniform float outlineWidth;      // device pixels of the decoration's outline, just outside the frame
+uniform vec4 opaqueRect;         // x, y, width, height of the area the client declared opaque, relative to the frame (empty: none)
 uniform float hideShadow;        // 1: Kiri draws its own shadow, so the one in the texture (decoration's, client's) is dropped
 
 #ifdef HAS_POSITION0
@@ -52,6 +53,12 @@ void main(void)
     vec2 d = abs(p - half_size) - (half_size - vec2(radius));
     float dist = length(max(d, 0.0)) + min(max(d.x, d.y), 0.0) - radius;
     bool inFrame = p.x >= 0.0 && p.y >= 0.0 && p.x < windowSize.x && p.y < windowSize.y;
+
+    // what the client declared opaque is opaque, as in KWin's own painting: the alpha a client leaves in it (a GL window that
+    // clears to alpha 0 in some frames) is not shown, which would let the wallpaper through
+    if (p.x >= opaqueRect.x && p.y >= opaqueRect.y && p.x < opaqueRect.x + opaqueRect.z && p.y < opaqueRect.y + opaqueRect.w) {
+        tex.a = 1.0;
+    }
 
     if (dist > -0.5) {
         // Outside the rounded shape (the cut corners of the frame, and everything around it: the decoration's shadow

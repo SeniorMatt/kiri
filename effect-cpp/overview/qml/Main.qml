@@ -174,6 +174,57 @@ FocusScope {
         }
     }
 
+    // A number that follows its target with niri's spring (the position with window-movement, a size with window-resize):
+    // when the target moves, the value starts from where it is now and the spring runs for its length. `live` false (or
+    // animations off) makes it jump.
+    component Glider: QtObject {
+        id: g
+        property QtObject effect
+        property real target: 0
+        property bool live: false
+        property bool resize: false
+        property real value: target
+        property real from: target
+        property real ms: 0
+        onTargetChanged: {
+            if (!live) {
+                anim.stop();
+                from = target;
+                value = target;
+                return;
+            }
+            glide();
+        }
+        function jump(v) {
+            anim.stop();
+            from = v;
+            value = v;
+        }
+        function glide() {
+            anim.stop();
+            from = value;
+            const duration = Math.max(0, resize ? effect.resizeDuration() : effect.moveDuration());
+            if (duration <= 0 || from === target) {
+                value = target;
+                return;
+            }
+            ms = 0;
+            anim.duration = duration;
+            anim.to = duration;
+            anim.start();
+        }
+        onMsChanged: {
+            // position: the offset to the target shrinks 1 -> 0; size: 0 -> 1 of the way there
+            value = resize ? from + (target - from) * effect.resizeCurve(ms) : target + (from - target) * effect.moveCurve(ms);
+        }
+        property NumberAnimation anim: NumberAnimation {
+            target: g
+            property: "ms"
+            from: 0
+            onFinished: g.value = g.target
+        }
+    }
+
     ListModel { id: winModel }
     property var modelIndex: ({})
 
@@ -195,7 +246,7 @@ FocusScope {
                     out.push({ wid: w.id, did: d.id, di: di, lscroll: d.scroll,
                         rx: w.x - l.screen.x, ry: w.y - l.screen.y, rw: w.w, rh: w.h, col: ci, row: wi,
                         colw: c.w, floating: false, shown: !c.tab || w.top === true, active: w.id === l.active, title: w.t || "", cls: w.c || "",
-                        blur: k.blur, round: k.round, bare: k.bare, shadow: k.shadow, cx: k.cx, cy: k.cy, cw: k.cw, ch: k.ch });
+                        blur: k.blur, round: k.round, bare: k.bare, shadow: k.shadow, cx: k.cx, cy: k.cy, cw: k.cw, ch: k.ch, closing: false });
                     blurs[di] = blurs[di] || (k.blur && (!c.tab || w.top === true));
                 });
             });
@@ -204,7 +255,7 @@ FocusScope {
                 out.push({ wid: w.id, did: d.id, di: di, lscroll: d.scroll,
                     rx: w.x - l.screen.x, ry: w.y - l.screen.y, rw: w.w, rh: w.h, col: -1, row: wi,
                     colw: 0, floating: true, shown: true, active: w.id === l.active, title: w.t || "", cls: w.c || "",
-                    blur: k.blur, round: k.round, bare: k.bare, shadow: k.shadow, cx: k.cx, cy: k.cy, cw: k.cw, ch: k.ch });
+                    blur: k.blur, round: k.round, bare: k.bare, shadow: k.shadow, cx: k.cx, cy: k.cy, cw: k.cw, ch: k.ch, closing: false });
                 blurs[di] = blurs[di] || k.blur;
             });
         });
@@ -217,7 +268,15 @@ FocusScope {
         const seen = {};
         want.forEach(w => { seen[w.wid] = true; });
         for (let i = winModel.count - 1; i >= 0; i--) {
-            if (!seen[winModel.get(i).wid]) {
+            const row = winModel.get(i);
+            if (seen[row.wid]) {
+                continue;
+            }
+            // a window that was closed (not moved elsewhere) fades and shrinks where it was, like niri's window-close, and the
+            // tile removes itself when that is over; the rest of the layout slides meanwhile
+            if (!row.closing && p > 0 && effect.windowGone(row.wid) && effect.closeDuration() > 0) {
+                winModel.setProperty(i, "closing", true);
+            } else if (!row.closing || p <= 0) {
                 winModel.remove(i);
             }
         }
@@ -232,6 +291,15 @@ FocusScope {
                 winModel.set(idx[w.wid], w);
             }
         });
+    }
+
+    function removeRow(wid) {
+        for (let i = 0; i < winModel.count; i++) {
+            if (winModel.get(i).wid === wid) {
+                winModel.remove(i);
+                return;
+            }
+        }
     }
 
     function applyStartRects() {
@@ -965,6 +1033,8 @@ FocusScope {
             required property bool round
             required property bool bare
             required property bool shadow
+            // the window was closed: the tile plays niri's window-close and then goes
+            required property bool closing
             // where the frame is in the thumbnail's texture, which also holds the shadow
             required property real cx
             required property real cy
@@ -1031,10 +1101,27 @@ FocusScope {
                 from: 0
                 onFinished: tile.openMs = -1
             }
-            scale: 0.5 + openT / 2
+            property real closeMs: -1
+            readonly property real closeT: closeMs < 0 ? 0 : root.effect.closeCurve(closeMs)
+            onClosingChanged: {
+                if (closing) {
+                    closeAnim.duration = Math.max(0, root.effect.closeDuration());
+                    closeAnim.to = closeAnim.duration;
+                    closeMs = 0;
+                    closeAnim.start();
+                }
+            }
+            NumberAnimation {
+                id: closeAnim
+                target: tile
+                property: "closeMs"
+                from: 0
+                onFinished: root.removeRow(tile.wid)
+            }
+            // niri: window-open scales from half size, window-close down to 0.8
+            scale: (0.5 + openT / 2) * ((1 - closeT) / 5 + 0.8)
             // layout-driven changes animate; zoom and scrolling do not, the effect's offset spring moves the tiles on a scroll
             readonly property real lsc: floating ? 0 : lscroll
-            property real ax: rx + lsc
             readonly property var fillRect: {
                 const wid = root.dragWid !== "" ? root.dragWid : (root.dropPending ? root.dropHold : "");
                 if (wid === "" || wid === tile.wid || tile.floating) {
@@ -1052,26 +1139,29 @@ FocusScope {
             }
             readonly property real eRy: fillRect ? fillRect.y - root.lay.screen.y : ry
             readonly property real eRh: fillRect ? fillRect.h : rh
-            property real ay: eRy
-            property real aw: rw
-            property real ah: eRh
-            Behavior on ax { enabled: tile.ready; NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
-            Behavior on ay { enabled: tile.ready; NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
-            Behavior on aw { enabled: tile.ready; NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
-            Behavior on ah { enabled: tile.ready; NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+            // a tile follows its layout rect with niri's springs: window-movement for the position, window-resize for the size
+            // (the same ones kiri_motion plays on the real windows), and not at all while animations are off
+            Glider { id: gx; effect: root.effect; target: tile.rx + tile.lsc; live: tile.ready }
+            Glider { id: gy; effect: root.effect; target: tile.eRy; live: tile.ready }
+            Glider { id: gw; effect: root.effect; target: tile.rw; live: tile.ready; resize: true }
+            Glider { id: gh; effect: root.effect; target: tile.eRh; live: tile.ready; resize: true }
+            readonly property real ax: gx.value
+            readonly property real ay: gy.value
+            readonly property real aw: gw.value
+            readonly property real ah: gh.value
 
             function startFrom(r) {
                 ready = false;
-                ax = r.x - root.lay.screen.x + lsc;
-                ay = r.y - root.lay.screen.y;
-                aw = r.width;
-                ah = r.height;
+                gx.jump(r.x - root.lay.screen.x + lsc);
+                gy.jump(r.y - root.lay.screen.y);
+                gw.jump(r.width);
+                gh.jump(r.height);
                 Qt.callLater(() => {
                     ready = true;
-                    ax = Qt.binding(() => tile.rx + tile.lsc);
-                    ay = Qt.binding(() => tile.eRy);
-                    aw = Qt.binding(() => tile.rw);
-                    ah = Qt.binding(() => tile.eRh);
+                    gx.glide();
+                    gy.glide();
+                    gw.glide();
+                    gh.glide();
                 });
             }
 
@@ -1111,7 +1201,7 @@ FocusScope {
             readonly property bool overDocks: kwinWindow !== null && root.dockTop >= 0 && kwinWindow.stackingOrder > root.dockTop
             z: held ? 100 : (overDocks ? 45 : (floating ? 10 : 0))
             // the held window is drawn by the overlay; this one stays (opacity, never visible) so its place and handlers live on
-            opacity: dragging || root.pressWid === wid ? 0 : (held && !floating ? root.dragAlpha : 1) * openT * filterAlpha
+            opacity: dragging || root.pressWid === wid ? 0 : (held && !floating ? root.dragAlpha : 1) * openT * (1 - closeT) * filterAlpha
             // the search: tiles that do not match fade to a fifth, and back, in a short ease instead of snapping on each key; a tile
             // that is pressed, dragged or on its way to the desktop is never dimmed, and at the closed end of the zoom every tile is
             // fully opaque whatever the query, so the close ends on the real desktop with nothing to pop in

@@ -398,14 +398,18 @@ class Grid {
     }
 
     public onColumnWidthChanged(column: Column) {
-        // niri: the view offset is relative to the active column
-        const keepOffset = !this.userResize && column === this.lastFocusedColumn && this.desktop.keepsViewOffset();
-        const offset = keepOffset ? this.desktop.getScrollX() - column.getLeft() : 0;
+        // niri: the view offset is relative to the active column, whichever column changes its width; the active column
+        // itself is fitted into the view afterwards
+        const focused = this.lastFocusedColumn !== null && this.lastFocusedColumn.grid === this ? this.lastFocusedColumn : null;
+        const keepOffset = !this.userResize && focused !== null && this.desktop.keepsViewOffset();
+        const offset = keepOffset ? this.desktop.getScrollX() - focused!.getLeft() : 0;
         this.columnsSetX(column);
         this.desktop.onLayoutChanged();
         if (keepOffset) {
-            this.desktop.setScroll(column.getLeft() + offset, true);
-            this.desktop.fitColumnInView(column);
+            this.desktop.setScroll(focused!.getLeft() + offset, true);
+            if (column === focused) {
+                this.desktop.fitColumnInView(column);
+            }
         } else if (!this.userResize) {
             this.desktop.autoAdjustScroll();
         }

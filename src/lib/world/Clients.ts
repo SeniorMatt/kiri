@@ -92,6 +92,12 @@ namespace Clients {
     }
 
     export function getKwinDesktopApprox(kwinClient: KwinClient) {
+        const desktop = kwinDesktopApprox(kwinClient);
+        // KWin may still name a desktop it has removed (as a window's or the current one) before it moves them on
+        return Workspace.desktops.includes(desktop) || Workspace.desktops.length === 0 ? desktop : Workspace.desktops[0];
+    }
+
+    function kwinDesktopApprox(kwinClient: KwinClient) {
         switch (kwinClient.desktops.length) {
         case 0:
             return currentDesktopOn(kwinClient.output);

@@ -28,6 +28,7 @@
 #include <QSet>
 #include <chrono>
 #include <memory>
+#include <QPointer>
 #include <QPointF>
 #include <QString>
 #include <QStringList>
@@ -83,6 +84,18 @@ private:
     // what is painted: every scrolling window at its frame x when the swipe locked + shift()
     // Fade: the script did not take the swipe, the windows glide back to their frames
     enum class Visual { Off, Drag, Held, Settle, Fade };
+    // a relayout while the view settles (a window closed, opened or moved): every window keeps gliding where the settle was
+    // taking it and eases over to where the new layout puts it, instead of jumping there when the settle ends
+    struct Glide { double from = 0; double v0 = 0; double to = 0; double since = -1; }; // v0: px per second at the start
+    void checkRelayout();
+    QHash<EffectWindow *, double> m_seen; // each scrolling window's frame x as last looked at, while the view settles
+    double glideValue(EffectWindow *w) const;
+    double glideVelocity(EffectWindow *w) const;
+    bool glidesActive() const;
+    void pruneGhosts();
+    QHash<EffectWindow *, Glide> m_glide;
+    QHash<EffectWindow *, QPointer<EffectWindow>> m_ghosts; // closed windows that are still painted by an effect
+    double m_springTo = 0;
     void lockVisual();
     void stopVisual();
     double shift() const;

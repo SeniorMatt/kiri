@@ -563,10 +563,10 @@ if [ "$(kreadconfig6 --file kwinrc --group Kiri-install --key spectacleRule)" !=
     fi
     w Kiri-install spectacleRule done
 fi
-# 0.10.4: dynamic desktops are experimental and off by default; turned off once for those who had them on
-if [ "$(kreadconfig6 --file kwinrc --group Kiri-install --key dynamicDesktopsOff)" != done ]; then
-    w Script-kiri dynamicDesktops false
-    w Kiri-install dynamicDesktopsOff done
+# 1.3: dynamic desktops are on by default; the "off" that 0.10.4 wrote for everyone is removed once, so the default applies
+if [ "$(kreadconfig6 --file kwinrc --group Kiri-install --key dynamicDesktopsOn)" != done ]; then
+    d Script-kiri dynamicDesktops
+    w Kiri-install dynamicDesktopsOn done
 fi
 # 1.0: the wheel and mouse button binds are one per line in the settings; a saved list from before is converted once
 binds=$(kreadconfig6 --file kwinrc --group Script-kiri --key pointerBinds)

@@ -144,7 +144,7 @@ const configDef = [
     {
         name: "focusFollowsMouse", // needs KWin's focus policy on "Click to focus" (install.sh sets it)
         type: "Bool",
-        default: true,
+        default: false, // off like niri
     },
     {
         name: "focusFollowsMouseModifier", // "off": always; else focus only follows the mouse while this key is held
@@ -754,7 +754,7 @@ const configDef = [
     {
         name: "dynamicDesktops",
         type: "Bool",
-        default: false, // niri's workspaces; off by default, desktops stay as the user set them
+        default: true, // niri's workspaces
     },
     {
         name: "emptyDesktopAboveFirst",

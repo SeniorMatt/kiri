@@ -11,6 +11,8 @@
 #include <pointer_input.h>
 #include <virtualdesktops.h>
 #include <window.h>
+#include <scene/surfaceitem.h>
+#include <scene/windowitem.h>
 #include <core/colorspace.h>
 #include <core/pixelgrid.h>
 #include <core/renderviewport.h>
@@ -43,6 +45,7 @@
 #include <QStandardPaths>
 #include <QVector2D>
 #include <QVector3D>
+#include <QVector4D>
 
 #include <epoxy/gl.h>
 
@@ -1954,6 +1957,18 @@ KIRI_PAINT_RET Effect::drawWindow(const KWin::RenderTarget &renderTarget, const 
         m_cornerShader->setUniform("windowTopLeft", QVector2D(frame.x() - expanded.x(), frame.y() - expanded.y()));
         m_cornerShader->setUniform("outlineWidth", float(std::ceil(scale)));
         m_cornerShader->setUniform("hideShadow", hideShadow ? 1.0f : 0.0f);
+        {
+            // the part of the frame the client declared opaque (one rectangle, the usual case): its alpha is not shown
+            QVector4D opaque(0, 0, 0, 0);
+            if (const KWin::WindowItem *item = w->windowItem(); item && item->surfaceItem()) {
+                const KWin::RegionF region = item->surfaceItem()->opaque();
+                if (region.rects().size() == 1) {
+                    const KWin::RectF r = region.rects().front().translated(w->bufferGeometry().topLeft() - w->frameGeometry().topLeft());
+                    opaque = QVector4D(r.x() * scale, r.y() * scale, r.width() * scale, r.height() * scale);
+                }
+            }
+            m_cornerShader->setUniform("opaqueRect", opaque);
+        }
         KWin::ShaderManager::instance()->popShader();
     } else {
         unredirect(w);

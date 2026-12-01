@@ -115,6 +115,11 @@ class Desktop {
             targetScrollX = left;
         } else if (right > initialVisibleRange.getRight()) {
             targetScrollX = right - this.tilingArea.width;
+        } else if (this.keepsViewOffset()) {
+            // niri's compute_new_view_offset: a column that is fully in view leaves the view as it is, wherever the user put it
+            // (center-visible-columns leaves it beyond the ends of the strip, which the clamp would undo)
+            this.dirtyScroll = false;
+            return;
         } else {
             targetScrollX = initialVisibleRange.getLeft();
         }

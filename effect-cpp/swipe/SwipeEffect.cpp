@@ -82,10 +82,101 @@ SwipeEffect::SwipeEffect()
     m_filter = std::make_unique<PointerFilter>(this);
     input()->installInputEventFilter(m_filter.get());
     // m_g0 is keyed by window pointer and lockVisual() calls scrolls() on its keys: a deleted window must go
+    // a closed window is still painted (its close animation) where the swipe had put it: it stays in m_g0 as long as it
+    // lives, and is dropped when it is gone (pruneGhosts)
     connect(effects, &EffectsHandler::windowDeleted, this, [this](EffectWindow *w) {
-        m_g0.remove(w);
         m_catch.remove(w);
+        m_glide.remove(w);
+        m_seen.remove(w);
+        if (m_g0.contains(w) && m_visual != Visual::Off) {
+            m_ghosts.insert(w, QPointer<EffectWindow>(w));
+        } else {
+            m_g0.remove(w);
+        }
     });
+}
+
+void SwipeEffect::pruneGhosts()
+{
+    for (auto it = m_ghosts.begin(); it != m_ghosts.end();) {
+        if (it.value().isNull()) {
+            m_g0.remove(it.key());
+            m_catch.remove(it.key());
+            m_glide.remove(it.key());
+            m_seen.remove(it.key());
+            it = m_ghosts.erase(it);
+        } else {
+            ++it;
+        }
+    }
+}
+
+// a cubic Hermite from where the window is painted, at the speed it moves, to where the layout wants it at rest: a new
+// target while it still glides carries the speed on (no hitch), like niri's springs
+double SwipeEffect::glideValue(EffectWindow *w) const
+{
+    const auto it = m_glide.constFind(w);
+    if (it == m_glide.constEnd()) {
+        return 0.0;
+    }
+    const double p = it->since < 0.0 ? 0.0 : std::clamp((m_frameTime - it->since) / CatchUpTime, 0.0, 1.0);
+    const double h00 = 2 * p * p * p - 3 * p * p + 1, h10 = p * p * p - 2 * p * p + p, h01 = -2 * p * p * p + 3 * p * p;
+    return h00 * it->from + h10 * CatchUpTime * it->v0 + h01 * it->to;
+}
+
+double SwipeEffect::glideVelocity(EffectWindow *w) const
+{
+    const auto it = m_glide.constFind(w);
+    if (it == m_glide.constEnd() || it->since < 0.0) {
+        return 0.0;
+    }
+    const double p = std::clamp((m_frameTime - it->since) / CatchUpTime, 0.0, 1.0);
+    const double d00 = 6 * p * p - 6 * p, d10 = 3 * p * p - 4 * p + 1, d01 = -6 * p * p + 6 * p;
+    return (d00 * it->from + d10 * CatchUpTime * it->v0 + d01 * it->to) / CatchUpTime;
+}
+
+bool SwipeEffect::glidesActive() const
+{
+    for (auto it = m_glide.cbegin(); it != m_glide.cend(); ++it) {
+        if (it->since < 0.0 || m_frameTime - it->since < CatchUpTime) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// While the view settles the script does not move the windows any more: they only move when the layout changes (a window
+// closed or opened, a column moved). Where the settle ends for a window is where it was at the release (g0) plus the
+// settle's travel; where the layout now wants it is its frame. The difference is eased in, from where it is painted now.
+void SwipeEffect::checkRelayout()
+{
+    if (m_visual != Visual::Settle || !m_began) {
+        return;
+    }
+    const double finalShift = m_sEnd - (m_springTo - m_springFrom);
+    for (auto it = m_seen.begin(); it != m_seen.end(); ++it) {
+        EffectWindow *w = it.key();
+        const double x = w->frameGeometry().x();
+        if (std::abs(x - it.value()) < 0.01) {
+            continue;
+        }
+        it.value() = x;
+        if (!m_g0.contains(w) || m_ghosts.contains(w) || !scrolls(w)) {
+            continue;
+        }
+        const double wanted = x - (m_g0.value(w) + finalShift);
+        const double now = glideValue(w);
+        const double speed = glideVelocity(w);
+        if (std::abs(wanted - now) < 0.5 && !m_glide.contains(w)) {
+            continue; // the script's own move to where the settle ends
+        }
+        Glide g;
+        g.from = now;
+        g.v0 = speed;
+        g.to = wanted;
+        g.since = m_frameTime;
+        m_glide.insert(w, g);
+    }
 }
 
 SwipeEffect::~SwipeEffect()
@@ -376,6 +467,7 @@ void SwipeEffect::lockVisual()
 {
     m_d0 = 0.0;
     double s0 = 0.0;
+    pruneGhosts();
     // where every window is painted now, relative to its frame (a picture still held or settling)
     QHash<EffectWindow *, double> painted;
     if (m_visual != Visual::Off && m_visual != Visual::Fade && m_began) {
@@ -383,14 +475,17 @@ void SwipeEffect::lockVisual()
         for (auto it = m_g0.cbegin(); it != m_g0.cend(); ++it) {
             const double offset = windowOffset(it.key());
             painted.insert(it.key(), offset);
-            if (!found && scrolls(it.key())) {
-                s0 = it.value() + shift() - paintedX(it.key());
+            if (!found && scrolls(it.key()) && !m_ghosts.contains(it.key())) {
+                s0 = it.value() + shift() + (m_visual == Visual::Settle ? glideValue(it.key()) : 0.0) - paintedX(it.key());
                 found = true;
             }
         }
     }
     m_g0.clear();
     m_catch.clear();
+    m_glide.clear();
+    m_seen.clear();
+    m_ghosts.clear();
     for (EffectWindow *w : effects->stackingOrder()) {
         m_g0.insert(w, paintedX(w));
     }
@@ -418,6 +513,9 @@ void SwipeEffect::stopVisual()
     m_visual = Visual::Off;
     m_g0.clear();
     m_catch.clear();
+    m_glide.clear();
+    m_seen.clear();
+    m_ghosts.clear();
     m_began = false;
     effects->setProperty("kiriSwipeVisual", false);
     effects->addRepaintFull();
@@ -450,7 +548,7 @@ double SwipeEffect::windowOffset(EffectWindow *w) const
     double offset = 0.0;
     const auto it = m_g0.constFind(w);
     if (it != m_g0.constEnd() && scrolls(w) && m_visual != Visual::Fade) {
-        offset = it.value() + shift() - paintedX(w);
+        offset = it.value() + shift() + (m_visual == Visual::Settle ? glideValue(w) : 0.0) - paintedX(w);
     }
     const auto c = m_catch.constFind(w);
     if (c != m_catch.constEnd()) {
@@ -544,6 +642,12 @@ bool SwipeEffect::command(const QString &json)
             m_spring = NiriAnim::Anim::off(to, to);
         }
         m_springFrom = from;
+        m_springTo = to;
+        m_glide.clear();
+        m_seen.clear();
+        for (auto it = m_g0.cbegin(); it != m_g0.cend(); ++it) {
+            m_seen.insert(it.key(), it.key()->frameGeometry().x());
+        }
         m_since = m_frameTime = nowSeconds();
         m_visual = Visual::Settle;
         effects->addRepaintFull();
@@ -559,6 +663,13 @@ bool SwipeEffect::command(const QString &json)
 void SwipeEffect::prePaintScreen(ScreenPrePaintData &data)
 {
     m_frameTime = nowSeconds();
+    pruneGhosts();
+    for (auto it = m_glide.begin(); it != m_glide.end(); ++it) {
+        if (it->since < 0.0) {
+            it->since = m_frameTime;
+        }
+    }
+    checkRelayout();
     if (m_bridgeSince > 0.0 && m_frameTime - m_bridgeSince > BridgeTimeout) {
         // the script did not take this swipe over (Plasma mode, or a swipe it does not scroll): what the last begin said
         // is not trusted any more, and the windows glide back to their places instead of staying where they were put
@@ -588,13 +699,13 @@ void SwipeEffect::prePaintScreen(ScreenPrePaintData &data)
     }
     if (m_visual != Visual::Off) {
         if (KIRI_SWIPE().isDebugEnabled()) {
+            QString line;
             for (auto it = m_g0.cbegin(); it != m_g0.cend(); ++it) {
                 if (scrolls(it.key())) {
-                    qCDebug(KIRI_SWIPE) << "frame" << std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now().time_since_epoch()).count()
-                                        << "g0" << it.value() << "frame" << it.key()->frameGeometry().x() << "painted" << it.key()->frameGeometry().x() + (m_began ? windowOffset(it.key()) : 0.0) << "scale" << m_scale;
-                    break;
+                    line += QStringLiteral(" %1=%2/%3").arg(it.key()->caption().left(8)).arg(it.key()->frameGeometry().x() + (m_began ? windowOffset(it.key()) : 0.0), 0, 'f', 0).arg(it.key()->frameGeometry().x(), 0, 'f', 0);
                 }
             }
+            qCDebug(KIRI_SWIPE) << "paint" << std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now().time_since_epoch()).count() / 1000 << line;
         }
     }
     effects->prePaintScreen(data);
@@ -620,8 +731,23 @@ KIRI_PAINT_RET SwipeEffect::paintWindow(const RenderTarget &renderTarget, const 
 
 void SwipeEffect::postPaintScreen()
 {
-    if (m_visual == Visual::Settle && m_frameTime - m_since >= m_spring.duration()) {
-        stopVisual(); // the script has long moved the windows to where the spring ends
+    if (m_visual == Visual::Settle && m_frameTime - m_since >= m_spring.duration() && !glidesActive()) {
+        // the script has long moved the windows to where the spring ends. Where a relayout since then has left a window
+        // painted away from its frame, it glides over instead of jumping when the picture stops
+        QHash<EffectWindow *, double> painted;
+        bool apart = false;
+        for (auto it = m_g0.cbegin(); it != m_g0.cend(); ++it) {
+            const double offset = windowOffset(it.key());
+            painted.insert(it.key(), offset);
+            apart = apart || std::abs(offset) >= 0.5;
+        }
+        if (apart && m_began) {
+            m_sEnd = shift();
+            m_visual = Visual::Fade;
+            setCatchUp(painted);
+        } else {
+            stopVisual();
+        }
     } else if (m_visual == Visual::Fade && m_frameTime - m_catchSince >= CatchUpTime) {
         stopVisual(); // back where they are
     } else if (m_visual != Visual::Off) {

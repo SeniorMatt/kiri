@@ -121,6 +121,14 @@ public:
     // niri's window-open animation (0 -> 1) after ms, and its length in ms
     Q_INVOKABLE double openCurve(double ms) const;
     Q_INVOKABLE double openDuration() const;
+    // niri's window-resize spring (0 -> 1) after ms, and its length in ms; the tiles size themselves with it
+    Q_INVOKABLE double resizeCurve(double ms) const;
+    Q_INVOKABLE double resizeDuration() const;
+    // niri's window-close animation (0 -> 1) after ms, and its length in ms: a tile fades out and shrinks while it runs
+    Q_INVOKABLE double closeCurve(double ms) const;
+    Q_INVOKABLE double closeDuration() const;
+    // the window is closed (or gone): its tile plays the close animation instead of just vanishing
+    Q_INVOKABLE bool windowGone(const QString &windowId) const;
     // a fixed duration in ms scaled by the animation speed setting
     Q_INVOKABLE double animMs(double ms) const;
     qreal shadowSoftness() const { return m_shadowSoftness; }

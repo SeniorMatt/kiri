@@ -758,7 +758,12 @@ function withoutKiriLog<T>(f: () => T): T {
                 // closing window
                 clock += r < 0.7 ? 300 : r < 0.95 ? 700 : 5000;
                 if (process.env.FUZZ_LEAKS !== undefined) { console.log(`STEP ${step}`); }
+                const desktopBefore = run.workspaceMock.currentDesktop;
                 last = run.step();
+                // niri: closing windows never moves the view to another workspace, and the active one is never removed
+                if (/^close/.test(last) && !/shortcut/.test(last) && run.workspaceMock.currentDesktop !== desktopBefore) {
+                    throw new FuzzFailure(`closing windows switched the desktop from ${desktopBefore.name} to ${run.workspaceMock.currentDesktop.name}`);
+                }
                 run.log.push(last);
                 if (process.env.FUZZ_TRACE !== undefined) { console.log(`${step}: ${last}\n${run.dump()}`); }
                 run.checkInvariants();

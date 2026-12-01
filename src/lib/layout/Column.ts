@@ -263,6 +263,41 @@ class Column {
         this.setWidth(this.width + widthDelta, setPreferred);
     }
 
+    // the width as it is saved over a reload of the settings (or a restart of the script)
+    public captureWidth() {
+        return {
+            width: this.width,
+            fixed: this.fixedWidth,
+            setByUser: this.widthSetByUser,
+            areaWidth: this.grid.desktop.tilingArea.width,
+            gap: this.grid.config.gapsInnerHorizontal,
+            beforeMaximize: this.widthBeforeMaximize,
+            presetIndex: this.getPresetIndex(),
+        };
+    }
+
+    public restoreWidth(saved: { width: number, fixed: boolean, setByUser: boolean, areaWidth: number, gap: number, beforeMaximize?: number, presetIndex?: number }, keepPreset: boolean) {
+        const area = this.grid.desktop.tilingArea.width;
+        const gap = this.grid.config.gapsInnerHorizontal;
+        // a share of the area stays a share (the same formula as when a column goes to an output of another size)
+        // (a width that only came from the window's own size, never asked for, is a pixel width too)
+        const proportional = saved.setByUser && !saved.fixed;
+        const resolve = (width: number) => !proportional ? width : Math.round((width + saved.gap) / (saved.areaWidth + saved.gap) * (area + gap) - gap);
+        this.setWidth(resolve(saved.width), true, true);
+        this.fixedWidth = saved.fixed;
+        this.widthSetByUser = saved.setByUser;
+        this.widthBeforeMaximize = saved.beforeMaximize === undefined ? undefined : resolve(saved.beforeMaximize);
+        if (keepPreset && saved.presetIndex !== undefined) {
+            this.presetIndex = saved.presetIndex;
+            this.presetWidth = this.width;
+        }
+    }
+
+    public convertHeightsToAutoForConfig() {
+        this.convertHeightsToAuto();
+        this.resizeWindows();
+    }
+
     public updateWidth() {
         this.presetIndex = undefined;
         this.presetWidth = undefined;

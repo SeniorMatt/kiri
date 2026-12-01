@@ -92,10 +92,12 @@ tests.register("set-workspace-name and unset-workspace-name", 3, () => {
     config.desktopBindNames = JSON.stringify(["mail", "web"]);
     const { qtMock, workspaceMock, world } = init(config);
     const manager = getClientManager(world);
-    const [d1, d2] = workspaceMock.desktops;
+    const [d1] = workspaceMock.desktops;
+    Assert.equal(workspaceMock.desktops.length, 1, { message: "only one empty desktop at the end: the one shown" });
     qtMock.fireShortcut("set-desktop-name-1");
     Assert.equal(d1.name, "mail");
-    Assert.equal(workspaceMock.desktops.length, 2, { message: "not the last desktop: nothing is added" });
+    Assert.equal(workspaceMock.desktops.length, 2, { message: "the last desktop got a name, so an empty one is added below" });
+    const d2 = workspaceMock.desktops[1];
     qtMock.fireShortcut("set-desktop-name-1");
     Assert.equal(d1.name, "mail", { message: "setting the same name again changes nothing" });
 
@@ -266,12 +268,12 @@ tests.register("Dynamic desktops: coming back to the empty desktop keeps it", 3,
     }
 });
 
-tests.register("Dynamic desktops are off by default (fixed desktops, like Plasma)", 1, () => {
+tests.register("Dynamic desktops are on by default (like niri)", 1, () => {
     const config: any = {};
     for (const prop of configDef) {
         config[prop.name] = prop.default;
     }
-    Assert.equal(config.dynamicDesktops, false);
+    Assert.equal(config.dynamicDesktops, true);
     Assert.equal(config.emptyDesktopAboveFirst, false);
     Assert.equal(config.desktopAutoBackAndForth, false);
 });

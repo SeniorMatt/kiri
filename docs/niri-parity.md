@@ -187,7 +187,7 @@ Action list = niri `Action` enum, `niri-config/src/binds.rs` 240-540 (every vari
 
 | Item | niri behaviour | niri source | Status | Kiri | Test |
 |---|---|---|---|---|---|
-| One empty workspace always at the bottom | filling it creates a new empty one below | monitor.rs `clean_up_workspaces`; wiki Workspaces | done | `dynamicDesktops` option, OFF by default; DynamicDesktops.ts. Nothing is added or removed while a desktop switch animates; kiri-mode puts the user's own desktops back in Plasma mode | dynamicDesktops, workspaces |
+| One empty workspace always at the bottom | filling it creates a new empty one below | monitor.rs `clean_up_workspaces`; wiki Workspaces | done | `dynamicDesktops` option, on by default; DynamicDesktops.ts. Nothing is added or removed while a desktop switch animates; kiri-mode puts the user's own desktops back in Plasma mode | dynamicDesktops, workspaces |
 | Empty workspace in the middle is removed when switching away | | monitor.rs | done | same option; removed 500 ms after the last switch (niri: when the animation ends) | dynamicDesktops, workspaces |
 | workspace-auto-back-and-forth | `focus-workspace N` on the current workspace goes to the previous one | input.rs `workspace_auto_back_and_forth`; layout/mod.rs; monitor.rs | done | `desktopAutoBackAndForth`; applies to `desktop-N` and `desktop-named-N` | workspaces |
 | focus-workspace-previous | | monitor.rs | done | `desktop-previous-used` | keyBindings |

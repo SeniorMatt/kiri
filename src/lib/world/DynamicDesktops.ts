@@ -12,6 +12,8 @@ class DynamicDesktops {
     private cleanupArmed = false;
     private touched = false;
     private rows = -1;
+    // closed windows KWin may still list in Workspace.windows while windowRemoved runs
+    private readonly gone = new Set<KwinClient>();
     private readonly cleanupDelayer: Delayer;
 
     constructor(
@@ -62,9 +64,18 @@ class DynamicDesktops {
         if (this.named.has(kwinDesktop.id) || this.isOccupied(kwinDesktop)) {
             return false;
         }
-        return !Workspace.windows.some(kwinClient =>
+        return !Workspace.windows.some(kwinClient => !this.gone.has(kwinClient) &&
             (kwinClient.normalWindow || kwinClient.dialog) && !kwinClient.desktopWindow && !kwinClient.dock &&
             kwinClient.desktops.length > 0 && kwinClient.desktops.includes(kwinDesktop));
+    }
+
+    public onWindowRemoved(kwinClient: KwinClient) {
+        this.gone.add(kwinClient);
+        for (const old of [...this.gone]) {
+            if (!Workspace.windows.includes(old)) {
+                this.gone.delete(old);
+            }
+        }
     }
 
     public findByName(name: string): KwinDesktop|undefined {
@@ -99,6 +110,7 @@ class DynamicDesktops {
                     this.armCleanup();
                 } else {
                     this.ensureEmptyDesktops();
+                    this.removeExtraTrailing();
                     this.armCleanup();
                 }
             }
@@ -149,6 +161,30 @@ class DynamicDesktops {
         }
     }
 
+    // Not niri (it keeps both until the next switch), the owner's choice: when the desktop above the empty bottom one
+    // becomes empty while it is shown (its last window closed or moved away), the bottom one is extra and goes at once,
+    // so there is only ever one empty desktop at the end
+    private extraTrailing(): KwinDesktop|null {
+        const desktops = Workspace.desktops;
+        if (desktops.length < 2 || (this.config.emptyAbove && desktops.length === 2)) {
+            return null;
+        }
+        const last = desktops[desktops.length - 1];
+        const above = desktops[desktops.length - 2];
+        if (this.isEmpty(last) && this.isEmpty(above) && isDesktopShownAnywhere(above) && !isDesktopShownAnywhere(last) && !this.isReserved(last)) {
+            return last;
+        }
+        return null;
+    }
+
+    private removeExtraTrailing() {
+        for (let desktop = this.extraTrailing(); desktop !== null; desktop = this.extraTrailing()) {
+            log("dynamic desktops: removing the extra empty desktop at the bottom", desktop.name);
+            Workspace.removeDesktop(desktop);
+            this.touched = true;
+        }
+    }
+
     private isReserved(kwinDesktop: KwinDesktop) {
         return this.reserved !== null && this.reserved.id === kwinDesktop.id && Date.now() < this.reserved.until;
     }
@@ -181,7 +217,7 @@ class DynamicDesktops {
         if (this.cleanupArmed || !this.config.enabled) {
             return;
         }
-        if (this.removable().length > 0 || this.allEmptyAboveFirst() || (this.switchRunning() && this.needsEmptyDesktops())) {
+        if (this.removable().length > 0 || this.extraTrailing() !== null || this.allEmptyAboveFirst() || (this.switchRunning() && this.needsEmptyDesktops())) {
             this.cleanupArmed = true;
             this.cleanupDelayer.run();
         }
@@ -208,6 +244,7 @@ class DynamicDesktops {
         this.suspended = true;
         try {
             this.ensureEmptyDesktops();
+            this.removeExtraTrailing();
             for (const desktop of this.removable()) {
                 log("dynamic desktops: removing the empty desktop", desktop.name);
                 Workspace.removeDesktop(desktop);

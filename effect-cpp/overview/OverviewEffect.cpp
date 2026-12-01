@@ -1192,6 +1192,36 @@ double OverviewEffect::openDuration() const
     return NiriAnim::openAnim().duration() * NiriAnim::timeFactor() * 1000.0;
 }
 
+double OverviewEffect::resizeCurve(double ms) const
+{
+    const double factor = NiriAnim::timeFactor();
+    const NiriAnim::Anim &resize = NiriAnim::resizeSpring();
+    return factor > 0 && !resize.isOff() ? resize.value(ms / 1000.0 / factor) : 1.0;
+}
+
+double OverviewEffect::resizeDuration() const
+{
+    return NiriAnim::resizeSpring().duration() * NiriAnim::timeFactor() * 1000.0;
+}
+
+double OverviewEffect::closeCurve(double ms) const
+{
+    const double factor = NiriAnim::timeFactor();
+    const NiriAnim::Anim &close = NiriAnim::closeAnim();
+    return factor > 0 && !close.isOff() ? std::clamp(close.clampedValue(ms / 1000.0 / factor), 0.0, 1.0) : 1.0;
+}
+
+double OverviewEffect::closeDuration() const
+{
+    return NiriAnim::closeAnim().duration() * NiriAnim::timeFactor() * 1000.0;
+}
+
+bool OverviewEffect::windowGone(const QString &windowId) const
+{
+    const EffectWindow *w = effects->findWindow(QUuid(windowId));
+    return !w || w->isDeleted();
+}
+
 double OverviewEffect::animMs(double ms) const
 {
     return ms * NiriAnim::timeFactor();

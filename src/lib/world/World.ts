@@ -33,11 +33,13 @@ class World {
     private overview!: Overview;
     private readonly shortcutKeys: Record<string, string[]>;
     private readonly layoutProfiles: LayoutProfiles;
+    private readonly presetStrings: { widths: string, heights: string };
 
     private readonly viewAnimationConfig: { animHorizontalViewMovement: string, animationsOff: boolean, animationsSlowdown: number };
 
     constructor(config: Config, keyBindings: KeyBindings | null = null, layout: World.Layout | null = null) {
         setCursorWarpConfig(config);
+        this.presetStrings = { widths: config.presetWidths, heights: config.presetHeights };
         this.viewAnimationConfig = config;
         this.shortcutKeys = config.shortcutKeys;
         const focusPasser = new FocusPassing.Passer();
@@ -155,7 +157,7 @@ class World {
         this.addExistingClients(layout);
         ClientState.Tiled.savedOwnFrames = new Map();
         if (layout !== null) {
-            this.restoreLayout(layout);
+            this.restoreLayout(layout, config);
         }
         // the focused window keeps the focus (KWin does not say it again)
         const active = Workspace.activeWindow;
@@ -308,6 +310,7 @@ class World {
                     heightRatios: column.getHeightRatios(),
                     tabbed: column.isTabbed(),
                     output: desktop.outputName,
+                    width: column.captureWidth(),
                 });
             }
             const focused = desktop.grid.getLastFocusedWindow();
@@ -335,13 +338,14 @@ class World {
         }
         const previousDesktop = this.getPreviousDesktop(this.getFocusedOutput());
         return {
+            presetWidths: this.presetStrings.widths, presetHeights: this.presetStrings.heights,
             columns, views, floating: floating.floating, manual: floating.manual, floatingFrames: floating.floatingFrames, ownFrames,
             namedDesktops: this.dynamicDesktops.captureNamed(),
             previousDesktop: previousDesktop !== null && Workspace.desktops.includes(previousDesktop) ? previousDesktop.id : undefined,
         };
     }
 
-    private restoreLayout(layout: World.Layout) {
+    private restoreLayout(layout: World.Layout, config: Config) {
         const byId = new Map<string, KwinClient>();
         for (const kwinClient of Workspace.windows) {
             byId.set(String(kwinClient.internalId), kwinClient);
@@ -399,6 +403,14 @@ class World {
                 column.resizeWindows();
             }
             column.setTabbed(savedColumn.tabbed);
+            // niri's Column::update_config: proportional widths are resolved again against the new area and gaps, fixed
+            // ones stay; the preset index goes when the preset widths changed, preset heights become automatic
+            if (savedColumn.width !== undefined) {
+                column.restoreWidth(savedColumn.width, layout.presetWidths === undefined || layout.presetWidths === config.presetWidths);
+            }
+            if (layout.presetHeights !== undefined && layout.presetHeights !== config.presetHeights) {
+                column.convertHeightsToAutoForConfig();
+            }
         }
     }
 
@@ -438,6 +450,10 @@ class World {
         }
         // a floating window is on the output it is on
         return this.clientManager.isFloating(active) && active.output ? active.output.name : null;
+    }
+
+    public onWindowRemoved(kwinClient: KwinClient) {
+        this.dynamicDesktops.onWindowRemoved(kwinClient);
     }
 
     private update() {
@@ -998,7 +1014,10 @@ namespace World {
             }[];
             heightRatios: number[];
             tabbed: boolean;
+            width?: { width: number, fixed: boolean, setByUser: boolean, areaWidth: number, gap: number, beforeMaximize?: number, presetIndex?: number };
         }[];
+        presetWidths?: string;
+        presetHeights?: string;
         floating: string[];
         manual: string[];
         floatingFrames: { id: string, x: number, y: number, width: number, height: number }[];
