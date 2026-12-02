@@ -21,6 +21,10 @@ Item {
     signal openShortcuts(string component)
 
     property var rows: []
+    // what a search looks through: the rows above and every other action of Kiri with a key
+    property var allRows: []
+    // matches left out of the window while searching (only as many as the list holds are shown)
+    property int hidden: 0
     property string query: searchField.text
     // the columns on screen: the rows that match the search, `perColumn` to a column
     property var view: []
@@ -97,8 +101,9 @@ Item {
         if (Workspace.activeScreen) {
             screenRect = Workspace.activeScreen.geometry;
         }
-        loadModel((model) => {
+        loadModel((model, all) => {
             overlay.rows = model;
+            overlay.allRows = all ?? model;
             searchField.text = "";
             overlay.layoutAll();
             overlay.rebuild();
@@ -133,14 +138,18 @@ Item {
         if (hotkeys === null) {
             return;
         }
-        const found = hotkeys.filter(rows, query);
+        const all = hotkeys.filter(query.trim() === "" ? rows : allRows, query);
+        // the window keeps the size of the whole list: the first matches fill it, the rest is a count
+        const room = Math.max(columnCount * perColumn, 12);
+        const found = query.trim() === "" ? all : all.slice(0, room);
+        hidden = all.length - found.length;
         matches = found;
         view = chunks(found).map((list, i) => {
             const own = measure(list);
             const full = fullColumns[i] ?? own;
             return { rows: list, key: Math.max(own.key, full.key), title: Math.max(own.title, full.title) };
         });
-        if (query === "") {
+        if (query.trim() === "") {
             shownWidth = contentWidth;
         } else {
             const shown = view.reduce((sum, column) => sum + columnWidth(column), 0) + (view.length - 1) * columnGap;
@@ -257,7 +266,7 @@ Item {
 
                 Item {
                     width: parent.width
-                    height: Math.max(overlay.rowHeight, overlay.view.length > 0 ? overlay.view[0].rows.length * overlay.rowHeight : 0)
+                    height: Math.max(overlay.rowHeight, overlay.view.length > 0 ? overlay.view[0].rows.length * overlay.rowHeight : 0) + (overlay.hidden > 0 ? overlay.rowHeight : 0)
 
                     Row {
                         id: columnsRow
@@ -316,6 +325,14 @@ Item {
                                 }
                             }
                         }
+                    }
+
+                    PlasmaComponents3.Label {
+                        visible: overlay.hidden > 0
+                        anchors.bottom: parent.bottom
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        text: overlay.hidden + " more, type to narrow down"
+                        opacity: 0.6
                     }
 
                     PlasmaComponents3.Label {

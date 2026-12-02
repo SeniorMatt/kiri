@@ -960,7 +960,7 @@ function getNumKeyBindings(world: World, actions: Actions): NumKeyBinding[] {
         },
         {
             name: "column-width-set-{}",
-            description: "Width: set to entry {} of the list of widths to set",
+            description: "Width: preset {} (the \"Widths to set\" list in Kiri's Layout settings)",
             action: (i: number) => {
                 const change = actions.config.columnWidthChanges[i];
                 if (change !== undefined) {
@@ -970,7 +970,7 @@ function getNumKeyBindings(world: World, actions: Actions): NumKeyBinding[] {
         },
         {
             name: "window-height-set-{}",
-            description: "Height: set to entry {} of the list of heights to set",
+            description: "Height: preset {} (the \"Heights to set\" list in Kiri's Layout settings)",
             action: (i: number) => {
                 const change = actions.config.windowHeightChanges[i];
                 if (change !== undefined) {
@@ -1005,7 +1005,7 @@ function getNumKeyBindings(world: World, actions: Actions): NumKeyBinding[] {
         },
         {
             name: "desktop-named-{}",
-            description: "Switch to the {}th desktop name of the niri binds (niri's focus-workspace \"name\")",
+            description: "Go to named desktop {} (niri's focus-workspace \"name\")",
             action: (i: number) => {
                 const index = boundDesktopIndex(world, i);
                 if (index >= 0) {
@@ -1015,7 +1015,7 @@ function getNumKeyBindings(world: World, actions: Actions): NumKeyBinding[] {
         },
         {
             name: "column-move-to-desktop-named-{}",
-            description: "Move column to the {}th desktop name of the niri binds (niri's move-column-to-workspace \"name\")",
+            description: "Move column to named desktop {} (niri's move-column-to-workspace \"name\")",
             action: (i: number) => {
                 const index = boundDesktopIndex(world, i);
                 if (index >= 0) {
@@ -1025,7 +1025,7 @@ function getNumKeyBindings(world: World, actions: Actions): NumKeyBinding[] {
         },
         {
             name: "window-move-to-desktop-named-{}",
-            description: "Move window to the {}th desktop name of the niri binds (niri's move-window-to-workspace \"name\")",
+            description: "Move window to named desktop {} (niri's move-window-to-workspace \"name\")",
             action: (i: number) => {
                 const index = boundDesktopIndex(world, i);
                 if (index >= 0) {
@@ -1035,7 +1035,7 @@ function getNumKeyBindings(world: World, actions: Actions): NumKeyBinding[] {
         },
         {
             name: "set-desktop-name-{}",
-            description: "Name the current desktop with the {}th desktop name of the niri binds (niri's set-workspace-name)",
+            description: "Name this desktop with name {} (niri's set-workspace-name)",
             action: (i: number) => {
                 const name = world.desktopBindNames[i];
                 if (name !== undefined) {

@@ -5,6 +5,7 @@
 #include <KConfigDialogManager>
 #include <KConfigGroup>
 #include <KConfigLoader>
+#include <KColorScheme>
 #include <KGlobalAccel>
 #include <KGlobalShortcutInfo>
 #include <KKeySequenceWidget>
@@ -49,6 +50,7 @@
 #include <QRegularExpression>
 #include <QScrollArea>
 #include <QSet>
+#include <QShortcut>
 #include <QStackedWidget>
 #include <QStandardPaths>
 #include <QTimer>
@@ -248,6 +250,11 @@ private Q_SLOTS:
         const auto it = m_keyRowOf.constFind(sender());
         if (it != m_keyRowOf.constEnd()) {
             refreshKeyRow(*it);
+            const int family = m_familyOf.value(*it, -1);
+            if (family >= 0) {
+                m_families[family].open = true; // a key was set: the rows stay, even if it is cleared again
+                applyFamily(family);
+            }
         }
     }
 
@@ -424,6 +431,340 @@ private:
     {
         addShortcutHints(root);
         addOverlayControls(root);
+        setupFamilies(root);
+        setupSearch(root);
+    }
+
+    struct KeyRow;
+
+    // ---- numbered families ("Height preset 1" to 9): while none of a family's keys is set, its rows are folded away
+    // behind one button, so the page is not a wall of empty rows
+    struct Family
+    {
+        QGridLayout *grid = nullptr;
+        QList<int> rows; // grid rows
+        QList<int> keyRows; // indexes into m_keyRows
+        QToolButton *toggle = nullptr;
+        QString first; // the name of its first row, to tell the folded families apart
+        bool open = false; // the user unfolded it, or a key was set
+    };
+
+    static void setRowShown(QGridLayout *grid, int row, bool shown)
+    {
+        for (int col = 0; col < 6; ++col) {
+            QLayoutItem *item = grid->itemAtPosition(row, col);
+            if (!item || !item->widget()) {
+                continue;
+            }
+            QWidget *w = item->widget();
+            if (col == 3) {
+                // the reset button keeps its size while hidden (so the column does not jump): not in a folded row
+                QSizePolicy policy = w->sizePolicy();
+                policy.setRetainSizeWhenHidden(shown);
+                w->setSizePolicy(policy);
+                if (!shown) {
+                    w->hide(); // it is not shown while a row is unchanged, and a folded row is
+                }
+            } else {
+                w->setVisible(shown);
+            }
+        }
+    }
+
+    void setupFamilies(QWidget *root)
+    {
+        m_active = activeKeys();
+        m_activeStale = false;
+        const auto buttons = root->findChildren<QToolButton *>(QRegularExpression(QStringLiteral("^familyToggle_")));
+        const auto labels = root->findChildren<QLabel *>();
+        for (QToolButton *button : buttons) {
+            auto *grid = qobject_cast<QGridLayout *>(layoutOf(button->parentWidget()->layout(), button));
+            if (!grid) {
+                continue;
+            }
+            Family family;
+            family.grid = grid;
+            family.toggle = button;
+            const QString id = button->property("kiriFamilyToggle").toString();
+            for (QLabel *label : labels) {
+                if (label->property("kiriFamily").toString() == id && layoutOf(label->parentWidget()->layout(), label) == grid) {
+                    int r, c, rs, cs;
+                    grid->getItemPosition(grid->indexOf(label), &r, &c, &rs, &cs);
+                    if (family.rows.isEmpty() || r < *std::min_element(family.rows.begin(), family.rows.end())) {
+                        family.first = label->text();
+                    }
+                    family.rows << r;
+                }
+            }
+            if (family.rows.isEmpty()) {
+                continue;
+            }
+            for (int i = 0; i < m_keyRows.size(); ++i) {
+                if (m_keyRows[i].grid == grid && family.rows.contains(m_keyRows[i].gridRow)) {
+                    family.keyRows << i;
+                    m_familyOf.insert(i, m_families.size());
+                }
+            }
+            grid->setAlignment(button, Qt::AlignLeft);
+            button->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+            const int index = m_families.size();
+            m_families.append(family);
+            connect(button, &QToolButton::clicked, this, [this, index] {
+                m_families[index].open = !m_families[index].open;
+                applyFamily(index);
+            });
+            applyFamily(index);
+        }
+    }
+
+    bool familyUnset(const Family &family) const
+    {
+        for (int i : family.keyRows) {
+            const KeyRow &row = m_keyRows[i];
+            for (int slot = 0; slot < 2; ++slot) {
+                if (!row.field[slot]->property("keySequence").value<QKeySequence>().isEmpty()) {
+                    return false;
+                }
+            }
+            if (!m_active.value(row.action).isEmpty()) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    void applyFamily(int index)
+    {
+        if (m_searching) {
+            return; // the rows are in the search results; they fold again when it ends
+        }
+        const Family &family = m_families[index];
+        const bool unset = familyUnset(family);
+        const bool folded = unset && !family.open;
+        for (int row : family.rows) {
+            setRowShown(family.grid, row, !folded);
+        }
+        family.toggle->setVisible(unset);
+        family.toggle->setIcon(QIcon::fromTheme(folded ? QStringLiteral("arrow-right") : QStringLiteral("arrow-down")));
+        family.toggle->setText(folded ? tr("Show %1 unused rows (%2 ...)").arg(family.rows.size()).arg(family.first) : tr("Hide the unused rows"));
+    }
+
+    // ---- search over every category, like System Settings' Shortcuts page: the rows that match move into one list
+    // under a heading with their category, and go back when the search is cleared
+    struct MovedWidget
+    {
+        QWidget *widget;
+        QGridLayout *grid;
+        int row, col, rowSpan, colSpan;
+    };
+
+    void setupSearch(QWidget *root)
+    {
+        m_search = root->findChild<QLineEdit *>(QStringLiteral("edit_shortcutSearch"));
+        auto *stack = root->findChild<QStackedWidget *>(QStringLiteral("stack_shortcuts"));
+        auto *groups = root->findChild<QListWidget *>(QStringLiteral("list_shortcutGroups"));
+        if (!m_search || !stack || !groups || !stack->parentWidget()) {
+            return;
+        }
+        auto *box = qobject_cast<QBoxLayout *>(layoutOf(stack->parentWidget()->layout(), stack));
+        if (!box) {
+            return;
+        }
+        m_searchTimer = new QTimer(this);
+        m_searchTimer->setSingleShot(true);
+        m_searchTimer->setInterval(120);
+        connect(m_searchTimer, &QTimer::timeout, this, [this] { applySearch(); });
+        connect(m_search, &QLineEdit::textChanged, this, [this](const QString &text) {
+            if (text.trimmed().isEmpty()) {
+                m_searchTimer->stop();
+                applySearch();
+            } else {
+                m_searchTimer->start();
+            }
+        });
+        // picking a category ends the search
+        auto endSearch = [this] { m_search->clear(); };
+        connect(groups, &QListWidget::currentRowChanged, this, endSearch);
+        connect(groups, &QListWidget::itemClicked, this, endSearch);
+        // Ctrl+F in the tab goes to the search field
+        auto *find = new QShortcut(QKeySequence::Find, m_shortcutsHolder ? m_shortcutsHolder : root);
+        find->setContext(Qt::WidgetWithChildrenShortcut);
+        connect(find, &QShortcut::activated, this, [this] {
+            m_search->setFocus();
+            m_search->selectAll();
+        });
+
+        m_results = new QScrollArea;
+        m_results->setFrameShape(QFrame::NoFrame);
+        m_results->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+        m_results->setWidgetResizable(true);
+        auto *content = new QWidget;
+        auto *outer = new QVBoxLayout(content);
+        m_resultsGrid = new QGridLayout;
+        m_resultsGrid->setVerticalSpacing(2);
+        outer->addLayout(m_resultsGrid);
+        outer->addStretch();
+        m_results->setWidget(content);
+        m_results->hide();
+        box->addWidget(m_results);
+        // the same column widths as the pages
+        if (!m_keyRows.isEmpty()) {
+            QGridLayout *first = m_keyRows.first().grid;
+            for (int col = 0; col < 6; ++col) {
+                m_resultsGrid->setColumnStretch(col, first->columnStretch(col));
+                m_resultsGrid->setColumnMinimumWidth(col, first->columnMinimumWidth(col));
+            }
+        }
+    }
+
+    void endSearchView()
+    {
+        for (int i = m_moved.size() - 1; i >= 0; --i) {
+            const MovedWidget &m = m_moved[i];
+            m_resultsGrid->removeWidget(m.widget);
+            m.grid->addWidget(m.widget, m.row, m.col, m.rowSpan, m.colSpan);
+        }
+        m_moved.clear();
+        qDeleteAll(m_resultsExtras);
+        m_resultsExtras.clear();
+    }
+
+    // the keys a row has now (its own, or the ones System Settings has), normalised: "meta+r"
+    QStringList searchKeys(const KeyRow &row)
+    {
+        QStringList keys;
+        for (int slot = 0; slot < 2; ++slot) {
+            const QKeySequence own = row.field[slot]->property("keySequence").value<QKeySequence>();
+            const QString key = own.isEmpty() ? m_active.value(row.action).value(slot) : own.toString(QKeySequence::PortableText);
+            if (!key.isEmpty()) {
+                keys << QKeySequence::fromString(key, QKeySequence::PortableText).toString(QKeySequence::PortableText).toLower();
+            }
+        }
+        return keys;
+    }
+
+    // a word with a "+" is a key ("Meta+R"): it must be one of the row's keys as a whole (not Meta+Right); any other
+    // word is looked for in the name, the category and the keys
+    bool searchMatches(const KeyRow &row, const QListWidget *groups, const QStringList &words)
+    {
+        const QStringList keys = searchKeys(row);
+        const QString text = ((row.name ? row.name->text() : QString()) + QLatin1Char(' ') + (groups->item(row.page) ? groups->item(row.page)->text() : QString())
+                              + QLatin1Char(' ') + keys.join(QLatin1Char(' '))).toLower();
+        for (const QString &word : words) {
+            if (word.size() > 1 && word.contains(QLatin1Char('+')) && !word.startsWith(QLatin1Char('+'))) {
+                const QString key = QKeySequence::fromString(word, QKeySequence::PortableText).toString(QKeySequence::PortableText).toLower();
+                if (key.isEmpty() ? !keys.contains(word) : !keys.contains(key)) {
+                    return false;
+                }
+            } else if (!text.contains(word)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    void applySearch()
+    {
+        auto *groups = m_form->findChild<QListWidget *>(QStringLiteral("list_shortcutGroups"));
+        auto *stack = m_form->findChild<QStackedWidget *>(QStringLiteral("stack_shortcuts"));
+        if (!m_search || !m_results || !groups || !stack) {
+            return;
+        }
+        endSearchView();
+        const QStringList words = m_search->text().toLower().split(QRegularExpression(QStringLiteral("\\s+")), Qt::SkipEmptyParts);
+        if (words.isEmpty()) {
+            m_searching = false;
+            m_results->hide();
+            stack->show();
+            if (QListWidgetItem *item = groups->item(groups->currentRow())) {
+                item->setSelected(true);
+            }
+            for (int i = 0; i < m_families.size(); ++i) {
+                applyFamily(i);
+            }
+            return;
+        }
+        if (m_activeStale) {
+            m_activeStale = false;
+            m_active = activeKeys();
+        }
+        m_searching = true;
+        groups->clearSelection(); // no category is shown
+        stack->hide();
+        m_results->show();
+        QList<int> order;
+        for (int i = 0; i < m_keyRows.size(); ++i) {
+            order << i;
+        }
+        std::sort(order.begin(), order.end(), [this](int a, int b) {
+            return m_keyRows[a].page != m_keyRows[b].page ? m_keyRows[a].page < m_keyRows[b].page : m_keyRows[a].gridRow < m_keyRows[b].gridRow;
+        });
+        constexpr int MaxHits = 80;
+        int hits = 0;
+        int shown = 0;
+        int page = -1;
+        int target = 0;
+        for (int i : std::as_const(order)) {
+            const KeyRow &row = m_keyRows[i];
+            if (!searchMatches(row, groups, words)) {
+                continue;
+            }
+            ++hits;
+            if (shown >= MaxHits) {
+                continue;
+            }
+            ++shown;
+            if (row.page != page) {
+                page = row.page;
+                auto *heading = new QLabel(groups->item(page) ? groups->item(page)->text() : QString());
+                QFont font = heading->font();
+                font.setBold(true);
+                heading->setFont(font);
+                heading->setContentsMargins(0, target == 0 ? 0 : 10, 0, 2);
+                m_resultsGrid->addWidget(heading, target++, 0, 1, 6);
+                m_resultsExtras << heading;
+            }
+            for (int col = 0; col < 6; ++col) {
+                QLayoutItem *item = row.grid->itemAtPosition(row.gridRow, col);
+                if (!item || !item->widget()) {
+                    continue;
+                }
+                int r, c, rs, cs;
+                row.grid->getItemPosition(row.grid->indexOf(item->widget()), &r, &c, &rs, &cs);
+                if (c != col) {
+                    continue;
+                }
+                QWidget *w = item->widget();
+                m_moved.append({w, row.grid, r, c, rs, cs});
+                row.grid->removeWidget(w);
+                m_resultsGrid->addWidget(w, target, c, rs, cs);
+                if (col != 3) {
+                    w->setVisible(true);
+                }
+            }
+            ++target;
+        }
+        QString note;
+        if (hits == 0) {
+            note = tr("No shortcut matches");
+        } else if (hits > shown) {
+            note = tr("%1 more matches, type more to narrow them down").arg(hits - shown);
+        }
+        if (!note.isEmpty()) {
+            auto *label = new QLabel(note);
+            label->setEnabled(false);
+            label->setContentsMargins(0, 10, 0, 0);
+            m_resultsGrid->addWidget(label, target++, 0, 1, 6);
+            m_resultsExtras << label;
+        }
+    }
+
+    // leaves the search so a row can be shown in its own page
+    void clearSearch()
+    {
+        if (m_search && !m_search->text().isEmpty()) {
+            m_search->clear();
+        }
     }
 
     // The hotkey overlay's check boxes (the last column of the Shortcuts tab, and the Programs page) are
@@ -655,6 +996,7 @@ private:
     void selectShortcut(const QString &action)
     {
         buildShortcuts();
+        clearSearch();
         QString key = action;
         key.replace(QLatin1Char('-'), QLatin1Char('_'));
         auto *field = widget()->findChild<QWidget *>(QStringLiteral("kcfg_key1_") + key);
@@ -663,6 +1005,11 @@ private:
         auto *stack = widget()->findChild<QStackedWidget *>(QStringLiteral("stack_shortcuts"));
         if (!field || !tabs || !groups || !stack) {
             return;
+        }
+        if (m_keyRowOf.contains(field) && m_familyOf.contains(m_keyRowOf.value(field))) {
+            const int family = m_familyOf.value(m_keyRowOf.value(field));
+            m_families[family].open = true;
+            applyFamily(family);
         }
         if (auto *tab = widget()->findChild<QWidget *>(QStringLiteral("tab_Shortcuts"))) {
             tabs->setCurrentWidget(tab);
@@ -850,14 +1197,16 @@ private:
     }
 
     // Shortcuts tab: an empty field shows the key System Settings has for that action (grey), and a key that another
-    // action also uses gets a warning at the end of the row. Nothing is written to kwinrc or to other components.
+    // action also uses colours the action's name (the clash is its tooltip). Nothing is written to kwinrc or to other components.
     struct KeyRow
     {
         QString action; // the config name's tail ("focus_left")
         QWidget *field[2] = {nullptr, nullptr};
-        QLabel *warning = nullptr; // made when the row first has something to say
+        QLabel *name = nullptr; // the action's name: coloured, with the clash as its tooltip, while another action has a key
+        QString nameTip; // its tooltip without the clash
         QGridLayout *grid = nullptr;
         int gridRow = 0;
+        int page = -1; // the category (the page of the stack)
         QStringList active; // keys now active in System Settings, one per field
         bool queued = false;
     };
@@ -891,34 +1240,9 @@ private:
             && (twins.contains(info.uniqueName()) || info.uniqueName().startsWith(QLatin1String("Switch to Desktop ")));
     }
 
-    // a small line under the name, so the grid needs no column for it
-    void makeWarning(KeyRow &row)
-    {
-        QLayoutItem *item = row.grid->itemAtPosition(row.gridRow, 0);
-        if (!item || !item->widget()) {
-            return;
-        }
-        row.warning = new QLabel;
-        QPalette pal = row.warning->palette();
-        pal.setColor(QPalette::WindowText, QColor(0xc0, 0x6a, 0x00));
-        row.warning->setPalette(pal);
-        row.warning->setFont(QFontDatabase::systemFont(QFontDatabase::SmallestReadableFont));
-        row.warning->setWordWrap(true);
-        row.warning->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
-        row.warning->setVisible(false);
-        QWidget *name = item->widget();
-        row.grid->removeWidget(name);
-        auto *cell = new QWidget;
-        auto *box = new QVBoxLayout(cell);
-        box->setContentsMargins(0, 0, 0, 0);
-        box->setSpacing(0);
-        box->addWidget(name);
-        box->addWidget(row.warning);
-        row.grid->addWidget(cell, row.gridRow, 0);
-    }
-
     void addShortcutHints(QWidget *form)
     {
+        auto *stack = m_form->findChild<QStackedWidget *>(QStringLiteral("stack_shortcuts"));
         QHash<QString, KeyRow> rows;
         const auto fields = form->findChildren<QWidget *>();
         for (QWidget *w : fields) {
@@ -943,6 +1267,23 @@ private:
             grid->getItemPosition(grid->indexOf(row.field[0]), &r, &c, &rs, &cs);
             row.grid = grid;
             row.gridRow = r;
+            if (QLayoutItem *item = grid->itemAtPosition(r, 0)) {
+                row.name = qobject_cast<QLabel *>(item->widget());
+                row.nameTip = row.name ? row.name->toolTip() : QString();
+                if (row.name) {
+                    // the .ui's size policy replaces the one word wrap sets: without this a long name is cut by the row
+                    QSizePolicy policy = row.name->sizePolicy();
+                    policy.setHeightForWidth(true);
+                    row.name->setSizePolicy(policy);
+                }
+            }
+            if (stack) {
+                for (int i = 0; i < stack->count() && row.page < 0; ++i) {
+                    if (stack->widget(i)->isAncestorOf(row.field[0])) {
+                        row.page = i;
+                    }
+                }
+            }
             m_keyRows.append(row);
         }
         for (int i = 0; i < m_keyRows.size(); ++i) {
@@ -1087,15 +1428,24 @@ private:
                 warnings << tr("%1 is also %2").arg(key, others.join(QLatin1String(", ")));
             }
         }
-        if (!row.warning && !warnings.isEmpty()) {
-            makeWarning(row);
-        }
-        if (!row.warning) {
+        if (!row.name) {
             return;
         }
-        row.warning->setText(warnings.join(QLatin1String("; ")));
-        row.warning->setVisible(!warnings.isEmpty());
-        row.warning->setToolTip(warnings.isEmpty() ? QString() : tr("Both actions use this key; only one of them gets it. Change one of them in System Settings > Shortcuts."));
+        // no extra text under the name: the name gets the theme's warning colour and the clash is its tooltip
+        QPalette pal = row.name->palette();
+        if (warnings.isEmpty()) {
+            row.name->setPalette(QPalette());
+            row.name->setToolTip(row.nameTip);
+            return;
+        }
+        pal.setBrush(QPalette::WindowText, KColorScheme(QPalette::Active, KColorScheme::Window).foreground(KColorScheme::NeutralText));
+        row.name->setPalette(pal);
+        QString tip = warnings.join(QLatin1Char('\n')) + QLatin1String("\n\n")
+            + tr("Both actions use this key; only one of them gets it. Change one of them in System Settings > Shortcuts.");
+        if (!row.nameTip.isEmpty()) {
+            tip += QLatin1String("\n\n") + row.nameTip;
+        }
+        row.name->setToolTip(tip);
     }
 
     // the widgets under `root` (the whole page, or the Shortcuts tab when that is built later)
@@ -1335,6 +1685,15 @@ private:
     // this page holds org.kde.kiri.Settings (another one open at the same time may not)
     bool m_ownsService = false;
     QList<KeyRow> m_keyRows;
+    QList<Family> m_families;
+    QHash<int, int> m_familyOf; // key row -> family
+    QLineEdit *m_search = nullptr;
+    QTimer *m_searchTimer = nullptr;
+    QScrollArea *m_results = nullptr;
+    QGridLayout *m_resultsGrid = nullptr;
+    QList<MovedWidget> m_moved;
+    QList<QWidget *> m_resultsExtras;
+    bool m_searching = false;
     QHash<const QObject *, int> m_keyRowOf;
     QList<int> m_dirtyRows;
     QHash<QString, QStringList> m_active;

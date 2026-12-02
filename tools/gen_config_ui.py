@@ -105,8 +105,8 @@ FIELDS = [
     F("presetWidths", "Layout", "Column width", "Preset widths", "Widths used when cycling the column width. Comma-separated, units: px and %", placeholder="33.333%, 50%, 66.667%"),
     F("columnWidthStep", "Layout", "Column width", "Key step", "Share of the screen a column grows or shrinks by with the width keys (niri: set-column-width \"+10%\")", suffix="%", lo=1, hi=100),
     F("presetHeights", "Layout", "Window height", "Preset heights", "Heights used when cycling the window height. Comma-separated, units: px and %", placeholder="33.333%, 50%, 66.667%"),
-    F("columnWidthSet", "Layout", "Column width", "Widths to set", "Sizes for the \"Width: set to entry N\" keys, like niri's set-column-width: 50% or 800 sets the width, +10% or -100 changes it. Comma-separated, entry 1 is the first", placeholder="50%, 800, +10%"),
-    F("windowHeightSet", "Layout", "Window height", "Heights to set", "Sizes for the \"Height: set to entry N\" keys, like niri's set-window-height: 50% or 400 sets the height, +10% or -100 changes it. Comma-separated", placeholder="50%, 400, +10%"),
+    F("columnWidthSet", "Layout", "Column width", "Widths to set", "Sizes for the \"Width: preset N\" keys, like niri's set-column-width: 50% or 800 sets the width, +10% or -100 changes it. Comma-separated, entry 1 is the first", placeholder="50%, 800, +10%"),
+    F("windowHeightSet", "Layout", "Window height", "Heights to set", "Sizes for the \"Height: preset N\" keys, like niri's set-window-height: 50% or 400 sets the height, +10% or -100 changes it. Comma-separated", placeholder="50%, 400, +10%"),
     F("windowHeightStep", "Layout", "Window height", "Key step", "Share of the screen a window grows or shrinks by with the height keys", suffix="%", lo=1, hi=100),
     F("verticalResizeStep", "Layout", "Window height", "Fine key step", "Step when making a window taller or shorter with the up/down resize keys", suffix="px", lo=1, hi=999),
     F("scrollingLazy", "Layout", "Centering", "Focused column", "Move the view just enough to show the focused column (niri: never)", radio=True, label_text="Scroll only as needed (niri)"),
@@ -485,6 +485,26 @@ def keyfield(row, col, key):
 def ordinal(i):
     return f"{i}" + ("th" if 10 <= i % 100 <= 20 else {1: "st", 2: "nd", 3: "rd"}.get(i % 10, "th"))
 
+SHORTER = [  # long names wrap to two lines and crowd the page: (pattern, replacement); the full name stays as the tooltip
+    (r"Previous-used window of the same app on this (desktop|screen)", r"Last used of same app, this \1"),
+    (r"Previous-used window on this (desktop|screen)", r"Last used, this \1"),
+    (r"Previous-used window of the same app", "Last used of same app"),
+    (r"Previous-used window", "Last used window"),
+    (r", keep the focus in place", ", keep focus"),
+    (r", stay on this one", ", stay here"),
+    (r"Switch between floating and tiled", "Floating or tiled"),
+    (r"Move this and later columns to", "Move this and later to"),
+    (r"Decrease to fit visible columns", "Fit visible: decrease"),
+    (r"Increase to fit visible columns", "Fit visible: increase"),
+    (r"Squeeze (left|right) column onto screen", r"Squeeze \1 column"),
+    (r"Gather all columns on this screen", "Gather all columns here"),
+]
+
+def shorten(label):
+    for pattern, replacement in SHORTER:
+        label = re.sub(pattern, replacement, label)
+    return label
+
 def shortcut_rows():
     """{group: [(label, config key)]}, sorted like System Settings sorts them"""
     groups = {}
@@ -496,13 +516,14 @@ def shortcut_rows():
         label = label.replace("{}th", "{}")  # the ordinal is made per number below ("1th" is not English)
         if "{}" in name:
             for i in range(1, 10):
-                groups.setdefault(group, []).append((label.replace("{}", ordinal(i) if "{}th" in desc else str(i)), name.replace("{}", str(i)).replace("-", "_"), label.replace("{}", "{") , i))
+                groups.setdefault(group, []).append((label.replace("{}", ordinal(i) if "{}th" in desc else str(i)), name.replace("{}", str(i)).replace("-", "_"), label.replace("{}", "{") , i, name.replace("{}", "").replace("-", "_")))
         else:
-            groups.setdefault(group, []).append((label, name.replace("-", "_"), label, 0))
+            groups.setdefault(group, []).append((label, name.replace("-", "_"), label, 0, ""))
     result = {}
     for group, rows in groups.items():
         rows.sort(key=lambda r: (r[2].lower(), r[3]))
-        result[group] = [(label, key) for label, key, _, _ in rows]
+        # the last field: the family of a numbered action ("window_height_set_"); KiriConfig.cpp folds a family that has no key set
+        result[group] = [(label, key, family) for label, key, _, _, family in rows]
     order = [g for g in SHORTCUT_GROUPS if g in result] + sorted(g for g in result if g not in SHORTCUT_GROUPS and g != "Other") + \
             (["Other"] if "Other" in result else [])
     return {g: result[g] for g in order}
@@ -523,13 +544,27 @@ def shortcuts_page():
         cells = [f'<item row="0" column="1"><widget class="QLabel"><property name="text"><string>Shortcut</string></property></widget></item>',
                  f'<item row="0" column="2"><widget class="QLabel"><property name="text"><string>Alternate</string></property></widget></item>']
         cells.append('<item row="0" column="5"><widget class="QLabel">' + sprop("text", "Overlay") + tip("Show in the hotkey overlay (Meta+Shift+/)") + '</widget></item>')
-        for r, (label, key) in enumerate(rows, 1):
+        r = 0
+        for index_in_group, (label, key, family) in enumerate(rows):
+            r += 1
             label, paren, hint = label.partition(" (")  # "(niri's move-workspace-to-index)" is a tooltip, not part of the label
+            full = label
+            label = shorten(label)
+            if label != full:
+                hint = full + (" (" + hint if paren else ")")
+                paren = " ("
             cells.append(f'<item row="{r}" column="0"><widget class="QLabel"><property name="text"><string>{escape(label)}</string></property>'
                          + prop("wordWrap", "<bool>true</bool>") + prop("minimumSize", "<size><width>80</width><height>0</height></size>")
                          + '<property name="sizePolicy"><sizepolicy hsizetype="Ignored" vsizetype="Preferred"><horstretch>0</horstretch><verstretch>0</verstretch></sizepolicy></property>'
-                         + (tip(hint.rstrip(")")) if paren else "") + '</widget></item>')
+                         + (tip(hint.rstrip(")")) if paren else "")
+                         + (f'<property name="kiriFamily" stdset="0"><string>{family}</string></property>' if family else "") + '</widget></item>')
             cells += [keyfield(r, 1, key), keyfield(r, 2, key), overlay_cell(r, key, label, defaults)]
+            if family and (index_in_group + 1 == len(rows) or rows[index_in_group + 1][2] != family):
+                # the button that folds the family away while none of its keys is set (KiriConfig.cpp)
+                r += 1
+                cells.append(f'<item row="{r}" column="0" colspan="3"><widget class="QToolButton" name="familyToggle_{family}">'
+                             + sprop("text", "Show") + '<property name="autoRaise"><bool>true</bool></property>'
+                             + '<property name="kiriFamilyToggle" stdset="0"><string>' + family + '</string></property></widget></item>')
         pages.append(
             f'<widget class="QWidget" name="page_shortcuts_{index}"><layout class="QVBoxLayout">{prop("margin", "<number>0</number>")}'
             f'<item><widget class="QScrollArea" name="scroll_shortcuts_{index}">{prop("frameShape", "<enum>QFrame::NoFrame</enum>")}{prop("widgetResizable", "<bool>true</bool>")}'
@@ -542,6 +577,8 @@ def shortcuts_page():
             '<item><widget class="QLabel" name="label_shortcutsRule">' +
             sprop("text", "Keys set here override Shortcuts > Kiri in System Settings. An empty row uses the keys System Settings has for it (shown in grey).") +
             '<property name="wordWrap"><bool>true</bool></property></widget></item>'
+            '<item><widget class="QLineEdit" name="edit_shortcutSearch">' + sprop("placeholderText", "Search shortcuts by name or key") +
+            '<property name="clearButtonEnabled"><bool>true</bool></property></widget></item>'
             '<item><layout class="QHBoxLayout"><item><widget class="QListWidget" name="list_shortcutGroups">'
             '<property name="maximumSize"><size><width>120</width><height>16777215</height></size></property>' + names +
             '</widget></item><item><widget class="QStackedWidget" name="stack_shortcuts">' + "".join(pages) +

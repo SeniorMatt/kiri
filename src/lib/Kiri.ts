@@ -701,7 +701,7 @@ class Kiri {
     }
 
     // the hotkey overlay's lists, read from kglobalaccel when it opens
-    public hotkeyOverlayModel(done: (rows: HotkeyRow[]) => void) {
+    public hotkeyOverlayModel(done: (rows: HotkeyRow[], all: HotkeyRow[]) => void) {
         HotkeyOverlay.collect(this.config.hotkeyOverlayHideNotBound, this.config.hotkeyOverlayEntries, done);
     }
 

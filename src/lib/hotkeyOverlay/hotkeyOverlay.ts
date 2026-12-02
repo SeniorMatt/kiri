@@ -190,6 +190,44 @@ namespace HotkeyOverlay {
         return rows;
     }
 
+    // "Move: consume window into column (niri's x)" -> "Consume Window into Column": the style of niri's list
+    const SMALL_WORDS = new Set(["a", "an", "and", "as", "for", "from", "in", "into", "of", "on", "or", "the", "to", "with"]);
+    export function overlayTitle(description: string): string {
+        const colon = description.indexOf(": ");
+        const text = (colon < 0 ? description : description.substring(colon + 2)).replace(/\s*\([^)]*\)/g, "");
+        return text.split(" ").filter(word => word !== "")
+            .map((word, i) => i > 0 && SMALL_WORDS.has(word) ? word : word.substring(0, 1).toUpperCase() + word.substring(1))
+            .join(" ");
+    }
+
+    // What a search looks through: the rows shown plus every other action of Kiri that has a key (with the keys it has
+    // now), titled in the same style. Titles that would be the same get their group behind them. Internal actions
+    // (not meant to be bound) are left out.
+    export function buildAll(kiri: ShortcutInfo[], shown: HotkeyRow[]): HotkeyRow[] {
+        const all = shown.filter(row => row.keys.length > 0);
+        const groups = new Map<string, string>();
+        for (const info of kiri) {
+            const id = String(info[0]);
+            const description = String(info[1]);
+            if (description.startsWith("Kiri internal") || all.some(row => row.id === id)) {
+                continue;
+            }
+            const keys = displayKeys(infoKeys(info));
+            if (keys.length > 0) {
+                all.push({ id: id, title: overlayTitle(description), keys: keys[0], kiri: true, component: KGlobalAccel.component });
+                const colon = description.indexOf(": ");
+                groups.set(id, colon < 0 ? "" : description.substring(0, colon));
+            }
+        }
+        for (const row of all) {
+            const group = groups.get(row.id);
+            if (group && all.some(other => other !== row && other.title === row.title)) {
+                row.title += " (" + group + ")";
+            }
+        }
+        return all;
+    }
+
     export function keyText(keys: string[]) {
         return keys.join(" + ");
     }
@@ -227,9 +265,9 @@ namespace HotkeyOverlay {
         return value;
     }
 
-    // reads Kiri's and every other component's shortcuts from kglobalaccel; `done` gets the model (never fails: a
+    // reads Kiri's and every other component's shortcuts from kglobalaccel; `done` gets the model and the rows a search looks through (never fails: a
     // component that does not answer is left out)
-    export function collect(hideNotBound: boolean, entries: string, done: (rows: HotkeyRow[]) => void) {
+    export function collect(hideNotBound: boolean, entries: string, done: (rows: HotkeyRow[], all: HotkeyRow[]) => void) {
         const call = (path: string, member: string, resolve: (value: any) => void) =>
             kglobalaccel.call(path, member === "allComponents" ? "org.kde.KGlobalAccel" : KGlobalAccel.componentIface, member, [], [], resolve);
         call(KGlobalAccel.path, "allComponents", (paths: any) => {
@@ -250,7 +288,8 @@ namespace HotkeyOverlay {
                         return;
                     }
                     const others = componentPaths.filter(other => other !== kiriPath).map(other => replies.get(other)!);
-                    done(buildModel(replies.get(kiriPath)!, others, hideNotBound, entries));
+                    const shown = buildModel(replies.get(kiriPath)!, others, hideNotBound, entries);
+                    done(shown, buildAll(replies.get(kiriPath)!, shown));
                 });
             }
         });

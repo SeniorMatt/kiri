@@ -29,6 +29,9 @@ constexpr int StreamLength = 2;
 constexpr double StreamMinDuration = 0.060;
 constexpr double SettleAfterUserResize = 0.3;
 constexpr double SettleAfterOpen = 0.05;
+// the picture saved at a request (the old buffer is still attached then) is kept this long for the rest of the same relayout, and this long for a client that is slow to commit the new size
+constexpr double SnapshotFresh = 0.15;
+constexpr double SnapshotWait = 2.0;
 // a new window is not painted until Kiri has placed it (the client commits its size a while after the request); it waits this long for Kiri's request, and this long for the commit
 constexpr int OpenAskWaitMs = 20;
 constexpr int OpenCommitWaitMs = 500;
@@ -41,6 +44,19 @@ static bool overviewUp()
 {
     const KWin::Effect *e = KWin::effects->activeFullScreenEffect();
     return e && QByteArrayView(e->metaObject()->className()) == QByteArrayView("KWin::OverviewEffect");
+}
+
+// the desktop switch slides the desktops; windows animate on top of it, as in niri where the workspace switch and the window animations run together
+static bool switchUp()
+{
+    const KWin::Effect *e = KWin::effects->activeFullScreenEffect();
+    return e && QByteArrayView(e->metaObject()->className()) == QByteArrayView("KWin::DesktopSwitchEffect");
+}
+
+// the windows of the desktop that is being left are still on screen
+static bool onShownDesktop(const KWin::EffectWindow *w)
+{
+    return w->isOnCurrentDesktop() || switchUp();
 }
 
 Effect::Effect()
@@ -255,11 +271,18 @@ void Effect::onAboutToChange(KWin::EffectWindow *w)
     const bool fast = s.lastRequest >= 0 && t - s.lastRequest < StreamGap;
     s.lastRequest = t;
     s.requestStreak = fast ? s.requestStreak + 1 : 0;
-    if (m_speed <= 0 || s.snapshot || s.closeStart >= 0 || s.requestStreak >= StreamLength || t - s.created < SettleAfterOpen
+    if (m_speed <= 0 || s.closeStart >= 0 || t - s.created < SettleAfterOpen
         || anyUserResize() || resizeSettling(t)
         || (w->isX11Client() && w->isFullScreen() && coversScreen(w))
-        || !animatable(w) || !w->isVisible() || !w->isOnCurrentDesktop() || w->isMinimized() || w->isUserMove() || w->isUserResize()
+        || !animatable(w) || !w->isVisible() || !onShownDesktop(w) || w->isMinimized() || w->isUserMove() || w->isUserResize()
         || (!s.moving && !s.resizing && offScreen(w->frameGeometry()))) {
+        return;
+    }
+    // the picture a running animation fades from, and the one saved a moment ago for this same relayout, stay; an older one is of an earlier request and is replaced
+    if (s.snapshot && (s.resizing || t - s.snapshotSince < SnapshotFresh)) {
+        return;
+    }
+    if (s.requestStreak >= StreamLength) {
         return;
     }
     takeSnapshot(w, s);
@@ -286,7 +309,7 @@ void Effect::onAdded(KWin::EffectWindow *w)
         KWin::effects->addRepaintFull();
         return;
     }
-    if (m_speed <= 0 || NiriAnim::openAnim().isOff() || !animatable(w) || !w->isVisible() || KWin::effects->activeFullScreenEffect()) {
+    if (m_speed <= 0 || NiriAnim::openAnim().isOff() || !animatable(w) || !w->isVisible() || (KWin::effects->activeFullScreenEffect() && !switchUp())) {
         return;
     }
     if (w->data(KWin::WindowAddedGrabRole).value<void *>()) {
@@ -329,7 +352,7 @@ void Effect::onClosed(KWin::EffectWindow *w)
     s.openStart = -1;
     s.openHold = false;
     // under the overview the window is held as well: its tile plays the close animation and still needs the window's picture
-    if (m_speed <= 0 || NiriAnim::closeAnim().isOff() || !animatable(w) || !w->isVisible() || w->skipsCloseAnimation() || (KWin::effects->activeFullScreenEffect() && !overviewUp())
+    if (m_speed <= 0 || NiriAnim::closeAnim().isOff() || !animatable(w) || !w->isVisible() || w->skipsCloseAnimation() || (KWin::effects->activeFullScreenEffect() && !overviewUp() && !switchUp())
         || w->data(KWin::WindowClosedGrabRole).value<void *>()) {
         stopWindow(w, s);
         s.itemEffect.reset();
@@ -426,7 +449,7 @@ void Effect::onGeometryChanged(KWin::EffectWindow *w, const KWin::RectF &old)
         s.streamStart = t;
     }
 
-    if (m_speed <= 0 || !animatable(w) || !w->isVisible() || !w->isOnCurrentDesktop() || w->isMinimized() || w->isUserMove() || w->isUserResize()
+    if (m_speed <= 0 || !animatable(w) || !w->isVisible() || !onShownDesktop(w) || w->isMinimized() || w->isUserMove() || w->isUserResize()
         || (w->isX11Client() && w->isFullScreen() && coversScreen(w))
         || (!s.moving && !s.resizing && offScreen(old) && offScreen(frame))
         || overviewUp() || anyUserResize()
@@ -481,14 +504,20 @@ void Effect::onGeometryChanged(KWin::EffectWindow *w, const KWin::RectF &old)
             unredirect(w);
             s.snapshot = false;
         }
-    } else if (change > ResizeThreshold && !NiriAnim::resizeSpring().isOff()) {
-        if (!s.snapshot) {
-            takeSnapshot(w, s);
-        }
+    } else if (change > ResizeThreshold && !NiriAnim::resizeSpring().isOff() && s.snapshot && (s.resizing || t - s.snapshotSince < SnapshotWait)) {
+        // the picture was saved when the size was requested, with the old buffer attached: the buffer of the new size is not taken as the old picture (a client that
+        // commits it before it has painted it, like Firefox, would show as a squashed black frame)
         s.resizing = true;
         s.sizeFrom = visualSize;
         s.resizeStart = t;
-    } else if (!s.resizing && s.snapshot) {
+    } else if (change > ResizeThreshold) {
+        // no picture of the old size: the new contents appear at once at the new size
+        s.resizing = false;
+        if (s.snapshot) {
+            unredirect(w);
+            s.snapshot = false;
+        }
+    } else if (!s.resizing && s.snapshot && t - s.snapshotSince >= SnapshotFresh) {
         unredirect(w);
         s.snapshot = false;
     }
@@ -602,7 +631,7 @@ void Effect::postPaintScreen()
                 s.snapshot = false;
             }
         }
-        if (!s.resizing && s.snapshot && t - s.snapshotSince > 4.0) {
+        if (!s.resizing && s.snapshot && t - s.snapshotSince > SnapshotWait) {
             unredirect(w);
             s.snapshot = false;
             again = true;

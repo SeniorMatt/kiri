@@ -121,6 +121,25 @@
         Assert.equalArrays(titles("nothing like it"), []);
     });
 
+    tests.register("Hotkey overlay: a search looks through every Kiri action with a key", 1, () => {
+        const kiri = [
+            info("kiri", "Kiri", "window-consume-or-expel-left", "Move: consume or expel window left", [key("Meta+,")]),
+            info("kiri", "Kiri", "window-consume-into-column", "Move: consume window into column", [key("Meta+Alt+,")]),
+            info("kiri", "Kiri", "column-toggle-tabbed", "Column: toggle tabbed", []),
+            info("kiri", "Kiri", "view-scroll-pointer", "Kiri internal: pointer drag of the view (don't bind)", [key("Meta+F9")]),
+        ];
+        const shown = HotkeyOverlay.buildModel(kiri, [], true, "");
+        Assert.equal(shown.length, 1);
+        const all = HotkeyOverlay.buildAll(kiri, shown);
+        Assert.equalArrays(all.map(row => row.id), ["window-consume-or-expel-left", "window-consume-into-column"]);
+        Assert.equalArrays(HotkeyOverlay.filter(shown, "cons").map(row => row.id), ["window-consume-or-expel-left"]);
+        Assert.equal(HotkeyOverlay.filter(all, "cons").length, 2);
+        Assert.equal(all[1].title, "Consume Window into Column");
+        Assert.equal(HotkeyOverlay.overlayTitle("Width: next preset"), "Next Preset");
+        Assert.equal(HotkeyOverlay.overlayTitle("Move column to named desktop 3 (niri's x)"), "Move Column to Named Desktop 3");
+        Assert.equal(HotkeyOverlay.filter(all, "meta alt").length, 1);
+    });
+
     tests.register("Hotkey overlay: columns", 1, () => {
         const rows = Array.from({ length: 7 }, (_, i) => ({ id: "a" + i, title: "a" + i, keys: [], kiri: true, component: "kiri" }));
         Assert.equalArrays(HotkeyOverlay.columns(rows, 2).map(column => column.length), [4, 3]);
