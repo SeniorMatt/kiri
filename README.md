@@ -2,7 +2,7 @@
 
 [niri](https://github.com/YaLTeR/niri)'s scrolling tiling for KDE Plasma 6. Use with [this](https://github.com/xarblu/kwin-effects-better-blur-dx) for blur.
 
-https://github.com/user-attachments/assets/7be4d139-5198-4f73-94b6-600a1f21a36f
+https://github.com/user-attachments/assets/48ccbf58-1997-4aeb-8b20-a97d1ef0f0f2
 
 A fork of [Karousel](https://github.com/peterfajdiga/karousel) by Peter Fajdiga.
 
