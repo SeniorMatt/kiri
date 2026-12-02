@@ -1792,10 +1792,19 @@ static bool isPlasmaShell(KWin::EffectWindow *w)
         (name == QLatin1String("plasmashell") && (w->window()->skipTaskbar() || !(w->isNormalWindow() || w->isDialog())));
 }
 
+// a window with no application id that hides from the task bar or has no title is not an app window but a helper surface
+// (an input method's or portal's placeholder, an empty transparent toplevel): nothing to frame, and a ring around it
+// would show up as an empty box (issue 109)
+static bool isPhantom(KWin::EffectWindow *w)
+{
+    return w->window()->resourceClass().isEmpty() && w->window()->resourceName().isEmpty() &&
+        (w->window()->skipTaskbar() || w->caption().isEmpty());
+}
+
 // windows that get a ring, a border and rounded corners; like niri, floating windows too. Menus, panels, pop-ups and windows that skip the taskbar are left alone
 bool Effect::decoratable(KWin::EffectWindow *w) const
 {
-    if (!isActive() || w->isSpecialWindow() || isPlasmaShell(w)) {
+    if (!isActive() || w->isSpecialWindow() || isPlasmaShell(w) || isPhantom(w)) {
         return false;
     }
     if (!(w->isNormalWindow() || w->isDialog())) {
@@ -2016,7 +2025,7 @@ KIRI_PAINT_RET Effect::drawWindow(const KWin::RenderTarget &renderTarget, const 
         unredirect(w);
     }
 
-    if (isActive() && !w->data(CaptureRole).toBool() && (w->isNormalWindow() || w->isDialog()) && !isPlasmaShell(w)) {
+    if (isActive() && !w->data(CaptureRole).toBool() && (w->isNormalWindow() || w->isDialog()) && !isPlasmaShell(w) && !isPhantom(w)) {
         const KWin::RectF f = w->frameGeometry();
         const KWin::RectF painted(f.x() + data.xTranslation(), f.y() + data.yTranslation(), f.width() * data.xScale(), f.height() * data.yScale());
         drawBackdrop(renderTarget, viewport, w, painted, deviceRegion, data.opacity());

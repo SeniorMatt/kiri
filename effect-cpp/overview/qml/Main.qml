@@ -462,6 +462,11 @@ FocusScope {
                 root.forceActiveFocus();
             }
         }
+        // The cached view's window keeps Qt's keyboard focus after the overview stops (KWin only unmaps it), and with it
+        // the focused search field, which accepts input methods: KWin's input method then counts as active for good and
+        // routes every physical key through the virtual keyboard (issue 108). So the focus is let go on stop and taken on start.
+        function onDeactivated() { root.focus = false; }
+        function onActivated() { root.forceActiveFocus(); }
         // the drag follows the pointer and the left button as KWin reports them, not a Qt pointer grab
         function onPointerChanged() {
             if ((root.dragWid !== "" || root.pressWid !== "") && root.targetScreen) {

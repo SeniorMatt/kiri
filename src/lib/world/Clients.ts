@@ -51,6 +51,11 @@ namespace Clients {
             isProhibitedClass(kwinClient);
     }
 
+    // no application id and hidden from the task bar or without a title: a helper surface, not an app window (issue 109)
+    export function isPhantom(kwinClient: KwinClient) {
+        return kwinClient.resourceClass === "" && (kwinClient.skipTaskbar || kwinClient.caption === "");
+    }
+
     // Plasma's own UI that Kiri never treats as a window: not an app's utility or tool window
     export function isPlasmaUi(kwinClient: KwinClient) {
         return kwinClient.dock || kwinClient.desktopWindow || kwinClient.popupWindow || kwinClient.appletPopup ||

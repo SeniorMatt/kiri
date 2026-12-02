@@ -28,7 +28,7 @@ class FocusFollowsMouse {
             return;
         }
         const window = FocusFollowsMouse.topWindowAt(pos);
-        if (window === null || !(window.normalWindow || window.dialog) || window === Workspace.activeWindow) {
+        if (window === null || !(window.normalWindow || window.dialog) || Clients.isPhantom(window) || window === Workspace.activeWindow) {
             return;
         }
         if (prev !== null && FocusFollowsMouse.topWindowAt(prev) === window) {
