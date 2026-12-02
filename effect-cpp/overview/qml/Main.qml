@@ -635,6 +635,9 @@ FocusScope {
     }
     // a window the blur effect blurs is held: every desktop it can be dragged over keeps its blurred wallpaper ready
     readonly property bool dragBlur: grabbed.src !== null && grabbed.src.blur
+    // blurring tiles that are away from the desktop they belong to (on their way to another desktop): every desktop keeps its
+    // blurred wallpaper ready for them, like for a dragged window
+    property int strayN: 0
     property bool lastClosing: effect.closing
     function dlog(msg) {
         if (effect.debugDrag) {
@@ -983,7 +986,7 @@ FocusScope {
             readonly property bool blurReady: blurLoader.status === Loader.Ready
             Loader {
                 id: blurLoader
-                active: root.mine && (root.blurDesktops[ws.index] === true || root.dragBlur)
+                active: root.mine && (root.blurDesktops[ws.index] === true || root.dragBlur || root.strayN > 0)
                 sourceComponent: Item {
                     id: blurSet
                     readonly property var passes: root.effect.blurPasses()
@@ -1112,7 +1115,23 @@ FocusScope {
 
             // the corner radius of the normal view; the tile is a plain thumbnail (no extra pass) with neither a radius nor a blur
             readonly property real rad: round ? Math.min(root.effect.cornerRadius * root.zm, Math.min(width, height) / 2) : 0
-            readonly property Item wsRow: { wsRows.count; return wsRows.itemAt(di); }
+            // the desktop's row the tile is painted over, which is its own one except while it glides to another desktop: the
+            // blur behind it is that row's wallpaper, and the tile's place in it is where it is painted
+            readonly property int paintDi: Math.max(0, Math.round(gdi.value / 1000))
+            readonly property Item wsRow: { wsRows.count; return wsRows.itemAt(Math.min(paintDi, wsRows.count - 1)); }
+            readonly property bool straying: blur && Math.abs(gdi.value / 1000 - di) > 0.001
+            property bool strayCounted: false
+            onStrayingChanged: {
+                if (straying !== strayCounted) {
+                    strayCounted = straying;
+                    root.strayN += straying ? 1 : -1;
+                }
+            }
+            Component.onDestruction: {
+                if (strayCounted) {
+                    root.strayN -= 1;
+                }
+            }
             readonly property bool blurOn: blur && wsRow !== null && wsRow.blurReady
             // the window's own (decoration) shadow, in the thumbnail's texture around the frame: drawn when Kiri's is off, as the
             // normal view shows it, instead of cropping it away
@@ -1125,6 +1144,8 @@ FocusScope {
 
             property bool ready: false
             Component.onCompleted: {
+                settledDid = did;
+                settledShift = shift;
                 Qt.callLater(() => { ready = true; });
                 if (root.p > 0) {
                     openHold = true;
@@ -1252,8 +1273,37 @@ FocusScope {
             }
 
             readonly property real shift: floating ? 0 : -root.offsetOf(did, lscroll)
+            // A window sent to another desktop: its content-space place (ax) glides from the old place to the new one, but the
+            // view offset it is added to is the new desktop's from the first frame, so the tile jumped by the difference of
+            // the two desktops' offsets and then glided. `carry` starts at the old shift minus the new one and glides to 0 with
+            // the same spring, so the tile leaves the place it was shown at.
+            Glider { id: gcar; target: 0; live: true }
+            property string settledDid: ""
+            property real settledShift: 0
+            // The model changes the desktop first and the shift after it (the shift binding is not yet re-evaluated inside
+            // onDidChanged), so the carry is worked out in onShiftChanged until the event loop has caught up. All of it runs
+            // before the next frame is drawn, so no frame paints the jump.
+            property bool carrying: false
+            property real carryBase: 0
+            onShiftChanged: {
+                if (carrying) {
+                    gcar.jump(carryBase - shift);
+                    gcar.glide();
+                }
+                if (did === settledDid || carrying) {
+                    settledShift = shift;
+                }
+            }
+            onDidChanged: {
+                if (settledDid !== "" && ready && !floating) {
+                    carryBase = gcar.value + settledShift;
+                    carrying = true;
+                    Qt.callLater(() => { carrying = false; });
+                }
+                settledDid = did;
+            }
             // where the tile is without the drop offset, which eases away after a drop
-            readonly property real baseX: root.x0 + (ax + shift + closeUp) * root.zm
+            readonly property real baseX: root.x0 + (ax + shift + gcar.value + closeUp) * root.zm
             readonly property real baseY: root.wsY(gdi.value / 1000) + ay * root.zm
             x: baseX + shownOffX
             y: baseY + shownOffY

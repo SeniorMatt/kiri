@@ -72,3 +72,29 @@ tests.register("A client that snaps to steps is not taken for one that keeps its
         Assert.assert(height >= tilingArea.height - 37 - 1, { message: "the terminal grew with its slot: " + height + " of " + tilingArea.height });
     });
 });
+
+// a client that cannot be smaller than its height and was maximized (Zen): the column it joins leaves the maximized mode,
+// the client keeps a height of its own, and the other window takes what is left instead of being covered
+tests.register("A maximized client that cannot be smaller than its height: consuming a window into its column", 3, () => {
+    timeControl(addTime => {
+        const config = getDefaultConfig();
+        const { qtMock, workspaceMock } = init(config);
+        const [stubborn, other] = workspaceMock.createClientsWithWidths(300, 300);
+        stubborn.stubbornHeight = 450;
+        workspaceMock.activeWindow = stubborn;
+        stubborn.setMaximize(true, true);
+        addTime(80);
+        qtMock.fireShortcut("window-consume-into-column");
+        for (let round = 0; round < 12; round++) {
+            addTime(80);
+            stubborn.answerStubborn();
+        }
+        addTime(80);
+        Assert.assert(!stubborn.maximizedHorizontally && !stubborn.maximizedVertically, { message: "left the maximized mode" });
+        const frame = stubborn.getActualFrameGeometry();
+        const otherFrame = other.getActualFrameGeometry();
+        Assert.equal(Math.round(frame.height), 450);
+        Assert.equal(Math.round(frame.x), Math.round(otherFrame.x), { message: "one column" });
+        Assert.assert(rectBottom(frame) <= otherFrame.y, { message: "the windows do not overlap: " + rectBottom(frame) + " vs " + otherFrame.y });
+    });
+});

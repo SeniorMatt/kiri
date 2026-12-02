@@ -362,7 +362,7 @@ class Column {
             return requested;
         }
         const height = Math.min(requested.height, window.height);
-        const clampedWidth = Math.min(requested.width, width);
+        const clampedWidth = width; // never below the minimum either: a client that is told less keeps the smaller frame until release
         const y = requested.y !== previous.y ? requested.y + requested.height - height : requested.y;
         const x = leftEdge ? requested.x + requested.width - clampedWidth : requested.x;
         return Qt.rect(x, y, clampedWidth, height);

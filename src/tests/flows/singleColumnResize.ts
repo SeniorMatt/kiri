@@ -168,3 +168,33 @@ tests.register("Lone column stays centered through consume, expel and width chan
     workspaceMock.removeWindow(b);
     Assert.equal(Math.round(a.getActualFrameGeometry().x + a.getActualFrameGeometry().width / 2), Math.round(tilingArea.x + tilingArea.width / 2), { message: "one window of the column closed" });
 });
+
+// KWin stops the pointer's geometry at the client's minimum width, but the doubled travel of a centered resize then asks
+// for less: the frame Kiri hands back must never go below the minimum (the window was painted narrower than it can be
+// and jumped when the pointer was let go)
+tests.register("A flick past the minimum width never shrinks the frame below it", 4, () => {
+    for (const leftSide of [false, true]) {
+        const config = getDefaultConfig();
+        config.centerGridWhenFits = true;
+        const { workspaceMock } = init(config);
+        const [client] = workspaceMock.createClientsWithWidths(600);
+        client.minSize = new MockQmlSize(200, 50);
+        const frame = client.getFrameGeometryCopy();
+        workspaceMock.cursorPos = new MockQmlPoint(leftSide ? frame.x : rectRight(frame), frame.y + 10);
+        client.resize = true;
+        client.interactiveMoveResizeStarted.fire();
+        const right = rectRight(frame);
+        for (const dw of [-50, -300, -300, 100]) {
+            const width = Math.max(frame.width + dw, 200);
+            if (leftSide) {
+                frame.x = right - width;
+            }
+            frame.width = width;
+            client.interactiveMoveResizeStepped.fire(frame.clone());
+            Assert.assert(client.getActualFrameGeometry().width >= 200, { message: `left=${leftSide}: not below the minimum (${client.getActualFrameGeometry().width}) after ${dw}` });
+            client.getActualFrameGeometry().set(frame);
+        }
+        client.resize = false;
+        client.interactiveMoveResizeFinished.fire();
+    }
+});

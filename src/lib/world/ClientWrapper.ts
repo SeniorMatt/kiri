@@ -93,7 +93,8 @@ class ClientWrapper {
     }
 
     private learnHeight(answer: ClientWrapper.Answer) {
-        if (this.kwinClient.fullScreen || this.windowedFullScreen || this.maximizedSeen ||
+        if (this.kwinClient.fullScreen || this.windowedFullScreen ||
+            (this.getMaximizedMode() ?? MaximizedMode.Unmaximized) !== MaximizedMode.Unmaximized ||
             Math.abs(answer.height - answer.askedHeight) <= ClientWrapper.snapToleranceHeight) {
             return;
         }
