@@ -270,6 +270,80 @@ check "status exits 3 in Plasma mode" rc_is 3 kiri-mode -q status
 check "status --json says plasma" sh -c "kiri-mode status --json 2>/dev/null | python3 -c 'import json, sys; d = json.load(sys.stdin); assert d[\"mode\"] == \"plasma\" and d[\"script_loaded\"] is False'"
 kiri-mode toggle --no-osd; sleep 1
 check "toggle from Plasma goes to Kiri mode" rc_is 0 kiri-mode -q status
+echo "-- with windows open: every way back from Plasma mode really tiles them and the Kiri shortcuts work"
+# Kiri tiles only windows on exactly one activity, so the activity manager has to run; the windows are real Wayland clients
+[ -x /usr/lib/kactivitymanagerd ] && { nice /usr/lib/kactivitymanagerd >"$HOME/kamd.log" 2>&1 & sleep 3; }
+WAYLAND_DISPLAY=$(ls "$XDG_RUNTIME_DIR" | grep -m1 '^wayland-[0-9]*$')
+for _ in 1 2 3; do WAYLAND_DISPLAY=$WAYLAND_DISPLAY QT_QPA_PLATFORM=wayland konsole --separate >/dev/null 2>&1 & sleep 3; done
+sleep 2
+# "<windows> <windows without title bar> <index of the active one>": Kiri takes the title bars off the windows it tiles
+layout_now() {
+    cat >"$HOME/lay.js" <<'JS'
+var n = 0, nb = 0, act = -1;
+workspace.windowList().forEach(function (w) {
+    if (!w.normalWindow) { return; }
+    if (w === workspace.activeWindow) { act = n; }
+    n++;
+    if (w.noBorder) { nb++; }
+});
+callDBus("org.kiri.Probe", "/p", "org.kiri.Probe", "report", "LAY " + n + " " + nb + " " + act);
+callDBus("org.kde.KWin", "/Scripting", "org.kde.kwin.Scripting", "unloadScript", "kiri-layprobe");
+JS
+    timeout 6 dbus-monitor "interface='org.kiri.Probe'" >"$HOME/lay.out" 2>&1 &
+    _mon=$!
+    sleep 0.7
+    qdbus6 org.kde.KWin /Scripting org.kde.kwin.Scripting.unloadScript kiri-layprobe >/dev/null 2>&1
+    _id=$(qdbus6 org.kde.KWin /Scripting org.kde.kwin.Scripting.loadScript "$HOME/lay.js" kiri-layprobe)
+    qdbus6 org.kde.KWin /Scripting/Script$_id org.kde.kwin.Script.run >/dev/null
+    sleep 1
+    grep -o 'LAY [-0-9 ]*' "$HOME/lay.out" | tail -1 | cut -c5-
+    kill $_mon 2>/dev/null; wait $_mon 2>/dev/null
+}
+all_tiled() { set -- $(layout_now); [ -n "$1" ] && [ "$1" -ge 3 ] && [ "$1" = "$2" ]; }
+none_tiled() { set -- $(layout_now); [ -n "$1" ] && [ "$1" -ge 3 ] && [ "$2" = 0 ]; }
+key() { qdbus6 org.kde.kglobalaccel "/component/$1" org.kde.kglobalaccel.Component.invokeShortcut "$2" >/dev/null 2>&1; sleep 1; }
+# a Kiri shortcut reaches the script: focus-left moves the focus, focus-right gives it back
+shortcuts_work() {
+    _a=$(layout_now | cut -d' ' -f3)
+    key kiri focus-left
+    _b=$(layout_now | cut -d' ' -f3)
+    key kiri focus-right
+    _c=$(layout_now | cut -d' ' -f3)
+    [ "$_a" != "$_b" ] && [ "$_a" = "$_c" ]
+}
+kiri-mode kiri --no-osd; sleep 3
+check "windows: tiled in Kiri mode" all_tiled
+check "windows: Kiri shortcuts work in Kiri mode" shortcuts_work
+for how in "toggle" "kiri" "kglobalaccel"; do
+    kiri-mode plasma --no-osd; sleep 2
+    check "windows: back from Plasma mode via $how: not tiled while in Plasma mode" none_tiled
+    case $how in
+        toggle) kiri-mode toggle --no-osd ;;
+        kiri) kiri-mode kiri --no-osd ;;
+        kglobalaccel) key kiri_mode_desktop _launch ;;
+    esac
+    sleep 4
+    check "windows: back from Plasma mode via $how: tiled" all_tiled
+    check "windows: back from Plasma mode via $how: Kiri shortcuts work" shortcuts_work
+done
+echo "-- a script KWin lists as loaded that does not run is replaced"
+kiri-mode plasma --no-osd; sleep 2
+echo '// does nothing' >"$HOME/dead.js"
+dead_script() { _i=$(qdbus6 org.kde.KWin /Scripting org.kde.kwin.Scripting.loadScript "$HOME/dead.js" kiri); qdbus6 org.kde.KWin /Scripting/Script$_i org.kde.kwin.Script.run >/dev/null; }
+dead_script
+check "dead script: left behind in Plasma mode" script_on
+kiri-mode toggle --no-osd; sleep 4
+check "dead script: toggle to Kiri mode tiles the windows" all_tiled
+check "dead script: toggle to Kiri mode, shortcuts work" shortcuts_work
+# a script that is loaded in Kiri mode but never sent its settings: kiri-mode kiri starts it again
+qdbus6 org.kde.KWin /Effects org.kde.kwin.Effects.unloadEffect kiri_decorations >/dev/null 2>&1
+qdbus6 org.kde.KWin /Scripting org.kde.kwin.Scripting.unloadScript kiri >/dev/null 2>&1; sleep 1
+dead_script
+qdbus6 org.kde.KWin /Effects org.kde.kwin.Effects.loadEffect kiri_decorations >/dev/null 2>&1; sleep 1
+kiri-mode kiri --no-osd; sleep 4
+check "dead script: kiri-mode kiri in Kiri mode starts a new one" shortcuts_work
+check "dead script: ... and the effect has its settings" eq "$(qdbus6 org.kde.KWin /KiriDecorations org.kde.kiri.Decorations.debugState)" config
+pkill -x konsole; sleep 1
 echo "-- user changes focus policy in Kiri mode, then switches to Plasma"
 w Windows FocusPolicy FocusFollowsMouse
 kiri-mode plasma --no-osd; sleep 1

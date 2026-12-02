@@ -438,8 +438,8 @@ tests.register("Resize keeps the windows of a column aligned", 6, () => {
         const requested = leftEdge ?
             new MockQmlRect(start.x - grow, start.y, start.width + grow, start.height) :
             new MockQmlRect(start.x, start.y, start.width + grow, start.height);
+        bottom.frameGeometry = requested; // KWin moves the window with the pointer, then tells the step
         bottom.interactiveMoveResizeStepped.fire(requested);
-        bottom.frameGeometry = requested;
         const t = top.getActualFrameGeometry();
         const b = bottom.getActualFrameGeometry();
         // where the dragged window is painted: KWin owns its frame, Kiri tells the effect where the layout has it
@@ -505,4 +505,27 @@ tests.register("Resize by the top edge stops at the height of the others' minimu
     bottom.interactiveMoveResizeFinished.fire();
     Assert.equal(top.getActualFrameGeometry().height, 100);
     Assert.rect(bottom.getActualFrameGeometry(), start.x, t.y + t.height + gapV, start.width, tilingArea.y + tilingArea.height - (t.y + t.height + gapV));
+});
+
+// niri's resize_edges_under: the middle third of a window has no edge, so Mod+right drag there resizes nothing (KWin
+// alone would resize from the bottom-right corner)
+tests.register("Resize drag in the middle of a window", 3, () => {
+    const config = getDefaultConfig();
+    config.centerGridWhenFits = false;
+    const { qtMock, workspaceMock } = init(config);
+    const [, top, bottom] = workspaceMock.createClientsWithWidths(300, 300, 300);
+    qtMock.fireShortcut("window-move-left");
+    workspaceMock.activeWindow = top;
+    const before = [top.getActualFrameGeometry(), bottom.getActualFrameGeometry()];
+    const start = top.getFrameGeometryCopy();
+    workspaceMock.cursorPos = new MockQmlPoint(start.x + start.width / 2, start.y + start.height / 2);
+    top.resize = true;
+    top.interactiveMoveResizeStarted.fire();
+    const requested = new MockQmlRect(start.x, start.y, start.width + 50, start.height + 50);
+    top.frameGeometry = requested; // KWin resizes from the bottom-right corner
+    top.interactiveMoveResizeStepped.fire(requested);
+    top.resize = false;
+    top.interactiveMoveResizeFinished.fire();
+    Assert.rect(top.getActualFrameGeometry(), before[0].x, before[0].y, before[0].width, before[0].height);
+    Assert.rect(bottom.getActualFrameGeometry(), before[1].x, before[1].y, before[1].width, before[1].height);
 });

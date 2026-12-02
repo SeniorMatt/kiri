@@ -74,30 +74,11 @@ private:
     SwipeEffect *m_effect;
 };
 
-// While the overview is open its 3-finger swipes belong to it (it follows the fingers itself): KWin's own handlers (the
-// script's poll, the desktop switch) must not see them. This filter sits before the global shortcuts, which recognize them.
-class SwipeEffect::SwipeFilter : public InputEventFilter
-{
-public:
-    explicit SwipeFilter(SwipeEffect *effect)
-        : InputEventFilter(InputFilterOrder::TabBox)
-        , m_effect(effect)
-    {
-    }
-    bool swipeGestureBegin(PointerSwipeGestureBeginEvent *) override { return m_effect->m_overviewSwipe; }
-    bool swipeGestureUpdate(PointerSwipeGestureUpdateEvent *) override { return m_effect->m_overviewSwipe; }
-    bool swipeGestureEnd(PointerSwipeGestureEndEvent *) override { return m_effect->m_overviewSwipe; }
-    bool swipeGestureCancelled(PointerSwipeGestureCancelEvent *) override { return m_effect->m_overviewSwipe; }
-
-private:
-    SwipeEffect *m_effect;
-};
-
 SwipeEffect::SwipeEffect()
 {
-    m_swipeFilter = std::make_unique<SwipeFilter>(this);
-    input()->installInputEventFilter(m_swipeFilter.get());
     KiriDBus::registerObject(QStringLiteral("/KiriSwipe"), this);
+    // kiri_overview asks where the picture is (viewState) so that its strip moves with the very same motion
+    effects->setProperty("kiriSwipeObject", QVariant::fromValue<QObject *>(this));
     m_animWatch = NiriAnim::watch(this);
     input()->installInputEventSpy(this);
     m_filter = std::make_unique<PointerFilter>(this);
@@ -207,9 +188,9 @@ SwipeEffect::~SwipeEffect()
         effects->setProperty("kiriSwipeSettling", false);
         effects->addRepaintFull();
     }
+    effects->setProperty("kiriSwipeObject", QVariant());
     input()->uninstallInputEventSpy(this);
     input()->uninstallInputEventFilter(m_filter.get());
-    input()->uninstallInputEventFilter(m_swipeFilter.get());
     KiriDBus::unregisterObject(QStringLiteral("/KiriSwipe"), this);
 }
 
@@ -230,9 +211,6 @@ void SwipeEffect::swipeGestureBegin(PointerSwipeGestureBeginEvent *event)
     m_ended = false;
     m_pointerSwipe = false;
     m_cumulative = QPointF();
-    m_overviewSent = false;
-    // 3 fingers in the open overview: the overview takes the swipe (this is read again when it ends)
-    m_overviewSwipe = event->fingerCount == 3 && effects->property("kiriOverviewOpen").toBool() && NiriAnim::config().gestureScroll;
     const TouchpadConfig config = TouchpadConfig::read();
     m_natural = config.natural;
     // a gesture that is switched off in the settings is left alone (the script registers no handler for it either)
@@ -260,20 +238,11 @@ void SwipeEffect::swipeGestureUpdate(PointerSwipeGestureUpdateEvent *event)
         m_cumulative += QPointF(ux, uy);
         if (m_cumulative.x() * m_cumulative.x() + m_cumulative.y() * m_cumulative.y() >= AxisLockDistance * AxisLockDistance) {
             m_phase = std::abs(m_cumulative.x()) > std::abs(m_cumulative.y()) ? Phase::Horizontal : Phase::Vertical;
-            if (m_phase == Phase::Horizontal && m_fingers == 3 && !m_overviewSwipe) {
+            if (m_phase == Phase::Horizontal && m_fingers == 3) {
                 lockVisual();
             }
             // like niri, the travel before the lock is dropped; the view starts with this event's delta
         }
-    }
-    if (m_overviewSwipe) {
-        // the overview paints the view and the desktops where the fingers put them, in this very event
-        if (m_phase == Phase::Horizontal) {
-            effects->setProperty("kiriOverviewSwipe", QVariantList{++m_overviewSeq, 3, 0.0, m_natural ? -ux : ux});
-        } else if (m_phase == Phase::Vertical) {
-            effects->setProperty("kiriOverviewSwipe", QVariantList{++m_overviewSeq, 4, 0.0, m_natural ? -uy : uy});
-        }
-        return;
     }
     // 3 fingers: the horizontal travel scrolls the view; 4 fingers: the vertical travel opens the overview
     if (m_phase == Phase::Horizontal && m_fingers == 3) {
@@ -288,13 +257,6 @@ void SwipeEffect::swipeGestureUpdate(PointerSwipeGestureUpdateEvent *event)
         // niri's overview gesture uses the delta as the touchpad reports it (uninverted_delta_y), not the natural-
         // scrolling one
         m_queue.append({event->time.count() / 1000.0, uy});
-        // the overview effect follows the fingers on its own, in this very event: the script's poll and its call back take two
-        // frames. It gets the same travel as the script (the script still decides how the gesture ends).
-        if (!m_overviewSent) {
-            m_overviewSent = true;
-            effects->setProperty("kiriOverviewSwipe", QVariantList{++m_overviewSeq, 0, 0.0, 0.0});
-        }
-        effects->setProperty("kiriOverviewSwipe", QVariantList{++m_overviewSeq, 1, event->time.count() / 1000.0, uy});
     }
 }
 
@@ -422,20 +384,10 @@ void SwipeEffect::finish(std::chrono::microseconds time)
     if (m_phase == Phase::Idle) {
         return;
     }
-    if (m_overviewSwipe) {
-        m_overviewSwipe = false;
-        m_phase = Phase::Idle;
-        effects->setProperty("kiriOverviewSwipe", QVariantList{++m_overviewSeq, 5, 0.0, 0.0});
-        return;
-    }
     qCDebug(KIRI_SWIPE) << "end" << std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
     // niri ends the view gesture on cancel as well
     m_queue.append({time.count() / 1000.0, 0.0});
     m_ended = true;
-    if (m_overviewSent) {
-        m_overviewSent = false;
-        effects->setProperty("kiriOverviewSwipe", QVariantList{++m_overviewSeq, 2, 0.0, 0.0});
-    }
     if (m_visual == Visual::Drag) {
         // the picture waits where the fingers left it for the script to say how the view settles
         m_sEnd = shift();
@@ -542,6 +494,7 @@ void SwipeEffect::lockVisual()
         m_g0.insert(w, paintedX(w));
     }
     m_s0 = s0;
+    m_x0Valid = false;
     m_d0 = -s0; // the script's view starts where the picture is
     m_pos = 0.0;
     // the script's begin needs its poll first, a round trip and a layout pass, often several frames: until it arrives
@@ -579,6 +532,30 @@ void SwipeEffect::stopVisual()
 
 double SwipeEffect::shift() const
 {
+    return shiftAt(m_frameTime);
+}
+
+// where the strip is, as a scroll position of the script's (what a window's frame x says plus the shift is what is painted):
+// the same picture that paints the windows, for the overview to paint its own strip with. Asked at any time.
+QVariantMap SwipeEffect::viewState()
+{
+    QVariantMap out;
+    const bool active = m_began && (m_visual == Visual::Drag || m_visual == Visual::Held || m_visual == Visual::Settle);
+    out.insert(QStringLiteral("active"), active);
+    if (!active) {
+        return out;
+    }
+    out.insert(QStringLiteral("id"), m_visualId);
+    out.insert(QStringLiteral("shift"), shiftAt(nowSeconds()));
+    out.insert(QStringLiteral("s0"), m_s0);
+    out.insert(QStringLiteral("absolute"), m_x0Valid);
+    out.insert(QStringLiteral("x0"), m_x0);
+    out.insert(QStringLiteral("ids"), QStringList(m_ids.begin(), m_ids.end()));
+    return out;
+}
+
+double SwipeEffect::shiftAt(double frameTime) const
+{
     switch (m_visual) {
     case Visual::Drag:
         return m_s0 - m_scale * m_pos;
@@ -586,7 +563,7 @@ double SwipeEffect::shift() const
     case Visual::Fade:
         return m_sEnd;
     case Visual::Settle:
-        return m_sEnd - (m_spring.value(m_frameTime - m_since) - m_springFrom);
+        return m_sEnd - (m_spring.value(frameTime - m_since) - m_springFrom);
     case Visual::Off:
         break;
     }
@@ -663,6 +640,8 @@ bool SwipeEffect::command(const QString &json)
         }
         m_bridgeSince = 0.0;
         m_scale = o.value(QStringLiteral("scale")).toDouble();
+        m_x0Valid = o.value(QStringLiteral("x0")).isDouble();
+        m_x0 = o.value(QStringLiteral("x0")).toDouble();
         m_park = o.value(QStringLiteral("park")).toDouble(0.0);
         m_ids.clear();
         for (const QJsonValue &v : o.value(QStringLiteral("ids")).toArray()) {

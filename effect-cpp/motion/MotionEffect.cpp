@@ -426,12 +426,10 @@ void Effect::onGeometryChanged(KWin::EffectWindow *w, const KWin::RectF &old)
         s.streamStart = t;
     }
 
-    // while the overview is up the windows are not painted, but their animations run all the same: the tiles follow the same
-    // springs from the same moment, and when the overview hands over the windows go on from where the tiles are
     if (m_speed <= 0 || !animatable(w) || !w->isVisible() || !w->isOnCurrentDesktop() || w->isMinimized() || w->isUserMove() || w->isUserResize()
         || (w->isX11Client() && w->isFullScreen() && coversScreen(w))
         || (!s.moving && !s.resizing && offScreen(old) && offScreen(frame))
-        || anyUserResize()
+        || overviewUp() || anyUserResize()
         || s.closeStart >= 0 || t - s.created < SettleAfterOpen || (s.streak >= StreamLength && t - s.streamStart >= StreamMinDuration) || old.isEmpty() || frame.isEmpty()) {
         stopWindow(w, s);
         return;

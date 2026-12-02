@@ -817,6 +817,20 @@ start_script() {
     run_script "$_id"
 }
 
+# A script KWin lists as loaded is not always running: one that was stopped late (Plasma mode left it behind), or whose
+# start failed, stays in KWin's list and keeps every later switch from starting a new one. A running script has sent its
+# settings to the kiri_decorations effect, which says so (debugState); without that effect nothing can tell, so the
+# script counts as running.
+script_alive() {
+    has kiri_decorations || return 0
+    wait_until 75 decorations_have_config
+}
+decorations_have_config() { kcall /KiriDecorations org.kde.kiri.Decorations.debugState | grep -q '"config"'; }
+unload_script() {
+    kcall /Scripting org.kde.kwin.Scripting.unloadScript string:kiri >/dev/null || true
+    wait_until 150 not_loaded kiri || true
+}
+
 go_kiri() {
     [ "$(current)" = plasma ] && from_plasma=true
     # before Kiri's dynamic desktops change them (and once when an older Kiri mode never saved them)
@@ -829,7 +843,14 @@ go_kiri() {
     flush
     started=false
     if script_loaded; then
-        if $settings_changed; then reconfigure; fi # a script that runs already does not set them again
+        # in Plasma mode no script should be there; in Kiri mode one that does not answer is dead
+        loaded=$(loaded_effects) || loaded=
+        if $from_plasma || ! script_alive; then
+            unload_script
+            if start_script; then started=true; else reconfigure; fi
+        elif $settings_changed; then
+            reconfigure # a script that runs already does not set them again
+        fi
     elif start_script; then
         started=true
     else

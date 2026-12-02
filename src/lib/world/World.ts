@@ -479,6 +479,14 @@ class World {
             }
         }
         flushCursorWarp();
+        // the overview shows the change on the frame it happens, not after its next poll
+        if (overviewActive()) {
+            try {
+                this.overview.sendLayout();
+            } catch (error) {
+                // a desktop KWin is removing: the next poll sends the layout
+            }
+        }
     }
 
     // niri's layout.background-color of every output, with the layout {} of the desktop on it merged over

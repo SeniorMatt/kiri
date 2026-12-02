@@ -666,8 +666,7 @@ QString DesktopSwitchEffect::debugPosition()
 void DesktopSwitchEffect::desktopChangingCancelled()
 {
     if (m_swipePhase == SwipePhase::Pending || m_swipePhase == SwipePhase::Vertical) {
-        // (a cancelled swipe is applied by its own timer, which a following 4-finger swipe may call off)
-        if (m_swipeReleasePending && !m_swipeReleaseCancelled) {
+        if (m_swipeReleasePending) {
             QTimer::singleShot(0, this, &DesktopSwitchEffect::swipeApplyRelease);
         }
         return;
@@ -863,13 +862,7 @@ static constexpr double AxisLockDistance = 16.0;
 void DesktopSwitchEffect::swipeGestureBegin(PointerSwipeGestureBeginEvent *event)
 {
     if (m_swipeReleasePending) {
-        if (m_swipeReleaseCancelled && event->fingerCount != 3) {
-            // a touchpad that counts the fingers again (3 first, then 4: the overview's swipe) cancels the 3-finger swipe it began:
-            // that was no desktop switch, the desktops go back where they were
-            swipeDiscardRelease();
-        } else {
-            swipeApplyRelease();
-        }
+        swipeApplyRelease();
     }
     m_swipeCumulative = QPointF();
     m_swipePointer = false;
@@ -878,9 +871,7 @@ void DesktopSwitchEffect::swipeGestureBegin(PointerSwipeGestureBeginEvent *event
     const bool column = effects->desktopGridWidth() == 1 && effects->desktopGridHeight() > 1;
     // switched off in the settings: the gesture is left to KWin and other tools
     const bool wanted = NiriAnim::config().gestureDesktopSwitch;
-    // in the open overview the 3-finger swipe moves the overview's desktops (kiri_swipe hands it over), not the real ones
-    const bool overview = effects->property("kiriOverviewOpen").toBool();
-    m_swipePhase = (event->fingerCount == 3 && column && wanted && !overview) ? SwipePhase::Pending : SwipePhase::Idle;
+    m_swipePhase = (event->fingerCount == 3 && column && wanted) ? SwipePhase::Pending : SwipePhase::Idle;
 }
 
 void DesktopSwitchEffect::swipeGestureUpdate(PointerSwipeGestureUpdateEvent *event)
@@ -997,23 +988,10 @@ void DesktopSwitchEffect::swipeGestureEnd(PointerSwipeGestureEndEvent *event)
 
 void DesktopSwitchEffect::swipeGestureCancelled(PointerSwipeGestureCancelEvent *event)
 {
-    swipeFinish(event->time, true);
+    swipeFinish(event->time);
 }
 
-// the desktops go back to the row the swipe began on, no switch
-void DesktopSwitchEffect::swipeDiscardRelease()
-{
-    m_swipeReleasePending = false;
-    m_swipeReleaseCancelled = false;
-    m_swipePhase = SwipePhase::Idle;
-    const auto release = m_swipeRelease;
-    LogicalOutput *output = m_swipeOutput ? m_swipeOutput.data() : effects->activeScreen();
-    auto result = m_slideEffectScreens.tryEmplace(output, this, output);
-    result.iterator->startNiriAnimation(release.from, m_swipeCenter, 0.0);
-    effects->setActiveFullScreenEffect(this);
-}
-
-void DesktopSwitchEffect::swipeFinish(std::chrono::microseconds time, bool cancelled)
+void DesktopSwitchEffect::swipeFinish(std::chrono::microseconds time)
 {
     const SwipePhase phase = m_swipePhase;
     if (phase != SwipePhase::Pending && phase != SwipePhase::Vertical) {
@@ -1027,10 +1005,8 @@ void DesktopSwitchEffect::swipeFinish(std::chrono::microseconds time, bool cance
     m_swipeRelease = m_swipeGesture.end(time.count() / 1000.0);
     qCDebug(KIRI_SWITCH) << "swipe end: niri picks row" << m_swipeRelease.target << "from" << m_swipeRelease.from << "current desktop" << effects->desktopGridCoords(effects->currentDesktop(m_swipeOutput.data())).y();
     m_swipeReleasePending = true;
-    m_swipeReleaseCancelled = cancelled;
     // KWin's own release handling runs after the spies; the desktop niri picks is then put right, animating from where the desktops are now
-    // (a cancelled swipe waits longer: a 4-finger swipe may follow it at once)
-    QTimer::singleShot(cancelled ? 250 : 60, this, &DesktopSwitchEffect::swipeApplyRelease);
+    QTimer::singleShot(60, this, &DesktopSwitchEffect::swipeApplyRelease);
 }
 
 void DesktopSwitchEffect::swipeApplyRelease()
@@ -1039,7 +1015,6 @@ void DesktopSwitchEffect::swipeApplyRelease()
         return;
     }
     m_swipeReleasePending = false;
-    m_swipeReleaseCancelled = false;
     m_swipePhase = SwipePhase::Idle;
     const auto release = m_swipeRelease;
     LogicalOutput *output = m_swipeOutput ? m_swipeOutput.data() : effects->activeScreen();

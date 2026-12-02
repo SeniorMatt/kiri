@@ -261,7 +261,7 @@ class MockWorkspace {
         } else {
             this.cursorPos = new MockQmlPoint(
                 Math.round(frame.x + frame.width/2),
-                Math.round(frame.y + frame.height/2),
+                Math.round(frame.y + frame.height * 0.9), // the bottom third: the middle of a window has no resize edge in niri
             );
         }
         window.resize = true;

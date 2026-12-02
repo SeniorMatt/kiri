@@ -174,55 +174,111 @@ FocusScope {
         }
     }
 
-    // A number that follows its target with niri's spring (the position with window-movement, a size with window-resize):
-    // when the target moves, the value starts from where it is now and the spring runs for its length. `live` false (or
-    // animations off) makes it jump.
+    // The tiles' springs. A number that follows its target with niri's spring when the layout moves it (window-movement for a
+    // position, window-resize for a size). Like niri's animate_move_*_from and kiri_motion, a retarget starts from the value
+    // it has now, at rest. `live` false (or animations off) makes it jump. The effect steps all of them once per frame, on
+    // the clock of the view's scroll, and only while one is moving.
     component Glider: QtObject {
         id: g
-        property QtObject effect
         property real target: 0
         property bool live: false
         property bool resize: false
         property real value: target
-        property real from: target
-        property real ms: 0
+        property int handle: -1
         onTargetChanged: {
             if (!live) {
-                anim.stop();
-                from = target;
+                finish();
                 value = target;
                 return;
             }
             glide();
         }
+        function finish() {
+            if (handle >= 0) {
+                root.effect.glideFree(handle);
+                handle = -1;
+            }
+        }
         function jump(v) {
-            anim.stop();
-            from = v;
+            finish();
             value = v;
         }
+        // from where the value is now to the target, the spring starting this frame
         function glide() {
-            anim.stop();
-            from = value;
-            const duration = Math.max(0, resize ? effect.resizeDuration() : effect.moveDuration());
-            if (duration <= 0 || from === target) {
+            finish();
+            if (value === target) {
+                return;
+            }
+            const h = root.effect.glideStart(resize ? 1 : 0, value, target);
+            if (h < 0) {
                 value = target;
                 return;
             }
-            ms = 0;
-            anim.duration = duration;
-            anim.to = duration;
-            anim.start();
+            handle = h;
         }
-        onMsChanged: {
-            // position: the offset to the target shrinks 1 -> 0; size: 0 -> 1 of the way there
-            value = resize ? from + (target - from) * effect.resizeCurve(ms) : target + (from - target) * effect.moveCurve(ms);
+        property Connections stepper: Connections {
+            target: root.effect
+            function onGlideTick() {
+                if (g.handle < 0) {
+                    return;
+                }
+                if (root.effect.glideDone(g.handle)) {
+                    g.value = g.target;
+                    g.finish();
+                } else {
+                    g.value = root.effect.glideValue(g.handle);
+                }
+            }
         }
-        property NumberAnimation anim: NumberAnimation {
-            target: g
-            property: "ms"
-            from: 0
-            onFinished: g.value = g.target
+        Component.onDestruction: finish()
+    }
+
+    // A window-open (kind 2) or window-close (kind 3) of a tile: `value` runs 0 -> 1 on niri's curve and the effect's frame clock,
+    // from the moment it is asked for; `finished` comes when it is over. Animations off (or no time at all) end it at once.
+    component Timed: QtObject {
+        id: tm
+        property int kind: 2
+        property real value: 0
+        property bool running: false
+        property int handle: -1
+        signal finished()
+        function start() {
+            stop();
+            value = 0;
+            const h = root.effect.glideStart(kind, 0, 1);
+            if (h < 0) {
+                value = 1;
+                finished();
+                return;
+            }
+            handle = h;
+            running = true;
         }
+        function stop() {
+            if (handle >= 0) {
+                root.effect.glideFree(handle);
+                handle = -1;
+            }
+            running = false;
+        }
+        property Connections stepper: Connections {
+            target: root.effect
+            function onGlideTick() {
+                if (tm.handle < 0) {
+                    return;
+                }
+                if (root.effect.glideDone(tm.handle)) {
+                    // it stays at 1 (and `running`), so the last frame is the animation's end, not a blink back to the start
+                    tm.value = 1;
+                    root.effect.glideFree(tm.handle);
+                    tm.handle = -1;
+                    tm.finished();
+                } else {
+                    tm.value = root.effect.glideValue(tm.handle);
+                }
+            }
+        }
+        Component.onDestruction: stop()
     }
 
     ListModel { id: winModel }
@@ -246,7 +302,7 @@ FocusScope {
                     out.push({ wid: w.id, did: d.id, di: di, lscroll: d.scroll,
                         rx: w.x - l.screen.x, ry: w.y - l.screen.y, rw: w.w, rh: w.h, col: ci, row: wi,
                         colw: c.w, floating: false, shown: !c.tab || w.top === true, active: w.id === l.active, title: w.t || "", cls: w.c || "",
-                        blur: k.blur, round: k.round, bare: k.bare, shadow: k.shadow, cx: k.cx, cy: k.cy, cw: k.cw, ch: k.ch, closing: false });
+                        blur: k.blur, round: k.round, bare: k.bare, shadow: k.shadow, cx: k.cx, cy: k.cy, cw: k.cw, ch: k.ch });
                     blurs[di] = blurs[di] || (k.blur && (!c.tab || w.top === true));
                 });
             });
@@ -255,7 +311,7 @@ FocusScope {
                 out.push({ wid: w.id, did: d.id, di: di, lscroll: d.scroll,
                     rx: w.x - l.screen.x, ry: w.y - l.screen.y, rw: w.w, rh: w.h, col: -1, row: wi,
                     colw: 0, floating: true, shown: true, active: w.id === l.active, title: w.t || "", cls: w.c || "",
-                    blur: k.blur, round: k.round, bare: k.bare, shadow: k.shadow, cx: k.cx, cy: k.cy, cw: k.cw, ch: k.ch, closing: false });
+                    blur: k.blur, round: k.round, bare: k.bare, shadow: k.shadow, cx: k.cx, cy: k.cy, cw: k.cw, ch: k.ch });
                 blurs[di] = blurs[di] || k.blur;
             });
         });
@@ -272,10 +328,10 @@ FocusScope {
             if (seen[row.wid]) {
                 continue;
             }
-            // a window that was closed (not moved elsewhere) fades and shrinks where it was, like niri's window-close, and the
-            // tile removes itself when that is over; the rest of the layout slides meanwhile
-            if (!row.closing && p > 0 && effect.windowGone(row.wid) && effect.closeDuration() > 0) {
-                winModel.setProperty(i, "closing", true);
+            // a window that was closed (not moved elsewhere) plays niri's window-close where it was; its tile removes itself
+            // when that is over, and the rest of the layout slides meanwhile
+            if (p > 0 && effect.windowGone(row.wid) && effect.closeDuration() > 0) {
+                closeTile(row.wid);
             } else if (!row.closing || p <= 0) {
                 winModel.remove(i);
             }
@@ -286,11 +342,22 @@ FocusScope {
         }
         want.forEach(w => {
             if (idx[w.wid] === undefined) {
-                winModel.append(w);
+                winModel.append(Object.assign({ closing: false }, w));
             } else {
                 winModel.set(idx[w.wid], w);
             }
         });
+    }
+
+    function closeTile(wid) {
+        for (let i = 0; i < winModel.count; i++) {
+            if (winModel.get(i).wid === wid) {
+                if (!winModel.get(i).closing) {
+                    winModel.setProperty(i, "closing", true);
+                }
+                return;
+            }
+        }
     }
 
     function removeRow(wid) {
@@ -363,8 +430,8 @@ FocusScope {
         }
         if (held && dropPending) {
             held.settleAnim = false;
-            held.offX = hx - (held.x - held.offX);
-            held.offY = hy - (held.y - held.offY);
+            held.offX = hx - (held.x - held.shownOffX);
+            held.offY = hy - (held.y - held.shownOffY);
             held.settleAnim = true;
             held.offX = 0;
             held.offY = 0;
@@ -377,6 +444,8 @@ FocusScope {
     Connections {
         target: root.effect
         function onLayoutChanged() { root.reload(); }
+        // a closed window's tile starts its close animation on this very frame, the layout without it follows
+        function onWindowClosed(windowId) { if (root.p > 0) root.closeTile(windowId); }
         function onStartRectsChanged() { Qt.callLater(root.applyStartRects); }
         // only a real open or close touches a drag: gesture frames emit this signal too
         function onClosingChanged() {
@@ -1071,8 +1140,12 @@ FocusScope {
             // window-open animation (it grows from half its size and fades in), instead of showing the window squeezed into
             // the tile for a frame and then jumping to the tile's size
             property bool openHold: false
-            property real openMs: -1
-            readonly property real openT: openHold ? 0 : (openMs < 0 ? 1 : root.effect.openCurve(openMs))
+            // window-open and window-close run on the effect's frame clock, like the springs below and like kiri_motion's open and
+            // close of a real window: the same curve, on the same frames, from the frame they start on
+            Timed { id: openTm; kind: 2 }
+            // alpha follows the clamped value, the scale the raw one (niri's opening_window.rs)
+            readonly property real openRaw: openHold ? 0 : (openTm.running ? openTm.value : 1)
+            readonly property real openT: Math.min(1, Math.max(0, openRaw))
             readonly property bool openFits: kwinWindow !== null && Math.abs(kwinWindow.frameGeometry.width - rw) < 2
                 && Math.abs(kwinWindow.frameGeometry.height - rh) < 2
             onOpenFitsChanged: {
@@ -1082,44 +1155,28 @@ FocusScope {
             }
             function startOpen() {
                 root.dlog("window opens: " + tile.wid + (openFits ? "" : " (without its tile's size)"));
-                openHold = false;
                 openWait.stop();
-                openAnim.duration = Math.max(0, root.effect.openDuration());
-                openAnim.to = openAnim.duration;
-                openMs = 0;
-                openAnim.start();
+                openTm.start();
+                openHold = false;
             }
             Timer {
                 id: openWait
                 interval: 500
                 onTriggered: tile.startOpen()
             }
-            NumberAnimation {
-                id: openAnim
-                target: tile
-                property: "openMs"
-                from: 0
-                onFinished: tile.openMs = -1
-            }
-            property real closeMs: -1
-            readonly property real closeT: closeMs < 0 ? 0 : root.effect.closeCurve(closeMs)
-            onClosingChanged: {
-                if (closing) {
-                    closeAnim.duration = Math.max(0, root.effect.closeDuration());
-                    closeAnim.to = closeAnim.duration;
-                    closeMs = 0;
-                    closeAnim.start();
-                }
-            }
-            NumberAnimation {
-                id: closeAnim
-                target: tile
-                property: "closeMs"
-                from: 0
+            Timed {
+                id: closeTm
+                kind: 3
                 onFinished: root.removeRow(tile.wid)
             }
+            readonly property real closeT: closeTm.running ? Math.min(1, Math.max(0, closeTm.value)) : 0
+            onClosingChanged: {
+                if (closing) {
+                    closeTm.start();
+                }
+            }
             // niri: window-open scales from half size, window-close down to 0.8
-            scale: (0.5 + openT / 2) * ((1 - closeT) / 5 + 0.8)
+            scale: Math.max(0, 0.5 + openRaw / 2) * ((1 - closeT) / 5 + 0.8)
             // layout-driven changes animate; zoom and scrolling do not, the effect's offset spring moves the tiles on a scroll
             readonly property real lsc: floating ? 0 : lscroll
             readonly property var fillRect: {
@@ -1139,12 +1196,14 @@ FocusScope {
             }
             readonly property real eRy: fillRect ? fillRect.y - root.lay.screen.y : ry
             readonly property real eRh: fillRect ? fillRect.h : rh
-            // a tile follows its layout rect with niri's springs: window-movement for the position, window-resize for the size
-            // (the same ones kiri_motion plays on the real windows), and not at all while animations are off
-            Glider { id: gx; effect: root.effect; target: tile.rx + tile.lsc; live: tile.ready }
-            Glider { id: gy; effect: root.effect; target: tile.eRy; live: tile.ready }
-            Glider { id: gw; effect: root.effect; target: tile.rw; live: tile.ready; resize: true }
-            Glider { id: gh; effect: root.effect; target: tile.eRh; live: tile.ready; resize: true }
+            // a tile follows its layout rect with niri's springs: window-movement for the position (rx + lsc is the place in the
+            // scrolled content, so a scroll does not move it), window-resize for the size, and not at all while animations are off
+            Glider { id: gx; target: tile.rx + tile.lsc; live: tile.ready }
+            Glider { id: gy; target: tile.eRy; live: tile.ready }
+            Glider { id: gw; target: tile.rw; live: tile.ready; resize: true }
+            Glider { id: gh; target: tile.eRh; live: tile.ready; resize: true }
+            // the desktop's row, in thousandths of a row: a window sent to another desktop slides there
+            Glider { id: gdi; target: tile.di * 1000; live: tile.ready }
             readonly property real ax: gx.value
             readonly property real ay: gy.value
             readonly property real aw: gw.value
@@ -1170,9 +1229,14 @@ FocusScope {
             property real offX: 0
             property real offY: 0
             property bool settleAnim: false
-            Behavior on offX { enabled: tile.settleAnim; NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
-            Behavior on offY { enabled: tile.settleAnim; NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
-            property real closeUp: {
+            // offX/offY are where the drop offset goes; the tile eases there (instantly while settleAnim is off)
+            Glider { id: gox; target: tile.offX; live: tile.settleAnim }
+            Glider { id: goy; target: tile.offY; live: tile.settleAnim }
+            readonly property real shownOffX: gox.value
+            readonly property real shownOffY: goy.value
+            readonly property real closeUp: gcu.value
+            Glider { id: gcu; target: tile.closeUpTarget; live: true }
+            readonly property real closeUpTarget: {
                 if ((root.dragWid === "" && !root.dropPending) || tile.floating) {
                     return 0;
                 }
@@ -1186,14 +1250,13 @@ FocusScope {
                 }
                 return 0;
             }
-            Behavior on closeUp { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
 
             readonly property real shift: floating ? 0 : -root.offsetOf(did, lscroll)
             // where the tile is without the drop offset, which eases away after a drop
             readonly property real baseX: root.x0 + (ax + shift + closeUp) * root.zm
-            readonly property real baseY: root.wsY(di) + ay * root.zm
-            x: baseX + offX
-            y: baseY + offY
+            readonly property real baseY: root.wsY(gdi.value / 1000) + ay * root.zm
+            x: baseX + shownOffX
+            y: baseY + shownOffY
             width: aw * root.zm
             height: ah * root.zm
             // the window as KWin stacks it: above the panels when it is (an active full-screen window is)
@@ -1642,24 +1705,6 @@ FocusScope {
         z: 200
     }
 
-    // niri's overview_scroll_swipe_gesture: the fingers' travel moves the desktops and the view one to one
-    Connections {
-        target: root.effect
-        function onFingerScroll(dx, dy, inverted, modifiers, gx, gy) {
-            if (!root.mine || modifiers !== 0) {
-                return;
-            }
-            const sg = root.targetScreen.geometry;
-            if (gx < sg.x || gx >= sg.x + sg.width || gy < sg.y || gy >= sg.y + sg.height) {
-                return;
-            }
-            const under = root.desktopAt(gy - sg.y);
-            if (under >= 0) {
-                const inv = inverted ? -1 : 1;
-                root.effect.touchpadScroll(-inv * dx * root.width / 1200, inv * dy, root.lay.desktops[under].id, root.outName);
-            }
-        }
-    }
     property real wheelY: 0
     property real wheelX: 0
     property real wheelLast: 0
@@ -1667,15 +1712,16 @@ FocusScope {
     WheelHandler {
         acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
         onWheel: event => {
-            // a touchpad scroll: KWin hands the scene whole wheel steps (and drops small travel), so the effect passes the
-            // travel itself (onFingerScroll)
-            if (root.effect.fingerAxisNow()) {
-                return;
-            }
             const inv = event.inverted ? -1 : 1;
             const mods = event.modifiers & ~Qt.KeypadModifier;
             const under = root.desktopAt(point.position.y);
             const underId = under >= 0 ? root.lay.desktops[under].id : "";
+            if (event.pixelDelta.x !== 0 || event.pixelDelta.y !== 0) {
+                if (mods === Qt.NoModifier && underId !== "") {
+                    root.effect.touchpadScroll(-inv * event.pixelDelta.x * root.width / 1200, -inv * event.pixelDelta.y, underId, root.outName);
+                }
+                return;
+            }
             if (mods !== Qt.NoModifier && mods !== Qt.ShiftModifier) {
                 return;
             }

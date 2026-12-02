@@ -187,9 +187,18 @@ class Desktop {
 
     // while the user resizes a column the view keeps it centered only when niri would; the focused column is brought
     // into view on release
-    public recenterWhileResizing(column: Column, focused: boolean) {
+    // niri doubles the pointer's travel then, so the edge being dragged stays under the pointer
+    public centersWhileResizing(column: Column, focused: boolean) {
+        return this.centersGrid() || (focused && this.isCenteringFocusedColumn());
+    }
+
+    private centersGrid() {
         const clamper = this.config.clamper;
-        if ((clamper instanceof CenterClamper || (clamper instanceof EdgeClamper && clamper.centerWhenFits)) && this.grid.getWidth() <= this.tilingArea.width) {
+        return (clamper instanceof CenterClamper || (clamper instanceof EdgeClamper && clamper.centerWhenFits)) && this.grid.getWidth() <= this.tilingArea.width;
+    }
+
+    public recenterWhileResizing(column: Column, focused: boolean) {
+        if (this.centersGrid()) {
             this.setScroll(Math.round((this.grid.getWidth() - this.tilingArea.width) / 2), true);
         } else if (focused && this.isCenteringFocusedColumn()) {
             if (column.getWidth() < this.tilingArea.width) {
@@ -292,7 +301,7 @@ class Desktop {
             }
         }
         // park: how far below its place a parked window is, which kiri_swipe takes off to paint it in view
-        return { scale: this.getRawScale(), ids: ids, park: this.getParkOffset() };
+        return { scale: this.getRawScale(), ids: ids, park: this.getParkOffset(), x0: this.gestureScrollXInitial };
     }
 
     private getRawScale() {

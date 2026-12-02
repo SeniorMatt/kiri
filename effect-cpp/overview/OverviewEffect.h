@@ -17,13 +17,13 @@
 #include "KiriDBus.h"
 #include "effect/effectwindow.h"
 #include "effect/quickeffect.h"
-#include "input_event_spy.h"
 
 #include <KConfigWatcher>
 #include <QColor>
 #include <vector>
 #include <QElapsedTimer>
 #include <QHash>
+#include <QSet>
 #include <QJsonObject>
 #include <memory>
 #include <unordered_map>
@@ -95,12 +95,6 @@ public:
     OverviewEffect();
     ~OverviewEffect() override;
 
-    // the touchpad's two-finger scrolling, as the pointer reports it (KWin hands the scene whole wheel steps only)
-    void fingerAxis(PointerAxisEvent *event);
-    // the axis event that the scene is being handed now is a touchpad scroll, which fingerScroll() already took
-    Q_INVOKABLE bool fingerAxisNow() const { return m_fingerAxis; }
-    bool eventFilter(QObject *watched, QEvent *event) override;
-
     QString layout() const { return m_layout; }
     qreal progress() const { return m_progress; }
     qreal wsIndex() const { return m_wsTick; }
@@ -125,17 +119,20 @@ public:
     // start, and how long it lasts in ms (0 when animations are off)
     Q_INVOKABLE double moveCurve(double ms) const;
     Q_INVOKABLE double moveDuration() const;
-    // niri's window-open animation (0 -> 1) after ms, and its length in ms
-    Q_INVOKABLE double openCurve(double ms) const;
-    Q_INVOKABLE double openDuration() const;
-    // niri's window-resize spring (0 -> 1) after ms, and its length in ms; the tiles size themselves with it
-    Q_INVOKABLE double resizeCurve(double ms) const;
-    Q_INVOKABLE double resizeDuration() const;
-    // niri's window-close animation (0 -> 1) after ms, and its length in ms: a tile fades out and shrinks while it runs
-    Q_INVOKABLE double closeCurve(double ms) const;
+    // the length in ms of niri's window-close animation: a tile fades out and shrinks while it runs
     Q_INVOKABLE double closeDuration() const;
     // the window is closed (or gone): its tile plays the close animation instead of just vanishing
     Q_INVOKABLE bool windowGone(const QString &windowId) const;
+    // Animations for the tiles: window-movement (kind 0) or window-resize (kind 1) springs from `from` to `to`; a retarget restarts
+    // from the current value at rest, exactly like niri's animate_move_*_from and kiri_motion do. Kind 2 is window-open and kind 3
+    // window-close (their curves and lengths, from `from` to `to`).
+    // The handle is -1 when the animation is off (jump), and must be freed when done.
+    Q_INVOKABLE int glideStart(int kind, double from, double to);
+    // the value and whether it is at rest, on the effect's animation clock (the one the view's scroll spring runs on, so a tile
+    // and the scroll that moves it step together); glideTick() comes once per frame while a glide runs
+    Q_INVOKABLE double glideValue(int handle) const;
+    Q_INVOKABLE bool glideDone(int handle) const;
+    Q_INVOKABLE void glideFree(int handle);
     // a fixed duration in ms scaled by the animation speed setting
     Q_INVOKABLE double animMs(double ms) const;
     qreal shadowSoftness() const { return m_shadowSoftness; }
@@ -240,8 +237,10 @@ Q_SIGNALS:
     void optionsChanged();
     // a window's frame or shadow changed: its tile's crop needs another look
     void windowLookChanged(const QString &windowId);
-    // a two-finger scroll step in px (as libinput reports it; vertical is positive downwards), at a global position
-    void fingerScroll(qreal dx, qreal dy, bool inverted, int modifiers, qreal x, qreal y);
+    // a window was closed: its tile plays the close animation at once
+    void windowClosed(const QString &windowId);
+    // a frame with tile springs running: they step now
+    void glideTick();
 
 private:
     int m_generation = KiriDBus::newGeneration();
@@ -253,6 +252,13 @@ private:
         double target = 0;
         double shown = 0;
         qint64 localUntil = 0; // the user is scrolling it: the layout does not move it
+        // a touchpad swipe moves it (kiri_swipe's picture, the same motion as outside the overview)
+        bool swiping = false;
+        int swipeId = 0;
+        double anchorShown = 0, anchorShift = 0; // what was shown and kiri_swipe's shift when the swipe was first seen
+        bool absolute = false;
+        double residual = 0; // shown minus the swipe's own place when that became known; it fades out
+        double residualSince = 0;
     };
 
     void run(bool on);
@@ -356,6 +362,9 @@ private:
     void applyLayout(const QString &layout);
     void queue(const QString &json);
     bool tick();
+    QVariantMap swipeState() const;
+    bool swipeMoves(const QString &key, const QVariantMap &swipe) const;
+    void moveWithSwipe(Scroll &sc, const QVariantMap &swipe);
     qint64 now() const { return m_clock.elapsed(); }
     double seconds(qint64 start) const;
     void logFrames();
@@ -366,19 +375,6 @@ private:
 
     bool m_open = false;
     bool m_gesture = false;
-    // the 4-finger swipe as kiri_swipe sees it, so the zoom follows the fingers in the same frame (the script's round trip is
-    // two frames behind): its travel, and whether the script has begun this gesture (it sent the layout), which arms it
-    bool m_direct = false;
-    bool m_directArmed = false;
-    double m_directPos = 0;
-    int m_directSeq = 0;
-    double m_directStart = 0;
-    bool m_fingerAxis = false;
-    std::unique_ptr<InputEventSpy> m_axisSpy;
-    QString setGestureProgress(double p);
-    void applyDirect();
-    void threeFingers(int kind, double d);
-    int m_threeSeq = 0;
 
     double m_progress = 0;
     NiriAnim::Anim m_progressSpring;
@@ -389,6 +385,7 @@ private:
     double m_wsTick = 0;
 
     QHash<QString, Scroll> m_scrolls;
+    QHash<QString, QSet<QString>> m_deskIds; // window ids (plain) of each desktop, by the same key
     QVariantMap m_viewOffsets;
     QElapsedTimer m_clock;
     qint64 m_lastFrame = 0;
@@ -405,6 +402,14 @@ private:
     qint64 m_firstFrameMs = 0;
     qint64 m_frameSlow = 0;
     qint64 m_noCloseUntil = 0; // after a drop, a click can not close the overview
+    struct Glide
+    {
+        NiriAnim::Anim anim;
+        qint64 start = 0; // m_anim when it started
+    };
+    QHash<int, Glide> m_glides;
+    int m_glideSeq = 0;
+    QString m_pendingLayout;
     qint64 m_anim = 0; // animation clock (ms), see prePaintScreen
     qint64 m_frames = 0;
     qint64 m_frameSum = 0;

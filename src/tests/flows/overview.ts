@@ -627,3 +627,18 @@ for (const kind of ["full-screen", "maximized"]) {
         }
     }
 }
+
+tests.register("Overview: a layout change while it is open is sent at once, not with the next poll", 1, () => {
+    const config = getDefaultConfig();
+    const { qtMock, workspaceMock } = init(config);
+    const [a, b] = workspaceMock.createClientsWithWidths(200, 300);
+    workspaceMock.activeWindow = a;
+    qtMock.fireShortcut("overview");
+    overviewCalls.length = 0;
+    qtMock.fireShortcut("column-move-right");
+    const last = overviewCalls[overviewCalls.length - 1];
+    Assert.assert(last !== undefined && last.member === "setLayout", { message: "the new layout was sent" });
+    const cols = JSON.parse(last.arg).desktops[0].cols;
+    Assert.equal(cols[0].wins[0].id, String(b.internalId));
+    Assert.equal(cols[1].wins[0].id, String(a.internalId));
+});

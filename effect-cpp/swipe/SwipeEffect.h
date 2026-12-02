@@ -31,6 +31,7 @@
 #include <QPointer>
 #include <QPointF>
 #include <QString>
+#include <QVariantMap>
 #include <QStringList>
 
 namespace KWin
@@ -70,6 +71,8 @@ public Q_SLOTS:
     // {"m":"begin","scale":<scroll px per unit of travel, signed>,"ids":[<window ids that scroll>]}
     // {"m":"release","from":F,"to":T,"v":V} (scroll positions in px, V in px/s) or {"m":"cancel"}
     Q_SCRIPTABLE bool command(const QString &json);
+    // {active, id, shift, s0, absolute, x0, ids}: the picture's place for kiri_overview (see the .cpp)
+    Q_INVOKABLE QVariantMap viewState();
 
 private:
     enum class Phase { Idle, Pending, Horizontal, Vertical };
@@ -100,6 +103,9 @@ private:
     void lockVisual();
     void stopVisual();
     double shift() const;
+    double shiftAt(double frameTime) const;
+    bool m_x0Valid = false;
+    double m_x0 = 0.0; // the script's scroll at the swipe's start (its begin says)
     double windowOffset(EffectWindow *w) const;
     void setCatchUp(const QHash<EffectWindow *, double> &painted);
     double parkLift(EffectWindow *w) const;
@@ -127,12 +133,6 @@ private:
     double m_d0 = 0.0; // reported to the script with the first events
 
     bool m_pointer = false;  // the swipe is a Mod+middle drag of the pointer, not fingers on the touchpad
-    class SwipeFilter;
-    friend class SwipeFilter;
-    std::unique_ptr<SwipeFilter> m_swipeFilter;
-    bool m_overviewSwipe = false; // the overview effect takes the 3-finger swipe that runs
-    bool m_overviewSent = false; // the overview effect was told about the 4-finger swipe that runs
-    int m_overviewSeq = 0;
     bool m_pointerSwipe = false; // the swipe that poll() reports is one
     bool m_consume = false;  // the middle button's press went to the drag, so its release does too
     class PointerFilter;

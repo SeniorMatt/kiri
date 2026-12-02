@@ -131,10 +131,11 @@ namespace ClientState {
             let resizeStartWidth = 0;
             let resizeNeighbor: { column: Column, startWidth: number } | undefined;
             let resizeRequest: QmlRect | null = null;
-            let resizeStart = { x: 0, y: 0 };
+            let resizeStart: QmlRect = Qt.rect(0, 0, 0, 0);
             let resizeStepped = false;
             let lastResizeStart: { time: number, edges: number } | null = null;
             let resizeIgnored = false;
+            let resizeHeld: QmlRect | null = null; // the window's frame while a resize that niri would not start is dragged
             let dragStart: { x: number, y: number } | null = null;
             let dragLimit = 0;
             let dragHome = { x: 0, y: 0 };
@@ -165,6 +166,15 @@ namespace ClientState {
                     const edges = Tiled.resizeEdgesUnderCursor(kwinClient);
                     const now = Date.now();
                     const last = lastResizeStart;
+                    if (edges === 0) {
+                        // niri: the middle of a window has no resize edge, so Mod+right click there does nothing (KWin
+                        // would resize from the bottom-right corner)
+                        lastResizeStart = null;
+                        client.userResizeIgnored = true;
+                        resizeIgnored = true;
+                        resizeHeld = roundQtRect(kwinClient.frameGeometry);
+                        return;
+                    }
                     lastResizeStart = edges === 0 ? null : { time: now, edges: edges };
                     if (edges !== 0 && last !== null && now - last.time <= Tiled.doubleClickTimeMs) {
                         lastResizeStart = null;
@@ -195,17 +205,28 @@ namespace ClientState {
 
             // like niri, the neighbours get the geometry the pointer asks for before the client has committed it
             manager.connect(kwinClient.interactiveMoveResizeStepped, (geometry: QmlRect) => {
+                if (resizeHeld !== null) {
+                    client.setFrame(resizeHeld);
+                    return;
+                }
                 if (!resizing || resizeRequest === null) {
                     return;
                 }
                 resizeStepped = true;
-                const requested = roundQtRect(geometry);
+                const asked = roundQtRect(geometry);
+                let requested = asked;
                 const previous = resizeRequest;
-                resizeRequest = requested;
                 const leftEdge = requested.x !== resizeStart.x;
+                const column = window.column;
+                if (requested.width !== resizeStart.width && column.grid.desktop.centersWhileResizing(column, column.grid.getLastFocusedColumn() === column)) {
+                    // niri doubles the pointer's travel while the view keeps the column centered
+                    const width = resizeStart.width + 2 * (requested.width - resizeStart.width);
+                    requested = Qt.rect(leftEdge ? resizeStart.x + resizeStart.width - width : requested.x, requested.y, width, requested.height);
+                }
+                resizeRequest = requested;
                 let allowed = requested;
                 world.do(() => { allowed = window.column.onUserResizeRequested(window, requested, previous, leftEdge); });
-                if (allowed.width !== requested.width || allowed.height !== requested.height) {
+                if (allowed.width !== asked.width || allowed.height !== asked.height || allowed.x !== asked.x) {
                     resizeRequest = allowed;
                     client.setFrame(allowed);
                 }
@@ -223,6 +244,7 @@ namespace ClientState {
                 }
                 if (resizeIgnored) {
                     resizeIgnored = false;
+                    resizeHeld = null;
                     client.userResizeIgnored = false;
                     world.do(() => window.column.grid.desktop.onLayoutChanged());
                 }

@@ -1499,7 +1499,13 @@ class ClientManager {
                 leftColumn: column.grid.getLeftColumn(column),
             },
         };
-        client.stateManager.setState(() => new ClientState.Floating(this.world, client, this.config, false), FocusPassing.Type.None);
+        // niri never shows a title bar on the held tile: the window keeps its tiled look while it is held
+        client.keepTitlebarHidden = true;
+        try {
+            client.stateManager.setState(() => new ClientState.Floating(this.world, client, this.config, false), FocusPassing.Type.None);
+        } finally {
+            client.keepTitlebarHidden = false;
+        }
         return true;
     }
 

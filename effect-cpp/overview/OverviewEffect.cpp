@@ -1,13 +1,12 @@
 /*
     Kiri overview. License: GPL-3.0-or-later.
 */
+#include <chrono>
 #include "OverviewEffect.h"
 
 #include "effect/effecthandler.h"
 #include "effect/effectwindow.h"
 #include "window.h"
-#include "input.h"
-#include "input_event.h"
 
 #include "core/output.h"
 #include "scene/workspacescene.h"
@@ -57,33 +56,11 @@ QString jsonString(const QJsonObject &object)
 }
 } // namespace
 
-namespace
-{
-class AxisSpy : public InputEventSpy
-{
-public:
-    explicit AxisSpy(OverviewEffect *effect)
-        : m_effect(effect)
-    {
-    }
-    void pointerAxis(PointerAxisEvent *event) override
-    {
-        m_effect->fingerAxis(event);
-    }
-
-private:
-    OverviewEffect *m_effect;
-};
-}
-
 OverviewEffect::OverviewEffect()
 {
     // keep the views alive after the overview closes, so opening it again right away reuses them
     setViewCachingEnabled(true);
     m_clock.start();
-    m_axisSpy = std::make_unique<AxisSpy>(this);
-    input()->installInputEventSpy(m_axisSpy.get());
-    effects->installEventFilter(this);
     KiriDBus::registerObject(QStringLiteral("/KiriOverview"), this);
     setSource(QUrl(QStringLiteral("qrc:/kiri/overview/qml/Main.qml")));
     // a window's frame or shadow changes after the layout that sized its tile (the client commits its new size later): the
@@ -100,6 +77,11 @@ OverviewEffect::OverviewEffect()
     for (EffectWindow *w : effects->stackingOrder()) {
         watchLook(w);
     }
+    connect(effects, &EffectsHandler::windowClosed, this, [this](EffectWindow *w) {
+        if (isRunning()) {
+            Q_EMIT windowClosed(w->internalId().toString());
+        }
+    });
     connect(effects, &EffectsHandler::windowAdded, this, [this, watchLook](EffectWindow *w) {
         watchLook(w);
         if (isRunning()) {
@@ -456,85 +438,8 @@ void OverviewEffect::holdWindow(EffectWindow *w)
     }
 }
 
-void OverviewEffect::fingerAxis(PointerAxisEvent *event)
-{
-    m_fingerAxis = event->source == PointerAxisSource::Finger;
-    if (m_fingerAxis && isRunning() && m_open && !m_gesture) {
-        const bool horizontal = event->orientation == Qt::Horizontal;
-        Q_EMIT fingerScroll(horizontal ? event->delta : 0.0, horizontal ? 0.0 : event->delta, event->inverted, int(event->modifiers & ~Qt::KeypadModifier), event->position.x(), event->position.y());
-    }
-}
-
-// kiri_swipe tells in the same event what the fingers of a 4-finger swipe did
-bool OverviewEffect::eventFilter(QObject *watched, QEvent *event)
-{
-    if (watched == effects && event->type() == QEvent::DynamicPropertyChange
-        && static_cast<QDynamicPropertyChangeEvent *>(event)->propertyName() == "kiriOverviewSwipe") {
-        const QVariantList v = effects->property("kiriOverviewSwipe").toList();
-        if (v.size() >= 4) {
-            switch (v.at(1).toInt()) {
-            case 0:
-                m_direct = true;
-                m_directArmed = false;
-                m_directPos = 0;
-                m_directSeq = v.at(0).toInt();
-                break;
-            case 1:
-                // (the same property change can reach the filter twice: each step counts once)
-                if (m_direct && v.at(0).toInt() > m_directSeq) {
-                    m_directSeq = v.at(0).toInt();
-                    // the script's gestureUpdate: finger travel up is progress
-                    m_directPos += -v.at(3).toDouble();
-                    if (m_directArmed) {
-                        applyDirect();
-                    }
-                }
-                break;
-            case 3:
-            case 4:
-            case 5:
-                if (v.at(0).toInt() != m_threeSeq) {
-                    m_threeSeq = v.at(0).toInt();
-                    threeFingers(v.at(1).toInt(), v.at(3).toDouble());
-                }
-                break;
-            default:
-                m_direct = false;
-                break;
-            }
-        }
-    }
-    return QuickSceneEffect::eventFilter(watched, event);
-}
-
-// a 3-finger swipe while the overview is open (kiri_swipe keeps it from the script and KWin): 3 sideways scrolls the view of
-// the desktop under the pointer, 4 up or down drags the desktops, 5 is the end, and the spring runs from there
-void OverviewEffect::threeFingers(int kind, double d)
-{
-    if (kind == 5) {
-        endTouchpadScroll();
-    } else if (isRunning() && m_open && !m_gesture) {
-        const QPointF at = effects->cursorPos();
-        // the same path as the two-finger scroll: right is positive when the view moves right
-        Q_EMIT fingerScroll(kind == 3 ? -d : 0.0, kind == 4 ? d : 0.0, false, 0, at.x(), at.y());
-    }
-}
-
-// the same as the script's gestureUpdate: 300 units of travel per progress, rubber-banded beyond both ends
-void OverviewEffect::applyDirect()
-{
-    if (effects->isScreenLocked()) {
-        return;
-    }
-    NiriSwipe::RubberBand band{0.5, 0.05};
-    setGestureProgress(band.clamp(0.0, 1.0, m_directStart + m_directPos / 300.0));
-}
-
 OverviewEffect::~OverviewEffect()
 {
-    if (m_axisSpy) {
-        input()->uninstallInputEventSpy(m_axisSpy.get());
-    }
     KiriDBus::unregisterObject(QStringLiteral("/KiriOverview"), this);
 }
 
@@ -661,6 +566,64 @@ void OverviewEffect::logFrames()
     m_lastFrame = 0;
 }
 
+// kiri_swipe's picture of the view (see SwipeEffect::viewState): while a 3-finger swipe or its settle runs, the strip is
+// painted from it, so it moves exactly like the windows outside the overview do: with the fingers, then with niri's
+// spring from the release velocity
+QVariantMap OverviewEffect::swipeState() const
+{
+    QObject *swipe = effects->property("kiriSwipeObject").value<QObject *>();
+    QVariantMap out;
+    if (swipe && QMetaObject::invokeMethod(swipe, "viewState", Qt::DirectConnection, Q_RETURN_ARG(QVariantMap, out))) {
+        return out;
+    }
+    return {};
+}
+
+bool OverviewEffect::swipeMoves(const QString &key, const QVariantMap &swipe) const
+{
+    const auto it = m_deskIds.constFind(key);
+    if (it == m_deskIds.constEnd()) {
+        return false;
+    }
+    const QStringList ids = swipe.value(QStringLiteral("ids")).toStringList();
+    return std::any_of(ids.cbegin(), ids.cend(), [it](const QString &id) {
+        return it->contains(id);
+    });
+}
+
+void OverviewEffect::moveWithSwipe(Scroll &sc, const QVariantMap &swipe)
+{
+    const int id = swipe.value(QStringLiteral("id")).toInt();
+    const double shift = swipe.value(QStringLiteral("shift")).toDouble();
+    const double nowS = std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
+    if (!sc.swiping || sc.swipeId != id) {
+        // a new swipe goes on from what is shown, like the picture outside does
+        sc.swiping = true;
+        sc.swipeId = id;
+        sc.anchorShown = sc.shown;
+        sc.anchorShift = shift;
+        sc.absolute = false;
+        sc.residual = 0;
+        sc.animating = false;
+        sc.localUntil = 0;
+    }
+    // the content moves against the shift: the scroll grows as the picture shifts left
+    const double relative = sc.anchorShown - (shift - sc.anchorShift);
+    if (!swipe.value(QStringLiteral("absolute")).toBool()) {
+        sc.shown = relative;
+        return;
+    }
+    const double own = swipe.value(QStringLiteral("x0")).toDouble() + swipe.value(QStringLiteral("s0")).toDouble() - shift;
+    if (!sc.absolute) {
+        // the script's begin has arrived: from here the picture's own place, what was shown fades into it (no jump)
+        sc.absolute = true;
+        sc.residual = relative - own;
+        sc.residualSince = nowS;
+    }
+    const double p = std::clamp((nowS - sc.residualSince) / 0.2, 0.0, 1.0);
+    sc.shown = own + sc.residual * (1.0 - p * p * (3.0 - 2.0 * p));
+}
+
 bool OverviewEffect::tick()
 {
     const qint64 t = now();
@@ -704,8 +667,18 @@ bool OverviewEffect::tick()
     }
 
     bool offsetsChanged = false;
+    const QVariantMap swipe = swipeState();
+    const bool swipeActive = swipe.value(QStringLiteral("active")).toBool();
     for (auto it = m_scrolls.begin(); it != m_scrolls.end(); ++it) {
         Scroll &sc = it.value();
+        if (swipeActive && swipeMoves(it.key(), swipe)) {
+            moveWithSwipe(sc, swipe);
+            m_viewOffsets.insert(it.key(), sc.shown);
+            offsetsChanged = true;
+            more = true;
+            continue;
+        }
+        sc.swiping = false;
         if (!sc.animating && t >= sc.localUntil && std::abs(sc.shown - sc.target) > 0.5) {
             sc.spring = makeView(sc.shown, sc.target, 0);
             sc.start = animStart();
@@ -726,6 +699,11 @@ bool OverviewEffect::tick()
     }
     if (offsetsChanged) {
         Q_EMIT viewOffsetsChanged();
+    }
+    // the tiles' springs step on the same clock, in the same frame, as the scroll above
+    if (!m_glides.isEmpty()) {
+        more = true;
+        Q_EMIT glideTick();
     }
     // closed, but the script has not yet moved to the chosen desktop: wait for it, or the real screen would jump
     if (m_closedZoom && !m_open && !m_gesture && pendingSwitch(t)) {
@@ -750,7 +728,6 @@ bool OverviewEffect::tick()
 
 void OverviewEffect::prePaintScreen(ScreenPrePaintData &data)
 {
-    effects->setProperty("kiriOverviewOpen", isRunning() && m_open && !m_gesture);
     if (isRunning()) {
         const qint64 t = now();
         // only frames the animation asked for count; an idle gap while the overview is open is not a late frame
@@ -770,9 +747,18 @@ void OverviewEffect::prePaintScreen(ScreenPrePaintData &data)
             m_openCall = 0;
         }
         m_lastFrame = t;
+        // the script's layout of this frame: the tiles' springs start on this frame's clock, like the view's scroll below
+        if (!m_pendingLayout.isNull()) {
+            applyLayout(QString(std::exchange(m_pendingLayout, QString())));
+        }
         m_moving = tick();
         static const bool trace = qEnvironmentVariableIsSet("KIRI_OVERVIEW_TRACE");
         if (trace) {
+            QString shown;
+            for (auto it = m_scrolls.cbegin(); it != m_scrolls.cend(); ++it) {
+                shown += QStringLiteral(" %1=%2").arg(it.key()).arg(it->shown, 0, 'f', 1);
+            }
+            qCInfo(KIRI_OVERVIEW).nospace() << "TRACE view " << std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now().time_since_epoch()).count() / 1000 << " progress=" << m_progress << shown;
             qCInfo(KIRI_OVERVIEW).nospace() << "TRACE frame running=" << isRunning() << " open=" << m_open << " closedZoom=" << m_closedZoom << " progress=" << m_progress
                                             << " ws=" << m_wsTick << " pending=" << pendingSwitch(t);
         }
@@ -811,6 +797,7 @@ void OverviewEffect::postPaintScreen()
 
 void OverviewEffect::applyLayout(const QString &layout)
 {
+    m_pendingLayout = QString();
     const QJsonDocument doc = QJsonDocument::fromJson(layout.toUtf8());
     if (!doc.isObject()) {
         qCWarning(KIRI_OVERVIEW) << "bad layout json";
@@ -826,6 +813,7 @@ void OverviewEffect::applyLayout(const QString &layout)
 
     const bool idle = !isRunning();
     QStringList seen;
+    m_deskIds.clear();
     for (const QJsonValue &sv : std::as_const(screens)) {
         const QJsonObject lay = sv.toObject();
         const QJsonObject rect = lay.value(QStringLiteral("screen")).toObject();
@@ -840,6 +828,15 @@ void OverviewEffect::applyLayout(const QString &layout)
             const QString id = output + QLatin1Char('/') + d.value(QStringLiteral("id")).toString();
             const double scroll = d.value(QStringLiteral("scroll")).toDouble();
             seen << id;
+            {
+                QSet<QString> &ids = m_deskIds[id];
+                auto plain = [](QString w) { return w.remove(QLatin1Char('{')).remove(QLatin1Char('}')).toLower(); };
+                for (const QJsonValue &cv : d.value(QStringLiteral("cols")).toArray()) {
+                    for (const QJsonValue &wv : cv.toObject().value(QStringLiteral("wins")).toArray()) {
+                        ids.insert(plain(wv.toObject().value(QStringLiteral("id")).toString()));
+                    }
+                }
+            }
             auto it = m_scrolls.find(id);
             if (it == m_scrolls.end()) {
                 Scroll sc;
@@ -854,7 +851,7 @@ void OverviewEffect::applyLayout(const QString &layout)
                 m_viewOffsets.insert(id, scroll);
             } else if (std::abs(scroll - it->target) > 0.5) {
                 it->target = scroll;
-                if (t >= it->localUntil) {
+                if (t >= it->localUntil && !it->swiping) {
                     it->spring = makeView(it->shown, scroll, 0);
                     it->start = animStart();
                     it->animating = true;
@@ -1073,23 +1070,10 @@ QString OverviewEffect::toggle(const QString &layout)
 QString OverviewEffect::setLayout(const QString &layout)
 {
     if (isRunning()) {
-        applyLayout(layout);
+        // the script sends one whenever its layout changed: they are applied once, on the frame that paints them
+        m_pendingLayout = layout;
+        effects->addRepaintFull();
     }
-    return QStringLiteral("ok");
-}
-
-QString OverviewEffect::setGestureProgress(double p)
-{
-    if (!isRunning() && p != 0 && !acquire()) {
-        return QStringLiteral("refused");
-    }
-    m_gesture = true;
-    m_open = true;
-    m_progressAnimating = false;
-    m_progress = p;
-    Q_EMIT progressChanged();
-    Q_EMIT closingChanged();
-    effects->addRepaintFull();
     return QStringLiteral("ok");
 }
 
@@ -1102,25 +1086,24 @@ QString OverviewEffect::gesture(const QString &json)
             resetLayoutCurrent();
         }
         applyLayout(l.isString() ? l.toString() : jsonString(l.toObject()));
-        if (m_direct && !m_directArmed) {
-            // the script begins this gesture (it starts from open or closed like its own): from here the fingers drive the zoom
-            // in the same frame, and its late progress values do not
-            m_directArmed = true;
-            m_directStart = m_open ? 1.0 : 0.0;
-            applyDirect();
-        }
     }
-    if (obj.contains(QStringLiteral("p")) && !m_directArmed) {
+    if (obj.contains(QStringLiteral("p"))) {
         if (effects->isScreenLocked()) {
             return QStringLiteral("locked");
         }
-        const QString status = setGestureProgress(std::clamp(obj.value(QStringLiteral("p")).toDouble(), -0.05, 1.05));
-        if (status != QStringLiteral("ok")) {
-            return status;
+        const double p = std::clamp(obj.value(QStringLiteral("p")).toDouble(), -0.05, 1.05);
+        if (!isRunning() && p != 0 && !acquire()) {
+            return QStringLiteral("refused");
         }
+        m_gesture = true;
+        m_open = true;
+        m_progressAnimating = false;
+        m_progress = p;
+        Q_EMIT progressChanged();
+        Q_EMIT closingChanged();
+        effects->addRepaintFull();
     }
     if (obj.contains(QStringLiteral("settle"))) {
-        m_directArmed = false;
         const bool open = obj.value(QStringLiteral("settle")).toBool();
         const double v = obj.value(QStringLiteral("v")).toDouble();
         m_gesture = false;
@@ -1298,37 +1281,6 @@ double OverviewEffect::moveDuration() const
     return NiriAnim::moveSpring().duration() * NiriAnim::timeFactor() * 1000.0;
 }
 
-double OverviewEffect::openCurve(double ms) const
-{
-    const double factor = NiriAnim::timeFactor();
-    const NiriAnim::Anim &open = NiriAnim::openAnim();
-    return factor > 0 && !open.isOff() ? std::clamp(open.value(ms / 1000.0 / factor), 0.0, 1.0) : 1.0;
-}
-
-double OverviewEffect::openDuration() const
-{
-    return NiriAnim::openAnim().duration() * NiriAnim::timeFactor() * 1000.0;
-}
-
-double OverviewEffect::resizeCurve(double ms) const
-{
-    const double factor = NiriAnim::timeFactor();
-    const NiriAnim::Anim &resize = NiriAnim::resizeSpring();
-    return factor > 0 && !resize.isOff() ? resize.value(ms / 1000.0 / factor) : 1.0;
-}
-
-double OverviewEffect::resizeDuration() const
-{
-    return NiriAnim::resizeSpring().duration() * NiriAnim::timeFactor() * 1000.0;
-}
-
-double OverviewEffect::closeCurve(double ms) const
-{
-    const double factor = NiriAnim::timeFactor();
-    const NiriAnim::Anim &close = NiriAnim::closeAnim();
-    return factor > 0 && !close.isOff() ? std::clamp(close.clampedValue(ms / 1000.0 / factor), 0.0, 1.0) : 1.0;
-}
-
 double OverviewEffect::closeDuration() const
 {
     return NiriAnim::closeAnim().duration() * NiriAnim::timeFactor() * 1000.0;
@@ -1338,6 +1290,44 @@ bool OverviewEffect::windowGone(const QString &windowId) const
 {
     const EffectWindow *w = effects->findWindow(QUuid(windowId));
     return !w || w->isDeleted();
+}
+
+int OverviewEffect::glideStart(int kind, double from, double to)
+{
+    const double factor = NiriAnim::timeFactor();
+    if (factor <= 0) {
+        return -1;
+    }
+    const NiriAnim::Config &config = NiriAnim::config();
+    const NiriAnim::Spec &spec = kind == 3 ? config.windowClose : kind == 2 ? config.windowOpen : kind == 1 ? config.windowResize : config.windowMovement;
+    const NiriAnim::Anim anim = spec.make(from, to, 0.0, factor);
+    if (anim.isOff() || anim.duration() <= 0) {
+        return -1;
+    }
+    const int handle = m_glideSeq++;
+    // it starts when it was asked for, on the frames' clock: the next frame paints the time passed since then, like a window that
+    // starts animating in kiri_motion (its start is the wall clock), so a tile and the real window it hands over to agree
+    const qint64 sinceFrame = m_lastFrame > 0 ? std::clamp<qint64>(now() - m_lastFrame, 0, 100) : 0;
+    m_glides.insert(handle, Glide{anim, m_anim + sinceFrame});
+    effects->addRepaintFull();
+    return handle;
+}
+
+double OverviewEffect::glideValue(int handle) const
+{
+    const auto it = m_glides.constFind(handle);
+    return it == m_glides.constEnd() ? 0.0 : it->anim.value((m_anim - it->start) / 1000.0);
+}
+
+bool OverviewEffect::glideDone(int handle) const
+{
+    const auto it = m_glides.constFind(handle);
+    return it == m_glides.constEnd() || it->anim.isDone((m_anim - it->start) / 1000.0);
+}
+
+void OverviewEffect::glideFree(int handle)
+{
+    m_glides.remove(handle);
 }
 
 double OverviewEffect::animMs(double ms) const
