@@ -522,7 +522,7 @@ def shortcut_rows():
     result = {}
     for group, rows in groups.items():
         rows.sort(key=lambda r: (r[2].lower(), r[3]))
-        # the last field: the family of a numbered action ("window_height_set_"); KiriConfig.cpp folds a family that has no key set
+        # the last field: the family of a numbered action ("window_height_set_"); the page no longer folds it
         result[group] = [(label, key, family) for label, key, _, _, family in rows]
     order = [g for g in SHORTCUT_GROUPS if g in result] + sorted(g for g in result if g not in SHORTCUT_GROUPS and g != "Other") + \
             (["Other"] if "Other" in result else [])
@@ -557,14 +557,8 @@ def shortcuts_page():
                          + prop("wordWrap", "<bool>true</bool>") + prop("minimumSize", "<size><width>80</width><height>0</height></size>")
                          + '<property name="sizePolicy"><sizepolicy hsizetype="Ignored" vsizetype="Preferred"><horstretch>0</horstretch><verstretch>0</verstretch></sizepolicy></property>'
                          + (tip(hint.rstrip(")")) if paren else "")
-                         + (f'<property name="kiriFamily" stdset="0"><string>{family}</string></property>' if family else "") + '</widget></item>')
+                         + '</widget></item>')
             cells += [keyfield(r, 1, key), keyfield(r, 2, key), overlay_cell(r, key, label, defaults)]
-            if family and (index_in_group + 1 == len(rows) or rows[index_in_group + 1][2] != family):
-                # the button that folds the family away while none of its keys is set (KiriConfig.cpp)
-                r += 1
-                cells.append(f'<item row="{r}" column="0" colspan="3"><widget class="QToolButton" name="familyToggle_{family}">'
-                             + sprop("text", "Show") + '<property name="autoRaise"><bool>true</bool></property>'
-                             + '<property name="kiriFamilyToggle" stdset="0"><string>' + family + '</string></property></widget></item>')
         pages.append(
             f'<widget class="QWidget" name="page_shortcuts_{index}"><layout class="QVBoxLayout">{prop("margin", "<number>0</number>")}'
             f'<item><widget class="QScrollArea" name="scroll_shortcuts_{index}">{prop("frameShape", "<enum>QFrame::NoFrame</enum>")}{prop("widgetResizable", "<bool>true</bool>")}'

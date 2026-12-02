@@ -49,6 +49,7 @@
 #include <QRadioButton>
 #include <QRegularExpression>
 #include <QScrollArea>
+#include <QStyle>
 #include <QSet>
 #include <QShortcut>
 #include <QStackedWidget>
@@ -250,11 +251,6 @@ private Q_SLOTS:
         const auto it = m_keyRowOf.constFind(sender());
         if (it != m_keyRowOf.constEnd()) {
             refreshKeyRow(*it);
-            const int family = m_familyOf.value(*it, -1);
-            if (family >= 0) {
-                m_families[family].open = true; // a key was set: the rows stay, even if it is cleared again
-                applyFamily(family);
-            }
         }
     }
 
@@ -323,8 +319,13 @@ private:
         if (tabs) {
             m_pageUnits.resize(tabs->count());
             m_pageButtons.resize(tabs->count());
-            // wide enough for every tab to show without the tab bar's scroll arrows
-            form->setMinimumWidth(tabs->tabBar()->sizeHint().width() + 48);
+            // Wide enough for every tab to show without the tab bar's scroll arrows, and tall enough for a page to be usable.
+            // Each tab scrolls inside itself; the window gets this as its minimum size (fitWindow), so the window's own
+            // scroll area never has anything to scroll.
+            const QMargins m = pageMargins();
+            const int lines = 24;
+            form->setMinimumSize(tabs->tabBar()->sizeHint().width() + m.left() + m.right(), lines * form->fontMetrics().lineSpacing());
+            applyPageMargins(form);
         }
         QWidget *holder = shortcuts.isEmpty() ? nullptr : form->findChild<QWidget *>(QStringLiteral("tab_Shortcuts"));
         if (holder && holder->layout() && tabs && tabs->indexOf(holder) >= 0) {
@@ -425,129 +426,86 @@ private:
         setupShortcuts(page);
         refreshAll();
         startWork();
+        QTimer::singleShot(0, this, &KiriConfig::fitWindow);
+    }
+
+    // the margins every page has: the style's, the same on every tab
+    QMargins pageMargins()
+    {
+        QStyle *style = widget()->style();
+        return QMargins(style->pixelMetric(QStyle::PM_LayoutLeftMargin, nullptr, widget()), style->pixelMetric(QStyle::PM_LayoutTopMargin, nullptr, widget()),
+                        style->pixelMetric(QStyle::PM_LayoutRightMargin, nullptr, widget()), style->pixelMetric(QStyle::PM_LayoutBottomMargin, nullptr, widget()));
+    }
+
+    void applyPageMargins(QWidget *root)
+    {
+        const QMargins m = pageMargins();
+        const auto contents = root->findChildren<QWidget *>(QRegularExpression(QStringLiteral("^scrollContents_")));
+        for (QWidget *w : contents) {
+            if (!w->layout()) {
+                continue;
+            }
+            // the lists inside the Shortcuts tab sit in the tab's margins already; they only keep clear of their scroll bar
+            const bool inner = w->objectName().startsWith(QLatin1String("scrollContents_shortcuts_"));
+            w->layout()->setContentsMargins(inner ? QMargins(0, 0, m.right(), 0) : m);
+        }
+    }
+
+    // the window gets the form's minimum size (plus its own frame) as its own: smaller, its scroll area would show bars
+    void fitWindow()
+    {
+        QWidget *w = widget();
+        QWidget *win = w->window();
+        QScrollArea *outer = nullptr;
+        for (QWidget *p = w->parentWidget(); p && p != win->parentWidget() && !outer; p = p->parentWidget()) {
+            outer = qobject_cast<QScrollArea *>(p);
+        }
+        if (!outer || win == w || !m_form) {
+            return;
+        }
+        const QSize need = w->minimumSizeHint().expandedTo(m_form->minimumSize());
+        w->setMinimumSize(need);
+        win->setMinimumSize(need + (win->size() - outer->maximumViewportSize()));
     }
 
     void setupShortcuts(QWidget *root)
     {
+        {
+            const QMargins m = pageMargins();
+            if (auto *holder = m_shortcutsHolder ? m_shortcutsHolder->layout() : nullptr) {
+                holder->setContentsMargins(0, 0, 0, 0);
+            }
+            if (root->layout()) {
+                root->layout()->setContentsMargins(m);
+            }
+            applyPageMargins(root);
+            // the lists take the height the window has, they do not ask for a tall page (that would make the window's own scroll area scroll)
+            // the category list looks like the page around it (no white block next to the grey list)
+            if (auto *categories = root->findChild<QListWidget *>(QStringLiteral("list_shortcutGroups"))) {
+                categories->setFrameShape(QFrame::NoFrame);
+                categories->viewport()->setBackgroundRole(QPalette::Window);
+            }
+            // room for the longest action names on one line
+            const auto grids = root->findChildren<QGridLayout *>(QRegularExpression(QStringLiteral("^grid_shortcuts_")));
+            for (QGridLayout *grid : grids) {
+                grid->setColumnMinimumWidth(0, 34 * root->fontMetrics().averageCharWidth());
+            }
+            for (const char *name : {"stack_shortcuts", "list_shortcutGroups"}) {
+                if (auto *list = root->findChild<QWidget *>(QString::fromLatin1(name))) {
+                    QSizePolicy policy = list->sizePolicy();
+                    policy.setVerticalPolicy(QSizePolicy::Ignored);
+                    list->setSizePolicy(policy);
+                }
+            }
+        }
         addShortcutHints(root);
         addOverlayControls(root);
-        setupFamilies(root);
+        m_active = activeKeys();
+        m_activeStale = false;
         setupSearch(root);
     }
 
     struct KeyRow;
-
-    // ---- numbered families ("Height preset 1" to 9): while none of a family's keys is set, its rows are folded away
-    // behind one button, so the page is not a wall of empty rows
-    struct Family
-    {
-        QGridLayout *grid = nullptr;
-        QList<int> rows; // grid rows
-        QList<int> keyRows; // indexes into m_keyRows
-        QToolButton *toggle = nullptr;
-        QString first; // the name of its first row, to tell the folded families apart
-        bool open = false; // the user unfolded it, or a key was set
-    };
-
-    static void setRowShown(QGridLayout *grid, int row, bool shown)
-    {
-        for (int col = 0; col < 6; ++col) {
-            QLayoutItem *item = grid->itemAtPosition(row, col);
-            if (!item || !item->widget()) {
-                continue;
-            }
-            QWidget *w = item->widget();
-            if (col == 3) {
-                // the reset button keeps its size while hidden (so the column does not jump): not in a folded row
-                QSizePolicy policy = w->sizePolicy();
-                policy.setRetainSizeWhenHidden(shown);
-                w->setSizePolicy(policy);
-                if (!shown) {
-                    w->hide(); // it is not shown while a row is unchanged, and a folded row is
-                }
-            } else {
-                w->setVisible(shown);
-            }
-        }
-    }
-
-    void setupFamilies(QWidget *root)
-    {
-        m_active = activeKeys();
-        m_activeStale = false;
-        const auto buttons = root->findChildren<QToolButton *>(QRegularExpression(QStringLiteral("^familyToggle_")));
-        const auto labels = root->findChildren<QLabel *>();
-        for (QToolButton *button : buttons) {
-            auto *grid = qobject_cast<QGridLayout *>(layoutOf(button->parentWidget()->layout(), button));
-            if (!grid) {
-                continue;
-            }
-            Family family;
-            family.grid = grid;
-            family.toggle = button;
-            const QString id = button->property("kiriFamilyToggle").toString();
-            for (QLabel *label : labels) {
-                if (label->property("kiriFamily").toString() == id && layoutOf(label->parentWidget()->layout(), label) == grid) {
-                    int r, c, rs, cs;
-                    grid->getItemPosition(grid->indexOf(label), &r, &c, &rs, &cs);
-                    if (family.rows.isEmpty() || r < *std::min_element(family.rows.begin(), family.rows.end())) {
-                        family.first = label->text();
-                    }
-                    family.rows << r;
-                }
-            }
-            if (family.rows.isEmpty()) {
-                continue;
-            }
-            for (int i = 0; i < m_keyRows.size(); ++i) {
-                if (m_keyRows[i].grid == grid && family.rows.contains(m_keyRows[i].gridRow)) {
-                    family.keyRows << i;
-                    m_familyOf.insert(i, m_families.size());
-                }
-            }
-            grid->setAlignment(button, Qt::AlignLeft);
-            button->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
-            const int index = m_families.size();
-            m_families.append(family);
-            connect(button, &QToolButton::clicked, this, [this, index] {
-                m_families[index].open = !m_families[index].open;
-                applyFamily(index);
-            });
-            applyFamily(index);
-        }
-    }
-
-    bool familyUnset(const Family &family) const
-    {
-        for (int i : family.keyRows) {
-            const KeyRow &row = m_keyRows[i];
-            for (int slot = 0; slot < 2; ++slot) {
-                if (!row.field[slot]->property("keySequence").value<QKeySequence>().isEmpty()) {
-                    return false;
-                }
-            }
-            if (!m_active.value(row.action).isEmpty()) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    void applyFamily(int index)
-    {
-        if (m_searching) {
-            return; // the rows are in the search results; they fold again when it ends
-        }
-        const Family &family = m_families[index];
-        const bool unset = familyUnset(family);
-        const bool folded = unset && !family.open;
-        for (int row : family.rows) {
-            setRowShown(family.grid, row, !folded);
-        }
-        family.toggle->setVisible(unset);
-        family.toggle->setIcon(QIcon::fromTheme(folded ? QStringLiteral("arrow-right") : QStringLiteral("arrow-down")));
-        family.toggle->setText(folded ? tr("Show %1 unused rows (%2 ...)").arg(family.rows.size()).arg(family.first) : tr("Hide the unused rows"));
-    }
 
     // ---- search over every category, like System Settings' Shortcuts page: the rows that match move into one list
     // under a heading with their category, and go back when the search is cleared
@@ -600,6 +558,7 @@ private:
         m_results->setWidgetResizable(true);
         auto *content = new QWidget;
         auto *outer = new QVBoxLayout(content);
+        outer->setContentsMargins(0, 0, pageMargins().right(), 0);
         m_resultsGrid = new QGridLayout;
         m_resultsGrid->setVerticalSpacing(2);
         outer->addLayout(m_resultsGrid);
@@ -678,9 +637,6 @@ private:
             stack->show();
             if (QListWidgetItem *item = groups->item(groups->currentRow())) {
                 item->setSelected(true);
-            }
-            for (int i = 0; i < m_families.size(); ++i) {
-                applyFamily(i);
             }
             return;
         }
@@ -930,7 +886,7 @@ private:
 
         auto *page = new QWidget;
         auto *outer = new QVBoxLayout(page);
-        outer->setContentsMargins(0, 0, 0, 0);
+        outer->setContentsMargins(0, 0, pageMargins().right(), 0);
         auto *note = new QLabel(tr("Programs with a shortcut in System Settings. The hotkey overlay lists the ones with a Meta key as \"Spawn <name>\"; tick or untick one to change that."));
         note->setWordWrap(true);
         outer->addWidget(note);
@@ -1005,11 +961,6 @@ private:
         auto *stack = widget()->findChild<QStackedWidget *>(QStringLiteral("stack_shortcuts"));
         if (!field || !tabs || !groups || !stack) {
             return;
-        }
-        if (m_keyRowOf.contains(field) && m_familyOf.contains(m_keyRowOf.value(field))) {
-            const int family = m_familyOf.value(m_keyRowOf.value(field));
-            m_families[family].open = true;
-            applyFamily(family);
         }
         if (auto *tab = widget()->findChild<QWidget *>(QStringLiteral("tab_Shortcuts"))) {
             tabs->setCurrentWidget(tab);
@@ -1536,7 +1487,9 @@ private:
             auto *button = new QPushButton(QIcon::fromTheme(QStringLiteral("edit-undo")), tr("Reset page"));
             button->setToolTip(tr("Reset every setting on this page to its default"));
             auto *row = new QHBoxLayout;
-            row->setContentsMargins(6, 0, 6, 6);
+            const QMargins m = pageMargins();
+            const bool inPage = i == m_shortcutsTab && m_shortcutsPageLayout;
+            row->setContentsMargins(inPage ? 0 : m.left(), 0, inPage ? 0 : m.right(), inPage ? 0 : m.bottom());
             row->addStretch();
             row->addWidget(button);
             static_cast<QBoxLayout *>(i == m_shortcutsTab && m_shortcutsPageLayout ? m_shortcutsPageLayout : tabs->widget(i)->layout())->addLayout(row);
@@ -1596,6 +1549,7 @@ public:
     {
         if (e->type() == QEvent::Show && o == widget()) {
             QTimer::singleShot(0, this, &KiriConfig::afterShow);
+            QTimer::singleShot(0, this, &KiriConfig::fitWindow);
         }
         switch (e->type()) {
         case QEvent::Move:
@@ -1685,8 +1639,6 @@ private:
     // this page holds org.kde.kiri.Settings (another one open at the same time may not)
     bool m_ownsService = false;
     QList<KeyRow> m_keyRows;
-    QList<Family> m_families;
-    QHash<int, int> m_familyOf; // key row -> family
     QLineEdit *m_search = nullptr;
     QTimer *m_searchTimer = nullptr;
     QScrollArea *m_results = nullptr;
