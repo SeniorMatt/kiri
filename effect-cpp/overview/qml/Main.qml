@@ -1262,7 +1262,10 @@ FocusScope {
             // the window as KWin stacks it: above the panels when it is (an active full-screen window is)
             readonly property QtObject kwinWindow: root.windowById[tile.wid] || null
             readonly property bool overDocks: kwinWindow !== null && root.dockTop >= 0 && kwinWindow.stackingOrder > root.dockTop
-            z: held ? 100 : (overDocks ? 45 : (floating ? 10 : 0))
+            // inside its layer the focused window is always on top, the rest as KWin stacks them, so a tile moving past another
+            // keeps the order the real windows have (niri draws the active window above the others while they move)
+            readonly property real stackZ: tile.active ? 0.9 : (kwinWindow !== null ? Math.min(Math.max(kwinWindow.stackingOrder, 0), 8000) / 10000 : 0)
+            z: held ? 100 : (overDocks ? 45 : (floating ? 10 : 0) + stackZ)
             // the held window is drawn by the overlay; this one stays (opacity, never visible) so its place and handlers live on
             opacity: dragging || root.pressWid === wid ? 0 : (held && !floating ? root.dragAlpha : 1) * openT * (1 - closeT) * filterAlpha
             // the search: tiles that do not match fade to a fifth, and back, in a short ease instead of snapping on each key; a tile
@@ -1754,6 +1757,8 @@ FocusScope {
         id: rightDrag
         target: null
         acceptedButtons: Qt.RightButton
+        // niri's SpatialMovementGrab moves the view from the press on: no threshold to cross, so no catch-up jump
+        dragThreshold: 0
         property real last: 0
         onActiveChanged: last = 0
         onTranslationChanged: {

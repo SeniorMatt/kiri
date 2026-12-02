@@ -252,6 +252,11 @@ private:
         double target = 0;
         double shown = 0;
         qint64 localUntil = 0; // the user is scrolling it: the layout does not move it
+        // the script's last published place. While the user scrolls it is an echo of an older scroll message and must
+        // not move the strip under the pointer; once he stops (hasPublished) the strip settles on it, which is the
+        // clamped place when he dragged past the end (the script publishes nothing more when its scroll stays put)
+        bool hasPublished = false;
+        double published = 0;
         // a touchpad swipe moves it (kiri_swipe's picture, the same motion as outside the overview)
         bool swiping = false;
         int swipeId = 0;

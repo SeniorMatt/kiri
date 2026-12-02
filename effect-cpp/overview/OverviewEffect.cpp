@@ -679,6 +679,14 @@ bool OverviewEffect::tick()
             continue;
         }
         sc.swiping = false;
+        if (sc.hasPublished && t < sc.localUntil) {
+            more = true; // frames keep coming until he has stopped, so the settle starts on time
+        }
+        if (sc.hasPublished && t >= sc.localUntil) {
+            // the user stopped: the script's place (clamped at the strip's ends) is the target again
+            sc.hasPublished = false;
+            sc.target = sc.published;
+        }
         if (!sc.animating && t >= sc.localUntil && std::abs(sc.shown - sc.target) > 0.5) {
             sc.spring = makeView(sc.shown, sc.target, 0);
             sc.start = animStart();
@@ -838,9 +846,12 @@ void OverviewEffect::applyLayout(const QString &layout)
                 }
             }
             auto it = m_scrolls.find(id);
+            if (it != m_scrolls.end()) {
+                it->published = scroll;
+            }
             if (it == m_scrolls.end()) {
                 Scroll sc;
-                sc.shown = sc.target = scroll;
+                sc.shown = sc.target = sc.published = scroll;
                 it = m_scrolls.insert(id, sc);
                 m_viewOffsets.insert(id, scroll);
             } else if (idle) {
@@ -849,9 +860,13 @@ void OverviewEffect::applyLayout(const QString &layout)
                 it->animating = false;
                 it->localUntil = 0;
                 m_viewOffsets.insert(id, scroll);
+            } else if (t < it->localUntil) {
+                // the user is scrolling it (right-drag, touchpad scroll): the layout lags behind and answers an older
+                // message; taking it as the target would pull the strip back under the pointer for a frame.
+                // It is only remembered (published): the script's place, clamped at the strip's ends, is taken when the user stops
             } else if (std::abs(scroll - it->target) > 0.5) {
                 it->target = scroll;
-                if (t >= it->localUntil && !it->swiping) {
+                if (!it->swiping) {
                     it->spring = makeView(it->shown, scroll, 0);
                     it->start = animStart();
                     it->animating = true;
@@ -1221,6 +1236,7 @@ void OverviewEffect::scrollView(const QString &desktopId, qreal delta, const QSt
     }
     it->target += delta;
     it->shown = it->target;
+    it->hasPublished = true;
     it->animating = false;
     it->localUntil = now() + 400;
     m_viewOffsets.insert(key, it->shown);
