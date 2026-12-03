@@ -42,6 +42,8 @@
 #include <QJsonObject>
 #include <QRegularExpression>
 #include <QLoggingCategory>
+#include <xcb/shape.h>
+#include <xcb/xcb.h>
 #include <QRegularExpression>
 #include <QStandardPaths>
 #include <QVector2D>
@@ -792,6 +794,7 @@ Effect::Effect()
             m_active = nullptr;
         }
         m_park.remove(w->internalId());
+        m_inputShaped.remove(w->internalId());
         m_windowOutputs.remove(w->internalId());
         m_windowOpacities.remove(w->internalId());
         m_parkPainted.remove(w->internalId());
@@ -850,6 +853,12 @@ void Effect::restoreBlurRadius(KWin::EffectWindow *w)
 
 Effect::~Effect()
 {
+    for (const QUuid &id : std::as_const(m_inputShaped)) {
+        if (KWin::EffectWindow *w = KWin::effects->findWindow(id)) {
+            setInputShape(w, false);
+        }
+    }
+    m_inputShaped.clear();
 #ifdef KIRI_BORDER_RADIUS
     for (KWin::EffectWindow *w : KWin::effects->stackingOrder()) {
         restoreBlurRadius(w);
@@ -1669,6 +1678,24 @@ void Effect::setWindowOpacities(const QString &json)
     }
 }
 
+// a parked full-screen X11 window is painted in its column but really covers the screen: an empty input shape (which
+// Xwayland passes on as an empty input region) lets pointer events go to what is under it, and the plain shape is back
+// as soon as it is unparked. The window's size, position and state do not change, so the client sees no event
+void Effect::setInputShape(KWin::EffectWindow *w, bool empty)
+{
+    xcb_connection_t *connection = KWin::effects->xcbConnection();
+    if (!connection || !w->isX11Client() || w->isDeleted()) {
+        return;
+    }
+    const xcb_window_t id = w->windowId();
+    if (empty) {
+        xcb_shape_rectangles(connection, XCB_SHAPE_SO_SET, XCB_SHAPE_SK_INPUT, XCB_CLIP_ORDERING_UNSORTED, id, 0, 0, 0, nullptr);
+    } else {
+        xcb_shape_mask(connection, XCB_SHAPE_SO_SET, XCB_SHAPE_SK_INPUT, id, 0, 0, XCB_PIXMAP_NONE);
+    }
+    xcb_flush(connection);
+}
+
 void Effect::setParkedPositions(const QString &json)
 {
     const QJsonObject object = QJsonDocument::fromJson(json.toUtf8()).object();
@@ -1681,6 +1708,10 @@ void Effect::setParkedPositions(const QString &json)
             continue;
         }
         wanted.insert(uuid);
+        if (!m_inputShaped.contains(uuid)) {
+            setInputShape(w, true);
+            m_inputShaped.insert(uuid);
+        }
         const QPointF to(xy.at(0).toDouble(), xy.at(1).toDouble());
         const auto old = m_park.constFind(uuid);
         if (old != m_park.constEnd() && !old->toReal && old->to == to) {
@@ -1689,6 +1720,16 @@ void Effect::setParkedPositions(const QString &json)
         const bool instant = KWin::effects->property("kiriSwipeVisual").toBool();
         const QPointF from = instant ? to : (m_parkPainted.contains(uuid) ? m_parkPainted.value(uuid) : w->frameGeometry().topLeft());
         m_park.insert(uuid, ParkAnim{from, to, false, clock()});
+    }
+    for (auto it = m_inputShaped.begin(); it != m_inputShaped.end();) {
+        if (wanted.contains(*it)) {
+            ++it;
+            continue;
+        }
+        if (KWin::EffectWindow *w = KWin::effects->findWindow(*it)) {
+            setInputShape(w, false);
+        }
+        it = m_inputShaped.erase(it);
     }
     for (auto it = m_park.begin(); it != m_park.end(); ++it) {
         if (!wanted.contains(it.key()) && !it->toReal) {

@@ -296,6 +296,9 @@ private:
     // the window going through paintWindow right now
     KWin::EffectWindow *m_painting = nullptr;
     QHash<QUuid, QPointF> m_parkPainted;
+    // parked windows whose X input shape is empty (they stay over the screen but take no pointer input)
+    QSet<QUuid> m_inputShaped;
+    void setInputShape(KWin::EffectWindow *w, bool empty);
     QPointF parkedPosition(KWin::EffectWindow *w, const ParkAnim &anim) const;
     bool isParked(KWin::EffectWindow *w) const;
     void clickOnParked(const QPointF &pos);
