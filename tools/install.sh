@@ -411,9 +411,10 @@ build_in_box() {
     esac
     cat >"$builddir/box-build.sh" <<'BOXSCRIPT'
 #!/bin/sh
-# runs inside the container: $1 distro family, $2 KWin version of the host, $3 sources, $4 build dir, $5 plugin dir
+# runs inside the container: $1 distro family, $2 KWin version of the host, $3 sources, $4 build dir, $5 plugin dir,
+# $6 release of the host's kwin rpm (Fedora, may be empty)
 set -e
-family=$1 want=$2 src=$3 bd=$4 plug=$5
+family=$1 want=$2 src=$3 bd=$4 plug=$5 hostrel=${6:-}
 ulimit -c 0
 S=sudo
 [ "$(id -u)" = 0 ] && S=
@@ -421,8 +422,23 @@ echo KIRI-PHASE deps
 case $family in
     fedora)
         pkgs="cmake gcc-c++ make extra-cmake-modules kdecoration-devel kf6-kconfig-devel kf6-kconfigwidgets-devel kf6-kcmutils-devel kf6-kcoreaddons-devel kf6-kglobalaccel-devel kf6-kxmlgui-devel libepoxy-devel libdrm-devel qt6-qtbase-devel qt6-qttools-devel kf6-kpackage"
-        $S dnf install -y --setopt=install_weak_deps=False $pkgs "kwin-devel-$want" ||
-            $S dnf install -y --setopt=install_weak_deps=False $pkgs kwin-devel ;;
+        if ! $S dnf install -y --setopt=install_weak_deps=False $pkgs "kwin-devel-$want"; then
+            $S dnf install -y --setopt=install_weak_deps=False $pkgs kwin-devel
+            # the repos only keep the newest KWin, so a host a week behind (atomic stable images) gets its exact build
+            # from Fedora's build system instead
+            if ! rpm -q kwin-devel | grep -q "^kwin-devel-$want-"; then
+                koji=https://kojipkgs.fedoraproject.org/packages/kwin/$want fc=fc$(. /etc/os-release; echo "$VERSION_ID")
+                arch=$(uname -m) rel=$hostrel
+                case $rel in *."$fc") ;; *) rel=$(curl -fsS "$koji/" | grep -o "href=\"[0-9][^\"]*\.$fc/\"" |
+                    sed 's/^href="//; s/\/"$//' | sort -V | tail -1) || true ;; esac
+                if [ -n "$rel" ]; then
+                    urls=
+                    for p in kwin-devel kwin-common kwin-libs; do urls="$urls $koji/$rel/$arch/$p-$want-$rel.$arch.rpm"; done
+                    # shellcheck disable=SC2086
+                    $S dnf install -y --setopt=install_weak_deps=False $urls || true
+                fi
+            fi
+        fi ;;
     suse)
         pkgs="cmake gcc-c++ make kf6-extra-cmake-modules kdecoration6-devel kf6-kconfig-devel kf6-kconfigwidgets-devel kf6-kcmutils-devel kf6-kcoreaddons-devel kf6-kglobalaccel-devel kf6-kxmlgui-devel libepoxy-devel libdrm-devel qt6-base-devel qt6-uitools-devel qt6-declarative-devel kf6-kwindowsystem-devel qt6-tools-qdbus kf6-kpackage"
         $S zypper --non-interactive install --no-recommends $pkgs "kwin6-devel=$want" ||
@@ -446,7 +462,8 @@ echo KIRI-PHASE install
 DESTDIR="$bd/stage" cmake --install "$bd"
 BOXSCRIPT
     # shellcheck disable=SC2086
-    $boxrun sh "$builddir/box-build.sh" "$boxfamily" "$kwinver" "$cpp" "$builddir/b" "$plugindir"
+    hostrel=$(rpm -q --qf '%{RELEASE}' kwin-common 2>/dev/null) || hostrel=
+    $boxrun sh "$builddir/box-build.sh" "$boxfamily" "$kwinver" "$cpp" "$builddir/b" "$plugindir" "$hostrel"
 }
 
 try_build() {
