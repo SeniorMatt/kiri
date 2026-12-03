@@ -19,20 +19,20 @@ and [Cardboard](https://gitlab.com/cardboardwm/cardboard).
 
 Needs Plasma 6.7 or newer.
 
+### Universal install
+
+Download `kiri_<version>.tar.gz` from [Releases](https://github.com/SeniorMatt/kiri/releases),
+unpack it and run:
+
+    ./install.sh
+
+It shows what it will change and asks first. `./uninstall.sh` removes Kiri again, it also asks for removing all the config files.
+
 ### Arch / CachyOS
 
 [kwin-kiri](https://aur.archlinux.org/packages/kwin-kiri) on the AUR, packaged by Joaquim Monteiro:
 
     yay -S kwin-kiri
-
-### Other distros
-
-Download `kiri_<version>.tar.gz` from [Releases](https://github.com/SeniorMatt/kiri/releases) (not "Source code"),
-unpack it and run:
-
-    ./install.sh
-
-It shows what it will change and asks first. `./uninstall.sh` removes Kiri again.
 
 ### NixOS
 
@@ -51,11 +51,6 @@ Add the flake to your system flake. The module builds Kiri (script, effects, set
         { programs.kiri.enable = true; }
       ];
     };
-
-Or with the overlay: `nixpkgs.overlays = [ kiri.overlays.default ];` and `environment.systemPackages = [ pkgs.kiri ];`.
-
-After `nixos-rebuild switch`, log out and back in once, then run `kiri-mode kiri` (or press Meta+Ctrl+Shift+K).
-Update with `nix flake update kiri` and a rebuild; `kiri-update` and `install.sh` are not used on NixOS.
 
 ### KDE Store
 
