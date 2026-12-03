@@ -193,7 +193,7 @@ class ClientWrapper {
                 return;
             }
             setVisualPosition(String(this.kwinClient.internalId), null);
-            [x, y] = this.park(x, y);
+            [x, y, width, height] = this.park(x, y, width, height);
             const current = this.kwinClient.frameGeometry;
             if (throttle && this.awaitingCommit && Date.now() - this.lastPlacementTime < ClientWrapper.maxConfigureWaitMs) {
                 return;
@@ -285,9 +285,11 @@ class ClientWrapper {
         });
     }
 
-    // a full-screen X11 window drops full-screen mode when its corner is moved off the screen, so its real place stays
-    // at the bottom-right corner and the effect paints it in the strip
-    private park(x: number, y: number): [number, number] {
+    // a full-screen X11 window must not be moved while it is out of view: Wine (and other toolkits that watch their
+    // ConfigureNotify) take a move off the monitor for the end of full-screen mode and drop it, so the game came back
+    // maximized or floating. Its real place stays the whole screen, KWin keeps it below the other windows, and the effect
+    // paints it where its column is
+    private park(x: number, y: number, width: number, height: number): [number, number, number, number] {
         const kwinClient = this.kwinClient;
         const id = String(kwinClient.internalId);
         if (this.x11 && kwinClient.fullScreen && !this.windowedFullScreen && canParkWindows()) {
@@ -297,12 +299,12 @@ class ClientWrapper {
             if (x !== originX || y !== originY) {
                 this.parked = true;
                 setParkedPosition(id, [x, y]);
-                return [originX + area.width.round() - 1, originY + area.height.round() - 1];
+                return [originX, originY, area.width.round(), area.height.round()];
             }
         }
         this.parked = false;
         setParkedPosition(id, null);
-        return [x, y];
+        return [x, y, width, height];
     }
 
     public unpark() {

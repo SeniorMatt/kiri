@@ -1,4 +1,5 @@
-// Kiri keeps a full-screen X11 window in the bottom-right corner of the screen and tells the effect where to paint it
+// Kiri leaves a full-screen X11 window where it is, over the whole screen, and tells the effect where to paint it.
+// A move would make Wine drop full-screen mode (issue 114)
 {
     function topLeftOnScreen(window: MockKwinClient) {
         const frame = window.getRealFrameGeometry();
@@ -15,6 +16,8 @@
         game.fullScreen = true;
         let changes = 0;
         game.fullScreenChanged.connect(() => changes++);
+        let moves = 0;
+        game.frameGeometryChanged.connect(() => { if (!rectEquals(game.getRealFrameGeometry(), screen)) moves++; });
         Assert.equalRects(game.getActualFrameGeometry(), screen);
         Assert.equal(parkedPositions.get(id), undefined, { message: "focused and in view: a normal window" });
 
@@ -26,7 +29,7 @@
             );
             Assert.assert(game.fullScreen, { message: "stays full-screen in its column" });
             Assert.assert(topLeftOnScreen(game), { message: "the corner of the window is on the screen (round " + i + ")" });
-            Assert.rect(game.getRealFrameGeometry(), screen.width - 1, screen.height - 1, screen.width, screen.height);
+            Assert.equalRects(game.getRealFrameGeometry(), screen);
             const painted = parkedPositions.get(id);
             Assert.assert(painted !== undefined && painted[0] < screen.x, { message: "painted left of the screen, in its column" });
             Assert.equal(painted![1], screen.y);
@@ -36,6 +39,7 @@
             Assert.equal(parkedPositions.get(id), undefined, { message: "focused again: back at the origin, painted as is" });
         }
         Assert.equal(changes, 0, { message: "the window never had a reason to change its state" });
+        Assert.equal(moves, 0, { message: "the window was never moved or resized (Wine takes that for the end of full-screen mode)" });
 
         workspaceMock.activeWindow = left;
         Assert.assert(parkedPositions.get(id) !== undefined);
