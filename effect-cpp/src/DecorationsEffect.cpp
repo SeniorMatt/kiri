@@ -2376,7 +2376,8 @@ void Effect::drawShadow(const KWin::RenderTarget &renderTarget, const KWin::Rend
 void Effect::drawBackdrop(const KWin::RenderTarget &renderTarget, const KWin::RenderViewport &viewport, KWin::EffectWindow *w, const KWin::RectF &painted, const KWin::Region &deviceRegion, double opacity)
 {
     const QColor &color = lookOf(w).fullscreenBackdrop.isValid() ? lookOf(w).fullscreenBackdrop : m_settings.fullscreenBackdrop;
-    if (!w->isFullScreen() || !w->screen() || color.alphaF() <= 0) {
+    // nothing around a window that is not there (opacity 0, like xwaylandvideobridge's)
+    if (!w->isFullScreen() || !w->screen() || color.alphaF() <= 0 || w->opacity() <= 0) {
         return;
     }
     const double progress = expandedProgress(w);
