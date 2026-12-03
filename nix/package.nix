@@ -70,6 +70,8 @@ stdenv.mkDerivation {
     kdePackages.kconfig
     kdePackages.kconfigwidgets
     kdePackages.kcmutils
+    kdePackages.kglobalaccel
+    kdePackages.kxmlgui
     kdePackages.kcoreaddons
     kdePackages.kglobalaccel
     kdePackages.kwindowsystem
