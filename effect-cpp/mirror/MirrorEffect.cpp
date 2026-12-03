@@ -131,7 +131,13 @@ bool MirrorEffect::mayMirror(const Mirror &mirror, SceneView *cast, const Render
     if (cast->logicalOutput() != screen || cast->viewport() != screen->geometryF() || cast->scale() != screen->scale()) {
         return no("not the whole output");
     }
-    if (cast->renderDevice() != primary->renderDevice() || static_cast<const void *>(target->context()) != mirror.context) {
+#ifndef KIRI_KWIN_OLD
+    if (cast->renderDevice() != primary->renderDevice()) {
+        return no("other GPU context");
+    }
+#endif
+    // KWin 6.7 has no render device per view: the GL context alone tells the GPU apart there
+    if (static_cast<const void *>(target->context()) != mirror.context) {
         return no("other GPU context");
     }
     if (renderTarget.size() != mirror.texture->size() || renderTarget.transform() != mirror.transform) {
