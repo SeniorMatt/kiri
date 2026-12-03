@@ -734,6 +734,7 @@ Effect::Effect()
         connect(w, &KWin::EffectWindow::minimizedChanged, this, stateChanged);
         connect(w, &KWin::EffectWindow::windowDesktopsChanged, this, stateChanged);
         connect(w, &KWin::EffectWindow::windowHiddenChanged, this, stateChanged);
+        connect(w, &KWin::EffectWindow::windowOpacityChanged, this, stateChanged);
         connect(w, &KWin::EffectWindow::windowFullScreenChanged, this, stateChanged);
         connect(w, &KWin::EffectWindow::windowMaximizedStateChanged, this, [this](KWin::EffectWindow *w) {
             repaintAround(w);
@@ -1804,7 +1805,7 @@ static bool isPhantom(KWin::EffectWindow *w)
 // windows that get a ring, a border and rounded corners; like niri, floating windows too. Menus, panels, pop-ups and windows that skip the taskbar are left alone
 bool Effect::decoratable(KWin::EffectWindow *w) const
 {
-    if (!isActive() || w->isSpecialWindow() || isPlasmaShell(w) || isPhantom(w)) {
+    if (!isActive() || w->isSpecialWindow() || isPlasmaShell(w) || isPhantom(w) || w->opacity() <= 0) {
         return false;
     }
     if (!(w->isNormalWindow() || w->isDialog())) {
@@ -2019,6 +2020,7 @@ KIRI_PAINT_RET Effect::drawWindow(const KWin::RenderTarget &renderTarget, const 
                 }
             }
             m_cornerShader->setUniform("opaqueRect", opaque);
+            m_cornerShader->setUniform("windowOpacity", float(w->opacity()));
         }
         KWin::ShaderManager::instance()->popShader();
     } else {
