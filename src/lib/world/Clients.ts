@@ -69,12 +69,18 @@ namespace Clients {
         return /^(org\.kde\.)?kcm_kiri$/.test(kwinClient.resourceClass);
     }
 
+    // a window KWin cannot resize (Wine windows without a resizable frame, fixed-size games) can still be tiled, like
+    // niri tiles them: it opens floating by default (isFixedSize), and the user's toggle or a window rule tiles it at its
+    // own size
     export function canTileEver(kwinClient: KwinClient) {
-        // full-screen windows may become shapeable after exiting full-screen mode
-        const shapeable = (kwinClient.moveable && kwinClient.resizeable) || kwinClient.fullScreen;
-        return shapeable &&
+        // full-screen windows may become movable after exiting full-screen mode
+        return (kwinClient.moveable || kwinClient.fullScreen) &&
             !kwinClient.popupWindow &&
             !prohibitedClasses.includes(kwinClient.resourceClass);
+    }
+
+    export function isFixedSize(kwinClient: KwinClient) {
+        return !kwinClient.resizeable && !kwinClient.fullScreen;
     }
 
     export function canTileNow(kwinClient: KwinClient) {

@@ -2,7 +2,7 @@ tests.register("Clients.canTileEver", 1, () => {
     const testCases = [
         { clientProperties: { resourceClass: "app", caption: "Title" }, tileable: true },
         { clientProperties: { resourceClass: "app", caption: "Title", moveable: false }, tileable: false },
-        { clientProperties: { resourceClass: "app", caption: "Caption", resizeable: false }, tileable: false },
+        { clientProperties: { resourceClass: "app", caption: "Caption", resizeable: false }, tileable: true }, // fixed size: floats by default, the toggle tiles it,
         { clientProperties: { resourceClass: "app", caption: "Caption", normalWindow: false, popupWindow: true }, tileable: false },
         { clientProperties: { resourceClass: "app", caption: "Caption", moveable: false, resizeable: false, fullScreen: true }, tileable: true },
         { clientProperties: { resourceClass: "ksmserver-logout-greeter", caption: "Caption" }, tileable: false },

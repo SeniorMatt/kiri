@@ -12,9 +12,14 @@
 #include "scene/workspacescene.h"
 #include "wayland/seat.h"
 #include "wayland_server.h"
+#include "input.h"
+#include "input_event.h"
 
 #include <KConfigGroup>
 #include <KSharedConfig>
+#include <QFileInfo>
+#include <QKeySequence>
+#include <QStandardPaths>
 #include "KiriDBus.h"
 #include <QDBusConnection>
 #include <QDBusMessage>
@@ -55,6 +60,84 @@ QString jsonString(const QJsonObject &object)
     return QString::fromUtf8(QJsonDocument(object).toJson(QJsonDocument::Compact));
 }
 } // namespace
+
+// KWin's global shortcuts do not fire while the focused window holds a keyboard grab or a shortcuts inhibitor (SDL and Wine
+// games grab the keyboard, Steam's Proton ones too), and the key goes to the game instead. The overview must open over
+// anything, like niri's: this filter runs after KWin's shortcut filter, so it only sees the keys that one let through, and
+// presses the overview's own keys (read from kglobalshortcutsrc) on the user's behalf
+class InhibitedKeyFilter : public InputEventFilter
+{
+public:
+    explicit InhibitedKeyFilter(OverviewEffect *effect)
+        : InputEventFilter(InputFilterOrder::Effects)
+        , m_effect(effect)
+    {
+    }
+
+    bool keyboardKey(KeyboardKeyEvent *event) override
+    {
+        if (event->state == KeyboardKeyState::Released) {
+            return m_swallowed.remove(event->nativeScanCode);
+        }
+        if (event->state == KeyboardKeyState::Repeated) {
+            return m_swallowed.contains(event->nativeScanCode);
+        }
+        reload();
+        const Qt::KeyboardModifiers mods = event->modifiersRelevantForGlobalShortcuts;
+        for (const Binding &b : std::as_const(m_bindings)) {
+            if (b.key == event->key && b.mods == mods) {
+                m_swallowed.insert(event->nativeScanCode);
+                m_effect->invokeKiriAction(b.action);
+                return true;
+            }
+        }
+        return false;
+    }
+
+private:
+    struct Binding
+    {
+        QString action;
+        Qt::Key key;
+        Qt::KeyboardModifiers mods;
+    };
+
+    // the file is looked at once a second at most, on a key press
+    void reload()
+    {
+        if (m_checked.isValid() && m_checked.elapsed() < 1000) {
+            return;
+        }
+        m_checked.restart();
+        const QString path = QStandardPaths::locate(QStandardPaths::GenericConfigLocation, QStringLiteral("kglobalshortcutsrc"));
+        const QDateTime modified = QFileInfo(path).lastModified();
+        if (modified == m_modified) {
+            return;
+        }
+        m_modified = modified;
+        m_bindings.clear();
+        KConfig config(path, KConfig::SimpleConfig);
+        const KConfigGroup group = config.group(QStringLiteral("kiri"));
+        for (const char *action : {"overview", "overview-open"}) {
+            const QStringList entry = group.readEntry(action, QStringList());
+            if (entry.isEmpty()) {
+                continue;
+            }
+            for (const QString &text : entry.first().split(QLatin1Char('\t'), Qt::SkipEmptyParts)) {
+                const QKeySequence seq = QKeySequence::fromString(text, QKeySequence::PortableText);
+                if (seq.count() == 1 && seq[0].key() != Qt::Key_unknown) {
+                    m_bindings.push_back({QString::fromLatin1(action), seq[0].key(), seq[0].keyboardModifiers()});
+                }
+            }
+        }
+    }
+
+    OverviewEffect *m_effect;
+    QList<Binding> m_bindings;
+    QSet<quint32> m_swallowed;
+    QDateTime m_modified;
+    QElapsedTimer m_checked;
+};
 
 OverviewEffect::OverviewEffect()
 {
@@ -119,6 +202,10 @@ OverviewEffect::OverviewEffect()
             NiriAnim::load();
         }
     });
+    if (input()) {
+        m_keyFilter = std::make_unique<InhibitedKeyFilter>(this);
+        input()->installInputEventFilter(m_keyFilter.get());
+    }
     connect(effects, &EffectsHandler::mouseChanged, this, &OverviewEffect::pointerMoved);
     connect(effects, &EffectsHandler::screenAboutToLock, this, [this]() {
         if (isRunning()) {
@@ -290,11 +377,13 @@ bool OverviewEffect::inHotCorner(const QPointF &pos) const
             if (!on || !flags[i] || pos.x() < corners[i].x() || pos.x() >= corners[i].x() + 1 || pos.y() < corners[i].y() || pos.y() >= corners[i].y() + 1) {
                 continue;
             }
+            // not while you play: only the focused full-screen window turns the corner off. A full-screen window kept in the
+            // strip still has its full-screen geometry when it is scrolled away or behind another column, so checking every
+            // one of them turned the corner off for the whole workspace
             if (!isRunning()) {
-                for (EffectWindow *w : effects->stackingOrder()) {
-                    if (w->isFullScreen() && w->isOnCurrentDesktop() && !w->isMinimized() && w->screen() == output && w->frameGeometry().contains(corners[i] + QPointF(0.5, 0.5))) {
-                        return false;
-                    }
+                EffectWindow *w = effects->activeWindow();
+                if (w && w->isFullScreen() && w->isOnCurrentDesktop() && !w->isMinimized() && w->screen() == output && w->frameGeometry().contains(corners[i] + QPointF(0.5, 0.5))) {
+                    return false;
                 }
             }
             return true;
@@ -440,6 +529,9 @@ void OverviewEffect::holdWindow(EffectWindow *w)
 
 OverviewEffect::~OverviewEffect()
 {
+    if (m_keyFilter && input()) {
+        input()->uninstallInputEventFilter(m_keyFilter.get());
+    }
     KiriDBus::unregisterObject(QStringLiteral("/KiriOverview"), this);
 }
 

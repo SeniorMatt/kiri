@@ -61,3 +61,34 @@ tests.register("A window on two desktops for a moment is tiled again afterwards"
         MockQmlTimer.deferred = false;
     }
 });
+
+// Wine windows without a resizable frame (FL Studio in Bottles) and fixed-size games: they open floating like in niri,
+// but the toggle tiles them at their own size, and they stay tiled
+tests.register("Fixed-size window opens floating and the toggle tiles it", 1, () => {
+    const { qtMock, workspaceMock } = init(getDefaultConfig());
+    const [a] = workspaceMock.createClients(1);
+    const fixed = new MockKwinClient(new MockQmlRect(100, 100, 400, 300));
+    fixed.fixedSize = true;
+    fixed.minSize = new MockQmlSize(400, 300);
+    fixed.maxSize = new MockQmlSize(400, 300);
+    workspaceMock.createWindows(fixed);
+    workspaceMock.activeWindow = fixed;
+    qtMock.fireShortcut("focus-left");
+    Assert.equal(workspaceMock.activeWindow, fixed, { message: "floating at first" });
+
+    qtMock.fireShortcut("window-toggle-floating");
+    workspaceMock.activeWindow = fixed;
+    qtMock.fireShortcut("focus-left");
+    Assert.equal(workspaceMock.activeWindow, a, { message: "tiled after the toggle: focus-left reaches A" });
+    const f = fixed.getActualFrameGeometry();
+    Assert.equal(f.width, 400, { message: "keeps its own width" });
+    Assert.equal(f.x, rectRight(a.getActualFrameGeometry()) + gapH, { message: "placed in the strip next to A" });
+
+    // full-screen and back: it stays tiled because the user tiled it
+    workspaceMock.activeWindow = fixed;
+    fixed.fullScreen = true;
+    fixed.fullScreen = false;
+    workspaceMock.activeWindow = fixed;
+    qtMock.fireShortcut("focus-left");
+    Assert.equal(workspaceMock.activeWindow, a, { message: "still tiled after full-screen" });
+});

@@ -90,7 +90,7 @@ private:
     void onAboutToChange(KWin::EffectWindow *w);
     void onClosed(KWin::EffectWindow *w);
     void onAdded(KWin::EffectWindow *w);
-    void releaseOpen(KWin::EffectWindow *w, WindowState &s);
+    void releaseOpen(WindowState &s);
     bool eventFilter(QObject *watched, QEvent *event) override;
     void stopWindow(KWin::EffectWindow *w, WindowState &s);
     void takeSnapshot(KWin::EffectWindow *w, WindowState &s);

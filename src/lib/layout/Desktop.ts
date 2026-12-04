@@ -65,6 +65,10 @@ class Desktop {
         return Date.now() - this.screenChangedAt < 3000;
     }
 
+    public isAreaStale() {
+        return this.kwinDesktop === currentDesktopOn(this.getScreen()) && !rectEquals(Desktop.getClientArea(this.getScreen(), this.kwinDesktop), this.clientArea);
+    }
+
     private updateArea() {
         const newClientArea = Desktop.getClientArea(this.getScreen(), this.kwinDesktop);
         const config = this.config;

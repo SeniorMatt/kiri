@@ -1099,6 +1099,12 @@ class ClientManager {
         return { floating, manual, floatingFrames };
     }
 
+    // a fixed-size window that only got tiled because it was full-screen floats again when it leaves full-screen mode;
+    // one the user tiled, or a window rule tiles, stays
+    public tiledOnlyWhileFullScreen(kwinClient: KwinClient) {
+        return Clients.isFixedSize(kwinClient) && !this.toggledManually.has(kwinClient) && !this.windowRuleEnforcer.shouldTile(kwinClient);
+    }
+
     public wasToggledManually(kwinClient: KwinClient) {
         return this.toggledManually.has(kwinClient);
     }

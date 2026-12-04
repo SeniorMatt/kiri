@@ -393,7 +393,7 @@ namespace ClientState {
                 }
                 world.do((clientManager, desktopManager) => {
                     // some clients only turn out to be untileable after exiting full-screen mode
-                    if (!Clients.canTileEver(kwinClient)) {
+                    if (!Clients.canTileEver(kwinClient) || clientManager.tiledOnlyWhileFullScreen(kwinClient)) {
                         clientManager.floatClient(client);
                         return;
                     }

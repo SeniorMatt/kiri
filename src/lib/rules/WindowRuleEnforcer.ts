@@ -287,6 +287,7 @@ class WindowRuleEnforcer {
         }
         return this.preferTilingOf(resolved) || (
             kwinClient.normalWindow &&
+            !Clients.isFixedSize(kwinClient) &&
             !kwinClient.transient &&
             !kwinClient.modal &&
             kwinClient.managed &&
@@ -299,8 +300,8 @@ class WindowRuleEnforcer {
 
     public whyNotTiled(kwinClient: KwinClient, resolved = this.resolve(kwinClient)) {
         const reasons: string[] = [];
-        if (!(kwinClient.moveable && kwinClient.resizeable) && !kwinClient.fullScreen) {
-            reasons.push(`moveable=${kwinClient.moveable} resizeable=${kwinClient.resizeable}`);
+        if (!kwinClient.moveable && !kwinClient.fullScreen) {
+            reasons.push("not moveable");
         }
         if (kwinClient.popupWindow) {
             reasons.push("popup window");
@@ -313,6 +314,9 @@ class WindowRuleEnforcer {
         }
         if (!kwinClient.normalWindow) {
             reasons.push("not a normal window");
+        }
+        if (Clients.isFixedSize(kwinClient)) {
+            reasons.push("fixed size (toggle floating or a window rule tiles it)");
         }
         if (kwinClient.transient) {
             reasons.push("transient");

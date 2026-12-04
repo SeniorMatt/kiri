@@ -106,3 +106,22 @@ tests.register("Column width steps stop at four screen widths", 1, () => {
     }
     Assert.equal(b.getActualFrameGeometry().width, tilingArea.width * 4, { message: "capped" });
 });
+
+// issue 116: a kept view offset only leaves empty space once the whole strip fits again, so the clamp puts it back
+tests.register("Narrowing a column so the strip fits brings the strip back to the edge", 1, () => {
+    const config = getDefaultConfig();
+    config.centerGridWhenFits = false;
+    const { qtMock, workspaceMock } = init(config);
+    const [a, b] = workspaceMock.createClientsWithWidths(300, 300);
+    workspaceMock.activeWindow = b;
+    const ax = a.getActualFrameGeometry().x;
+    for (let i = 0; i < 20 && rectRight(b.getActualFrameGeometry()) - a.getActualFrameGeometry().x <= tilingArea.width; i++) {
+        qtMock.fireShortcut("column-width-increase");
+    }
+    Assert.assert(a.getActualFrameGeometry().x < ax, { message: "the view scrolled to show the wide column" });
+    for (let i = 0; i < 20 && b.getActualFrameGeometry().width > 300; i++) {
+        qtMock.fireShortcut("column-width-decrease");
+    }
+    Assert.equal(a.getActualFrameGeometry().x, ax, { message: "A is back at the left edge" });
+    Assert.assert(rectRight(b.getActualFrameGeometry()) <= rectRight(tilingArea), { message: "B fully in view" });
+});

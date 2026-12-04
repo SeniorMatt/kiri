@@ -104,7 +104,7 @@ tests.register("A window rule with a broken regex does not stop the others", 1, 
         { class: "ok", caption: undefined, tile: false },
     ], false);
     const client = (resourceClass: string): any => ({
-        normalWindow: true, transient: false, modal: false, managed: true, pid: 100, fullScreen: false,
+        normalWindow: true, transient: false, modal: false, managed: true, pid: 100, fullScreen: false, resizeable: true,
         resourceClass: resourceClass, resourceName: resourceClass, caption: "c",
     });
     Assert.equal(enforcer.shouldTile(client("ok")), false);

@@ -324,18 +324,18 @@ void Effect::onAdded(KWin::EffectWindow *w)
     QTimer::singleShot(OpenAskWaitMs, this, [this, guard] {
         auto it = guard ? m_windows.find(guard) : m_windows.end();
         if (it != m_windows.end() && it->openHold && !it->openAsked) {
-            releaseOpen(guard, *it);
+            releaseOpen(*it);
         }
     });
     QTimer::singleShot(OpenCommitWaitMs, this, [this, guard] {
         auto it = guard ? m_windows.find(guard) : m_windows.end();
         if (it != m_windows.end() && it->openHold) {
-            releaseOpen(guard, *it);
+            releaseOpen(*it);
         }
     });
 }
 
-void Effect::releaseOpen(KWin::EffectWindow *w, WindowState &s)
+void Effect::releaseOpen(WindowState &s)
 {
     s.openHold = false;
     s.openStart = now();
@@ -419,7 +419,7 @@ void Effect::onGeometryChanged(KWin::EffectWindow *w, const KWin::RectF &old)
     const KWin::RectF frame = w->frameGeometry();
     if (s.openHold) {
         // the placement of a new window: it opens there, it does not move there
-        releaseOpen(w, s);
+        releaseOpen(s);
         s.lastSize = frame.size();
         return;
     }
@@ -583,7 +583,9 @@ KIRI_PAINT_RET Effect::paintWindow(const KWin::RenderTarget &renderTarget, const
         zoom = std::max((1 - p) / 5 + 0.8, 0.0);
     } else if (s.openStart >= 0) {
         const double passed = (t - s.openStart) * m_speed;
-        opacity = std::clamp(NiriAnim::openAnim().clampedValue(passed), 0.0, 1.0);
+        // niri fades in over the whole open animation, so a dark window over a bright wallpaper shows the wallpaper
+        // through it for ~4 frames (a flash of its colour); the fade here is done after about one frame, the scale stays niri's
+        opacity = std::clamp(NiriAnim::openAnim().clampedValue(passed) * 2, 0.0, 1.0);
         zoom = std::max(NiriAnim::openAnim().value(passed) / 2 + 0.5, 0.0);
     }
     if (zoom != 1) {

@@ -34,6 +34,8 @@
 namespace KWin
 {
 
+class InhibitedKeyFilter;
+
 class OverviewEffect : public QuickSceneEffect
 {
     Q_OBJECT
@@ -334,6 +336,9 @@ private:
     void pointerMoved(const QPointF &pos, const QPointF &, Qt::MouseButtons buttons, Qt::MouseButtons, Qt::KeyboardModifiers, Qt::KeyboardModifiers);
     KConfigWatcher::Ptr m_watcher;
     KConfigWatcher::Ptr m_colorWatcher;
+    // a focused game that grabs the keyboard (XGrabKeyboard, SDL, a shortcuts inhibitor) keeps KWin's global shortcuts from
+    // firing; the keys it leaves over reach this filter, which opens the overview from them
+    std::unique_ptr<InhibitedKeyFilter> m_keyFilter;
     bool m_hotCorner = true;
     bool m_insideCorner = false;
     QPointF m_pointerPos;

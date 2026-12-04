@@ -403,12 +403,18 @@ class Grid {
         const focused = this.lastFocusedColumn !== null && this.lastFocusedColumn.grid === this ? this.lastFocusedColumn : null;
         const keepOffset = !this.userResize && focused !== null && this.desktop.keepsViewOffset();
         const offset = keepOffset ? this.desktop.getScrollX() - focused!.getLeft() : 0;
+        const overflowed = this.width > this.desktop.tilingArea.width;
         this.columnsSetX(column);
         this.desktop.onLayoutChanged();
         if (keepOffset) {
             this.desktop.setScroll(focused!.getLeft() + offset, true);
             if (column === focused) {
                 this.desktop.fitColumnInView(column);
+            }
+            // a strip that was scrolled because it overflowed and fits again would keep empty space beside it (issue 116);
+            // a view placed by center-visible-columns stays
+            if (overflowed && this.getWidth() <= this.desktop.tilingArea.width) {
+                this.desktop.setScroll(this.desktop.getScrollX(), false);
             }
         } else if (!this.userResize) {
             this.desktop.autoAdjustScroll();
