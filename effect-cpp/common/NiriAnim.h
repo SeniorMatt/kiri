@@ -407,6 +407,24 @@ inline Config &config()
     return c;
 }
 
+// The spring that carries a gesture preview (value `from` to `to`, `velocity` per second of animation time) after the fingers
+// let go, derived from the user's own setting `spec`: a spring is used as configured, an easing becomes the critically damped
+// spring that settles in about the same time, and "off" becomes an immediate one. The caller runs it on the clock the
+// animations use (time divided by NiriAnim::timeFactor(), see the effects), like the springs of AnimConfig.
+inline Spring gestureSpring(const Spec &spec, double from, double to, double velocity)
+{
+    switch (spec.kind) {
+    case Spec::Kind::Spring:
+        return Spring(from, to, velocity, spec.damping, spec.stiffness, spec.epsilon);
+    case Spec::Kind::Easing: {
+        const double omega = 6.6 / std::max(spec.ms / 1000.0, 0.02);
+        return Spring(from, to, velocity, 1.0, omega * omega, 0.0005);
+    }
+    default:
+        return Spring(from, to, 0.0, 1.0, 1.0e7, 0.01);
+    }
+}
+
 // niri's animations for moving (offset multiplier 1 -> 0), for the view moving, and for resizing (0 -> 1)
 inline const Anim &moveSpring() { return config().move; }
 inline const Anim &viewMoveSpring() { return config().viewMove; }

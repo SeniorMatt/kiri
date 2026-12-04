@@ -19,10 +19,17 @@
 #include "input_event_spy.h"
 #include "input.h"
 #include "../common/NiriSwipe.h"
+#include "../common/GestureBinds.h"
 
 #include "../common/AnimConfig.h"
+#include "../common/NiriAnim.h"
+#include <QPair>
+#include <QColor>
+#include <functional>
 
 #include <QDBusConnection>
+#include <QAction>
+#include <optional>
 #include <QHash>
 #include <QList>
 #include <QSet>
@@ -58,6 +65,15 @@ public:
     void swipeGestureUpdate(PointerSwipeGestureUpdateEvent *event) override;
     void swipeGestureEnd(PointerSwipeGestureEndEvent *event) override;
     void swipeGestureCancelled(PointerSwipeGestureCancelEvent *event) override;
+    void pinchGestureBegin(PointerPinchGestureBeginEvent *event) override;
+    void pinchGestureUpdate(PointerPinchGestureUpdateEvent *event) override;
+    void pinchGestureEnd(PointerPinchGestureEndEvent *event) override;
+    void pinchGestureCancelled(PointerPinchGestureCancelEvent *event) override;
+
+    // the filter that holds back and consumes the swipes of discrete binds (see GestureFilter in the .cpp)
+    bool filterSwipe(int kind, const QPointF &delta, std::chrono::microseconds time, int fingers);
+    // the same for a pinch: kind 0 begin, 1 update, 2 end, 3 cancelled
+    bool filterPinch(int kind, double scale, double angle, const QPointF &delta, std::chrono::microseconds time, int fingers);
 
     // niri's Mod+middle drag (see ../common/PointerGrab.h): a horizontal drag scrolls the view like the 3-finger swipe, 1:1
     void pointerButton(PointerButtonEvent *event) override;
@@ -73,11 +89,120 @@ public Q_SLOTS:
     Q_SCRIPTABLE bool command(const QString &json);
     // {active, id, shift, s0, absolute, x0, ids}: the picture's place for kiri_overview (see the .cpp)
     Q_INVOKABLE QVariantMap viewState();
+    // test hook (like kiri_decorations' debugWheel): runs a synthetic touchpad swipe through the spies and the input
+    // filters. spec: "dx,dy;dx,dy;...;end" (or ";cancel"). Four probe gestures (KWin's own, one per direction) are
+    // registered for the finger count; the JSON says which bind the swipe took, what ran, which events the filter
+    // consumed.
+    Q_SCRIPTABLE QString debugSwipe(int fingers, const QString &spec, int modifiers = 0);
+    // how many of KWin's own gestures (probes, one per direction) saw the swipes since the last debugSwipe; they arrive a
+    // moment after it returns
+    Q_SCRIPTABLE int debugProbeHits();
+    // the same one step at a time, so that frames are painted in between (the smoothness checks): kind "swipe" or "pinch";
+    // step: "dx,dy" or the pinch's scale; phase "begin", "update", "end" or "cancel"
+    Q_SCRIPTABLE QString debugGesture(const QString &kind, const QString &phase, int fingers, const QString &value, int modifiers = 0);
+    // the live preview as JSON: {live, preview, p, v, fired}
+    Q_SCRIPTABLE QString debugLive();
+    // the visual preview (tile, slide, hint) of the active window, one entry per frame: [time, phase, value, lean, dx, dy]; start clears and starts recording
+    Q_SCRIPTABLE QString debugVisual(bool start);
+    Q_SCRIPTABLE QString debugPinch(int fingers, const QString &spec, int modifiers = 0);
 
 private:
+    void debugProbes(int fingers);
+    void debugEvent(bool pinch, const QString &phase, int fingers, const QString &value, std::chrono::microseconds time);
+    QString debugReport(const QString &before);
+    QString debugRun(bool pinch, int fingers, const QString &spec, int modifiers);
+    // ---- cancellable discrete actions: a gesture with a discrete bind drives a live preview with progress p (1 is the
+    // threshold, where letting go commits); letting go earlier, or against the direction, springs back and nothing runs
+    enum class Preview { None, Close, Tile, Slide, Hint };
+    struct Live
+    {
+        bool on = false;
+        bool pinch = false;
+        Preview preview = Preview::None;
+        double p = 0.0;
+        QList<QPair<double, double>> samples; // (seconds, p) of the last 100 ms
+        QPointer<EffectWindow> window;
+    } m_live;
+    void liveStart(const KiriGestures::Bind &bind);
+    void liveUpdate(double p, std::chrono::microseconds time);
+    void liveEnd(bool cancelled, std::chrono::microseconds time);
+    double liveVelocity() const; // progress per second
+    static double closeVisual(double p, double *slope = nullptr);
+    QObject *motion() const;
+    // the visual previews: the tile zone (the window leans toward it), a slide (focus and column-move: the view or the
+    // columns follow the fingers up to one step), a hint (the focus ring brightens). The window close preview is kiri_motion's.
+    struct Tile
+    {
+        enum class State { Off, Drag, Commit, Cancel } state = State::Off;
+        Preview kind = Preview::Tile;
+        QString action;
+        QPointer<EffectWindow> window;
+        QList<QPointer<EffectWindow>> family;     // the window and its dialogs
+        QHash<EffectWindow *, QPointF> offsets;   // Slide: where each window is painted when the preview is at 1
+        double value = 0.0;     // painted progress (Drag: p with a rubber band beyond 1)
+        NiriAnim::Spring spring; // Commit, Cancel: the zone's size
+        NiriAnim::Spring lean;   // Commit, Cancel: how far the windows are still off their place
+        const NiriAnim::Spec *spec = nullptr; // the user's animation the springs are made from
+        double since = 0.0;
+    } m_tile;
+    void slideOffsets(EffectWindow *active, bool right, bool moveColumn);
+    QPointF previewOffset(EffectWindow *w) const;
+    double tileValue() const;
+    double tileLean() const;
+    QColor m_accent;
+    double m_radius = 0.0;
+    double m_speed = 1.0; // the animations' clock rate (1 / time factor)
+    QString m_dbgDecision;
+    QStringList m_recorded;
+    bool m_recording = false;
+    double tileFade() const;
+    bool tileActive() const { return m_tile.state != Tile::State::Off; }
+    void drawZone(const RenderTarget &renderTarget, const RenderViewport &viewport);
+    void drawHint(const RenderTarget &renderTarget, const RenderViewport &viewport);
+    void drawRounded(const QRectF &device, double radius, double inset, double alpha);
+    void drawAccent(const RenderTarget &renderTarget, const RenderViewport &viewport, const std::function<void()> &draw);
+    // a pinch: progress from the scale (see KiriGestures::pinchProgress)
+    enum class PinchPhase { Idle, Pending, Locked, Unbound };
+    PinchPhase m_pinchPhase = PinchPhase::Idle;
+    int m_pinchFingers = 0;
+    std::optional<KiriGestures::Bind> m_pinchBind;
+    double m_pinchScale = 1.0;
     enum class Phase { Idle, Pending, Horizontal, Vertical };
+    // what the locked swipe does: the polled continuous ones (the script drives them), a discrete bind (this effect runs
+    // it), or nothing of ours (KWin's own gesture, or the desktop switch effect's)
+    enum class Action { None, Scroll, Overview, Discrete };
+    void lockAction(bool horizontal, bool positive);
+    void discreteStep(std::chrono::microseconds time);
+    std::optional<Qt::KeyboardModifiers> m_modsOverride; // the test hook's modifiers
+    void runDiscrete(const QString &action);
+    void replayHeld();
+    Action m_action = Action::None;
+    Qt::KeyboardModifiers m_mods;
+    std::optional<KiriGestures::Bind> m_bind;
+    double m_travel = 0.0;   // discrete: travel along the bind's direction since the swipe began
+    double m_nextAt = 0.0;   // discrete: the travel that runs it next
+    double m_dirSign = 1.0;
+    bool m_axisH = true;
+    // the filter: a swipe of a finger count with a discrete bind is held back until its axis is known
+    enum class Hold { None, Holding, Consuming, Passing };
+    Hold m_hold = Hold::None;
+    struct Held { QPointF delta; std::chrono::microseconds time; };
+    QList<Held> m_held;
+    int m_heldFingers = 0;
+    std::chrono::microseconds m_heldTime{0};
+    bool m_replaying = false;
+    struct HeldPinch { double scale; double angle; QPointF delta; std::chrono::microseconds time; };
+    QList<HeldPinch> m_heldPinch;
+    Hold m_pinchHold = Hold::None;
+    void replayHeldPinch();
+    class GestureFilter;
+    std::unique_ptr<GestureFilter> m_gestureFilter;
+    // debug record of the last swipe
+    QStringList m_dbgFired;
+    QList<bool> m_dbgConsumed;
+    int m_dbgEvents = 0;
     struct Sample { double ms; double dx; };
-    void finish(std::chrono::microseconds time);
+    void finish(std::chrono::microseconds time, bool cancelled = false);
     QString snapshot(bool forceEnd) const;
     void stashPrevious();
     QStringList m_backlog; // ended swipes the script has not been told about yet

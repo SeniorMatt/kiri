@@ -6,6 +6,7 @@
 */
 #pragma once
 
+#include "GestureBinds.h"
 #include "NiriAnim.h"
 #include "SettingsBackup.h"
 
@@ -16,10 +17,18 @@
 #include <QObject>
 #include <effect/effecthandler.h>
 
+#include <algorithm>
 #include <functional>
 
 namespace NiriAnim
 {
+
+// the touchpad gesture binds (kwinrc gestureBinds, see GestureBinds.h), loaded with the animations
+inline KiriGestures::Settings &gestures()
+{
+    static KiriGestures::Settings settings;
+    return settings;
+}
 
 inline void load()
 {
@@ -36,6 +45,15 @@ inline void load()
     c.gestureScroll = g.readEntry("gestureScroll", true);
     c.gestureDesktopSwitch = g.readEntry("gestureDesktopSwitch", true);
     c.gestureOverview = g.readEntry("gestureOverview", true);
+    {
+        KiriGestures::Settings parsed = KiriGestures::parse(KiriGestures::migrate(g.readEntry("gestureBinds", KiriGestures::defaultBinds()),
+                                                                                    c.gestureScroll, c.gestureDesktopSwitch, c.gestureOverview));
+        parsed.threshold = std::max(1, g.readEntry("gestureDiscreteThreshold", 100));
+        for (const QString &error : std::as_const(parsed.errors)) {
+            qWarning("kiri gestureBinds: skipped %s", qPrintable(error));
+        }
+        gestures() = parsed;
+    }
     c.slowdown = std::clamp(g.readEntry("animationsSlowdown", 1.0), 0.0, 1000.0);
     c.windowOpen = spec("animWindowOpen", defaults.windowOpen);
     c.windowClose = spec("animWindowClose", defaults.windowClose);

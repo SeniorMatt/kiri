@@ -22,6 +22,7 @@ interface Config {
     focusFollowsMouseMaxScroll: number;
     tabbedColumnsByDefault: boolean;
     tabIndicatorEnabled: boolean;
+    tabIndicatorWheelSwitches: boolean;
     tabIndicatorWidth: number;
     tabIndicatorGap: number;
     tabIndicatorLength: number;
@@ -55,6 +56,8 @@ interface Config {
     columnWidthSet: string;
     pointerBinds: string;
     windowHeightSet: string;
+    gestureBinds: string;
+    gestureDiscreteThreshold: number;
     gestureScroll: boolean;
     gestureScrollInvert: boolean;
     gestureScrollStep: number;

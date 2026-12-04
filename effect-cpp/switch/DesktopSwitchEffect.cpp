@@ -15,6 +15,8 @@
 #include "DesktopSwitchEffect.h"
 #include "PerScreen.h"
 #include "../common/PointerGrab.h"
+#include <QCoreApplication>
+#include "../common/AnimConfig.h"
 #include "core/output.h"
 #include "core/renderviewport.h"
 #include "effect/effecthandler.h"
@@ -300,11 +302,25 @@ KIRI_PAINT_RET DesktopSwitchEffect::paintWindow(const RenderTarget &renderTarget
 
 KIRI_PAINT_RET DesktopSwitchScreen::paintWindow(const RenderTarget &renderTarget, const RenderViewport &viewport, EffectWindow *w, int mask, const Region &deviceGeometry, WindowPaintData &data)
 {
+    bool carried = false;
+    if (QObject *swipe = effects->property("kiriSwipeObject").value<QObject *>()) {
+        // a window the fingers carry (touchpad window drag) stays under them: it is not slid with the desktops
+        QMetaObject::invokeMethod(swipe, "carries", Qt::DirectConnection, Q_RETURN_ARG(bool, carried), Q_ARG(QObject *, w));
+    }
+    if (carried && m_state != State::Inactive && !w->isOnAllDesktops()) {
+        // painted under the fingers even when it is on neither desktop of the slide
+        return effects->paintWindow(renderTarget, viewport, w, mask, deviceGeometry, data);
+    }
+
     if (!willBePainted(w)) {
         KIRI_RET(true);
     }
 
     if (!isTranslated(w)) {
+        return effects->paintWindow(renderTarget, viewport, w, mask, deviceGeometry, data);
+    }
+
+    if (carried) {
         return effects->paintWindow(renderTarget, viewport, w, mask, deviceGeometry, data);
     }
 
@@ -866,12 +882,17 @@ void DesktopSwitchEffect::swipeGestureBegin(PointerSwipeGestureBeginEvent *event
     }
     m_swipeCumulative = QPointF();
     m_swipePointer = false;
+    if (KiriGestures::swallowsGesture(event->fingerCount)) {
+        m_swipePhase = SwipePhase::Idle; // the rest of a touch that just ended a gesture of ours
+        return;
+    }
     const TouchpadConfig config = TouchpadConfig::read();
     m_swipeNatural = config.natural;
     const bool column = effects->desktopGridWidth() == 1 && effects->desktopGridHeight() > 1;
-    // switched off in the settings: the gesture is left to KWin and other tools
-    const bool wanted = NiriAnim::config().gestureDesktopSwitch;
-    m_swipePhase = (event->fingerCount == 3 && column && wanted) ? SwipePhase::Pending : SwipePhase::Idle;
+    // no bind (the gestureBinds setting, or switched off): the gesture is left to KWin and other tools
+    const bool wanted = KiriGestures::hasKind(NiriAnim::gestures().binds, event->fingerCount, KiriGestures::Kind::DesktopSwitch);
+    m_swipeFingers = event->fingerCount;
+    m_swipePhase = (column && wanted) ? SwipePhase::Pending : SwipePhase::Idle;
 }
 
 void DesktopSwitchEffect::swipeGestureUpdate(PointerSwipeGestureUpdateEvent *event)
@@ -888,6 +909,14 @@ void DesktopSwitchEffect::swipeGestureUpdate(PointerSwipeGestureUpdateEvent *eve
             return;
         }
         if (std::abs(m_swipeCumulative.x()) > std::abs(m_swipeCumulative.y())) {
+            m_swipePhase = SwipePhase::Other;
+            return;
+        }
+        // a bind of this direction that is not the desktop switch (with the modifiers held, "Meta+3+SwipeUp=focus-up") takes
+        // the swipe instead, and so does nothing when the desktop switch wants modifiers that are not held; kiri_swipe leaves the modifiers of this swipe in this property
+        const KiriGestures::Bind *taken = KiriGestures::find(NiriAnim::gestures().binds, m_swipeFingers,
+                                                             Qt::KeyboardModifiers(QCoreApplication::instance()->property("kiriGestureMods").toInt()), false, m_swipeCumulative.y() > 0);
+        if (!taken || taken->kind != KiriGestures::Kind::DesktopSwitch) {
             m_swipePhase = SwipePhase::Other;
             return;
         }
@@ -923,6 +952,7 @@ void DesktopSwitchEffect::pointerButton(PointerButtonEvent *event)
         const bool column = effects->desktopGridWidth() == 1 && effects->desktopGridHeight() > 1;
         m_swipeCumulative = QPointF();
         m_swipeNatural = false;
+        m_swipeFingers = 0;
         m_swipePointer = true;
         m_swipePhase = column ? SwipePhase::Pending : SwipePhase::Idle;
     } else if (m_swipePointer && event->buttons == Qt::NoButton) {
@@ -1002,6 +1032,7 @@ void DesktopSwitchEffect::swipeFinish(std::chrono::microseconds time)
         m_swipePhase = SwipePhase::Idle;
         return;
     }
+    KiriGestures::markGestureEnd(m_swipeFingers);
     m_swipeRelease = m_swipeGesture.end(time.count() / 1000.0);
     qCDebug(KIRI_SWITCH) << "swipe end: niri picks row" << m_swipeRelease.target << "from" << m_swipeRelease.from << "current desktop" << effects->desktopGridCoords(effects->currentDesktop(m_swipeOutput.data())).y();
     m_swipeReleasePending = true;

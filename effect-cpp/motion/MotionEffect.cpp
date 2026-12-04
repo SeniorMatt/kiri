@@ -14,6 +14,7 @@
 #include <QLoggingCategory>
 #include <QPointer>
 #include <QTimer>
+#include "KiriDBus.h"
 
 Q_LOGGING_CATEGORY(KIRI_MOTION, "kiri.motion", QtWarningMsg)
 
@@ -38,6 +39,8 @@ constexpr int OpenCommitWaitMs = 500;
 // SDL on X11 unmaps and maps a window when a game goes full-screen: a full-screen or just opened X11 window keeps its last picture this long before it closes, and a window of the same process mapped meanwhile replaces it
 constexpr double RemapHold = 0.3;
 constexpr double RemapRecent = 2.0;
+// a committed gesture close waits this long for the window to close before the window comes back
+constexpr double CommitWait = 0.45;
 } // namespace
 
 static bool overviewUp()
@@ -67,10 +70,15 @@ Effect::Effect()
         KWin::effects->addRepaintFull();
     });
     reconfigure(ReconfigureAll);
+    KiriDBus::registerObject(QStringLiteral("/KiriMotion"), this);
+    KWin::effects->setProperty("kiriMotionObject", QVariant::fromValue<QObject *>(this));
     connect(KWin::effects, &KWin::EffectsHandler::windowAdded, this, &Effect::onAdded);
     connect(KWin::effects, &KWin::EffectsHandler::windowClosed, this, &Effect::onClosed);
     connect(KWin::effects, &KWin::EffectsHandler::windowDeleted, this, [this](KWin::EffectWindow *w) {
         m_windows.remove(w);
+        if (w == m_preview.window) {
+            stopPreview();
+        }
         if (w == m_resizedWindow) {
             m_resizedWindow = nullptr;
         }
@@ -84,6 +92,8 @@ Effect::Effect()
 
 Effect::~Effect()
 {
+    KWin::effects->setProperty("kiriMotionObject", QVariant());
+    KiriDBus::unregisterObject(QStringLiteral("/KiriMotion"), this);
     disconnect(KWin::effects, nullptr, this, nullptr);
     QHash<KWin::EffectWindow *, WindowState> windows = std::exchange(m_windows, {});
     for (auto it = windows.begin(); it != windows.end(); ++it) {
@@ -361,10 +371,27 @@ void Effect::onClosed(KWin::EffectWindow *w)
     }
     s.deletedRef.emplace(w);
     s.closeStart = now();
-    s.pid = w->pid();
-    s.windowClass = w->windowClass();
-    if (s.pid > 0 && w->isX11Client() && (w->isFullScreen() || s.closeStart - s.created < RemapRecent)) {
-        s.closeStart += RemapHold;
+    if (inFamily(w)) {
+        // the window (or a dialog of it) closes after a gesture's preview: the close goes on from where the preview is (value
+        // and velocity), about the same centre
+        const double t = s.closeStart;
+        if (m_preview.state == PreviewState::Commit) {
+            s.closeSpring = m_preview.spring;
+            s.closeStart = m_preview.since;
+        } else {
+            const double v = previewValue(t), velocity = m_preview.state == PreviewState::Cancel ? previewVelocity(t) : 0.0;
+            s.closeSpring = NiriAnim::gestureSpring(NiriAnim::config().windowClose, v, 1.0, std::max(velocity, 0.0));
+            s.closeStart = t;
+        }
+        if (w != m_preview.window) {
+            s.zoomCenter = m_preview.center;
+        }
+        if (w == m_preview.window) {
+            m_preview.closing = true;
+            m_preview.state = PreviewState::Commit; // keeps painting the family on this spring
+            m_preview.spring = *s.closeSpring;
+            m_preview.since = s.closeStart;
+        }
     }
     if (!s.itemEffect) {
         s.itemEffect = std::make_shared<KWin::ItemEffect>(w->windowItem());
@@ -528,6 +555,20 @@ void Effect::onGeometryChanged(KWin::EffectWindow *w, const KWin::RectF &old)
 void Effect::prePaintScreen(KWin::ScreenPrePaintData &data)
 {
     m_frameTime = now();
+    if (m_preview.state == PreviewState::Drag && KWin::effects->activeFullScreenEffect()) {
+        stopPreview();
+    }
+    if (m_preview.state == PreviewState::Commit && !m_preview.closing && m_frameTime - m_preview.since > CommitWait) {
+        // the window did not close (an unsaved-changes dialog, say): it comes back
+        startSpring(PreviewState::Cancel, 0.0, previewVelocity(m_frameTime), m_frameTime);
+    }
+    if (m_preview.state == PreviewState::Cancel && (m_frameTime - m_preview.since) * m_speed >= m_preview.spring.duration()) {
+        stopPreview();
+    }
+    if (m_preview.state != PreviewState::Off) {
+        data.mask |= KWin::Effect::PAINT_SCREEN_WITH_TRANSFORMED_WINDOWS;
+        KWin::effects->addRepaintFull();
+    }
     if (!m_windows.isEmpty()) {
         for (const WindowState &s : std::as_const(m_windows)) {
             if (s.moving || s.resizing || s.openHold || s.openStart >= 0 || s.closeStart >= 0) {
@@ -542,6 +583,10 @@ void Effect::prePaintScreen(KWin::ScreenPrePaintData &data)
 void Effect::prePaintWindow(KWin::RenderView *view, KWin::EffectWindow *w, KWin::WindowPrePaintData &data)
 {
     const auto it = m_windows.constFind(w);
+    if (inFamily(w)) {
+        data.setTransformed();
+        data.setTranslucent();
+    }
     if (it != m_windows.constEnd() && (it->moving || it->resizing || it->openHold || it->openStart >= 0 || it->closeStart >= 0)) {
         data.setTransformed();
         data.setTranslucent();
@@ -573,14 +618,31 @@ KIRI_PAINT_RET Effect::paintWindow(const KWin::RenderTarget &renderTarget, const
     double width = size.width();
     double height = size.height();
     double opacity = 1;
+    std::optional<QPointF> center; // a dialog of the window in a preview or close zooms about the window's centre
 
     // window-open: scale (progress / 2 + 0.5) and fade in, 150 ms ease-out-expo; window-close: scale ((1 - progress) / 5 + 0.8) and fade out, 150 ms ease-out-quad
     double zoom = 1;
     if (s.closeStart >= 0) {
         const double passed = (t - s.closeStart) * m_speed;
-        const double p = std::clamp(NiriAnim::closeAnim().clampedValue(passed), 0.0, 1.0);
+        const double p = std::clamp(s.closeSpring ? s.closeSpring->value(passed) : NiriAnim::closeAnim().clampedValue(passed), 0.0, 1.0);
         opacity = 1 - p;
         zoom = std::max((1 - p) / 5 + 0.8, 0.0);
+        if (s.zoomCenter) {
+            center = *s.zoomCenter;
+        }
+        if (recording) {
+            record(w, t, 'x', zoom, opacity, x);
+        }
+    } else if (inFamily(w)) {
+        const double p = std::clamp(previewValue(t), 0.0, 1.0);
+        opacity = 1 - p;
+        zoom = std::max((1 - p) / 5 + 0.8, 0.0);
+        if (w != m_preview.window) {
+            center = m_preview.center;
+        }
+        if (recording) {
+            record(w, t, m_preview.state == PreviewState::Drag ? 'd' : (m_preview.state == PreviewState::Commit ? 'c' : 'k'), zoom, opacity, x);
+        }
     } else if (s.openStart >= 0) {
         const double passed = (t - s.openStart) * m_speed;
         // niri fades in over the whole open animation, so a dark window over a bright wallpaper shows the wallpaper
@@ -589,8 +651,13 @@ KIRI_PAINT_RET Effect::paintWindow(const KWin::RenderTarget &renderTarget, const
         zoom = std::max(NiriAnim::openAnim().value(passed) / 2 + 0.5, 0.0);
     }
     if (zoom != 1) {
-        x += width * (1 - zoom) / 2;
-        y += height * (1 - zoom) / 2;
+        if (center) {
+            x = center->x() + (x - center->x()) * zoom;
+            y = center->y() + (y - center->y()) * zoom;
+        } else {
+            x += width * (1 - zoom) / 2;
+            y += height * (1 - zoom) / 2;
+        }
         width *= zoom;
         height *= zoom;
     }
@@ -646,8 +713,13 @@ void Effect::postPaintScreen()
             w->setData(KWin::WindowAddedGrabRole, QVariant());
             again = true;
         }
-        if (s.closeStart >= 0 && (t - s.closeStart) * m_speed >= NiriAnim::closeAnim().duration()) {
+        if (s.closeStart >= 0 && (t - s.closeStart) * m_speed >= (s.closeSpring ? s.closeSpring->duration() : NiriAnim::closeAnim().duration())) {
             s.closeStart = -1;
+            s.closeSpring.reset();
+            s.zoomCenter.reset();
+            if (w == m_preview.window) {
+                m_preview = Preview();
+            }
             s.itemEffect.reset();
             w->setData(KWin::WindowClosedGrabRole, QVariant());
             s.deletedRef.reset();
@@ -661,6 +733,107 @@ void Effect::postPaintScreen()
         KWin::effects->addRepaintFull();
     }
     KWin::CrossFadeEffect::postPaintScreen();
+}
+
+// ---- gesture preview of window-close
+bool Effect::previewBegin()
+{
+    KWin::EffectWindow *w = KWin::effects->activeWindow();
+    if (m_speed <= 0 || NiriAnim::closeAnim().isOff() || !w || !animatable(w) || !w->isVisible() || w->isFullScreen() || !m_windows.contains(w)) {
+        return false;
+    }
+    stopPreview();
+    m_preview = Preview();
+    m_preview.state = PreviewState::Drag;
+    m_preview.window = w;
+    m_preview.center = w->frameGeometry().center();
+    m_preview.family = {w};
+    for (KWin::EffectWindow *other : KWin::effects->stackingOrder()) {
+        int depth = 0;
+        for (KWin::EffectWindow *up = other->transientFor(); up && depth < 8; up = up->transientFor(), depth++) {
+            if (up == w) {
+                if (m_windows.contains(other) && animatable(other)) {
+                    m_preview.family.append(other);
+                }
+                break;
+            }
+        }
+    }
+    m_recordWindow = w;
+    KWin::effects->addRepaintFull();
+    return true;
+}
+
+void Effect::previewSet(double v)
+{
+    if (m_preview.state == PreviewState::Drag) {
+        m_preview.target = std::clamp(v, 0.0, 1.0);
+        m_preview.value = m_preview.target;
+        KWin::effects->addRepaintFull();
+    }
+}
+
+void Effect::startSpring(PreviewState state, double to, double velocity, double t)
+{
+    const double from = previewValue(t);
+    // the commit is the close animation, the way back is the window movement, both as the user has set them
+    const NiriAnim::Spec &spec = state == PreviewState::Commit ? NiriAnim::config().windowClose : NiriAnim::config().windowMovement;
+    m_preview.spring = NiriAnim::gestureSpring(spec, from, to, velocity);
+    m_preview.since = t;
+    m_preview.state = state;
+}
+
+void Effect::previewRelease(bool commit, double velocity)
+{
+    if (m_preview.state != PreviewState::Drag) {
+        return;
+    }
+    // finger speed in progress per second; the clock of a spring runs at the animation speed
+    startSpring(commit ? PreviewState::Commit : PreviewState::Cancel, commit ? 1.0 : 0.0, velocity / std::max(m_speed, 0.01), now());
+    KWin::effects->addRepaintFull();
+}
+
+double Effect::previewValue(double t) const
+{
+    switch (m_preview.state) {
+    case PreviewState::Drag:
+        return m_preview.value;
+    case PreviewState::Commit:
+    case PreviewState::Cancel:
+        return std::clamp(m_preview.spring.value((t - m_preview.since) * m_speed), 0.0, 1.0);
+    default:
+        return 0.0;
+    }
+}
+
+double Effect::previewVelocity(double t) const
+{
+    constexpr double e = 0.002;
+    const double a = std::max(t - m_preview.since - e, 0.0), b = t - m_preview.since + e;
+    return (m_preview.spring.value(b * m_speed) - m_preview.spring.value(a * m_speed)) / (b - a);
+}
+
+void Effect::stopPreview()
+{
+    m_preview = Preview();
+    KWin::effects->addRepaintFull();
+}
+
+void Effect::record(KWin::EffectWindow *w, double t, char phase, double zoom, double opacity, double x)
+{
+    m_frames << QStringLiteral("[%1,\"%2\",%3,%4,%5,\"%6\"]").arg(t, 0, 'f', 4).arg(QLatin1Char(phase)).arg(zoom, 0, 'f', 5).arg(opacity, 0, 'f', 5).arg(x, 0, 'f', 2).arg(w->caption().left(24).replace(QLatin1Char('"'), QLatin1Char('\'')));
+}
+
+QString Effect::debugFrames(bool start)
+{
+    if (start) {
+        recording = true;
+        m_frames.clear();
+        return QStringLiteral("[]");
+    }
+    const QString out = QLatin1Char('[') + m_frames.join(QLatin1Char(',')) + QLatin1Char(']');
+    m_frames.clear();
+    return out;
 }
 
 } // namespace KiriMotion

@@ -49,7 +49,7 @@ w Windows BorderSnapZone 15; w Script-kiri focusFollowsMouse true
 dump >"$HOME/before.txt"
 
 start_kwin() {
-    kwin_wayland --virtual --no-lockscreen --width 1280 --height 720 >"$HOME/kwin.log" 2>&1 &
+    kwin_wayland --virtual --no-lockscreen --width 1280 --height 720 $KWIN_EXTRA >"$HOME/kwin.log" 2>&1 &
     echo $! >"$HOME/kwin.pid"
     for _ in $(seq 1 40); do qdbus6 org.kde.KWin /KWin org.kde.KWin.supportInformation >/dev/null 2>&1 && break; sleep 0.5; done
     sleep 3
@@ -112,9 +112,49 @@ for t in kiri-update; do
         check "$t: $c --help exits 0" sh -c "$t $c --help | grep -q '^Usage: $t'"
     done
 done
-for c in kiri plasma toggle status completion help; do
+for c in kiri plasma toggle status export import completion help; do
     check "kiri-mode: $c --help exits 0" sh -c "kiri-mode $c --help | grep -q '^Usage: kiri-mode'"
 done
+echo "-- kiri-mode export / import"
+io=$HOME/io; mkdir -p "$io"; datadir=${XDG_DATA_HOME:-$HOME/.local/share}
+w Script-kiri animationsSlowdown 2.5; w Script-kiri key1_overview Meta+Tab; w Script-kiri tiledDesktopsRegex 'a\d b'
+w Script-karousel gapsOuterTop 17; w Script-karousel stackOffsetX 9; w Script-karousel stackColumnsByDefault true
+kiri-mode export "$io/a.conf" >"$io/out.txt" 2>&1
+check "export: says where it wrote and how many" grep -q "^Exported [0-9][0-9]* settings to $io/a.conf" "$io/out.txt"
+check "export: header comment" sh -c "head -1 '$io/a.conf' | grep -q '^# Kiri settings, [0-9-]*, kiri-mode import FILE to restore'"
+check "export: key=value lines" grep -qx "animationsSlowdown=2.5" "$io/a.conf"
+check "export: shortcut keys included" grep -qx "key1_overview=Meta+Tab" "$io/a.conf"
+check "export: no group header" sh -c "! grep -q '^\[' '$io/a.conf'"
+check "export: to stdout, note on stderr" sh -c "kiri-mode export 2>'$io/err.txt' >'$io/b.conf'; grep -q '^kiri-mode: exported [0-9]* settings' '$io/err.txt' && ! grep -q exported '$io/b.conf' && grep -qx 'animationsSlowdown=2.5' '$io/b.conf'"
+check "export: file and stdout hold the same lines" sh -c "diff '$io/a.conf' '$io/b.conf'"
+w Script-kiri animationsSlowdown 9; w Script-kiri key1_overview Meta+O; kwriteconfig6 --file kwinrc --group Script-kiri --key tiledDesktopsRegex --delete
+check "import --dry-run: shows old -> new" sh -c "kiri-mode import --dry-run '$io/a.conf' | grep -q 'animationsSlowdown: 9 -> 2.5'"
+check "import --dry-run: shows an unset key" sh -c "kiri-mode import -n '$io/a.conf' | grep -q 'tiledDesktopsRegex: (unset) -> a'"
+check "import --dry-run: writes nothing" eq "$(rk Script-kiri animationsSlowdown)$(rk Script-kiri key1_overview)" "9Meta+O"
+check "import: restores the changed values" sh -c "kiri-mode import '$io/a.conf' | grep -q '^Imported [0-9]* settings'"
+check "import: animationsSlowdown back" eq "$(rk Script-kiri animationsSlowdown)" 2.5
+check "import: shortcut key back" eq "$(rk Script-kiri key1_overview)" Meta+Tab
+check "import: value with a backslash survives" eq "$(rk Script-kiri tiledDesktopsRegex)" 'a\d b'
+printf '# pasted\n\n[Script-kiri]\nanimationsSlowdown=4\nthis is not a setting\n[Other]\nzzz=1\n' >"$io/p.conf"
+check "import: snippet with header imports" rc_is 0 kiri-mode import "$io/p.conf"
+check "import: snippet value written" eq "$(rk Script-kiri animationsSlowdown)" 4
+check "import: a bad line warns" stderr_has "warning: line 5" kiri-mode import "$io/p.conf"
+check "import: another group is not imported" eq "$(rk Other zzz)" ""
+check "import: a missing file exits 1" rc_is 1 kiri-mode import "$io/nonexistent.conf"
+check "import: no file exits 2" rc_is 2 kiri-mode import
+printf '# nothing\njunk\n' >"$io/n.conf"
+check "import: nothing importable exits 1" rc_is 1 kiri-mode import "$io/n.conf"
+check "import --karousel: copies a value" sh -c "kiri-mode import --karousel | grep -q '^Imported'"
+check "import --karousel: gapsOuterTop arrived" eq "$(rk Script-kiri gapsOuterTop)" 17
+check "import --karousel: stackOffsetX skipped" eq "$(rk Script-kiri stackOffsetX)$(rk Script-kiri stackColumnsByDefault)" ""
+check "import --karousel: says what it skipped" stderr_has "Skipped 2" kiri-mode import --karousel
+check "import --karousel --dry-run: writes nothing" sh -c "kwriteconfig6 --file kwinrc --group Script-karousel --key gapsOuterTop 21; kiri-mode import --karousel -n | grep -q 'gapsOuterTop: 17 -> 21' && [ \$(kreadconfig6 --file kwinrc --group Script-kiri --key gapsOuterTop) = 17 ]"
+check "import --karousel: with a FILE exits 2" rc_is 2 kiri-mode import --karousel "$io/a.conf"
+kwriteconfig6 --file kwinrc --group Script-karousel --delete-group >/dev/null 2>&1 || sed -i '/^\[Script-karousel\]/,/^$/d' "$HOME/.config/kwinrc"
+check "import --karousel: no Karousel settings exits 1" rc_is 1 kiri-mode import --karousel
+check "help: kiri-mode import --help fits 80 columns" sh -c "kiri-mode import --help | awk 'length > 80 { bad = 1 } END { exit bad }'"
+check "help: kiri-mode export --help fits 80 columns" sh -c "kiri-mode export --help | awk 'length > 80 { bad = 1 } END { exit bad }'"
+check "help: bash completion offers import" bash -c ". '$datadir/bash-completion/completions/kiri-mode'; COMP_WORDS=(kiri-mode imp); COMP_CWORD=1; _kiri_mode; [ \"\${COMPREPLY[0]}\" = import ]"
 check "kiri-mode: options after the command (status --no-osd -q)" rc_is 0 sh -c "kiri-mode status --no-osd -q || [ \$? = 3 ]"
 check "kiri-update: -y rejected for status (exit 2)" rc_is 2 kiri-update -y status
 check "kiri-update: --force rejected for check (exit 2)" rc_is 2 kiri-update check --force
@@ -191,6 +231,9 @@ plasma_state() {
     check "$1: saved values gone" eq "$(rk Kiri-mode focusPolicy)$(rk Kiri-mode rows)" ""
 }
 kiri_state "after install"
+check "import: reaches the running Kiri (backup file follows)" sh -c "kwriteconfig6 --file kwinrc --group Script-kiri --key animationsSlowdown 3.5; kiri-mode import '$io/a.conf' >/dev/null; sleep 3; [ \$(kreadconfig6 --file '$HOME/.config/kiri-settings-backup' --group Script-kiri --key animationsSlowdown) = 2.5 ]"
+# the import checks changed real settings: put them back so the later checks start from the defaults
+for _k in animationsSlowdown key1_overview tiledDesktopsRegex; do kwriteconfig6 --file kwinrc --group Script-kiri --key $_k --delete; done; sleep 1
 for step in plasma kiri plasma; do
     echo "-- kiri-mode $step"
     kiri-mode $step --no-osd
@@ -256,6 +299,117 @@ for pair in "kiri_decorations /KiriDecorations org.kde.kiri.Decorations config" 
     wait_state "$2" "$3" "$4"
     check "reload $1: gets its state back" eq "$(state_of "$2" "$3")" "$4"
 done
+echo "-- touchpad gestures: kiri_swipe's debug hook feeds a synthetic swipe through the real input spies and filters"
+swipe() { qdbus6 org.kde.KWin /KiriSwipe org.kde.kwin.KWin.SwipeEffect.debugSwipe "$1" "$2" "${3:-0}"; }
+# KWin's own gestures count as triggered from 200 units of travel
+# the field of the hook's JSON: poll (the swipe as the script polls it), fired, consumed
+kwin_saw() { sleep 1; qdbus6 org.kde.KWin /KiriSwipe org.kde.kwin.KWin.SwipeEffect.debugProbeHits; } # how many of KWin's own gestures (4 probes, one per direction; the wrong directions are cancelled, which fires them too) saw the last swipe: 0 if none
+swf() { swipe "$1" "$2" "${4:-0}" | python3 -c "import sys,json;d=json.load(sys.stdin);print($3)"; }
+reload_swipe() {
+    qdbus6 org.kde.KWin /Effects org.kde.kwin.Effects.unloadEffect kiri_swipe >/dev/null 2>&1
+    qdbus6 org.kde.KWin /Effects org.kde.kwin.Effects.loadEffect kiri_swipe >/dev/null 2>&1
+    wait_effect kiri_swipe; sleep 1
+}
+sleep 2
+check "gestures: the debug hook answers" test -n "$(swipe 3 '20,0;end')"
+check "gestures defaults: 3 fingers horizontal is the view scroll" eq "$(swf 3 '20,0;30,0;40,0;end' "d['poll']['a'] + d['poll']['phase'] + str(len(d['poll']['ev']))")" "sh3"
+check "gestures defaults: 4 fingers vertical is the overview" eq "$(swf 4 '0,20;0,30;end' "d['poll']['a'] + d['poll']['phase'] + str(len(d['poll']['ev']))")" "ov2"
+check "gestures defaults: nothing is run once" eq "$(swf 3 '20,0;30,0;end' "d['fired']")" "[]"
+check "gestures defaults: 3 fingers vertical is not the view scroll's" eq "$(swf 3 '0,-20;0,-30;end' "d['poll']['phase'] + str(len(d['poll']['ev']))")" "v0"
+check "gestures defaults: 5 fingers (no bind) are not consumed" eq "$(swf 5 '-50,0;-50,0;-50,0;end' "d['consumed']")" "[False, False, False, False, False]"
+swipe 5 '-90,0;-90,0;-90,0;end' >/dev/null
+check "gestures defaults: 5 fingers reach KWin" test "$(kwin_saw)" -gt 0
+w Script-kiri gestureBinds "5+SwipeLeft=focus-left
+5+SwipeUp=focus-up@50
+4+SwipeLeft=column-move-left
+4+SwipeHorizontal=focus-right
+4+SwipeVertical=overview
+Meta+5+SwipeDown=desktop-next
+5+SwipeSideways=focus-left
+Meta+3+SwipeUp=focus-window-up-or-bottom
+MouseBack+3+SwipeLeft=focus-left
+MouseForward+MouseBack+4+SwipeUp=focus-right
+3+SwipeHorizontal=view-scroll
+3+SwipeVertical=desktop-switch"
+reload_swipe
+check "gestures binds: reloaded" is_loaded kiri_swipe
+check "gestures discrete: a swipe past the threshold runs the action once" eq "$(swf 5 '-30,0;-40,0;-50,0;-200,0;end' "d['fired']")" "['focus-left']"
+swipe 5 '-100,0;-100,0;-100,0;end' >/dev/null
+check "gestures discrete: ... and is consumed, KWin does not see it" eq "$(kwin_saw)" 0
+check "gestures discrete: every event of it is consumed" eq "$(swf 5 '-100,0;-100,0;-100,0;end' "set(d['consumed'])")" "{True}"
+check "gestures discrete: released before the threshold runs nothing" eq "$(swf 5 '-30,0;end' "d['fired']")" "[]"
+check "gestures discrete: a cancelled swipe past the threshold is a release (a finger lifted early): it runs" eq "$(swf 5 '-60,0;-60,0;cancel' "d['fired']")" "['focus-left']"
+check "gestures discrete: a slow release below the threshold decides cancel and runs nothing" eq "$(swf 5 '-20,0@100;-20,0@100;end' "d['fired'], d['decision']")" "[] cancel"
+check "gestures discrete: a slow release past the threshold commits" eq "$(swf 5 '-60,0@100;-60,0@100;end' "d['fired'], d['decision']")" "['focus-left'] commit"
+check "gestures discrete: a quick flick short of the threshold commits (velocity projection)" eq "$(swf 5 '-40,0@10;-40,0@10;end' "d['fired']")" "['focus-left']"
+check "gestures discrete: going back before the release cancels" eq "$(swf 5 '-90,0@100;70,0@100;end' "d['fired']")" "[]"
+check "gestures discrete: @50 repeats every 50 units of further travel" eq "$(swf 5 '0,-50;0,-50;0,-50;0,-50;0,-50;0,-50;end' "len(d['fired'])")" 5
+check "gestures discrete: the repeats are the bound action" eq "$(swf 5 '0,-50;0,-50;0,-50;end' "d['fired']")" "['focus-up', 'focus-up']"
+check "gestures unbound: only the begin and the first update are held, then it flows on" eq "$(swf 5 '50,0;50,0;50,0;end' "d['consumed']")" "[True, True, False, False, False]"
+swipe 5 '90,0;90,0;90,0;end' >/dev/null
+check "gestures unbound: ... KWin gets all of it" test "$(kwin_saw)" -gt 0
+check "gestures unbound: ... and nothing of ours runs" eq "$(swf 5 '50,0;50,0;50,0;end' "d['fired']")" "[]"
+check "gestures direction: a direction bind beats the axis bind (left)" eq "$(swf 4 '-60,0;-60,0;end' "d['fired']")" "['column-move-left']"
+check "gestures direction: the axis bind runs for the other direction" eq "$(swf 4 '60,0;60,0;end' "d['fired']")" "['focus-right']"
+check "gestures modifiers: a Meta bind does not run without Meta" eq "$(swf 5 '0,60;0,60;end' "d['fired']")" "[]"
+check "gestures modifiers: ... and runs with it" eq "$(swf 5 '0,60;0,60;end' "d['fired']" 268435456)" "['desktop-next']"
+check "gestures Meta+3 up: runs the discrete bind while Meta is held" eq "$(swf 3 '0,-60;0,-60;end' "d['fired']" 268435456)" "['focus-window-up-or-bottom']"
+check "gestures Meta+3 up: the unmodified 3-finger vertical stays the desktop switch (nothing run once)" eq "$(swf 3 '0,-60;0,-60;end' "d['fired']")" "[]"
+check "gestures Meta+3 down: Meta held, no bind for down: the desktop switch still follows" eq "$(swf 3 '0,60;0,60;end' "d['fired']" 268435456)" "[]"
+check "gestures mouse: MouseBack+3+SwipeLeft runs with the back button held (bit 8)" eq "$(swf 3 '-60,0;-60,0;end' "d['fired']" 8)" "['focus-left']"
+check "gestures mouse: ... not without it" eq "$(swf 3 '-60,0;-60,0;end' "d['fired']")" "[]"
+check "gestures mouse: ... not with another button (forward)" eq "$(swf 3 '-60,0;-60,0;end' "d['fired']" 16)" "[]"
+check "gestures mouse: two buttons as modifiers (forward+back, 4 fingers up)" eq "$(swf 4 '0,-60;0,-60;end' "d['fired']" 24)" "['focus-right']"
+check "gestures mixed: a continuous bind on a finger count with discrete ones still follows the fingers" eq "$(swf 4 '0,20;0,30;end' "d['poll']['a'] + d['poll']['phase'] + str(len(d['poll']['ev']))")" "ov2"
+swipe 4 '0,-130;0,-130;end' >/dev/null
+check "gestures mixed: ... and KWin gets that swipe too (replayed)" test "$(kwin_saw)" -gt 0
+check "gestures bad lines: skipped, the others work" eq "$(swf 3 '20,0;30,0;end' "d['poll']['a']")" "s"
+w Script-kiri gestureScroll false
+w Script-kiri gestureBinds ""
+sed -i '/^gestureBinds=/d' "$HOME/.config/kwinrc"
+reload_swipe
+check "gestures migration: gestureScroll=false drops the 3-finger scroll (not polled at all)" eq "$(swf 3 '20,0;30,0;40,0;end' "d['poll']['a'] + d['poll']['phase']")" "i"
+check "gestures migration: the overview stays" eq "$(swf 4 '0,20;0,30;end' "d['poll']['a']")" "o"
+w Script-kiri gestureScroll true
+reload_swipe
+check "gestures migration: back on" eq "$(swf 3 '20,0;30,0;40,0;end' "d['poll']['a']")" "s"
+echo "-- touchpad pinch: three to five fingers, consumed when bound, a two-finger pinch is never touched"
+pinch() { qdbus6 org.kde.KWin /KiriSwipe org.kde.kwin.KWin.SwipeEffect.debugPinch "$1" "$2" "${3:-0}"; }
+pwf() { pinch "$1" "$2" "${4:-0}" | python3 -c "import sys,json;d=json.load(sys.stdin);print($3)"; }
+w Script-kiri gestureBinds "4+PinchIn=focus-left
+4+PinchOut=focus-right@50
+3+PinchIn=overview
+Meta+5+PinchIn=focus-up"
+reload_swipe
+check "pinch: a bound pinch in past the threshold (scale 0.7) runs the action on release" eq "$(pwf 4 '0.95@50;0.85@50;0.7@50;end' "d['fired'], d['decision']")" "['focus-left'] commit"
+check "pinch: ... every event of it is consumed" eq "$(pwf 4 '0.95@50;0.85@50;0.7@50;end' "set(d['consumed'])")" "{True}"
+pinch 4 '0.95@50;0.85@50;0.7@50;end' >/dev/null
+check "pinch: ... and KWin's own pinch gestures see nothing" eq "$(kwin_saw)" 0
+check "pinch: a pinch that stops at scale 0.9 and lets go runs nothing" eq "$(pwf 4 '0.95@50;0.9@50;end' "d['fired'], d['decision']")" "[] cancel"
+check "pinch: a cancelled pinch past the threshold runs nothing" eq "$(pwf 4 '0.85@50;0.65@50;cancel' "d['fired']")" "[]"
+check "pinch: pinching in past the threshold and back out cancels" eq "$(pwf 4 '0.85@50;0.65@50;0.9@50;1.0@50;end' "d['fired']")" "[]"
+check "pinch: @50 on PinchOut runs as the scale grows (not cancellable): 1.4 is 100 units, 1.6 is 150" eq "$(pwf 4 '1.1@50;1.4@50;1.6@50;end' "d['fired']")" "['focus-right', 'focus-right']"
+check "pinch: an unbound direction is held, then replayed to KWin" eq "$(pwf 5 '1.05@20;1.1@20;1.2@20;end' "d['consumed']")" "[False, False, False, False, False]"
+check "pinch: a bound finger count, the other direction: held for the first update, then passed" eq "$(pwf 3 '1.05@20;1.1@20;1.2@20;end' "d['consumed']")" "[True, True, False, False, False]"
+pinch 3 '1.1@20;1.3@20;1.5@20;end' >/dev/null
+check "pinch: ... KWin gets all of it" test "$(kwin_saw)" -gt 0
+check "pinch: a two-finger pinch is never consumed" eq "$(pwf 2 '0.9@20;0.7@20;0.5@20;end' "d['consumed']")" "[False, False, False, False, False]"
+check "pinch: a modifier bind does not run without the modifier" eq "$(pwf 5 '0.9@20;0.7@20;0.5@20;end' "d['fired']")" "[]"
+check "pinch: ... and runs with it" eq "$(pwf 5 '0.9@20;0.7@20;0.5@20;end' "d['fired']" 268435456)" "['focus-up']"
+check "pinch: a bad trigger line is skipped, the others work" eq "$(pwf 4 '0.9@50;0.7@50;end' "d['fired']")" "['focus-left']"
+check "defaults: the shipped gestureBinds default is exactly niri's three lines (no pinch, no tiling)" python3 -I -c "
+import xml.etree.ElementTree as E
+for e in E.parse('$HOME/.local/share/kwin/scripts/kiri/contents/config/main.xml').getroot().iter('{http://www.kde.org/standards/kcfg/1.0}entry'):
+    if e.get('name') == 'gestureBinds':
+        t = e.find('{http://www.kde.org/standards/kcfg/1.0}default').text
+        assert t.strip().split() == ['3+SwipeHorizontal=view-scroll', '3+SwipeVertical=desktop-switch', '4+SwipeVertical=overview'], t
+        break
+else:
+    raise SystemExit('no gestureBinds entry')
+"
+w Script-kiri gestureBinds ""
+sed -i '/^gestureBinds=/d' "$HOME/.config/kwinrc"
+reload_swipe
 echo "-- toggle, status"
 kiri-mode plasma --no-osd; sleep 1
 kiri-mode toggle --no-osd; sleep 1
@@ -314,6 +468,710 @@ shortcuts_work() {
 kiri-mode kiri --no-osd; sleep 3
 check "windows: tiled in Kiri mode" all_tiled
 check "windows: Kiri shortcuts work in Kiri mode" shortcuts_work
+
+echo "-- gesture previews on real windows: pinch-close, cancel, tiling"
+jsprobe() { # JS that sets `out`; prints it
+    cat >"$HOME/pr.js" <<JS
+var out = "";
+$1
+callDBus("org.kiri.Probe", "/p", "org.kiri.Probe", "report", "PR " + out);
+callDBus("org.kde.KWin", "/Scripting", "org.kde.kwin.Scripting", "unloadScript", "kiri-prprobe");
+JS
+    timeout 6 dbus-monitor "interface='org.kiri.Probe'" >"$HOME/pr.out" 2>&1 &
+    _mon=$!
+    sleep 0.7
+    qdbus6 org.kde.KWin /Scripting org.kde.kwin.Scripting.unloadScript kiri-prprobe >/dev/null 2>&1
+    _id=$(qdbus6 org.kde.KWin /Scripting org.kde.kwin.Scripting.loadScript "$HOME/pr.js" kiri-prprobe)
+    qdbus6 org.kde.KWin /Scripting/Script$_id org.kde.kwin.Script.run >/dev/null
+    sleep 1
+    grep -o 'PR .*' "$HOME/pr.out" | tail -1 | cut -c4- | tr -d '"'
+    kill $_mon 2>/dev/null; wait $_mon 2>/dev/null
+}
+# "<normal windows> <x> <width> <noBorder 1/0> <work area x> <work area width>" of the active window
+act_info() { jsprobe 'var a = workspace.activeWindow; var area = workspace.clientArea(KWin.PlacementArea, a); out = [workspace.windowList().filter(function (w) { return w.normalWindow; }).length, Math.round(a.frameGeometry.x), Math.round(a.frameGeometry.width), a.noBorder ? 1 : 0, Math.round(area.x), Math.round(area.width)].join(" ");'; }
+mframes() { qdbus6 org.kde.KWin /KiriMotion debugFrames "$1"; }
+gest() { qdbus6 org.kde.KWin /KiriSwipe org.kde.kwin.KWin.SwipeEffect.debugGesture "$@" >/dev/null; }
+# a pinch in, event by event with real time between them, frames painted meanwhile; $1: last scale, $2: release (end|cancel), $3: pause before the release in seconds
+live_pinch() {
+    mframes true >/dev/null
+    gest pinch begin 4 ""
+    for sc in 0.98 0.95 0.92 0.89 0.86 0.83 0.8 0.77 0.74 0.71 0.68 0.65; do
+        gest pinch update 4 $sc
+        sleep 0.05
+        [ "$sc" = "$1" ] && break
+    done
+    sleep "${3:-0}"
+    [ "${2:-end}" = none ] || gest pinch "${2:-end}" 4 ""
+}
+# frames as "phase zoom opacity" lines; the checks: max jump between consecutive frames, per phase change
+frame_stats() { # file -> "frames maxjump_drag maxjump_release handoff_jump monotonic_release final_zoom final_opacity last_phase"
+    python3 -I - "$1" <<'PY'
+import json, sys
+f = json.load(open(sys.argv[1]))
+if not f:
+    print("0 0 0 0 0 0 0 -")
+    raise SystemExit
+dragj = relj = hand = 0.0
+mono = 1
+for a, b in zip(f, f[1:]):
+    d = max(abs(a[3] - b[3]), abs(a[2] - b[2]) * 5)  # opacity, or zoom (which spans a fifth of it)
+    if a[1] == "d" and b[1] == "d":
+        dragj = max(dragj, d)
+    else:
+        relj = max(relj, d)
+        if a[1] != b[1]:
+            hand = max(hand, d)
+    if a[1] in "cx" and b[1] in "cx" and b[3] > a[3] + 0.002:
+        mono = 0
+last = f[-1]
+print(len(f), round(dragj, 4), round(relj, 4), round(hand, 4), mono, last[2], last[3], last[1])
+PY
+}
+w Script-kiri gestureBinds "4+PinchIn=window-close
+4+SwipeLeft=window-tile-left
+4+SwipeRight=window-tile-right
+4+SwipeUp=window-tile-up
+4+SwipeDown=window-tile-down"
+reload_swipe
+sleep 1
+key kiri focus-right; key kiri focus-right
+start_info=$(act_info)
+check "preview: three tiled windows, the active one has a title bar off" eq "$(echo $start_info | cut -d' ' -f1,4)" "3 1"
+# cancel: pinch in to 0.8 (p = 0.67: below the threshold), hold still, let go
+live_pinch 0.8 end 0.3
+sleep 1.2
+mframes false >"$HOME/fr-cancel.json"
+check "preview cancel: the window is still open" eq "$(act_info | cut -d' ' -f1)" 3
+set -- $(frame_stats "$HOME/fr-cancel.json")
+echo "   cancel frames=$1 maxjump drag=$2 release=$3 handoff=$4 monotonic-close=$5 last: zoom=$6 opacity=$7 phase=$8"
+check "preview cancel: frames were painted (preview followed the fingers)" test "$1" -gt 8
+check "preview cancel: the window springs back to identity (scale 1, opacity 1)" python3 -I -c "assert abs($6 - 1) < 0.002 and abs($7 - 1) < 0.002, ($6, $7)"
+check "preview cancel: ... the last frame is the spring's, a cancel" eq "$8" k
+check "preview cancel: no frame jumps (drag steps <= 0.1, release <= 0.1)" python3 -I -c "assert $2 <= 0.1 and $3 <= 0.1, ($2, $3)"
+check "preview cancel: ... nothing runs" eq "$(qdbus6 org.kde.KWin /KiriSwipe org.kde.kwin.KWin.SwipeEffect.debugLive | python3 -c 'import sys,json;print(json.load(sys.stdin)["decision"])')" cancel
+# a cancel by the touchpad (fingers interrupted) also springs back
+live_pinch 0.68 cancel 0.1
+sleep 1.2
+mframes false >"$HOME/fr-cancel2.json"
+check "preview cancel by the touchpad: the window is still open" eq "$(act_info | cut -d' ' -f1)" 3
+set -- $(frame_stats "$HOME/fr-cancel2.json")
+check "preview cancel by the touchpad: back to identity" python3 -I -c "assert abs($6 - 1) < 0.002 and abs($7 - 1) < 0.002, ($6, $7)"
+# commit: pinch in to 0.65 (p = 1.17), let go
+live_pinch 0.65 end 0.05
+sleep 1.5
+mframes false >"$HOME/fr-commit.json"
+check "preview commit: the window is closed" eq "$(act_info | cut -d' ' -f1)" 2
+set -- $(frame_stats "$HOME/fr-commit.json")
+echo "   commit frames=$1 maxjump drag=$2 release=$3 handoff(c->x)=$4 monotonic=$5 last: zoom=$6 opacity=$7 phase=$8"
+check "preview commit: the close animation went on after the release (frames of the closing window)" eq "$8" x
+check "preview commit: no frame jumps (drag steps <= 0.1, release and handoff <= 0.12)" python3 -I -c "assert $2 <= 0.1 and $3 <= 0.12 and $4 <= 0.12, ($2, $3, $4)"
+check "preview commit: scale and opacity only go down from the release on" eq "$5" 1
+check "preview commit: ends fully faded" python3 -I -c "assert $7 < 0.05, $7"
+# tiling: a swipe with the preview; the real windows (the active one is the 2nd of two now)
+before=$(act_info)
+gest swipe begin 4 ""; for dx in -10 -20 -20 -15; do gest swipe update 4 "$dx,0"; sleep 0.05; done; gest swipe end 4 ""
+sleep 1.5
+check "tile cancel (released below the threshold): the layout is unchanged" eq "$(act_info)" "$before"
+swf 4 '-40,0@60;-40,0@60;-40,0@60;end' "d['fired'], d['decision']" >/dev/null
+sleep 1.5
+set -- $(act_info)
+echo "   after tile-left: windows=$1 x=$2 width=$3 noBorder=$4 area x=$5 width=$6"
+check "tile-left commit: the column is about half the work area wide" python3 -I -c "assert abs($3 - $6 / 2) <= $6 * 0.06, ($3, $6)"
+check "tile-left commit: ... against the left edge" python3 -I -c "assert abs($2 - $5) <= 30, ($2, $5)"
+key kiri window-toggle-floating
+check "tile floating: the window floats (title bar back)" eq "$(act_info | cut -d' ' -f4)" 0
+swf 4 '40,0@60;40,0@60;40,0@60;end' "d['fired']" >/dev/null
+sleep 1.5
+set -- $(act_info)
+echo "   after tile-right of a floating window: x=$2 width=$3 noBorder=$4 area x=$5 width=$6"
+check "tile-right tiles a floating window" eq "$4" 1
+check "tile-right: half the work area wide" python3 -I -c "assert abs($3 - $6 / 2) <= $6 * 0.06, ($3, $6)"
+check "tile-right: against the right edge" python3 -I -c "assert abs(($2 + $3) - ($5 + $6)) <= 30, ($2, $3, $5, $6)"
+# the windows the later checks count on: the one that closed is replaced
+ensure_windows() { for _ in 1 2 3 4; do [ "$(act_info | cut -d' ' -f1)" -ge "${1:-3}" ] && return 0; WAYLAND_DISPLAY=$WAYLAND_DISPLAY QT_QPA_PLATFORM=wayland konsole --separate >/dev/null 2>&1 & sleep 4; done; }
+ensure_windows 3
+echo "-- previews of focus, column moves and hints; dialogs, maximized and full-screen windows, desktop switch, mirror, ring"
+w Script-kiri gestureBinds "4+PinchIn=window-close
+5+SwipeLeft=focus-left
+5+SwipeRight=focus-right
+5+SwipeUp=column-move-left
+5+SwipeDown=column-move-right
+4+SwipeDown=focus-down"
+reload_swipe
+sleep 1
+vframes() { qdbus6 org.kde.KWin /KiriSwipe debugVisual "$1"; }
+live_swipe() { # fingers dx,dy count release pause: a swipe event by event, frames painted in between
+    vframes true >/dev/null
+    gest swipe begin "$1" ""
+    _i=0; while [ "$_i" -lt "$3" ]; do gest swipe update "$1" "$2"; sleep 0.05; _i=$((_i + 1)); done
+    sleep "${5:-0}"
+    [ "${4:-end}" = none ] || gest swipe "${4:-end}" "$1" ""
+}
+vis_stats() { # file -> "frames dragjump releasejump handoff lastlean lastphase maxoffset"
+    python3 -I - "$1" <<'PY'
+import json, sys
+f = json.load(open(sys.argv[1]))
+if not f:
+    print("0 0 0 0 0 - 0")
+    raise SystemExit
+dragj = relj = hand = 0.0
+for a, b in zip(f, f[1:]):
+    d = abs(a[3] - b[3])
+    if a[1] == "d" and b[1] == "d":
+        dragj = max(dragj, d)
+    else:
+        relj = max(relj, d)
+        if a[1] != b[1]:
+            hand = max(hand, d)
+print(len(f), round(dragj, 4), round(relj, 4), round(hand, 4), round(f[-1][3], 4), f[-1][1], max(abs(r[4]) for r in f))
+PY
+}
+# the active window's id, and every normal window's id left to right
+act_id() { jsprobe 'out = String(workspace.activeWindow.internalId);'; }
+order_now() { jsprobe 'out = workspace.windowList().filter(function (w) { return w.normalWindow; }).sort(function (a, b) { return a.frameGeometry.x - b.frameGeometry.x; }).map(function (w) { return String(w.internalId).substring(1, 5); }).join(",");'; }
+key kiri focus-left
+a0=$(act_id); o0=$(order_now)
+# column-move-right: cancel (below the threshold), then commit
+live_swipe 5 "0,10" 6 end 0.3
+sleep 1.2; vframes false >"$HOME/vf-cm-cancel.json"
+set -- $(vis_stats "$HOME/vf-cm-cancel.json")
+echo "   column-move cancel frames=$1 drag-jump=$2 release-jump=$3 handoff=$4 last lean=$5 phase=$6 max offset=$7 px"
+check "slide cancel: the order of the columns is unchanged" eq "$(order_now)" "$o0"
+check "slide cancel: frames were painted, the columns moved with the fingers (offset > 100 px)" python3 -I -c "assert $1 > 8 and $7 > 100, ($1, $7)"
+check "slide cancel: no frame jumps (drag <= 0.16, release <= 0.12)" python3 -I -c "assert $2 <= 0.16 and $3 <= 0.12, ($2, $3)"
+check "slide cancel: springs back to its place (lean 0, a cancel)" python3 -I -c "assert abs($5) < 0.01 and '$6' == 'k', ($5, '$6')"
+live_swipe 5 "0,14" 9 end 0.05
+sleep 1.5; vframes false >"$HOME/vf-cm-commit.json"
+set -- $(vis_stats "$HOME/vf-cm-commit.json")
+echo "   column-move commit frames=$1 drag-jump=$2 release-jump=$3 handoff=$4 last lean=$5 phase=$6 max offset=$7 px"
+check "slide commit: the column moved (two columns swapped places)" python3 -I -c "
+a, b = '$o0'.split(','), '$(order_now)'.split(',')
+assert a != b and sorted(a) == sorted(b), (a, b)"
+check "slide commit: no frame jumps (drag <= 0.16, release <= 0.25 of the whole offset, handoff <= 0.12)" python3 -I -c "assert $2 <= 0.16 and $3 <= 0.25 and $4 <= 0.12, ($2, $3, $4)"
+check "slide commit: the preview offset ends at 0 (the real layout took over)" python3 -I -c "assert abs($5) < 0.01 and '$6' == 'c', ($5, '$6')"
+# focus: cancel keeps the focus, commit moves it
+a1=$(act_id)
+live_swipe 5 "10,0" 5 end 0.3
+sleep 1.2
+check "focus slide cancel: the focus stays" eq "$(act_id)" "$a1"
+live_swipe 5 "-14,0" 9 end 0.05
+sleep 1.5
+check "focus slide commit: the focus moved" test "$(act_id)" != "$a1"
+# a hint for an action without a visual
+vframes true >/dev/null
+gest swipe begin 4 ""; for _i in 1 2 3 4; do gest swipe update 4 "0,10"; sleep 0.05; done
+check "hint: a live preview of kind hint runs while the fingers are down" eq "$(qdbus6 org.kde.KWin /KiriSwipe debugLive | python3 -c 'import sys,json;print(json.load(sys.stdin)["kind"])')" hint
+gest swipe cancel 4 ""
+sleep 1.2; vframes false >"$HOME/vf-hint.json"
+set -- $(vis_stats "$HOME/vf-hint.json")
+check "hint cancel: it fades away (last value 0, a cancel) and nothing ran" python3 -I -c "assert abs($5) < 0.01 and '$6' == 'k' and $1 > 4, ($1, $5, '$6')"
+check "hint commit: the action ran on release" eq "$(swf 4 '0,40@60;0,40@60;0,40@60;end' "d['fired']")" "['focus-down']"
+echo "-- window-drag: the window follows the fingers, dropped between columns or into a column; directional placement"
+w Script-kiri gestureBinds "4+Swipe=window-drag
+5+SwipeLeft=window-consume-or-expel-left
+5+SwipeRight=window-consume-or-expel-right
+5+SwipeUp=window-move-up
+5+SwipeDown=window-move-down"
+reload_swipe
+sleep 1
+geo_all() { jsprobe 'out = workspace.windowList().filter(function (w) { return w.normalWindow; }).map(function (w) { var g = w.frameGeometry; return [String(w.internalId).substring(1, 5), Math.round(g.x), Math.round(g.y), Math.round(g.width), Math.round(g.height)].join(" "); }).join(";");'; }
+geo_of() { echo "$1" | tr ';' '\n' | awk -v id="$2" '$1 == id { print $2, $3, $4, $5 }'; }
+act_short() { act_id | cut -c2-5; }
+dec_hint() { qdbus6 org.kde.KWin /KiriDecorations debugHint; }
+# carries the active window's pointer through the waypoints ("x,y" in screen px, "cy" keeps the height) and lets go ($1: end or cancel)
+drag_run() {
+    _rel=$1; shift
+    _c=$(jsprobe 'var a = workspace.activeWindow, g = a.frameGeometry; out = [g.x + g.width / 2, g.y + g.height / 2].join(" ");')
+    vframes true >/dev/null
+    python3 -I - $_c "$@" >"$HOME/drag-steps" <<'PY'
+import sys
+cx, cy = float(sys.argv[1]), float(sys.argv[2])
+x, y = cx, cy
+for wp in sys.argv[3:]:
+    tx, ty = wp.split(",")
+    tx = float(eval(tx.replace("cx", str(cx))))
+    ty = float(eval(ty.replace("cy", str(cy))))
+    dx, dy = (tx - x) / 3.3, (ty - y) / 3.3
+    n = max(6, int(max(abs(dx), abs(dy)) / 25) + 1)
+    for i in range(n):
+        print("%.2f,%.2f" % (dx / n, dy / n))
+    x, y = tx, ty
+PY
+    gest swipe begin 4 ""
+    while read -r _step; do gest swipe update 4 "$_step"; sleep 0.05; done <"$HOME/drag-steps"
+    sleep 0.8
+    [ -z "$DRAG_HOOK" ] || eval "$DRAG_HOOK"
+    gest swipe "$_rel" 4 ""
+    sleep 2
+}
+drag_stats() { # file -> "frames handoff-px monotonic final-px"
+    python3 -I - "$1" <<'PY'
+import json, math, sys
+f = json.load(open(sys.argv[1]))
+carry = [r for r in f if r[1] == "d"]
+rel = [r for r in f if r[1] == "k"]
+if not carry or not rel:
+    print(len(f), 999, 0, 999)
+    raise SystemExit
+mag = lambda r: math.hypot(r[4], r[5])
+hand = math.hypot(rel[0][4] - carry[-1][4], rel[0][5] - carry[-1][5])
+mono = all(mag(b) <= mag(a) + 1.5 for a, b in zip(rel, rel[1:]))
+print(len(f), round(hand, 1), 1 if mono else 0, round(mag(rel[-1]), 1))
+PY
+}
+ensure_windows 3
+key kiri focus-right; key kiri focus-right
+o0=$(order_now)
+i1=$(echo "$o0" | cut -d, -f1); i2=$(echo "$o0" | cut -d, -f2); i3=$(echo "$o0" | cut -d, -f3)
+check "drag: the active window is the last column" eq "$(act_short)" "$i3"
+g0=$(geo_all)
+# 1. out and back to the start (net zero): nothing changes
+drag_run end "cx+250,cy" "cx,cy"
+check "drag back to the start: nothing changes" eq "$(geo_all)" "$g0"
+# 2. to the gap left of the previous column: a column of its own between the first and the second
+DRAG_HOOK='dec_hint >"$HOME/hint.txt"'
+drag_run end "60,cy"
+DRAG_HOOK=
+check "drag: the insert hint was shown at the target gap" test -s "$HOME/hint.txt"
+check "drag to the gap left of the previous column: a new column there" eq "$(order_now)" "$i1,$i3,$i2"
+# 3. onto the lower half of the neighbour column: stacked under its window
+g1=$(geo_all)
+set -- $(python3 -I -c "
+import sys
+rows = [r.split() for r in '$g1'.split(';')]
+a = [r for r in rows if r[0] == '$i3'][0]
+ax = int(a[1]) + int(a[3]) / 2
+best = None
+for r in rows:
+    if r[0] == '$i3':
+        continue
+    cx = int(r[1]) + int(r[3]) / 2
+    if 100 <= cx <= 1180 and (best is None or abs(cx - ax) < abs(best[0] - ax)):
+        best = (cx, int(r[2]) + int(r[4]) * 0.8, r[0], int(r[1]))
+print(best[0], best[1], best[2], best[3])
+")
+nx=$1; ny=$2; nid=$3; nleft=$4
+DRAG_HOOK='dec_hint >"$HOME/hint2.txt"'
+drag_run end "$nx,$ny"
+DRAG_HOOK=
+vframes false >"$HOME/vf-drag.json"
+set -- $(geo_of "$(geo_all)" "$i3") ; a_x=$1; a_y=$2
+set -- $(geo_of "$(geo_all)" "$nid") ; n_x=$1; n_y=$2
+echo "   drag into a column: active x=$a_x y=$a_y, neighbour x=$n_x y=$n_y, hint $(cat "$HOME/hint2.txt")"
+check "drag onto the lower half of the neighbour column: stacked in its column" python3 -I -c "assert abs($a_x - $n_x) <= 3, ($a_x, $n_x)"
+check "drag onto the lower half of the neighbour column: under its window" test "$a_y" -gt "$n_y"
+check "drag: the insert hint was over the neighbour's column (same left edge)" python3 -I -c "h = [float(v) for v in '$(cat "$HOME/hint2.txt")'.split(',')]; assert abs(h[0] - $nleft) <= 3, (h, $nleft)"
+set -- $(drag_stats "$HOME/vf-drag.json")
+echo "   drag frames=$1 handoff=$2 px monotonic=$3 final=$4 px"
+check "drag: the window was painted under the fingers and springs to its place (frames, handoff <= 60 px, only closer, ends at 0)" python3 -I -c "assert $1 > 10 and $2 <= 60 and $3 == 1 and $4 < 1.5, ($1, $2, $3, $4)"
+# 4. directional placement: the window now is the lower one of a stack
+gest5() { # dx,dy count release pause
+    vframes true >/dev/null
+    gest swipe begin 5 ""
+    _i=0; while [ "$_i" -lt "$2" ]; do gest swipe update 5 "$1"; sleep 0.05; _i=$((_i + 1)); done
+    sleep "${4:-0}"
+    gest swipe "${3:-end}" 5 ""
+    sleep 1.5
+}
+same_column() { set -- $(geo_of "$(geo_all)" "$i3") $(geo_of "$(geo_all)" "$i2"); python3 -I -c "print('same' if abs($1 - $5) <= 3 else 'apart')"; }
+g2=$(geo_all)
+check "directional: the window is stacked under the second one to begin with" eq "$(same_column)" same
+gest5 "10,0" 5 end 0.3
+check "expel right, cancelled below the threshold: nothing moves" eq "$(geo_all)" "$g2"
+gest5 "14,0" 9 end 0.05
+check "expel right: out into a column of its own" eq "$(same_column)" apart
+gest5 "-10,0" 5 cancel 0.2
+check "consume left, cancelled: still a column of its own" eq "$(same_column)" apart
+vframes true >/dev/null
+gest swipe begin 5 ""; for _i in 1 2 3 4 5; do gest swipe update 5 "-14,0"; sleep 0.05; done
+sleep 0.5
+dec_hint >"$HOME/hint3.txt"
+gest swipe cancel 5 ""
+sleep 1.5
+check "consume left: the insert hint shows the slot in the neighbour column during the gesture" test -s "$HOME/hint3.txt"
+gest5 "-14,0" 9 end 0.05
+check "consume left: into the neighbour's column" eq "$(same_column)" same
+gest5 "0,-10" 5 end 0.3
+check "move up, cancelled: still under" python3 -I -c "
+r = {k: [int(v) for v in x.split()] for k, x in (e.split(' ', 1) for e in '$(geo_all)'.split(';'))}
+assert r['$i3'][1] > r['$i2'][1], r"
+gest5 "0,-14" 9 end 0.05
+check "move up: above the other window" python3 -I -c "
+r = {k: [int(v) for v in x.split()] for k, x in (e.split(' ', 1) for e in '$(geo_all)'.split(';'))}
+assert r['$i3'][1] < r['$i2'][1], r"
+vframes false >/dev/null
+gest5 "0,14" 9 end 0.05
+vframes false >"$HOME/vf-down.json"
+set -- $(vis_stats "$HOME/vf-down.json")
+echo "   move down commit frames=$1 drag-jump=$2 release-jump=$3 handoff=$4 last lean=$5 phase=$6 max offset=$7 px"
+check "move down: back under the other window" python3 -I -c "
+r = {k: [int(v) for v in x.split()] for k, x in (e.split(' ', 1) for e in '$(geo_all)'.split(';'))}
+assert r['$i3'][1] > r['$i2'][1], r"
+check "move down: smooth (no frame jumps: drag <= 0.16, release <= 0.25, handoff <= 0.12, ends at 0)" python3 -I -c "assert $2 <= 0.16 and $3 <= 0.25 and $4 <= 0.12 and abs($5) < 0.01, ($2, $3, $4, $5)"
+echo "-- window-drag: a floating window is painted from the first frame and dropped where it was carried; edge dwell; overview"
+win_desk() { jsprobe 'var d = workspace.activeWindow.desktops; out = d.length ? d[0].x11DesktopNumber : 0;'; }
+cur_desk() { jsprobe 'out = workspace.currentDesktop.x11DesktopNumber;'; }
+key kiri window-toggle-floating
+check "drag floating: the window floats" eq "$(act_info | cut -d' ' -f4)" 0
+fg0=$(geo_all)
+set -- $(geo_of "$fg0" "$i3"); fx0=$1; fy0=$2
+DRAG_HOOK='geo_all >"$HOME/fgeo-mid.txt"'
+drag_run end "cx+120,cy+60"
+DRAG_HOOK=
+vframes false >"$HOME/vf-fdrag.json"
+check "drag floating: the real window did not move while it was carried" eq "$(cat "$HOME/fgeo-mid.txt")" "$fg0"
+set -- $(geo_of "$(geo_all)" "$i3"); fx1=$1; fy1=$2
+echo "   floating drag: from $fx0,$fy0 to $fx1,$fy1"
+check "drag floating: dropped where it was carried (+120,+60 within 6 px)" python3 -I -c "assert abs($fx1 - $fx0 - 120) <= 6 and abs($fy1 - $fy0 - 60) <= 6, ($fx0, $fy0, $fx1, $fy1)"
+set -- $(drag_stats "$HOME/vf-fdrag.json")
+echo "   floating drag frames=$1 handoff=$2 px monotonic=$3 final=$4 px"
+check "drag floating: painted from the first frame, springs into place (frames > 10, handoff <= 60, ends at 0)" python3 -I -c "assert $1 > 10 and $2 <= 60 and $4 < 1.5, ($1, $2, $3, $4)"
+# a floating window held beyond the bottom edge goes to the next desktop with the view and is dropped there; a cancel sends it back
+scr_h=$(jsprobe 'out = workspace.activeScreen.geometry.y + workspace.activeScreen.geometry.height;')
+fd0=$(win_desk)
+fgd=$(geo_all)
+# a finger lifted early: libinput cancels the swipe, which is a release (the window stays where it was carried)
+drag_run cancel "cx,$((scr_h + 120))"
+sleep 1.5
+check "floating drag cancelled after an edge dwell: the window stays on the next desktop" eq "$(win_desk)" "$((fd0 + 1))"
+check "floating drag cancelled after an edge dwell: the view followed it" eq "$(cur_desk)" "$((fd0 + 1))"
+check "floating drag cancelled after an edge dwell: it is still a floating window" eq "$(act_info | cut -d' ' -f4)" 0
+drag_run end "cx,-120"
+sleep 1
+check "floating drag cancelled test: brought back to the first desktop" eq "$(win_desk)" "$fd0"
+fx=$(geo_of "$fgd" "$i3" | cut -d' ' -f1)
+DRAG_HOOK='sleep 1.5' # holding still after the dwell, no events for 1.5 s: the window stays on the new desktop
+drag_run end "cx,$((scr_h + 120))"
+DRAG_HOOK=
+vframes false >"$HOME/vf-fdwell.json"
+sleep 1
+fd1=$(win_desk)
+echo "   floating edge dwell: desktop $fd0 -> $fd1 (current $(cur_desk))"
+check "floating drag held beyond the bottom edge: the window is on the next desktop" eq "$fd1" "$((fd0 + 1))"
+check "floating drag held beyond the bottom edge: the view followed it" eq "$(cur_desk)" "$fd1"
+set -- $(geo_of "$(geo_all)" "$i3")
+echo "   floating edge dwell: dropped at $1,$2 ${3}x$4, screen height $scr_h"
+check "floating drag held beyond the bottom edge: dropped where released (centre at the screen's bottom edge, same column of x)" python3 -I -c "assert abs($2 + $4 / 2 - $scr_h) <= 8 and abs($1 - $fx) <= 8, ($1, $2, $4, $scr_h, $fx)"
+check "floating drag held beyond the bottom edge: still a floating window" eq "$(act_info | cut -d' ' -f4)" 0
+python3 -I - "$HOME/vf-fdwell.json" <<'PY' >"$HOME/fdwell-stats.txt"
+import json, sys
+f = json.load(open(sys.argv[1]))
+t = [r[0] for r in f if r[1] in "dk"]
+gap = max([b - a for a, b in zip(t, t[1:])] or [99])
+rel = [r for r in f if r[1] == "k"]
+print(len(f), round(gap, 3), len(rel))
+PY
+set -- $(cat "$HOME/fdwell-stats.txt")
+echo "   floating edge dwell frames=$1 max gap=$2 s release frames=$3"
+check "floating drag through the desktop switch: painted all the way (frames > 20, no gap over 0.25 s, a release spring)" python3 -I -c "assert $1 > 20 and $2 <= 0.25 and $3 > 3, ($1, $2, $3)"
+set -- $(drag_stats "$HOME/vf-fdwell.json")
+check "floating drag through the desktop switch: the picture ends in place (final <= 1.5 px)" python3 -I -c "assert $4 < 1.5, ($1, $2, $3, $4)"
+# back up past the top edge to the first desktop
+drag_run end "cx,-120"
+sleep 1
+check "floating drag held beyond the top edge: the window is back on the previous desktop" eq "$(win_desk)" "$fd0"
+# a finger lifted early: libinput cancels the 4-finger swipe and begins a 3-finger one with the fingers left. The cancel is a
+# release, and the 3-finger swipe that follows within 300 ms is swallowed (it must not switch the desktop); 500 ms later it works
+w Script-kiri gestureBinds "4+Swipe=window-drag
+3+SwipeVertical=desktop-switch
+5+SwipeLeft=window-consume-or-expel-left
+5+SwipeRight=window-consume-or-expel-right
+5+SwipeUp=window-move-up
+5+SwipeDown=window-move-down"
+reload_swipe
+qdbus6 org.kde.KWin /Effects org.kde.kwin.Effects.unloadEffect kiri_desktop_switch >/dev/null 2>&1
+qdbus6 org.kde.KWin /Effects org.kde.kwin.Effects.loadEffect kiri_desktop_switch >/dev/null 2>&1
+wait_effect kiri_desktop_switch; sleep 1
+three() { # dy: a 3-finger vertical swipe, five events 50 ms apart
+    gest swipe begin 3 ""; for _i in 1 2 3 4 5; do gest swipe update 3 "0,$1"; sleep 0.05; done; gest swipe end 3 ""
+}
+cd0=$(cur_desk)
+sleep 0.6
+for _dy in -30 30; do
+    three $_dy; sleep 2.5
+    [ "$(cur_desk)" = "$cd0" ] || break
+done
+check "3 fingers vertical: the desktop switches when nothing came before" test "$(cur_desk)" != "$cd0"
+sw_dy=$_dy
+three $((0 - sw_dy)); sleep 2.5
+check "3 fingers vertical: and back again" eq "$(cur_desk)" "$cd0"
+set -- $(geo_of "$(geo_all)" "$(act_short)"); wy0=$2; wx0=$1
+gest swipe begin 4 ""; for _i in 1 2 3 4 5; do gest swipe update 4 "0,-10"; sleep 0.05; done
+sleep 0.3
+gest swipe cancel 4 ""
+sleep 0.05
+three $sw_dy
+sleep 2.5
+set -- $(geo_of "$(geo_all)" "$(act_short)")
+echo "   cancel then 3 fingers: window $wx0,$wy0 -> $1,$2, desktop $(cur_desk)"
+check "4-finger drag cancelled, 3 fingers within 100 ms: the desktop did not change" eq "$(cur_desk)" "$cd0"
+check "... the window stays where it was carried (up by about 160 px)" python3 -I -c "assert $wy0 - $2 > 80 and abs($1 - $wx0) < 8, ($wy0, $2)"
+sleep 0.6
+three $sw_dy
+sleep 2.5
+check "the same 3-finger swipe 500 ms after a cancel: the desktop switches" test "$(cur_desk)" != "$cd0"
+three $((0 - sw_dy)); sleep 2.5
+check "... and back" eq "$(cur_desk)" "$cd0"
+# a gesture with the same or more fingers right after a cancel works as usual
+gest swipe begin 4 ""; for _i in 1 2 3; do gest swipe update 4 "0,-6"; sleep 0.05; done; gest swipe cancel 4 ""
+sleep 0.05
+gest swipe begin 5 ""; gest swipe cancel 5 ""
+w Script-kiri gestureBinds "4+Swipe=window-drag
+5+SwipeLeft=window-consume-or-expel-left
+5+SwipeRight=window-consume-or-expel-right
+5+SwipeUp=window-move-up
+5+SwipeDown=window-move-down"
+reload_swipe
+key kiri window-toggle-floating
+sleep 1
+# dwell beyond the bottom edge: the window goes to the next desktop and the view follows
+d0=$(win_desk)
+scr_h=$(jsprobe 'out = workspace.activeScreen.geometry.y + workspace.activeScreen.geometry.height;')
+# ... and a cancel after that (a finger lifted early) is a release: it stays there, in the column it was dropped in
+g_before=$(geo_all)
+drag_run cancel "cx,$((scr_h + 120))"
+sleep 1.5
+check "drag cancelled after an edge dwell: the window stays on the next desktop" eq "$(win_desk)" "$((d0 + 1))"
+check "drag cancelled after an edge dwell: the view followed it" eq "$(cur_desk)" "$((d0 + 1))"
+drag_run end "cx,-120"
+sleep 1
+check "drag cancelled test: brought back to the first desktop" eq "$(win_desk)" "$d0"
+DRAG_HOOK='sleep 1.5' # holding still after the dwell, no events for 1.5 s: the window stays on the new desktop
+drag_run end "cx,$((scr_h + 120))"
+DRAG_HOOK=
+sleep 1
+d1=$(win_desk)
+echo "   edge dwell: desktop $d0 -> $d1 (current $(cur_desk))"
+check "drag held beyond the bottom edge: the window is on the next desktop" python3 -I -c "assert $d1 == $d0 + 1, ($d0, $d1)"
+check "drag held beyond the bottom edge: the view followed it" eq "$(cur_desk)" "$d1"
+# held beyond the top edge it comes back to the first desktop
+drag_run end "cx,-120"
+sleep 1
+check "drag held beyond the top edge: the window is on the previous desktop" eq "$(win_desk)" "$d0"
+# the overview: the fingers carry a tile over the desktop rows, letting go drops it on the row they are over
+act_id >/dev/null
+d2=$(win_desk)
+# the pointer where no tile is: the fingers carry the focused window's tile
+qdbus6 org.kde.KWin /KiriDecorations warpPointer "640,4" >/dev/null 2>&1
+sleep 0.5
+key kiri overview
+sleep 2
+gest swipe begin 4 ""
+for _i in 1 2 3 4 5; do gest swipe update 4 "0,30"; sleep 0.05; done
+sleep 0.3
+gest swipe end 4 ""
+sleep 2
+key kiri overview
+sleep 2
+d3=$(win_desk)
+echo "   overview drag: desktop $d2 -> $d3"
+check "overview drag: dropped on a lower desktop row, the window moved to that desktop" python3 -I -c "assert $d3 > $d2, ($d2, $d3)"
+# back to the first desktop (held beyond the top edge) and stacked again for the tabs test below
+drag_run end "cx,-120"
+sleep 1
+key kiri window-consume-or-expel-left
+[ "$(same_column)" = same ] || key kiri window-consume-or-expel-right
+w Script-kiri gestureBinds "4+PinchIn=window-close
+5+SwipeLeft=focus-left
+5+SwipeRight=focus-right
+5+SwipeUp=column-move-left
+5+SwipeDown=column-move-right
+4+SwipeDown=focus-down"
+reload_swipe
+sleep 1
+echo "-- tabs by gesture: Meta+3+SwipeUp/Down switch the shown tab of a tabbed column"
+w Script-kiri gestureBinds "Meta+3+SwipeUp=focus-window-up-or-bottom
+Meta+3+SwipeDown=focus-window-down-or-top
+3+SwipeHorizontal=view-scroll
+3+SwipeVertical=desktop-switch"
+reload_swipe
+qdbus6 org.kde.KWin /Effects org.kde.kwin.Effects.unloadEffect kiri_desktop_switch >/dev/null 2>&1
+qdbus6 org.kde.KWin /Effects org.kde.kwin.Effects.loadEffect kiri_desktop_switch >/dev/null 2>&1
+wait_effect kiri_desktop_switch
+sleep 1
+key kiri column-display-tabbed
+t0=$(act_short)
+swf 3 '0,-60;0,-60;end' "d['fired']" 268435456 >/dev/null; sleep 1.5
+t1=$(act_short)
+echo "   tabs: t0=$t0 t1=$t1 windows: $(jsprobe 'out = workspace.windowList().filter(function (w) { return w.normalWindow; }).map(function (w) { return String(w.internalId).substring(1, 5) + (w.minimized ? "m" : "") + (w == workspace.activeWindow ? "*" : "") + "@" + Math.round(w.frameGeometry.x) + "," + Math.round(w.frameGeometry.y); }).join(" ") + " active=" + (workspace.activeWindow ? "yes" : "none");')"
+check "tabs: Meta+3+SwipeUp switched to another tab of the column" test "$t1" != "$t0"
+echo "   tabs: down fired=$(swf 3 '0,60;0,60;end' "d['fired'], d['decision']" 268435456) desktop=$(jsprobe 'out = String(workspace.currentDesktop.x11DesktopNumber) + " active=" + (workspace.activeWindow ? "yes" : "none");')"; sleep 1.5
+check "tabs: the desktop did not switch (Meta+3+SwipeDown is the bind's, not the desktop switch's)" eq "$(jsprobe 'out = String(workspace.currentDesktop.x11DesktopNumber);')" 1
+check "tabs: Meta+3+SwipeDown switched back" eq "$(act_short)" "$t0"
+echo "-- modifiers on a gesture that follows the fingers: Meta+4+SwipeVertical=overview"
+w Script-kiri gestureBinds "Meta+4+SwipeVertical=overview
+3+SwipeHorizontal=view-scroll"
+reload_swipe
+check "modifiers: Meta+4 vertical is the overview" eq "$(swf 4 '0,20;0,30;end' "d['poll']['a'] + d['poll']['phase']" 268435456)" "ov"
+check "modifiers: 4 vertical without Meta runs nothing" eq "$(swf 4 '0,20;0,30;end' "d['poll']['a'] + str(d['fired'])")" "[]"
+key kiri column-display-normal
+w Script-kiri gestureBinds "4+PinchIn=window-close
+5+SwipeLeft=focus-left
+5+SwipeRight=focus-right
+5+SwipeUp=column-move-left
+5+SwipeDown=column-move-right
+4+SwipeDown=focus-down"
+reload_swipe
+sleep 1
+# the ring is where the window is painted during a preview (kiri_decorations draws it with the same paint data)
+ring_check() { # the ring rect of the active window against the rect the preview paints it at
+    _info=$(jsprobe 'var a = workspace.activeWindow; var g = a.frameGeometry; out = [String(a.internalId), g.x, g.y, g.width, g.height].join(" ");')
+    set -- $_info
+    _ring=$(qdbus6 org.kde.KWin /KiriDecorations debugRing "$1")
+    python3 -I - "$_ring" "$2" "$3" "$4" "$5" "$HOME/fr-ring.json" <<'PY'
+import json, sys
+ring = [float(v) for v in sys.argv[1].split(",")] if sys.argv[1] else None
+x, y, w, h = (float(v) for v in sys.argv[2:6])
+frames = [f for f in json.load(open(sys.argv[6])) if f[1] == "d"]
+assert ring and frames, (ring, len(frames))
+zoom = frames[-1][2]
+want = (x + w * (1 - zoom) / 2, y + h * (1 - zoom) / 2, w * zoom, h * zoom)
+print("   ring", [round(v, 1) for v in ring], "visual", [round(v, 1) for v in want], "zoom", zoom)
+assert all(abs(a - b) <= 2.0 for a, b in zip(ring, want)), (ring, want)
+PY
+}
+live_pinch 0.8 none 0.5
+sleep 0.5
+mframes false >"$HOME/fr-ring.json"
+check "ring: during the preview the ring rect equals the window's visual rect (scaled about its centre)" ring_check
+gest pinch cancel 4 ""
+sleep 1.2
+# a dialog follows its window's preview: the window is the active one, its dialog scales and fades with it
+cat >"$HOME/dlg.qml" <<'QML'
+import QtQuick
+import QtQuick.Window
+Window {
+    id: parentWin
+    width: 480; height: 360; visible: true; title: "kiri-tparent"; color: "#335577"
+    Window { transientParent: parentWin; flags: Qt.Dialog; width: 220; height: 140; visible: true; title: "kiri-tdialog"; color: "#aa5533" }
+}
+QML
+WAYLAND_DISPLAY=$WAYLAND_DISPLAY QT_QPA_PLATFORM=wayland /usr/lib/qt6/bin/qml "$HOME/dlg.qml" >/dev/null 2>&1 &
+sleep 5
+jsprobe 'workspace.windowList().forEach(function (w) { if (String(w.caption).indexOf("kiri-tparent") >= 0) { workspace.activeWindow = w; } }); out = "ok";' >/dev/null
+sleep 1
+n_before=$(act_info | cut -d' ' -f1)
+live_pinch 0.8 end 0.3
+sleep 1.2
+mframes false >"$HOME/fr-dlg.json"
+check "dialog: the preview scales the window and its dialog together (same zoom in every frame)" python3 -I -c "
+import json
+f = json.load(open('$HOME/fr-dlg.json'))
+by = {}
+for r in f:
+    by.setdefault(r[0], {})[r[5]] = r[2]
+both = [v for v in by.values() if 'kiri-tparent' in v and 'kiri-tdialog' in v]
+assert len(both) >= 4, (len(both), sorted({r[5] for r in f}))
+assert all(abs(v['kiri-tparent'] - v['kiri-tdialog']) < 1e-4 for v in both)
+assert min(v['kiri-tparent'] for v in both) < 0.95
+"
+live_pinch 0.65 end 0.05
+sleep 2
+check "dialog: committing closes the window and its dialog" eq "$(jsprobe 'out = String(workspace.windowList().filter(function (w) { return String(w.caption).indexOf("kiri-t") >= 0; }).length);')" 0
+ensure_windows 3
+# maximized: previews like any window; full-screen: no preview, the action runs on release
+jsprobe 'workspace.activeWindow.setMaximize(true, true); out = "ok";' >/dev/null; sleep 1.5
+live_pinch 0.8 end 0.3
+sleep 1.2
+mframes false >"$HOME/fr-max.json"
+set -- $(frame_stats "$HOME/fr-max.json")
+check "maximized: the preview follows the fingers and the window springs back to identity" python3 -I -c "assert $1 > 8 and abs($6 - 1) < 0.002 and abs($7 - 1) < 0.002, ($1, $6, $7)"
+check "maximized: the window is still open and maximized" eq "$(jsprobe 'var a = workspace.activeWindow; out = [workspace.windowList().filter(function (w) { return w.normalWindow; }).length, a.frameGeometry.width >= workspace.clientArea(KWin.MaximizeArea, a).width ? 1 : 0].join(" ");')" "3 1"
+jsprobe 'workspace.activeWindow.setMaximize(false, false); out = "ok";' >/dev/null; sleep 1
+cat >"$HOME/fs.qml" <<'QML'
+import QtQuick
+import QtQuick.Window
+Window { visible: true; visibility: Window.FullScreen; title: "kiri-fs"; color: "#224466" }
+QML
+WAYLAND_DISPLAY=$WAYLAND_DISPLAY QT_QPA_PLATFORM=wayland /usr/lib/qt6/bin/qml "$HOME/fs.qml" >/dev/null 2>&1 &
+sleep 5
+win_count() { jsprobe 'out = String(workspace.windowList().filter(function (w) { return w.normalWindow; }).length);'; }
+check "full-screen: a client's full-screen window is the active one" eq "$(jsprobe 'var a = workspace.activeWindow; out = String(a.fullScreen) + " " + String(a.caption);')" "true kiri-fs"
+n_fs=$(win_count)
+live_pinch 0.65 end 0.05
+sleep 1.5
+mframes false >"$HOME/fr-fs.json"
+pframes() { python3 -I -c "import json;print(sum(1 for f in json.load(open('$1')) if f[1] in 'dck'))"; }
+check "full-screen: no preview is painted (only the close animation, after the release)" eq "$(pframes "$HOME/fr-fs.json")" 0
+check "full-screen: the action still runs on release (the window closed)" eq "$(win_count)" "$((n_fs - 1))"
+ensure_windows 3
+# a desktop switch during the preview takes it over: the gesture is a cancel, nothing is closed
+n_ds=$(act_info | cut -d' ' -f1)
+live_pinch 0.8 none 0.2
+key kiri desktop-next
+sleep 1
+gest pinch update 4 0.6
+gest pinch end 4 ""
+check "desktop switch during a preview: the gesture counts as cancelled" eq "$(qdbus6 org.kde.KWin /KiriSwipe debugLive | python3 -c 'import sys,json;print(json.load(sys.stdin)["decision"])')" cancel
+key kiri desktop-previous
+sleep 1.5
+check "desktop switch during a preview: no window was closed" eq "$(act_info | cut -d' ' -f1)" "$n_ds"
+# the mirror effect running: a cancelled and a committed preview behave the same
+qdbus6 org.kde.KWin /Effects org.kde.kwin.Effects.loadEffect kiri_mirror >/dev/null 2>&1; sleep 1
+live_pinch 0.8 end 0.3
+sleep 1.2
+mframes false >"$HOME/fr-mir.json"
+set -- $(frame_stats "$HOME/fr-mir.json")
+check "mirror effect loaded: a cancelled preview still springs back to identity" python3 -I -c "assert $1 > 8 and abs($6 - 1) < 0.002 and abs($7 - 1) < 0.002, ($1, $6, $7)"
+check "mirror effect loaded: KWin is alive" qdbus6 org.kde.KWin /KWin org.kde.KWin.supportInformation
+qdbus6 org.kde.KWin /Effects org.kde.kwin.Effects.unloadEffect kiri_mirror >/dev/null 2>&1
+# the springs are the user's own animation settings: a slowdown stretches the way back, animations off take the preview away
+kframes() { python3 -I -c "import json;print(sum(1 for f in json.load(open('$1')) if f[1] == 'k'))"; }
+live_pinch 0.8 end 0.2
+sleep 1.5
+mframes false >"$HOME/fr-k1.json"
+reload_fx() { for _e in kiri_swipe kiri_motion; do qdbus6 org.kde.KWin /Effects org.kde.kwin.Effects.unloadEffect $_e >/dev/null 2>&1; qdbus6 org.kde.KWin /Effects org.kde.kwin.Effects.loadEffect $_e >/dev/null 2>&1; wait_effect $_e; done; sleep 2; }
+w Script-kiri animationsSlowdown 4
+reload_fx
+live_pinch 0.8 end 0.2
+sleep 4
+mframes false >"$HOME/fr-k4.json"
+check "animation settings: slowdown 4 stretches the spring back (more frames of it than at 1)" python3 -I -c "a, b = $(kframes "$HOME/fr-k1.json"), $(kframes "$HOME/fr-k4.json"); assert a >= 3 and b >= 1.8 * a, (a, b)"
+w Script-kiri animationsSlowdown 1
+w Script-kiri animationsOff true
+reload_fx
+n_off=$(win_count)
+live_pinch 0.65 end 0.05
+sleep 1.5
+mframes false >"$HOME/fr-off.json"
+check "animation settings: with animations off no preview is painted" eq "$(pframes "$HOME/fr-off.json")" 0
+check "animation settings: ... and the action still runs on release" eq "$(win_count)" "$((n_off - 1))"
+w Script-kiri animationsOff false
+sed -i '/^animationsOff=/d; /^animationsSlowdown=/d' "$HOME/.config/kwinrc"
+reload_fx
+ensure_windows 3
+# two outputs at a fractional scale (the nested KWin restarts with them; the windows are opened again)
+stop_kwin
+KWIN_EXTRA="--output-count 2 --scale 1.5"; start_kwin
+sleep 4
+ensure_windows 3
+check "two outputs, scale 1.5: Kiri is running" script_on
+live_pinch 0.8 none 0.5
+sleep 0.5
+mframes false >"$HOME/fr-ring.json"
+check "two outputs, scale 1.5: the ring rect equals the window's visual rect" ring_check
+gest pinch cancel 4 ""
+sleep 1.2
+set -- $(frame_stats "$HOME/fr-ring.json")
+key kiri column-move-to-monitor-right
+sleep 1
+live_pinch 0.8 end 0.3
+sleep 1.2
+mframes false >"$HOME/fr-two.json"
+set -- $(frame_stats "$HOME/fr-two.json")
+check "two outputs, scale 1.5: a window on the second output previews and springs back to identity" python3 -I -c "assert $1 > 8 and abs($6 - 1) < 0.002 and abs($7 - 1) < 0.002, ($1, $6, $7)"
+n_two=$(win_count)
+live_pinch 0.65 end 0.05
+sleep 1.5
+check "two outputs, scale 1.5: a committed pinch closes that window" eq "$(win_count)" "$((n_two - 1))"
+stop_kwin
+KWIN_EXTRA=; start_kwin
+sleep 4
+ensure_windows 3
+check "tile: the live state is clear afterwards" eq "$(qdbus6 org.kde.KWin /KiriSwipe org.kde.kwin.KWin.SwipeEffect.debugLive | python3 -c 'import sys,json;print(json.load(sys.stdin)["on"])')" False
+w Script-kiri gestureBinds ""
+sed -i '/^gestureBinds=/d' "$HOME/.config/kwinrc"
+reload_swipe
 for how in "toggle" "kiri" "kglobalaccel"; do
     kiri-mode plasma --no-osd; sleep 2
     check "windows: back from Plasma mode via $how: not tiled while in Plasma mode" none_tiled
@@ -425,7 +1283,8 @@ check "backup: second setting is back" eq "$(rk Script-kiri gestureScroll)" fals
 (cd "$repo" && sh tools/install.sh </dev/null >"$HOME/install4.log" 2>&1)
 check "backup: no restore when kwinrc has settings" sh -c '! grep -q "^Restored" "$HOME/install4.log"'
 # a deliberate reset: the settings page removes the backup, then nothing is restored
-rm -f "$backup"; sed -i '/^\[Script-kiri\]/,/^$/d' "$HOME/.config/kwinrc"
+# the group goes first: an effect that reloads kwinrc in between would write the backup again from the old group
+sed -i '/^\[Script-kiri\]/,/^$/d' "$HOME/.config/kwinrc"; sleep 3; rm -f "$backup"
 (cd "$repo" && sh tools/install.sh </dev/null >"$HOME/install5.log" 2>&1)
 check "backup: no backup, no restore" eq "$(rk Script-kiri animationsSlowdown)" ""
 w Script-kiri animationsSlowdown 3; qdbus6 org.kde.KWin /KWin org.kde.KWin.reconfigure >/dev/null 2>&1; sleep 3

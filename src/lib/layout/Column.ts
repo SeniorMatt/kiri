@@ -10,6 +10,8 @@ class Column {
     public grid: Grid;
     public gridX: number;
     public widthBeforeMaximize: number|undefined;
+    public widthBeforeTile: number|undefined; // the width before the window-tile-* actions, which window-tile-down goes back to
+    public tiledFromFloating = false; // the window-tile-* actions tiled it from floating: window-tile-down floats it again
     private width: number; // TODO: increase column width to contain transients
     private presetIndex: number|undefined;
     private presetWidth: number|undefined;

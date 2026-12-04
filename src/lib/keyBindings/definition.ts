@@ -452,6 +452,26 @@ function getKeyBindings(world: World, actions: Actions): KeyBinding[] {
             action: () => world.doIfTiledFocused(actions.columnWidthMaximize),
         },
         {
+            name: "window-tile-left",
+            description: "Window: tile to the left half",
+            action: () => { world.do(actions.windowTileEnter); world.doIfTiledFocused((cm, dm, window, column, grid) => actions.windowTile("left", cm, dm, window, column, grid)); },
+        },
+        {
+            name: "window-tile-right",
+            description: "Window: tile to the right half",
+            action: () => { world.do(actions.windowTileEnter); world.doIfTiledFocused((cm, dm, window, column, grid) => actions.windowTile("right", cm, dm, window, column, grid)); },
+        },
+        {
+            name: "window-tile-up",
+            description: "Window: tile to the full width",
+            action: () => { world.do(actions.windowTileEnter); world.doIfTiledFocused((cm, dm, window, column, grid) => actions.windowTile("up", cm, dm, window, column, grid)); },
+        },
+        {
+            name: "window-tile-down",
+            description: "Window: untile",
+            action: () => { world.do(actions.windowTileEnter); world.doIfTiledFocused((cm, dm, window, column, grid) => actions.windowTile("down", cm, dm, window, column, grid)); },
+        },
+        {
             name: "window-maximize-to-edges",
             description: "Window: toggle maximized to edges",
             defaultKeys: ["Meta+M"],

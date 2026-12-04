@@ -22,6 +22,9 @@
 #include <QSizeF>
 
 #include "AnimConfig.h"
+#include "NiriAnim.h"
+#include <QStringList>
+#include <QList>
 
 namespace KiriMotion
 {
@@ -50,6 +53,8 @@ struct WindowState
     bool openHold = false; // a new window is not painted until Kiri has placed it
     bool openAsked = false; // Kiri asked for a geometry while it was held
     double closeStart = -1;
+    std::optional<QPointF> zoomCenter; // a transient of a closing window zooms about the parent's centre, not its own
+    std::optional<NiriAnim::Spring> closeSpring; // a close that continues a gesture preview (previewRelease): the spring that drove it, started at closeStart
     std::optional<KWin::EffectWindowDeletedRef> deletedRef;
     std::shared_ptr<KWin::ItemEffect> itemEffect;
     KWin::RectF closedFrame;
@@ -79,6 +84,21 @@ public:
     KIRI_PAINT_RET paintWindow(const KWin::RenderTarget &renderTarget, const KWin::RenderViewport &viewport, KWin::EffectWindow *w, int mask, const KWin::Region &deviceRegion, KWin::WindowPaintData &data) override;
     void postPaintScreen() override;
 
+    // The gesture preview of window-close (kiri_swipe drives these through effects->property("kiriMotionObject")): the active
+    // window follows niri's close animation scrubbed by `v` (0 = open, 1 = closed; scale (1 - v) / 5 + 0.8, opacity 1 - v).
+    // On release a commit runs a spring on to 1 and, when the window really closes (onClosed), that very spring goes on as the
+    // close animation (same value, same velocity: no restart). A cancel, or a window that does not close in time, springs
+    // back to 0 with the finger's velocity.
+    Q_INVOKABLE bool previewBegin();
+    Q_INVOKABLE void previewSet(double v);
+    Q_INVOKABLE void previewRelease(bool commit, double velocity);
+    Q_INVOKABLE bool previewActive() const { return m_preview.state != PreviewState::Off; }
+    // test hook: the painted state of the previewed (or closing) window, one entry per frame, as JSON; recording starts with
+    // debugFrames(true) and is read and cleared with debugFrames(false)
+public Q_SLOTS:
+    Q_SCRIPTABLE QString debugFrames(bool start);
+
+public:
     bool isActive() const override;
     int requestedEffectChainPosition() const override;
     bool blocksDirectScanout() const override;
@@ -109,6 +129,30 @@ private:
     KWin::EffectWindow *m_resizedWindow = nullptr; // the window the user is resizing (or was, until windowDeleted)
     double m_userResizeEnd = -1; // when the last interactive resize ended
     bool resizeSettling(double t) const;
+
+    enum class PreviewState { Off, Drag, Commit, Cancel };
+    struct Preview
+    {
+        PreviewState state = PreviewState::Off;
+        KWin::EffectWindow *window = nullptr;
+        double value = 0;    // painted progress
+        double target = 0;   // Drag: what the gesture says
+        NiriAnim::Spring spring; // Commit and Cancel
+        double since = 0;    // when the spring started, on the effect's clock
+        QList<KWin::EffectWindow *> family; // the window and its transients (dialogs follow the window's preview)
+        QPointF center;      // the window's centre when the preview began: the family zooms about it
+        bool closing = false; // the window is closing: its spring is the close animation now (kept for the transients that close after it)
+    };
+    Preview m_preview;
+    double previewValue(double t) const;
+    double previewVelocity(double t) const;
+    void startSpring(PreviewState state, double to, double velocity, double t);
+    void stopPreview();
+    bool recording = false;
+    KWin::EffectWindow *m_recordWindow = nullptr;
+    QStringList m_frames;
+    void record(KWin::EffectWindow *w, double t, char phase, double zoom, double opacity, double x);
+    bool inFamily(KWin::EffectWindow *w) const { return m_preview.state != PreviewState::Off && m_preview.family.contains(w); }
 };
 
 } // namespace KiriMotion

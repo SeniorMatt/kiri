@@ -711,13 +711,18 @@ class World {
 
     // raw swipe from kiri_swipe: the uncapped finger travel of a 3-finger horizontal swipe
     public gestureRaw(json: string) {
-        let swipe: { id?: number, phase: string, end: boolean, ev: number[][], f?: number, d0?: number, ptr?: boolean };
+        let swipe: { id?: number, phase: string, end: boolean, ev: number[][], f?: number, d0?: number, ptr?: boolean, a?: string };
         try {
             swipe = JSON.parse(json);
         } catch (error: any) {
             return;
         }
-        if (swipe.f === 4) {
+        // a: what the gesture's bind does (s view scroll, o overview, "" none of the polled ones); old effects send none
+        const action = swipe.a !== undefined ? swipe.a : (swipe.f === 4 ? "o" : "s");
+        if (action === "") {
+            return;
+        }
+        if (action === "o") {
             if (overviewEffectLoaded()) {
                 if (swipe.phase === "v") {
                     this.overview.gestureUpdate(swipe.ev);

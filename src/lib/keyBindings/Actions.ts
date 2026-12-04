@@ -578,6 +578,54 @@ class Actions {
         desktop.scrollCenterVisible(column);
     };
 
+    // window-tile-*: a floating window is tiled first (a floating one is the active window, not a grid one)
+    private tiledFromFloatingNow = false;
+    public readonly windowTileEnter = (cm: ClientManager, dm: DesktopManager) => {
+        const active = Workspace.activeWindow;
+        this.tiledFromFloatingNow = active !== null && cm.isUserFloating(active);
+        if (this.tiledFromFloatingNow) {
+            cm.toggleFloatingClient(active!);
+        }
+    };
+
+    // left and right: the column takes half the width and the view puts it against that edge; up: the column takes the
+    // full width; down: back to the width it had before, or to floating when the tiling began from floating
+    public readonly windowTile = (direction: "left" | "right" | "up" | "down", cm: ClientManager, dm: DesktopManager, window: Window, column: Column, grid: Grid) => {
+        const desktop = grid.desktop;
+        if (this.tiledFromFloatingNow) {
+            column.tiledFromFloating = true;
+            this.tiledFromFloatingNow = false;
+        }
+        if (direction === "down") {
+            if (column.tiledFromFloating) {
+                column.tiledFromFloating = false;
+                column.widthBeforeTile = undefined;
+                cm.toggleFloatingClient(window.client.kwinClient);
+                return;
+            }
+            const back = column.widthBeforeTile ?? column.widthBeforeMaximize;
+            column.widthBeforeTile = undefined;
+            column.widthBeforeMaximize = undefined;
+            if (back !== undefined) {
+                column.setWidth(back, true, false, true);
+                desktop.scrollCenterVisible(column);
+            }
+            return;
+        }
+        if (column.widthBeforeTile === undefined) {
+            column.widthBeforeTile = column.widthBeforeMaximize ?? column.getWidth();
+        }
+        if (direction === "up") {
+            column.setWidth(Math.min(Math.max(desktop.tilingArea.width, column.getMinWidth()), column.getMaxWidth()), true);
+            desktop.scrollCenterVisible(column);
+            return;
+        }
+        const half = Math.floor((desktop.tilingArea.width - grid.config.gapsInnerHorizontal) / 2);
+        column.setWidth(Math.min(Math.max(half, column.getMinWidth()), column.getMaxWidth()), true);
+        const left = direction === "left" ? column.getLeft() : column.getRight() - desktop.tilingArea.width;
+        desktop.setScroll(left, true);
+    };
+
     // like niri's maximize-window-to-edges
     public readonly windowMaximizeToEdges = (cm: ClientManager, dm: DesktopManager, window: Window, column: Column, grid: Grid) => {
         const maximized = window.client.getMaximizedMode() === MaximizedMode.Maximized;

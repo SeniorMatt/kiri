@@ -113,6 +113,7 @@ struct Settings
     double tabLength = 0.5;
     QString tabPosition = QStringLiteral("left");
     bool tabHideWhenSingle = false;
+    bool tabWheel = false;
     bool insertHintEnabled = true;
     Gradient insertHint;
     QColor fullscreenBackdrop = QColor(Qt::black);
@@ -161,6 +162,10 @@ public:
     // for PointerChordFilter: whether a press of this button is held back as a possible chord, and running a chord
     bool isChordButton(Qt::MouseButton button) const;
     void runChord(Qt::MouseButton button, Qt::KeyboardModifiers modifiers, KWin::PointerAxisDirection direction);
+    // the wheel over a tab indicator switches tabs (setting tabIndicatorWheelSwitches)
+    bool tabWheelEnabled() const;
+    bool tabIndicatorAt(const QPointF &pos) const;
+    void wheelOnTab(const QPointF &pos, int step);
 
     void reconfigure(ReconfigureFlags flags) override;
     void prePaintScreen(KWin::ScreenPrePaintData &data) override;
@@ -198,6 +203,8 @@ public Q_SLOTS:
     // differs between two loads of the effect: the script sends its state again when it changes
     Q_SCRIPTABLE int generation() { return m_generation; }
     // "config" once the script has sent its settings to this instance (for tests/test-mode.sh)
+    // test hook: where the ring (or border) of the window with this internal id was last drawn ("x,y,w,h", logical px), "" if never
+    Q_SCRIPTABLE QString debugRing(const QString &id) const { const auto it = m_lastRing.constFind(QUuid::fromString(id)); return it == m_lastRing.constEnd() ? QString() : QStringLiteral("%1,%2,%3,%4").arg(it->x(), 0, 'f', 2).arg(it->y(), 0, 'f', 2).arg(it->width(), 0, 'f', 2).arg(it->height(), 0, 'f', 2); }
     Q_SCRIPTABLE QString debugState() { return m_haveConfig ? QStringLiteral("config") : QStringLiteral("none"); }
     // "<Qt::MouseButtons> <Qt::KeyboardModifiers>" as numbers: the buttons and the keys held now
     Q_SCRIPTABLE QString pointerState();
@@ -211,6 +218,7 @@ public Q_SLOTS:
     Q_SCRIPTABLE void reloadSettings(const QString &unused);
 
 private:
+    QHash<QUuid, QRectF> m_lastRing;
     int m_generation = KiriDBus::newGeneration();
     void loadSettings();
     void loadAccent();
@@ -274,6 +282,7 @@ private:
         QList<QRectF> rects;
     };
     QHash<QUuid, TabHit> m_tabHits;
+    const TabHit *tabHitAt(const QPointF &pos) const;
     std::unique_ptr<KWin::GLShader> m_shadowShader;
     KConfigWatcher::Ptr m_watcher;
     KConfigWatcher::Ptr m_colorWatcher;

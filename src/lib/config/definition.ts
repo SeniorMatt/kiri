@@ -1,3 +1,10 @@
+// niri's touchpad gestures, in the format of GestureBinds.ts
+const defaultGestureBinds = [
+    "3+SwipeHorizontal=view-scroll",
+    "3+SwipeVertical=desktop-switch",
+    "4+SwipeVertical=overview",
+].join("\n");
+
 const defaultWindowRules = `[
     {
         "class": "(org\\\\.kde\\\\.)?plasmashell",
@@ -278,6 +285,12 @@ const configDef = [
         default: true,
     },
     {
+        // the compiled effect reads it (kwinrc [Script-kiri]): the mouse wheel over a tab indicator switches tabs
+        name: "tabIndicatorWheelSwitches",
+        type: "Bool",
+        default: false,
+    },
+    {
         name: "tabIndicatorWidth",
         type: "UInt",
         default: 4,
@@ -466,6 +479,20 @@ const configDef = [
             "Meta+Ctrl+Shift+WheelScrollDown=column-move-right",
             "Meta+Ctrl+Shift+WheelScrollUp=column-move-left",
         ].join("\n"),
+    },
+    {
+        // touchpad gesture binds, one per line: "<modifiers>+<fingers>+<trigger>=<action>[@<step>]", see GestureBinds.ts.
+        // The default is niri's own gestures. gestureScroll, gestureDesktopSwitch and gestureOverview off drop the
+        // matching default line
+        name: "gestureBinds",
+        type: "String",
+        default: defaultGestureBinds,
+    },
+    {
+        // a discrete gesture action fires after this much finger travel (libinput units)
+        name: "gestureDiscreteThreshold",
+        type: "UInt",
+        default: 100,
     },
     {
         name: "gestureScroll",

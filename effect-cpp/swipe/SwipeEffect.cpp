@@ -8,6 +8,16 @@
 #include "../common/NiriSwipe.h"
 #include "../common/TouchpadConfig.h"
 #include "../common/PointerGrab.h"
+#include "../common/AnimConfig.h"
+#include "../common/PlasmaAccent.h"
+#include <core/rendertarget.h>
+#include <core/renderviewport.h>
+#include <opengl/glshader.h>
+#include <opengl/glshadermanager.h>
+#include <opengl/glvertexbuffer.h>
+#include <QMetaObject>
+#include <KConfigGroup>
+#include <KSharedConfig>
 
 #include <effect/effecthandler.h>
 #include <effect/effectwindow.h>
@@ -22,6 +32,7 @@
 #include <QUuid>
 
 #include <algorithm>
+#include <limits>
 #include <cmath>
 
 Q_LOGGING_CATEGORY(KIRI_SWIPE, "kiri.swipe", QtWarningMsg)
@@ -74,6 +85,239 @@ private:
     SwipeEffect *m_effect;
 };
 
+// The swipes of the discrete binds (kiri_swipe runs those itself): KWin's own gesture on the same fingers must not also
+// fire, so the filter sits before KWin's GlobalShortcut filter (TabBox is the weight just below it) and consumes them.
+// The direction is not known at the start: the filter holds the swipe back (the effect's spy part counts 16 units, like
+// niri) and then either consumes it or replays what it held to the filters behind it, so a swipe of another direction,
+// or of a finger count without a discrete bind, reaches KWin and the script's gesture handlers as if nothing had been
+// in between. Finger counts without a discrete bind are never held.
+class SwipeEffect::GestureFilter : public InputEventFilter
+{
+public:
+    explicit GestureFilter(SwipeEffect *effect)
+        : InputEventFilter(InputFilterOrder::TabBox)
+        , m_effect(effect)
+    {
+    }
+    bool swipeGestureBegin(PointerSwipeGestureBeginEvent *event) override
+    {
+        return m_effect->filterSwipe(0, QPointF(), event->time, event->fingerCount);
+    }
+    bool swipeGestureUpdate(PointerSwipeGestureUpdateEvent *event) override
+    {
+        return m_effect->filterSwipe(1, event->delta, event->time, 0);
+    }
+    bool swipeGestureEnd(PointerSwipeGestureEndEvent *event) override
+    {
+        return m_effect->filterSwipe(2, QPointF(), event->time, 0);
+    }
+    bool swipeGestureCancelled(PointerSwipeGestureCancelEvent *event) override
+    {
+        return m_effect->filterSwipe(3, QPointF(), event->time, 0);
+    }
+    bool pinchGestureBegin(PointerPinchGestureBeginEvent *event) override
+    {
+        return m_effect->filterPinch(0, 1.0, 0.0, QPointF(), event->time, event->fingerCount);
+    }
+    bool pinchGestureUpdate(PointerPinchGestureUpdateEvent *event) override
+    {
+        return m_effect->filterPinch(1, event->scale, event->angleDelta, event->delta, event->time, 0);
+    }
+    bool pinchGestureEnd(PointerPinchGestureEndEvent *event) override
+    {
+        return m_effect->filterPinch(2, 1.0, 0.0, QPointF(), event->time, 0);
+    }
+    bool pinchGestureCancelled(PointerPinchGestureCancelEvent *event) override
+    {
+        return m_effect->filterPinch(3, 1.0, 0.0, QPointF(), event->time, 0);
+    }
+
+private:
+    SwipeEffect *m_effect;
+};
+
+bool SwipeEffect::filterSwipe(int kind, const QPointF &delta, std::chrono::microseconds time, int fingers)
+{
+    if (m_replaying) {
+        return false;
+    }
+    bool consumed = false;
+    const KiriGestures::Settings &binds = NiriAnim::gestures();
+    if (kind == 0) {
+        m_hold = Hold::None;
+        m_held.clear();
+        if (KiriGestures::hasDiscrete(binds.binds, fingers, m_mods)) {
+            m_hold = Hold::Holding;
+            m_heldFingers = fingers;
+            m_heldTime = time;
+            consumed = true;
+        }
+    } else if (kind == 1) {
+        if (m_hold == Hold::Holding) {
+            consumed = true;
+            m_held.append({delta, time});
+            if (m_phase == Phase::Horizontal || m_phase == Phase::Vertical) {
+                if (m_action == Action::Discrete) {
+                    m_hold = Hold::Consuming;
+                    m_held.clear();
+                } else {
+                    m_hold = Hold::Passing;
+                    replayHeld();
+                }
+            }
+        } else if (m_hold == Hold::Consuming) {
+            consumed = true;
+        }
+    } else {
+        if (m_hold == Hold::Holding) {
+            replayHeld(); // the swipe ended before its axis was known: KWin gets all of it, the end is not ours
+        } else if (m_hold == Hold::Consuming) {
+            consumed = true;
+        }
+        m_hold = Hold::None;
+        m_held.clear();
+    }
+    m_dbgConsumed.append(consumed);
+    return consumed;
+}
+
+// A pinch of a finger count with a pinch bind is held back until its direction is known (the scale has left 1 by a
+// little: the spy part below decides), then consumed when that direction has a bind and replayed to KWin when it has not.
+// A two-finger pinch has no bind (the parser wants 3 to 5 fingers), so it is never held.
+bool SwipeEffect::filterPinch(int kind, double scale, double angle, const QPointF &delta, std::chrono::microseconds time, int fingers)
+{
+    if (m_replaying) {
+        return false;
+    }
+    bool consumed = false;
+    if (kind == 0) {
+        m_pinchHold = Hold::None;
+        m_heldPinch.clear();
+        if (KiriGestures::hasPinch(NiriAnim::gestures().binds, fingers, m_mods)) {
+            m_pinchHold = Hold::Holding;
+            m_heldFingers = fingers;
+            m_heldTime = time;
+            consumed = true;
+        }
+    } else if (kind == 1) {
+        if (m_pinchHold == Hold::Holding) {
+            consumed = true;
+            m_heldPinch.append({scale, angle, delta, time});
+            if (m_pinchPhase == PinchPhase::Locked) {
+                m_pinchHold = Hold::Consuming;
+                m_heldPinch.clear();
+            } else if (m_pinchPhase == PinchPhase::Unbound) {
+                m_pinchHold = Hold::Passing;
+                replayHeldPinch();
+            }
+        } else if (m_pinchHold == Hold::Consuming) {
+            consumed = true;
+        }
+    } else {
+        if (m_pinchHold == Hold::Holding) {
+            replayHeldPinch();
+        } else if (m_pinchHold == Hold::Consuming) {
+            consumed = true;
+        }
+        m_pinchHold = Hold::None;
+        m_heldPinch.clear();
+    }
+    m_dbgConsumed.append(consumed);
+    return consumed;
+}
+
+void SwipeEffect::replayHeldPinch()
+{
+    m_replaying = true;
+    PointerPinchGestureBeginEvent begin{.fingerCount = m_heldFingers, .time = m_heldTime};
+    input()->processFilters(&InputEventFilter::pinchGestureBegin, &begin);
+    for (const HeldPinch &held : std::as_const(m_heldPinch)) {
+        PointerPinchGestureUpdateEvent update{.scale = held.scale, .angleDelta = held.angle, .delta = held.delta, .time = held.time};
+        input()->processFilters(&InputEventFilter::pinchGestureUpdate, &update);
+    }
+    m_replaying = false;
+    m_heldPinch.clear();
+}
+
+// the pinch's progress starts to count once the scale is this far from 1 (the direction is known then)
+static constexpr double PinchLock = 0.03;
+
+void SwipeEffect::pinchGestureBegin(PointerPinchGestureBeginEvent *event)
+{
+    m_mods = (m_modsOverride ? *m_modsOverride : input()->keyboardModifiers()) & (Qt::MetaModifier | Qt::ControlModifier | Qt::AltModifier | Qt::ShiftModifier);
+    m_pinchBind.reset();
+    m_pinchScale = 1.0;
+    m_pinchFingers = event->fingerCount;
+    m_pinchPhase = KiriGestures::hasPinch(NiriAnim::gestures().binds, event->fingerCount, m_mods) ? PinchPhase::Pending : PinchPhase::Idle;
+}
+
+void SwipeEffect::pinchGestureUpdate(PointerPinchGestureUpdateEvent *event)
+{
+    m_pinchScale = event->scale;
+    if (m_pinchPhase == PinchPhase::Pending && std::abs(event->scale - 1.0) >= PinchLock) {
+        const bool in = event->scale < 1.0;
+        const KiriGestures::Bind *bind = KiriGestures::findPinch(NiriAnim::gestures().binds, m_pinchFingers, m_mods, in);
+        if (bind) {
+            m_pinchBind = *bind;
+            m_pinchPhase = PinchPhase::Locked;
+            m_live.pinch = true;
+            m_bind = *bind;
+            m_dbgEvents = 0;
+            if (!bind->immediate) {
+                liveStart(*bind);
+            } else {
+                m_nextAt = NiriAnim::gestures().threshold;
+            }
+        } else {
+            m_pinchPhase = PinchPhase::Unbound;
+        }
+    }
+    if (m_pinchPhase == PinchPhase::Locked && m_pinchBind) {
+        const double p = KiriGestures::pinchProgress(m_pinchBind->trigger == KiriGestures::Trigger::PinchIn, event->scale, NiriAnim::gestures().threshold);
+        m_dbgEvents++;
+        if (!m_pinchBind->immediate) {
+            liveUpdate(p, event->time);
+        } else {
+            m_travel = p * NiriAnim::gestures().threshold;
+            m_bind = m_pinchBind;
+            discreteStep(event->time);
+        }
+    }
+}
+
+void SwipeEffect::pinchGestureEnd(PointerPinchGestureEndEvent *event)
+{
+    if (m_pinchPhase == PinchPhase::Locked && m_pinchBind && !m_pinchBind->immediate) {
+        liveEnd(false, event->time);
+    }
+    m_pinchPhase = PinchPhase::Idle;
+    m_pinchBind.reset();
+    m_live.pinch = false;
+}
+
+void SwipeEffect::pinchGestureCancelled(PointerPinchGestureCancelEvent *event)
+{
+    if (m_pinchPhase == PinchPhase::Locked && m_pinchBind && !m_pinchBind->immediate) {
+        liveEnd(true, event->time);
+    }
+    m_pinchPhase = PinchPhase::Idle;
+    m_pinchBind.reset();
+    m_live.pinch = false;
+}
+
+void SwipeEffect::replayHeld()
+{
+    m_replaying = true;
+    PointerSwipeGestureBeginEvent begin{.fingerCount = m_heldFingers, .time = m_heldTime};
+    input()->processFilters(&InputEventFilter::swipeGestureBegin, &begin);
+    for (const Held &held : std::as_const(m_held)) {
+        PointerSwipeGestureUpdateEvent update{.delta = held.delta, .time = held.time};
+        input()->processFilters(&InputEventFilter::swipeGestureUpdate, &update);
+    }
+    m_replaying = false;
+    m_held.clear();
+}
+
 SwipeEffect::SwipeEffect()
 {
     KiriDBus::registerObject(QStringLiteral("/KiriSwipe"), this);
@@ -83,10 +327,13 @@ SwipeEffect::SwipeEffect()
     input()->installInputEventSpy(this);
     m_filter = std::make_unique<PointerFilter>(this);
     input()->installInputEventFilter(m_filter.get());
+    m_gestureFilter = std::make_unique<GestureFilter>(this);
+    input()->installInputEventFilter(m_gestureFilter.get());
     // m_g0 is keyed by window pointer and lockVisual() calls scrolls() on its keys: a deleted window must go
     // a closed window is still painted (its close animation) where the swipe had put it: it stays in m_g0 as long as it
     // lives, and is dropped when it is gone (pruneGhosts)
     connect(effects, &EffectsHandler::windowDeleted, this, [this](EffectWindow *w) {
+        m_tile.offsets.remove(w);
         m_catch.remove(w);
         m_glide.remove(w);
         m_seen.remove(w);
@@ -191,12 +438,14 @@ SwipeEffect::~SwipeEffect()
     effects->setProperty("kiriSwipeObject", QVariant());
     input()->uninstallInputEventSpy(this);
     input()->uninstallInputEventFilter(m_filter.get());
+    input()->uninstallInputEventFilter(m_gestureFilter.get());
     KiriDBus::unregisterObject(QStringLiteral("/KiriSwipe"), this);
 }
 
 void SwipeEffect::reconfigure(ReconfigureFlags)
 {
     NiriAnim::load(); // niri's `animations` block
+    m_speed = NiriAnim::timeFactor() > 0.0 ? 1.0 / NiriAnim::timeFactor() : 1.0;
 }
 
 bool SwipeEffect::supported()
@@ -213,9 +462,15 @@ void SwipeEffect::swipeGestureBegin(PointerSwipeGestureBeginEvent *event)
     m_cumulative = QPointF();
     const TouchpadConfig config = TouchpadConfig::read();
     m_natural = config.natural;
-    // a gesture that is switched off in the settings is left alone (the script registers no handler for it either)
-    const NiriAnim::Config &gestures = NiriAnim::config();
-    const bool wanted = (event->fingerCount == 3 && gestures.gestureScroll) || (event->fingerCount == 4 && gestures.gestureOverview);
+    m_mods = (m_modsOverride ? *m_modsOverride : input()->keyboardModifiers()) & (Qt::MetaModifier | Qt::ControlModifier | Qt::AltModifier | Qt::ShiftModifier);
+    m_action = Action::None;
+    m_bind.reset();
+    m_dbgEvents = 0;
+    // a finger count without a bind is left alone (the script registers no handler for it either)
+    const QList<KiriGestures::Bind> &binds = NiriAnim::gestures().binds;
+    const bool wanted = KiriGestures::hasKind(binds, event->fingerCount, KiriGestures::Kind::ViewScroll)
+        || KiriGestures::hasKind(binds, event->fingerCount, KiriGestures::Kind::Overview)
+        || KiriGestures::hasDiscrete(binds, event->fingerCount, m_mods);
     if (wanted) {
         m_fingers = event->fingerCount;
         m_phase = Phase::Pending;
@@ -223,6 +478,526 @@ void SwipeEffect::swipeGestureBegin(PointerSwipeGestureBeginEvent *event)
     } else {
         m_phase = Phase::Idle;
     }
+}
+
+// the swipe's axis is known: which bind takes it
+void SwipeEffect::lockAction(bool horizontal, bool positive)
+{
+    using namespace KiriGestures;
+    m_action = Action::None;
+    m_bind.reset();
+    const Bind *bind = find(NiriAnim::gestures().binds, m_fingers, m_mods, horizontal, positive);
+    if (!bind) {
+        return;
+    }
+    if (bind->kind == Kind::ViewScroll && horizontal) {
+        m_action = Action::Scroll;
+        lockVisual();
+    } else if (bind->kind == Kind::Overview && !horizontal) {
+        m_action = Action::Overview;
+    } else if (bind->kind == Kind::Discrete) {
+        m_action = Action::Discrete;
+        m_bind = *bind;
+        m_axisH = horizontal;
+        m_dirSign = positive ? 1.0 : -1.0;
+        m_nextAt = NiriAnim::gestures().threshold;
+        m_travel = (horizontal ? m_cumulative.x() : m_cumulative.y()) * m_dirSign;
+        if (!bind->immediate) {
+            m_live.pinch = false;
+            liveStart(*bind);
+        }
+    }
+    // desktop-switch: kiri_desktop_switch and the script's handlers take it
+}
+
+void SwipeEffect::discreteStep(std::chrono::microseconds time)
+{
+    if (m_bind && !m_bind->immediate) {
+        liveUpdate(m_travel / NiriAnim::gestures().threshold, time);
+        return;
+    }
+    m_dbgEvents++;
+    while (m_bind && m_travel >= m_nextAt) {
+        runDiscrete(m_bind->action);
+        if (m_bind->step <= 0) {
+            m_nextAt = std::numeric_limits<double>::infinity();
+            break;
+        }
+        m_nextAt += m_bind->step;
+    }
+}
+
+// ---- cancellable discrete actions (see Live in the header)
+
+// Where letting go commits: past the threshold (p >= 1), or a quick flick toward it (the finger's speed, projected a
+// little way ahead like niri's velocity projection, gets there). A cancelled gesture never commits.
+static constexpr double ProjectSeconds = 0.12;
+static constexpr double FlickMinProgress = 0.3;
+// close-window: the threshold is where the close animation is this far along (0..1); beyond it the window gives a little more
+static constexpr double CloseAtThreshold = 0.6;
+static constexpr double LeanPixels = 26.0;
+static constexpr double ZoneFade = 0.32;
+static constexpr double ZoneFillAlpha = 0.30;
+static constexpr double ZoneLineAlpha = 1.0;
+static constexpr double BumpPixels = 28.0; // a slide with nothing to slide to only bumps this far
+
+QObject *SwipeEffect::motion() const
+{
+    return effects->property("kiriMotionObject").value<QObject *>();
+}
+
+// the close animation's progress for the gesture's p, with a rubber band beyond the threshold (the slope is continuous there)
+double SwipeEffect::closeVisual(double p, double *slope)
+{
+    p = std::max(p, 0.0);
+    if (p <= 1.0) {
+        if (slope) {
+            *slope = CloseAtThreshold;
+        }
+        return CloseAtThreshold * p;
+    }
+    const double k = CloseAtThreshold / (1.0 - CloseAtThreshold);
+    const double e = std::exp(-k * (p - 1.0));
+    if (slope) {
+        *slope = CloseAtThreshold * e;
+    }
+    return CloseAtThreshold + (1.0 - CloseAtThreshold) * (1.0 - e);
+}
+
+static double rubber(double p, double *slope = nullptr)
+{
+    p = std::max(p, 0.0);
+    if (p <= 1.0) {
+        if (slope) {
+            *slope = 1.0;
+        }
+        return p;
+    }
+    const double e = std::exp(-(p - 1.0) / 0.3);
+    if (slope) {
+        *slope = e;
+    }
+    return 1.0 + 0.3 * (1.0 - e);
+}
+
+static double smooth01(double x)
+{
+    x = std::clamp(x, 0.0, 1.0);
+    return x * x * (3.0 - 2.0 * x);
+}
+
+double SwipeEffect::liveVelocity() const
+{
+    if (m_live.samples.size() < 2) {
+        return 0.0;
+    }
+    const auto &first = m_live.samples.first();
+    const auto &last = m_live.samples.last();
+    const double dt = last.first - first.first;
+    return dt > 0.005 ? (last.second - first.second) / dt : 0.0;
+}
+
+// the window and its dialogs
+static QList<QPointer<EffectWindow>> familyOf(EffectWindow *main)
+{
+    QList<QPointer<EffectWindow>> family{main};
+    for (EffectWindow *other : effects->stackingOrder()) {
+        int depth = 0;
+        for (EffectWindow *up = other->transientFor(); up && depth < 8; up = up->transientFor(), depth++) {
+            if (up == main) {
+                family.append(other);
+                break;
+            }
+        }
+    }
+    return family;
+}
+
+// the windows a focus or column-move preview moves, and how far each goes when the preview is at 1: the view slides by the
+// distance to the next column (focus), or the column and its neighbour swap places (column-move)
+void SwipeEffect::slideOffsets(EffectWindow *active, bool right, bool moveColumn)
+{
+    m_tile.offsets.clear();
+    const double sign = right ? 1.0 : -1.0;
+    const QRectF a = QRectF(active->frameGeometry());
+    QList<EffectWindow *> row;
+    EffectWindow *neighbour = nullptr;
+    double best = 1e18;
+    for (EffectWindow *w : effects->stackingOrder()) {
+        if (!w->isNormalWindow() || !w->isOnCurrentDesktop() || w->isMinimized() || !w->isVisible() || w->isDeleted() || w->screen() != active->screen()) {
+            continue;
+        }
+        row.append(w);
+        const QRectF r = QRectF(w->frameGeometry());
+        const double dx = (r.center().x() - a.center().x()) * sign;
+        const bool overlapsRows = r.bottom() > a.top() && r.top() < a.bottom();
+        if (w != active && std::abs(r.x() - a.x()) > 4.0 && dx > 0 && overlapsRows && dx < best) {
+            best = dx;
+            neighbour = w;
+        }
+    }
+    if (!neighbour) {
+        // nothing there: the view or column only bumps against the end
+        for (EffectWindow *w : row) {
+            if (!moveColumn || std::abs(QRectF(w->frameGeometry()).x() - a.x()) <= 4.0) {
+                m_tile.offsets.insert(w, QPointF(sign * BumpPixels * (moveColumn ? 1.0 : -1.0), 0));
+            }
+        }
+        return;
+    }
+    const QRectF n = QRectF(neighbour->frameGeometry());
+    if (!moveColumn) {
+        const double step = std::abs(n.x() - a.x());
+        for (EffectWindow *w : row) {
+            m_tile.offsets.insert(w, QPointF(-sign * step, 0));
+        }
+        return;
+    }
+    const double gap = std::max(0.0, sign > 0 ? n.left() - a.right() : a.left() - n.right());
+    for (EffectWindow *w : row) {
+        const QRectF r = QRectF(w->frameGeometry());
+        if (std::abs(r.x() - a.x()) <= 4.0) {
+            m_tile.offsets.insert(w, QPointF(sign * (n.width() + gap), 0)); // the active column goes past its neighbour
+        } else if (std::abs(r.x() - n.x()) <= 4.0) {
+            m_tile.offsets.insert(w, QPointF(-sign * (a.width() + gap), 0)); // and the neighbour takes its place
+        }
+    }
+}
+
+// Kiri's window corner radius (kwinrc [Script-kiri] cornerRadius), logical px
+static double kiriCornerRadius()
+{
+    KSharedConfig::Ptr config = KSharedConfig::openConfig(QStringLiteral("kwinrc"));
+    config->reparseConfiguration();
+    return config->group(QStringLiteral("Script-kiri")).readEntry("cornerRadius", 0.0);
+}
+
+void SwipeEffect::liveStart(const KiriGestures::Bind &bind)
+{
+    m_live.on = true;
+    m_live.p = 0.0;
+    m_live.samples.clear();
+    m_live.preview = Preview::None;
+    m_live.window = nullptr;
+    EffectWindow *active = effects->activeWindow();
+    // under the overview (or another full-screen effect) the windows are not painted where they are, and with the
+    // animations off there is nothing to scrub: no preview, the gesture still runs its action on release
+    if (effects->activeFullScreenEffect() || NiriAnim::timeFactor() <= 0.0) {
+        return;
+    }
+    m_speed = 1.0 / NiriAnim::timeFactor();
+    const QString &action = bind.action;
+    const bool usable = active && (active->isNormalWindow() || active->isDialog()) && !active->isDesktop() && !active->isFullScreen();
+    if (action == QLatin1String("window-close")) {
+        QObject *m = motion();
+        bool ok = false;
+        if (m && QMetaObject::invokeMethod(m, "previewBegin", Qt::DirectConnection, Q_RETURN_ARG(bool, ok)) && ok) {
+            m_live.preview = Preview::Close;
+        }
+        return;
+    }
+    if (!usable) {
+        return;
+    }
+    m_tile = Tile();
+    m_tile.state = Tile::State::Drag;
+    m_tile.action = action;
+    m_tile.window = active;
+    m_tile.family = familyOf(active);
+    m_tile.since = nowSeconds();
+    m_accent = PlasmaAccent::load();
+    m_radius = kiriCornerRadius();
+    m_live.window = active;
+    if (action.startsWith(QLatin1String("window-tile-"))) {
+        m_tile.kind = Preview::Tile;
+        m_tile.spec = &NiriAnim::config().windowMovement;
+    } else if (action == QLatin1String("focus-left") || action == QLatin1String("focus-right") || action == QLatin1String("column-move-left")
+               || action == QLatin1String("column-move-right")) {
+        m_tile.kind = Preview::Slide;
+        slideOffsets(active, action.endsWith(QLatin1String("right")), action.startsWith(QLatin1String("column-move")));
+        m_tile.spec = action.startsWith(QLatin1String("column-move")) ? &NiriAnim::config().windowMovement : &NiriAnim::config().horizontalViewMovement;
+    } else {
+        m_tile.kind = Preview::Hint;
+        m_tile.spec = &NiriAnim::config().windowMovement;
+    }
+    m_live.preview = m_tile.kind;
+    effects->addRepaintFull();
+}
+
+void SwipeEffect::liveUpdate(double p, std::chrono::microseconds time)
+{
+    if (!m_live.on) {
+        return;
+    }
+    m_live.p = p;
+    const double t = time.count() / 1e6;
+    m_live.samples.append({t, p});
+    while (m_live.samples.size() > 2 && t - m_live.samples.first().first > 0.1) {
+        m_live.samples.removeFirst();
+    }
+    if (m_live.preview == Preview::Close) {
+        if (QObject *m = motion()) {
+            QMetaObject::invokeMethod(m, "previewSet", Qt::DirectConnection, Q_ARG(double, closeVisual(p)));
+        }
+    } else if (m_live.preview != Preview::None && m_tile.state == Tile::State::Drag) {
+        m_tile.value = rubber(p);
+        effects->addRepaintFull();
+    }
+}
+
+void SwipeEffect::liveEnd(bool cancelled, std::chrono::microseconds)
+{
+    if (!m_live.on) {
+        return;
+    }
+    const double velocity = liveVelocity();
+    const double p = m_live.p;
+    // a preview that was dropped meanwhile (the overview or a desktop switch took over, the window went) is a cancel
+    bool aborted = false;
+    if (m_live.preview == Preview::Close) {
+        bool active = false;
+        QObject *m = motion();
+        aborted = !(m && QMetaObject::invokeMethod(m, "previewActive", Qt::DirectConnection, Q_RETURN_ARG(bool, active)) && active);
+    } else if (m_live.preview != Preview::None) {
+        aborted = m_tile.state != Tile::State::Drag || !m_tile.window || effects->activeWindow() != m_live.window;
+    }
+    const bool commit = !cancelled && !aborted && (p >= 1.0 || (p >= FlickMinProgress && velocity > 0.0 && p + velocity * ProjectSeconds >= 1.0));
+    m_dbgDecision = commit ? QStringLiteral("commit") : QStringLiteral("cancel");
+    if (m_live.preview == Preview::Close) {
+        if (!aborted) {
+            double slope = 0.0;
+            closeVisual(p, &slope);
+            QMetaObject::invokeMethod(motion(), "previewRelease", Qt::DirectConnection, Q_ARG(bool, commit), Q_ARG(double, velocity * slope));
+        }
+    } else if (m_live.preview != Preview::None && !aborted) {
+        double slope = 1.0;
+        const double value = rubber(p, &slope);
+        const double v = velocity * slope;
+        // the springs are the user's own settings (window-movement, or horizontal-view-movement for a view slide)
+        m_tile.since = nowSeconds();
+        const NiriAnim::Spec &spec = *m_tile.spec;
+        m_tile.spring = NiriAnim::gestureSpring(spec, value, commit ? 1.0 : 0.0, v);
+        // the zone goes on to its full size on a commit, and what has moved off its place (the window's lean, the slide)
+        // springs to nothing while the real change (kiri_motion animates the windows from where they were) carries them to
+        // where they belong: the two add up to one continuous motion from where the preview was
+        m_tile.lean = NiriAnim::gestureSpring(spec, value, 0.0, v);
+        m_tile.state = commit ? Tile::State::Commit : Tile::State::Cancel;
+        effects->addRepaintFull();
+    } else if (aborted) {
+        m_tile = Tile();
+    }
+    if (commit) {
+        runDiscrete(m_bind ? m_bind->action : QString());
+    }
+    m_live.on = false;
+    m_live.preview = Preview::None;
+    m_live.samples.clear();
+}
+
+double SwipeEffect::tileValue() const
+{
+    switch (m_tile.state) {
+    case Tile::State::Drag:
+        return m_tile.value;
+    case Tile::State::Commit:
+    case Tile::State::Cancel:
+        return std::clamp(m_tile.spring.value((m_frameTime - m_tile.since) * m_speed), 0.0, 1.3);
+    default:
+        return 0.0;
+    }
+}
+
+double SwipeEffect::tileLean() const
+{
+    switch (m_tile.state) {
+    case Tile::State::Drag:
+        return m_tile.value;
+    case Tile::State::Commit:
+    case Tile::State::Cancel:
+        return std::clamp(m_tile.lean.value((m_frameTime - m_tile.since) * m_speed), 0.0, 1.3);
+    default:
+        return 0.0;
+    }
+}
+
+// the zone's opacity factor: full while the fingers are down, faded out after a commit
+double SwipeEffect::tileFade() const
+{
+    if (m_tile.state == Tile::State::Commit) {
+        const double x = std::clamp((m_frameTime - m_tile.since) / ZoneFade, 0.0, 1.0);
+        return 1.0 - x * x;
+    }
+    return 1.0;
+}
+
+static QRectF lerpRect(const QRectF &a, const QRectF &b, double t)
+{
+    return QRectF(a.x() + (b.x() - a.x()) * t, a.y() + (b.y() - a.y()) * t, a.width() + (b.width() - a.width()) * t, a.height() + (b.height() - a.height()) * t);
+}
+
+static QPointF tileDirection(const QString &action)
+{
+    if (action.endsWith(QLatin1String("left"))) {
+        return QPointF(-1, 0);
+    }
+    if (action.endsWith(QLatin1String("right"))) {
+        return QPointF(1, 0);
+    }
+    if (action.endsWith(QLatin1String("up"))) {
+        return QPointF(0, -1);
+    }
+    return QPointF(0, 1);
+}
+
+// where a window of the preview is painted away from its place
+QPointF SwipeEffect::previewOffset(EffectWindow *w) const
+{
+    if (!tileActive()) {
+        return QPointF();
+    }
+    const double lean = tileLean();
+    if (m_tile.kind == Preview::Tile) {
+        for (const QPointer<EffectWindow> &member : m_tile.family) {
+            if (member == w) {
+                return tileDirection(m_tile.action) * (LeanPixels * lean);
+            }
+        }
+    } else if (m_tile.kind == Preview::Slide) {
+        const auto it = m_tile.offsets.constFind(w);
+        if (it != m_tile.offsets.constEnd()) {
+            return *it * lean;
+        }
+        for (const QPointer<EffectWindow> &member : m_tile.family) { // a dialog goes with its window
+            if (member == w) {
+                return m_tile.offsets.value(m_tile.window) * lean;
+            }
+        }
+    }
+    return QPointF();
+}
+
+// a rounded rectangle as a closed outline of points, clockwise from the end of the top-left corner
+static QList<QPointF> roundedOutline(const QRectF &r, double radius)
+{
+    radius = std::clamp(radius, 0.0, std::min(r.width(), r.height()) / 2);
+    const int segments = radius > 0 ? 10 : 1;
+    QList<QPointF> points;
+    const QPointF centers[4] = {{r.right() - radius, r.top() + radius}, {r.right() - radius, r.bottom() - radius}, {r.left() + radius, r.bottom() - radius}, {r.left() + radius, r.top() + radius}};
+    for (int corner = 0; corner < 4; corner++) {
+        for (int i = 0; i <= segments; i++) {
+            const double angle = (-90.0 + 90.0 * corner + 90.0 * i / segments) * M_PI / 180.0;
+            points.append(centers[corner] + QPointF(std::cos(angle), std::sin(angle)) * radius);
+        }
+    }
+    return points;
+}
+
+// the filled rounded rectangle, or just the band `inset` wide inside its outline, in the accent colour
+void SwipeEffect::drawRounded(const QRectF &device, double radius, double inset, double alpha)
+{
+    if (alpha <= 0.002 || device.width() < 2 || device.height() < 2) {
+        return;
+    }
+    GLShader *shader = ShaderManager::instance()->getBoundShader();
+    shader->setUniform(GLShader::ColorUniform::Color, QVector4D(m_accent.redF() * alpha, m_accent.greenF() * alpha, m_accent.blueF() * alpha, alpha));
+    const QList<QPointF> outer = roundedOutline(device, radius);
+    std::vector<QVector2D> vertices;
+    if (inset <= 0) {
+        const QPointF c = device.center();
+        for (int i = 0; i < outer.size(); i++) {
+            const QPointF &a = outer[i], &b = outer[(i + 1) % outer.size()];
+            vertices.insert(vertices.end(), {QVector2D(c), QVector2D(a), QVector2D(b)});
+        }
+    } else {
+        const QList<QPointF> inner = roundedOutline(device.adjusted(inset, inset, -inset, -inset), std::max(radius - inset, 0.0));
+        for (int i = 0; i < outer.size(); i++) {
+            const int j = (i + 1) % outer.size();
+            vertices.insert(vertices.end(), {QVector2D(outer[i]), QVector2D(outer[j]), QVector2D(inner[i]), QVector2D(inner[i]), QVector2D(outer[j]), QVector2D(inner[j])});
+        }
+    }
+    GLVertexBuffer *vbo = GLVertexBuffer::streamingBuffer();
+    vbo->reset();
+    vbo->setVertices(vertices);
+    vbo->render(GL_TRIANGLES);
+}
+
+// one drawing session: the colour shader bound, blending on
+void SwipeEffect::drawAccent(const RenderTarget &renderTarget, const RenderViewport &viewport, const std::function<void()> &draw)
+{
+    ShaderManager *manager = ShaderManager::instance();
+    manager->pushShader(ShaderTrait::UniformColor);
+    GLShader *shader = manager->getBoundShader();
+    shader->setUniform(GLShader::Mat4Uniform::ModelViewProjectionMatrix, viewport.projectionMatrix());
+    shader->setColorspaceUniforms(ColorDescription::sRGB, renderTarget.colorDescription(), RenderingIntent::Perceptual);
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+    draw();
+    glDisable(GL_BLEND);
+    manager->popShader();
+}
+
+// The tile zone: a rounded translucent accent rectangle that grows from the window's frame to the target as p grows, drawn
+// under the window being tiled (but over the others) so the window leans over it, like the snap previews of Mint and GNOME.
+// It fades in with the progress, out after a commit.
+void SwipeEffect::drawZone(const RenderTarget &renderTarget, const RenderViewport &viewport)
+{
+    EffectWindow *w = m_tile.window;
+    const QRectF area = QRectF(effects->clientArea(MaximizeArea, w));
+    const QRectF frame = QRectF(w->frameGeometry());
+    QRectF target = area;
+    if (m_tile.action.endsWith(QLatin1String("left"))) {
+        target = QRectF(area.x(), area.y(), area.width() / 2, area.height());
+    } else if (m_tile.action.endsWith(QLatin1String("right"))) {
+        target = QRectF(area.x() + area.width() / 2, area.y(), area.width() / 2, area.height());
+    } else if (m_tile.action.endsWith(QLatin1String("down"))) {
+        target = QRectF(area.x() + area.width() * 0.2, area.y() + area.height() * 0.2, area.width() * 0.6, area.height() * 0.6);
+    }
+    const double grow = tileValue();
+    const double fade = smooth01(grow / 0.45) * tileFade();
+    if (fade <= 0.002) {
+        return;
+    }
+    // the zone keeps a small margin off the screen edge and the other half, like the columns' gaps
+    const QRectF zone = lerpRect(frame, target.adjusted(6, 6, -6, -6), std::min(grow, 1.0));
+    const QRectF device = QRectF(viewport.mapToRenderTarget(KWin::RectF(zone)));
+    const double scale = viewport.scale();
+    const double radius = std::max(m_radius, 8.0) * scale;
+    drawAccent(renderTarget, viewport, [&] {
+        drawRounded(device, radius, 0, ZoneFillAlpha * fade);
+        drawRounded(device, radius, std::max(3.0, 3.0 * scale), ZoneLineAlpha * fade);
+    });
+}
+
+// the progress hint of an action without a visual: the focus ring brightens around the window
+void SwipeEffect::drawHint(const RenderTarget &renderTarget, const RenderViewport &viewport)
+{
+    EffectWindow *w = m_tile.window;
+    const double fade = smooth01(tileValue() / 0.8);
+    if (fade <= 0.002) {
+        return;
+    }
+    const double scale = viewport.scale();
+    const double grow = 3.0 + 3.0 * std::min(tileValue(), 1.0);
+    const QRectF frame = QRectF(w->frameGeometry()).adjusted(-grow, -grow, grow, grow);
+    const QRectF device = QRectF(viewport.mapToRenderTarget(KWin::RectF(frame)));
+    drawAccent(renderTarget, viewport, [&] {
+        drawRounded(device, (m_radius + grow) * scale, std::max(2.0, 3.0 * scale), 0.75 * fade);
+    });
+}
+
+void SwipeEffect::runDiscrete(const QString &action)
+{
+    m_dbgFired << action;
+    QDBusMessage message = QDBusMessage::createMethodCall(QStringLiteral("org.kde.kglobalaccel"), QStringLiteral("/component/kiri"),
+                                                          QStringLiteral("org.kde.kglobalaccel.Component"), QStringLiteral("invokeShortcut"));
+    message << action;
+    auto *watcher = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(message), this);
+    connect(watcher, &QDBusPendingCallWatcher::finished, watcher, [action](QDBusPendingCallWatcher *w) {
+        if (w->isError()) {
+            qCWarning(KIRI_SWIPE) << "gesture bind: invoking" << action << "failed:" << w->error().message();
+        }
+        w->deleteLater();
+    });
 }
 
 void SwipeEffect::swipeGestureUpdate(PointerSwipeGestureUpdateEvent *event)
@@ -238,14 +1013,23 @@ void SwipeEffect::swipeGestureUpdate(PointerSwipeGestureUpdateEvent *event)
         m_cumulative += QPointF(ux, uy);
         if (m_cumulative.x() * m_cumulative.x() + m_cumulative.y() * m_cumulative.y() >= AxisLockDistance * AxisLockDistance) {
             m_phase = std::abs(m_cumulative.x()) > std::abs(m_cumulative.y()) ? Phase::Horizontal : Phase::Vertical;
-            if (m_phase == Phase::Horizontal && m_fingers == 3) {
-                lockVisual();
-            }
+            const bool horizontal = m_phase == Phase::Horizontal;
+            lockAction(horizontal, horizontal ? m_cumulative.x() > 0 : m_cumulative.y() > 0);
             // like niri, the travel before the lock is dropped; the view starts with this event's delta
+            if (m_action == Action::Discrete) {
+                // a discrete bind counts the whole travel; it runs once the travel passes the threshold
+                discreteStep(event->time);
+                return;
+            }
         }
     }
-    // 3 fingers: the horizontal travel scrolls the view; 4 fingers: the vertical travel opens the overview
-    if (m_phase == Phase::Horizontal && m_fingers == 3) {
+    if (m_action == Action::Discrete) {
+        m_travel += (m_axisH ? ux : uy) * m_dirSign;
+        discreteStep(event->time);
+        return;
+    }
+    // the bound fingers: the horizontal travel scrolls the view, the vertical travel opens the overview
+    if (m_phase == Phase::Horizontal && m_action == Action::Scroll) {
         const double dx = m_natural ? -ux : ux; // niri inverts the delta with natural scrolling
         m_queue.append({event->time.count() / 1000.0, dx});
         m_pos += dx;
@@ -253,7 +1037,7 @@ void SwipeEffect::swipeGestureUpdate(PointerSwipeGestureUpdateEvent *event)
         if (m_visual == Visual::Drag) {
             effects->addRepaintFull();
         }
-    } else if (m_phase == Phase::Vertical && m_fingers == 4) {
+    } else if (m_phase == Phase::Vertical && m_action == Action::Overview) {
         // niri's overview gesture uses the delta as the touchpad reports it (uninverted_delta_y), not the natural-
         // scrolling one
         m_queue.append({event->time.count() / 1000.0, uy});
@@ -280,6 +1064,7 @@ void SwipeEffect::pointerButton(PointerButtonEvent *event)
         m_fingers = 3;
         m_pointer = true;
         m_pointerSwipe = true;
+        m_action = Action::None;
         m_consume = true;
         m_phase = Phase::Pending;
         m_id++;
@@ -379,9 +1164,19 @@ bool SwipeEffect::consumesPointerButton(PointerButtonEvent *event)
     return true;
 }
 
-void SwipeEffect::finish(std::chrono::microseconds time)
+void SwipeEffect::finish(std::chrono::microseconds time, bool cancelled)
 {
     if (m_phase == Phase::Idle) {
+        return;
+    }
+    if (m_action == Action::Discrete) {
+        if (m_bind && !m_bind->immediate) {
+            liveEnd(cancelled, time);
+        }
+        // nothing for the script to hear about
+        m_phase = Phase::Idle;
+        m_action = Action::None;
+        m_bind.reset();
         return;
     }
     qCDebug(KIRI_SWIPE) << "end" << std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
@@ -404,20 +1199,34 @@ void SwipeEffect::swipeGestureEnd(PointerSwipeGestureEndEvent *event)
 
 void SwipeEffect::swipeGestureCancelled(PointerSwipeGestureCancelEvent *event)
 {
-    finish(event->time);
+    finish(event->time, true);
 }
 
 // what poll() reports for the swipe that is running now; forceEnd: it is over (a new one starts on top of it)
 QString SwipeEffect::snapshot(bool forceEnd) const
 {
     static const char phases[] = {'i', 'p', 'h', 'v'};
-    QString out = QStringLiteral("{\"id\":%1,\"f\":%4,\"phase\":\"%2\",\"end\":%3,\"d0\":%5,\"ptr\":%6,\"ev\":[")
+    // a: what the script does with it, s view scroll or o overview (a swipe that is not locked yet, or nobody's, is the
+    // one the finger count has a bind for)
+    const QList<KiriGestures::Bind> &binds = NiriAnim::gestures().binds;
+    QString action;
+    if (m_pointerSwipe || m_action == Action::Scroll) {
+        action = QStringLiteral("s");
+    } else if (m_action == Action::Overview) {
+        action = QStringLiteral("o");
+    } else if (m_action == Action::None) {
+        action = KiriGestures::hasKindFor(binds, m_fingers, KiriGestures::Kind::ViewScroll, m_mods) ? QStringLiteral("s")
+            : KiriGestures::hasKindFor(binds, m_fingers, KiriGestures::Kind::Overview, m_mods)      ? QStringLiteral("o")
+                                                                                           : QString();
+    }
+    QString out = QStringLiteral("{\"id\":%1,\"f\":%4,\"phase\":\"%2\",\"end\":%3,\"d0\":%5,\"ptr\":%6,\"a\":\"%7\",\"ev\":[")
                       .arg(m_id)
                       .arg(QLatin1Char(phases[static_cast<int>(m_phase)]))
                       .arg(m_ended || forceEnd ? QStringLiteral("true") : QStringLiteral("false"))
                       .arg(m_fingers)
                       .arg(m_d0, 0, 'f', 3)
-                      .arg(m_pointerSwipe ? QStringLiteral("true") : QStringLiteral("false"));
+                      .arg(m_pointerSwipe ? QStringLiteral("true") : QStringLiteral("false"))
+                      .arg(action);
     for (int i = 0; i < m_queue.size(); i++) {
         out += QStringLiteral("%1[%2,%3]").arg(i ? QStringLiteral(",") : QString()).arg(m_queue[i].ms, 0, 'f', 3).arg(m_queue[i].dx, 0, 'f', 4);
     }
@@ -458,7 +1267,7 @@ double SwipeEffect::nowSeconds()
 
 bool SwipeEffect::isActive() const
 {
-    return m_visual != Visual::Off;
+    return m_visual != Visual::Off || tileActive();
 }
 
 int SwipeEffect::requestedEffectChainPosition() const
@@ -698,6 +1507,21 @@ bool SwipeEffect::command(const QString &json)
 void SwipeEffect::prePaintScreen(ScreenPrePaintData &data)
 {
     m_frameTime = nowSeconds();
+    if (tileActive() && effects->activeFullScreenEffect()) {
+        m_tile = Tile(); // the overview opened mid-preview
+    }
+    if (tileActive()) {
+        const double elapsed = (m_frameTime - m_tile.since) * m_speed;
+        const double springs = std::max(m_tile.spring.duration(), m_tile.lean.duration());
+        const bool done = (m_tile.state == Tile::State::Commit && elapsed >= springs && m_frameTime - m_tile.since > ZoneFade + 0.05)
+            || (m_tile.state == Tile::State::Cancel && elapsed >= springs) || !m_tile.window;
+        if (done) {
+            m_tile = Tile();
+        } else {
+            data.mask |= PAINT_SCREEN_WITH_TRANSFORMED_WINDOWS;
+            effects->addRepaintFull();
+        }
+    }
     pruneGhosts();
     for (auto it = m_glide.begin(); it != m_glide.end(); ++it) {
         if (it->since < 0.0) {
@@ -754,6 +1578,13 @@ void SwipeEffect::prePaintScreen(ScreenPrePaintData &data)
 
 void SwipeEffect::prePaintWindow(RenderView *view, EffectWindow *w, WindowPrePaintData &data)
 {
+    if (tileActive() && previewOffset(w) != QPointF()) {
+        data.setTransformed();
+    }
+    if (tileActive() && w == m_tile.window) {
+        data.setTransformed();
+        data.setTranslucent();
+    }
     if (m_visual != Visual::Off && m_began && (windowOffset(w) != 0.0 || parkLift(w) != 0.0)) {
         data.setTransformed();
     }
@@ -763,11 +1594,29 @@ void SwipeEffect::prePaintWindow(RenderView *view, EffectWindow *w, WindowPrePai
 // Applied in paintWindow so that blur effects, which blur in drawWindow, see where the window is painted
 KIRI_PAINT_RET SwipeEffect::paintWindow(const RenderTarget &renderTarget, const RenderViewport &viewport, EffectWindow *w, int mask, const Region &deviceRegion, WindowPaintData &data)
 {
+    const bool preview = tileActive() && m_tile.window;
+    if (preview) {
+        // the windows of a preview are painted away from their place (the tile lean, the slide)
+        const QPointF offset = previewOffset(w);
+        data.setXTranslation(data.xTranslation() + offset.x());
+        data.setYTranslation(data.yTranslation() + offset.y());
+        if (m_tile.kind == Preview::Tile && w == m_tile.window) {
+            drawZone(renderTarget, viewport); // under the window
+        }
+    }
     if (m_visual != Visual::Off && m_began) {
         data.setXTranslation(data.xTranslation() + windowOffset(w));
         data.setYTranslation(data.yTranslation() - parkLift(w));
     }
-    return effects->paintWindow(renderTarget, viewport, w, mask, deviceRegion, data);
+    const bool result = KIRI_CALL(effects->paintWindow(renderTarget, viewport, w, mask, deviceRegion, data));
+    if (preview && m_tile.kind == Preview::Hint && w == m_tile.window) {
+        drawHint(renderTarget, viewport); // over it
+    }
+    if (m_recording && preview && w == m_tile.window) {
+        const QPointF o = previewOffset(w);
+        m_recorded << QStringLiteral("[%1,\"%2\",%3,%4,%5,%6]").arg(m_frameTime, 0, 'f', 4).arg(QLatin1Char(m_tile.state == Tile::State::Drag ? 'd' : (m_tile.state == Tile::State::Commit ? 'c' : 'k'))).arg(tileValue(), 0, 'f', 5).arg(tileLean(), 0, 'f', 5).arg(o.x(), 0, 'f', 2).arg(o.y(), 0, 'f', 2);
+    }
+    KIRI_RET(result);
 }
 
 void SwipeEffect::postPaintScreen()
@@ -794,7 +1643,203 @@ void SwipeEffect::postPaintScreen()
     } else if (m_visual != Visual::Off) {
         effects->addRepaintFull();
     }
+    if (tileActive()) {
+        effects->addRepaintFull(); // the preview animates until its springs are done
+    }
     effects->postPaintScreen();
+}
+
+// KWin triggers a gesture's action from a queued connection, so the hits arrive after debugSwipe returned
+static QHash<int, int> &probeHits()
+{
+    static QHash<int, int> hits;
+    return hits;
+}
+
+int SwipeEffect::debugProbeHits()
+{
+    int total = 0;
+    for (int hit : std::as_const(probeHits())) {
+        total += hit;
+    }
+    return total;
+}
+
+// ---- test hook: a synthetic touchpad swipe or pinch through the real spies and filters (tools/test-mode.sh)
+// KWin's own gestures stand in for "a gesture that is not ours": one probe per direction (and pinch direction) at this
+// finger count; they stay registered (KWin cannot drop them) and only count
+void SwipeEffect::debugProbes(int fingers)
+{
+    static QSet<int> registered;
+    const SwipeDirection directions[] = {SwipeDirection::Left, SwipeDirection::Right, SwipeDirection::Up, SwipeDirection::Down};
+    for (int d = 0; d < 4; d++) {
+        const int key = fingers * 10 + d;
+        if (!registered.contains(key)) {
+            registered.insert(key);
+            auto *probe = new QAction;
+            connect(probe, &QAction::triggered, probe, [key] { probeHits()[key]++; });
+            input()->registerTouchpadSwipeShortcut(directions[d], fingers, probe);
+        }
+    }
+    const PinchDirection pinches[] = {PinchDirection::Expanding, PinchDirection::Contracting};
+    for (int d = 0; d < 2; d++) {
+        const int key = fingers * 10 + 4 + d;
+        if (!registered.contains(key)) {
+            registered.insert(key);
+            auto *probe = new QAction;
+            connect(probe, &QAction::triggered, probe, [key] { probeHits()[key]++; });
+            input()->registerTouchpadPinchShortcut(pinches[d], fingers, probe);
+        }
+    }
+}
+
+void SwipeEffect::debugEvent(bool pinch, const QString &phase, int fingers, const QString &value, std::chrono::microseconds time)
+{
+    if (phase == QLatin1String("begin")) {
+        if (pinch) {
+            PointerPinchGestureBeginEvent begin{.fingerCount = fingers, .time = time};
+            input()->processSpies(&InputEventSpy::pinchGestureBegin, &begin);
+            input()->processFilters(&InputEventFilter::pinchGestureBegin, &begin);
+        } else {
+            PointerSwipeGestureBeginEvent begin{.fingerCount = fingers, .time = time};
+            input()->processSpies(&InputEventSpy::swipeGestureBegin, &begin);
+            input()->processFilters(&InputEventFilter::swipeGestureBegin, &begin);
+        }
+    } else if (phase == QLatin1String("update")) {
+        if (pinch) {
+            PointerPinchGestureUpdateEvent update{.scale = value.toDouble(), .angleDelta = 0.0, .delta = QPointF(), .time = time};
+            input()->processSpies(&InputEventSpy::pinchGestureUpdate, &update);
+            input()->processFilters(&InputEventFilter::pinchGestureUpdate, &update);
+        } else {
+            const QStringList xy = value.split(QLatin1Char(','));
+            PointerSwipeGestureUpdateEvent update{.delta = QPointF(xy.value(0).toDouble(), xy.value(1).toDouble()), .time = time};
+            input()->processSpies(&InputEventSpy::swipeGestureUpdate, &update);
+            input()->processFilters(&InputEventFilter::swipeGestureUpdate, &update);
+        }
+    } else if (phase == QLatin1String("cancel")) {
+        if (pinch) {
+            PointerPinchGestureCancelEvent cancel{.time = time};
+            input()->processSpies(&InputEventSpy::pinchGestureCancelled, &cancel);
+            input()->processFilters(&InputEventFilter::pinchGestureCancelled, &cancel);
+        } else {
+            PointerSwipeGestureCancelEvent cancel{.time = time};
+            input()->processSpies(&InputEventSpy::swipeGestureCancelled, &cancel);
+            input()->processFilters(&InputEventFilter::swipeGestureCancelled, &cancel);
+        }
+        m_modsOverride.reset();
+    } else {
+        if (pinch) {
+            PointerPinchGestureEndEvent end{.time = time};
+            input()->processSpies(&InputEventSpy::pinchGestureEnd, &end);
+            input()->processFilters(&InputEventFilter::pinchGestureEnd, &end);
+        } else {
+            PointerSwipeGestureEndEvent end{.time = time};
+            input()->processSpies(&InputEventSpy::swipeGestureEnd, &end);
+            input()->processFilters(&InputEventFilter::swipeGestureEnd, &end);
+        }
+        m_modsOverride.reset();
+    }
+}
+
+QString SwipeEffect::debugReport(const QString &before)
+{
+    QJsonObject out;
+    // the swipe as the script's poll() would have seen it (before its end), the discrete actions that ran, which events
+    // the filter consumed, what the release decided
+    out[QStringLiteral("poll")] = QJsonDocument::fromJson(before.toUtf8()).object();
+    out[QStringLiteral("fired")] = QJsonArray::fromStringList(m_dbgFired);
+    QJsonArray consumed;
+    for (bool c : std::as_const(m_dbgConsumed)) {
+        consumed.append(c);
+    }
+    out[QStringLiteral("consumed")] = consumed;
+    out[QStringLiteral("decision")] = m_dbgDecision;
+    return QString::fromUtf8(QJsonDocument(out).toJson(QJsonDocument::Compact));
+}
+
+// spec: "dx,dy[@ms];...;end" (a pinch: "scale[@ms];...;end"), or ";cancel". The events are stamped 16 ms apart unless @ms
+// says otherwise (the speed of the fingers matters to a release)
+QString SwipeEffect::debugRun(bool pinch, int fingers, const QString &spec, int modifiers)
+{
+    debugProbes(fingers);
+    probeHits().clear();
+    m_dbgFired.clear();
+    m_dbgConsumed.clear();
+    m_dbgDecision.clear();
+    m_modsOverride = Qt::KeyboardModifiers(modifiers);
+    auto now = [] { return std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now().time_since_epoch()); };
+    std::chrono::microseconds time = now();
+    debugEvent(pinch, QStringLiteral("begin"), fingers, QString(), time);
+    bool cancelled = false;
+    QString before;
+    for (const QString &part : spec.split(QLatin1Char(';'), Qt::SkipEmptyParts)) {
+        if (part == QLatin1String("end") || part == QLatin1String("cancel")) {
+            cancelled = part == QLatin1String("cancel");
+            continue;
+        }
+        QString value = part;
+        int ms = 16;
+        const int at = part.indexOf(QLatin1Char('@'));
+        if (at >= 0) {
+            value = part.left(at);
+            ms = part.mid(at + 1).toInt();
+        }
+        time += std::chrono::milliseconds(ms);
+        debugEvent(pinch, QStringLiteral("update"), fingers, value, time);
+    }
+    before = snapshot(false);
+    time += std::chrono::milliseconds(16);
+    debugEvent(pinch, cancelled ? QStringLiteral("cancel") : QStringLiteral("end"), fingers, QString(), time);
+    return debugReport(before);
+}
+
+QString SwipeEffect::debugSwipe(int fingers, const QString &spec, int modifiers)
+{
+    return debugRun(false, fingers, spec, modifiers);
+}
+
+QString SwipeEffect::debugPinch(int fingers, const QString &spec, int modifiers)
+{
+    return debugRun(true, fingers, spec, modifiers);
+}
+
+// one event at a time, stamped now: lets the compositor paint frames in between (the smoothness checks)
+QString SwipeEffect::debugGesture(const QString &kind, const QString &phase, int fingers, const QString &value, int modifiers)
+{
+    const bool pinch = kind == QLatin1String("pinch");
+    if (phase == QLatin1String("begin")) {
+        debugProbes(fingers);
+        probeHits().clear();
+        m_dbgFired.clear();
+        m_dbgConsumed.clear();
+        m_dbgDecision.clear();
+        m_modsOverride = Qt::KeyboardModifiers(modifiers);
+    }
+    debugEvent(pinch, phase, fingers, value, std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now().time_since_epoch()));
+    return debugReport(QString());
+}
+
+QString SwipeEffect::debugVisual(bool start)
+{
+    if (start) {
+        m_recording = true;
+        m_recorded.clear();
+        return QStringLiteral("[]");
+    }
+    const QString out = QLatin1Char('[') + m_recorded.join(QLatin1Char(',')) + QLatin1Char(']');
+    m_recorded.clear();
+    return out;
+}
+
+QString SwipeEffect::debugLive()
+{
+    QJsonObject out;
+    out[QStringLiteral("on")] = m_live.on;
+    out[QStringLiteral("p")] = m_live.p;
+    out[QStringLiteral("tile")] = m_tile.state != Tile::State::Off;
+    out[QStringLiteral("kind")] = m_live.preview == Preview::Close ? QStringLiteral("close") : m_live.preview == Preview::Tile ? QStringLiteral("tile") : m_live.preview == Preview::Slide ? QStringLiteral("slide") : m_live.preview == Preview::Hint ? QStringLiteral("hint") : QStringLiteral("none");
+    out[QStringLiteral("decision")] = m_dbgDecision;
+    return QString::fromUtf8(QJsonDocument(out).toJson(QJsonDocument::Compact));
 }
 
 } // namespace KWin

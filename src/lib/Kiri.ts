@@ -54,10 +54,13 @@ function setRingConfig(config: Config) {
     if (typeof qmlBase === "undefined") {
         return;
     }
+    // the continuous gestures need a handler each so that KWin hands the swipe to the script; bad lines go to the log
+    const gestures = GestureBinds.effective(config);
+    for (const error of gestures.errors) {
+        log("gestureBinds, skipped:", error);
+    }
     (qmlBase as any).gestureConfig = {
-        scroll: config.gestureScroll,
-        desktopSwitch: config.gestureDesktopSwitch,
-        overview: config.gestureOverview,
+        handlers: GestureBinds.handlers(gestures.binds),
     };
     (qmlBase as any).ringConfig = {
         cornerRadius: config.cornerRadius,
