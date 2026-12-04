@@ -1022,6 +1022,7 @@ class ClientManager {
         }
         let drag = this.gestureDragState;
         if (drag !== null && drag.id !== id) {
+            log(`gesture drag: a new swipe (${id}) began while ${drag.id} was running, the old one is ended (it stays where it is)`);
             this.gestureDragFinish(true);
             drag = null;
         }
@@ -1203,8 +1204,10 @@ class ClientManager {
         setInsertHint(target === null ? null : target.rect, String(kwinClient.internalId));
     }
 
-    // the fingers let go (or the touchpad cancelled the gesture: nothing moves)
+    // the fingers let go. A touchpad cancel (a finger lifted early, the finger count changed) is a release as well: the window
+    // stays where the fingers carried it, on the desktop it was carried to.
     public gestureDragFinish(cancelled: boolean) {
+        log(`gesture drag: end (cancelled=${cancelled})`);
         const drag = this.gestureDragState;
         this.gestureDragState = null;
         if (drag === null) {
@@ -1215,13 +1218,9 @@ class ClientManager {
         drag.edgeTimer?.destroy();
         setInsertHint(null);
         const window = drag.window;
-        if (cancelled && drag.moved && drag.origin !== null) {
-            this.gestureDragRestore(drag, drag.origin);
-            return;
-        }
         if (window === null) {
             // a floating window is put where the fingers carried it, the picture of the effect settles into that
-            if (!cancelled) {
+            {
                 const frame = drag.startFrame;
                 const kwinClient = drag.client.kwinClient;
                 const area = Workspace.clientArea(ClientAreaOption.FullScreenArea, kwinClient.output, Clients.getKwinDesktopApprox(kwinClient));
@@ -1231,7 +1230,7 @@ class ClientManager {
             }
             return;
         }
-        if (cancelled || (!drag.moved && Math.hypot(drag.x - drag.startX, drag.y - drag.startY) < ClientManager.GESTURE_DROP_MIN)) {
+        if (!drag.moved && Math.hypot(drag.x - drag.startX, drag.y - drag.startY) < ClientManager.GESTURE_DROP_MIN) {
             return;
         }
         const desktop = this.desktopManager.getDesktopForClient(window.client.kwinClient);
@@ -1244,29 +1243,6 @@ class ClientManager {
             return;
         }
         this.placeWindow(window, desktop, columns, target);
-    }
-
-    // a cancelled drag that had moved the window to another desktop: back to the desktop, the column and the place it came from
-    private gestureDragRestore(drag: ClientManager.GestureDrag, origin: ClientManager.GestureOrigin) {
-        const kwinClient = drag.client.kwinClient;
-        const window = drag.window;
-        if (window !== null && origin.column !== null && origin.grid !== null) {
-            const grid = origin.grid;
-            if (origin.alone) {
-                const left = origin.leftColumn !== null && origin.leftColumn.grid === grid ? origin.leftColumn : null;
-                window.column.moveToGrid(grid, left);
-            } else if (window.column !== origin.column) {
-                const above = origin.above !== null && origin.above.column === origin.column ? origin.above : null;
-                window.moveToColumn(origin.column, true, FocusPassing.Type.None, above);
-                kwinClient.desktops = [origin.kwinDesktop];
-            }
-            gotoDesktop(origin.kwinDesktop, "gesture-drag", kwinClient.output);
-            window.focus();
-        } else if (window === null) {
-            kwinClient.desktops = [origin.kwinDesktop];
-            gotoDesktop(origin.kwinDesktop, "gesture-drag", kwinClient.output);
-            activateWindow(kwinClient, "gesture-drag");
-        }
     }
 
     public gestureDragEnded() {

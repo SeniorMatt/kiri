@@ -145,9 +145,20 @@ bool SwipeEffect::filterSwipe(int kind, const QPointF &delta, std::chrono::micro
     }
     bool consumed = false;
     const KiriGestures::Settings &binds = NiriAnim::gestures();
+    if (kind != 0 && m_swipeSwallowed) {
+        // the rest of a touch that already ended a gesture of ours: nothing of it runs, nothing of it reaches KWin
+        m_swipeSwallowed = kind < 2;
+        m_dbgConsumed.append(true);
+        return true;
+    }
     if (kind == 0) {
         m_hold = Hold::None;
         m_held.clear();
+        m_swipeSwallowed = KiriGestures::swallowsGesture(fingers);
+        if (m_swipeSwallowed) {
+            m_dbgConsumed.append(true);
+            return true;
+        }
         if (KiriGestures::hasDiscrete(binds.binds, fingers, m_mods)) {
             m_hold = Hold::Holding;
             m_heldFingers = fingers;
@@ -192,9 +203,19 @@ bool SwipeEffect::filterPinch(int kind, double scale, double angle, const QPoint
         return false;
     }
     bool consumed = false;
+    if (kind != 0 && m_pinchSwallowed) {
+        m_pinchSwallowed = kind < 2;
+        m_dbgConsumed.append(true);
+        return true;
+    }
     if (kind == 0) {
         m_pinchHold = Hold::None;
         m_heldPinch.clear();
+        m_pinchSwallowed = KiriGestures::swallowsGesture(fingers);
+        if (m_pinchSwallowed) {
+            m_dbgConsumed.append(true);
+            return true;
+        }
         if (KiriGestures::hasPinch(NiriAnim::gestures().binds, fingers, m_mods)) {
             m_pinchHold = Hold::Holding;
             m_heldFingers = fingers;
@@ -246,6 +267,11 @@ static constexpr double PinchLock = 0.03;
 
 void SwipeEffect::pinchGestureBegin(PointerPinchGestureBeginEvent *event)
 {
+    if (KiriGestures::swallowsGesture(event->fingerCount)) {
+        m_pinchPhase = PinchPhase::Idle;
+        m_pinchBind.reset();
+        return;
+    }
     m_mods = currentMods();
     if (m_heldButton != Qt::NoButton) {
         m_heldUsed = true;
@@ -292,6 +318,9 @@ void SwipeEffect::pinchGestureUpdate(PointerPinchGestureUpdateEvent *event)
 
 void SwipeEffect::pinchGestureEnd(PointerPinchGestureEndEvent *event)
 {
+    if (m_pinchPhase == PinchPhase::Locked) {
+        KiriGestures::markGestureEnd(m_pinchFingers);
+    }
     if (m_pinchPhase == PinchPhase::Locked && m_pinchBind && !m_pinchBind->immediate) {
         liveEnd(false, event->time);
     }
@@ -302,6 +331,9 @@ void SwipeEffect::pinchGestureEnd(PointerPinchGestureEndEvent *event)
 
 void SwipeEffect::pinchGestureCancelled(PointerPinchGestureCancelEvent *event)
 {
+    if (m_pinchPhase == PinchPhase::Locked) {
+        KiriGestures::markGestureEnd(m_pinchFingers);
+    }
     if (m_pinchPhase == PinchPhase::Locked && m_pinchBind && !m_pinchBind->immediate) {
         liveEnd(true, event->time);
     }
@@ -460,6 +492,13 @@ bool SwipeEffect::supported()
 
 void SwipeEffect::swipeGestureBegin(PointerSwipeGestureBeginEvent *event)
 {
+    if (KiriGestures::swallowsGesture(event->fingerCount)) {
+        // the rest of a touch that just ended a gesture of ours (a finger lifted early, libinput cancelled the swipe and
+        // began another with the fingers left): not a gesture of its own; the filter consumes it
+        m_phase = Phase::Idle;
+        m_action = Action::None;
+        return;
+    }
     stashPrevious();
     m_queue.clear();
     m_ended = false;
@@ -1445,6 +1484,9 @@ void SwipeEffect::finish(std::chrono::microseconds time, bool cancelled)
     if (m_phase == Phase::Idle) {
         return;
     }
+    if (m_action != Action::None && !m_pointerSwipe) {
+        KiriGestures::markGestureEnd(m_fingers);
+    }
     if (m_action == Action::Discrete) {
         if (m_bind && !m_bind->immediate) {
             liveEnd(cancelled, time);
@@ -1486,7 +1528,9 @@ void SwipeEffect::swipeGestureEnd(PointerSwipeGestureEndEvent *event)
 
 void SwipeEffect::swipeGestureCancelled(PointerSwipeGestureCancelEvent *event)
 {
-    finish(event->time, true);
+    // libinput cancels a swipe when the number of fingers changes (one lifts early) and begins a new one with the fingers
+    // left, and KWin passes that on as a cancel: it is the end of the gesture where the fingers were, not a take-back
+    finish(event->time, false);
 }
 
 // what poll() reports for the swipe that is running now; forceEnd: it is over (a new one starts on top of it)
@@ -2095,6 +2139,8 @@ QString SwipeEffect::debugReport(const QString &before)
 // says otherwise (the speed of the fingers matters to a release)
 QString SwipeEffect::debugRun(bool pinch, int fingers, const QString &spec, int modifiers)
 {
+    // a whole synthetic gesture is its own touch: the one before it does not swallow it (the gest hooks keep the real rule)
+    QCoreApplication::instance()->setProperty("kiriGestureEndMs", QVariant());
     debugProbes(fingers);
     probeHits().clear();
     m_dbgFired.clear();

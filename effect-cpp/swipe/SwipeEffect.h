@@ -222,6 +222,8 @@ private:
     int m_heldFingers = 0;
     std::chrono::microseconds m_heldTime{0};
     bool m_replaying = false;
+    bool m_swipeSwallowed = false; // the swipe that is running is the rest of a touch that just ended one of ours: consumed, nothing runs
+    bool m_pinchSwallowed = false;
     struct HeldPinch { double scale; double angle; QPointF delta; std::chrono::microseconds time; };
     QList<HeldPinch> m_heldPinch;
     Hold m_pinchHold = Hold::None;
