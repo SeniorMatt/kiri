@@ -709,7 +709,7 @@ namespace NiriImport {
                 out[kiri] = size(node) ?? "";
             }
         }
-        for (const [niri, kiri] of [["open-fullscreen", "fullscreen"], ["open-maximized", "maximized"], ["open-maximized-to-edges", "maximizedToEdges"], ["open-focused", "focused"], ["draw-border-with-background", "drawBorderWithBackground"], ["baba-is-float", "babaIsFloat"]]) {
+        for (const [niri, kiri] of [["open-fullscreen", "fullscreen"], ["open-maximized", "maximized"], ["open-maximized-to-edges", "maximizedToEdges"], ["open-focused", "focused"], ["draw-border-with-background", "drawBorderWithBackground"], ["baba-is-float", "babaIsFloat"], ["tiled-state", "tiledState"]]) {
             const value = flag(Kdl.child(rule, niri));
             if (value !== undefined) {
                 out[kiri] = value;
@@ -953,6 +953,8 @@ namespace NiriImport {
         const L = layoutLookup(globalBlocks);
 
         out["hideTitlebars"] = Kdl.find(nodes, "prefer-no-csd").length > 0;
+        // niri sets the tiled state together with prefer-no-csd and nothing else, so without it Kiri does not either
+        out["tiledState"] = out["hideTitlebars"];
         if (L("empty-workspace-above-first") !== undefined) {
             out["emptyDesktopAboveFirst"] = true;
         }
@@ -1203,7 +1205,7 @@ namespace NiriImport {
         "window-rule/default-column-display", "window-rule/default-floating-position", "window-rule/min-width", "window-rule/min-height",
         "window-rule/max-width", "window-rule/max-height", "window-rule/opacity", "window-rule/focus-ring", "window-rule/border",
         "window-rule/shadow", "window-rule/tab-indicator",
-        "window-rule/draw-border-with-background", "window-rule/baba-is-float",
+        "window-rule/draw-border-with-background", "window-rule/baba-is-float", "window-rule/tiled-state",
         "window-rule/clip-to-geometry",
         "animations/off", "animations/on", "animations/slowdown", "animations/window-open", "animations/window-close",
         "animations/window-movement", "animations/window-resize", "animations/horizontal-view-movement",

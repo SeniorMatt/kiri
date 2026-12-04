@@ -41,6 +41,7 @@ interface Config {
     tileMaximized: boolean;
     tileFullScreen: boolean;
     hideTitlebars: boolean;
+    tiledState: boolean;
     skipSwitcher: boolean;
     scrollingLazy: boolean;
     scrollingCentered: boolean;

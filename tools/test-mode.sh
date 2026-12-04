@@ -343,6 +343,17 @@ qdbus6 org.kde.KWin /Effects org.kde.kwin.Effects.loadEffect kiri_decorations >/
 kiri-mode kiri --no-osd; sleep 4
 check "dead script: kiri-mode kiri in Kiri mode starts a new one" shortcuts_work
 check "dead script: ... and the effect has its settings" eq "$(qdbus6 org.kde.KWin /KiriDecorations org.kde.kiri.Decorations.debugState)" config
+echo "-- a script replaced in the running session is the one that starts (KWin's QML cache keeps old code by URL)"
+sm=$HOME/.local/share/kwin/scripts/kiri/contents/ui/main.qml
+cp "$sm" "$HOME/main.qml.orig"
+kiri-mode plasma --no-osd; sleep 2
+sed -i '0,/Component.onCompleted: {/s//Component.onCompleted: { if (true) return;/' "$sm"
+kiri-mode kiri --no-osd; sleep 4
+check "replaced script: the new (here: broken) main.qml runs, nothing is tiled" none_tiled
+kiri-mode plasma --no-osd; sleep 2
+cp "$HOME/main.qml.orig" "$sm"
+kiri-mode kiri --no-osd; sleep 4
+check "replaced script: the restored main.qml tiles again" all_tiled
 pkill -x konsole; sleep 1
 echo "-- user changes focus policy in Kiri mode, then switches to Plasma"
 w Windows FocusPolicy FocusFollowsMouse

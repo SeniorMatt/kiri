@@ -546,3 +546,17 @@ tests.register("A rule's opacity ends when the script stops", 2, () => {
     world.destroy();
     Assert.equal(glass.opacity, 1);
 });
+
+tests.register("A tiledState rule goes to the effect, and the setting is sent to it", 1, () => {
+    const config = getDefaultConfig();
+    Assert.equal(config.tiledState, true);
+    config.windowRules = JSON.stringify([{ appId: "gtk", tiledState: false }, { appId: "foot", tiledState: true }]);
+    const { workspaceMock } = init(config);
+    const gtk = createClassClient("gtk");
+    const foot = createClassClient("foot");
+    const plain = createClassClient("plain");
+    workspaceMock.createWindows(gtk, foot, plain);
+    Assert.equal(windowDecorations.get(String(gtk.internalId))!.tiledState, false);
+    Assert.equal(windowDecorations.get(String(foot.internalId))!.tiledState, true);
+    Assert.equal(windowDecorations.get(String(plain.internalId)), undefined);
+});

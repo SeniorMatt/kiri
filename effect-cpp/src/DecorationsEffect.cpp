@@ -52,6 +52,42 @@
 
 #include <epoxy/gl.h>
 
+// xdg_toplevel's tiled states: KWin sets them only for a window in one of its own tiles, which Kiri does not use. They live in a private
+// member of KWin's XdgToplevelWindow, which is reached with the member-pointer trick (an explicit instantiation may name a private
+// member, so this is standard C++), and the configure that sends them is scheduled by starting the timer KWin's own scheduleConfigure
+// starts. The classes are not exported, so none of their functions can be linked; the layout is what KWin's header says, and the effect
+// is rebuilt for every KWin version.
+#if __has_include(<xdgshellwindow.h>)
+#define KIRI_XDG_TILED 1
+#include <xdgshellwindow.h>
+#include <window.h>
+#include <QTimer>
+
+namespace KiriPrivate
+{
+template<typename Tag, typename Tag::type Member>
+struct Robber
+{
+    friend typename Tag::type privateMember(Tag)
+    {
+        return Member;
+    }
+};
+struct NextStatesTag
+{
+    using type = KWin::XdgToplevelInterface::States KWin::XdgToplevelWindow::*;
+    friend type privateMember(NextStatesTag);
+};
+struct ConfigureTimerTag
+{
+    using type = QTimer *KWin::XdgSurfaceWindow::*;
+    friend type privateMember(ConfigureTimerTag);
+};
+template struct Robber<NextStatesTag, &KWin::XdgToplevelWindow::m_nextStates>;
+template struct Robber<ConfigureTimerTag, &KWin::XdgSurfaceWindow::m_configureTimer>;
+}
+#endif
+
 Q_LOGGING_CATEGORY(KIRI_DECO, "kiri.decorations", QtWarningMsg)
 Q_LOGGING_CATEGORY(KIRI_PAINT, "kiri.decorations.paint", QtWarningMsg)
 
@@ -63,7 +99,7 @@ namespace
 constexpr int CaptureRole = 0x4B495249;
 // set on a parked window (see setParkedPositions): the offset from its real top-left corner to where it is painted
 constexpr int ParkedOffsetRole = 0x4B495250;
-constexpr double DraggedAlpha = 0.75;
+constexpr double DraggedAlpha = 0.9; // a carried window stays almost opaque: it reads as lifted, not as a ghost
 QString shaderPath(const QString &name)
 {
     return QStandardPaths::locate(QStandardPaths::GenericDataLocation, QStringLiteral("kwin/shaders/") + name);
@@ -525,6 +561,9 @@ void Effect::postPaintScreen()
         }
         ++it;
     }
+    if (hintBusy()) {
+        again = true;
+    }
     for (auto it = m_alpha.begin(); it != m_alpha.end();) {
         const bool done = speed <= 0 || NiriAnim::moveSpring().isDone((m_frameTime - it->start) * speed);
         if (done && it->to == 1.0) {
@@ -606,6 +645,22 @@ public:
 
     bool pointerAxis(KWin::PointerAxisEvent *event) override
     {
+        if (m_held == Qt::NoButton && !m_replaying && m_effect->tabWheelEnabled()) {
+            // a plain wheel over a tab indicator switches tabs; touchpad scrolling (fingers, continuous) is left alone; emulated wheels (remote desktop) report an unknown source
+            const bool wheel = event->source != KWin::PointerAxisSource::Finger && event->source != KWin::PointerAxisSource::Continuous && event->deltaV120 != 0;
+            const bool plain = !(event->modifiers & (Qt::MetaModifier | Qt::ControlModifier | Qt::AltModifier | Qt::ShiftModifier)) && event->buttons == Qt::NoButton;
+            if (wheel && plain && m_effect->tabIndicatorAt(event->position)) {
+                // one step per notch (120), also for high-resolution wheels; down and right go to the next tab
+                m_tabSum += event->deltaV120;
+                while (std::abs(m_tabSum) >= 120) {
+                    const bool positive = m_tabSum > 0;
+                    m_tabSum -= positive ? 120 : -120;
+                    m_effect->wheelOnTab(event->position, positive ? 1 : -1);
+                }
+                return true;
+            }
+            m_tabSum = 0;
+        }
         if (m_held == Qt::NoButton || m_replaying) {
             return false;
         }
@@ -662,6 +717,7 @@ private:
     bool m_replaying = false;
     int m_sumV = 0;
     int m_sumH = 0;
+    int m_tabSum = 0;
 };
 
 Effect::Effect()
@@ -713,6 +769,13 @@ Effect::Effect()
         }
     });
     auto watch = [this](KWin::EffectWindow *w) {
+        if (w->window()) {
+            // KWin rewrites the tiled states when a window enters or leaves one of its tiles
+            connect(w->window(), &KWin::Window::requestedTileChanged, this, [this]() {
+                queueTiledSync();
+            });
+        }
+        queueTiledSync();
         connect(w, &KWin::EffectWindow::windowDamaged, this, [this](KWin::EffectWindow *w) {
             if (!m_park.isEmpty()) {
                 if (const auto it = m_parkPainted.constFind(w->internalId()); it != m_parkPainted.constEnd()) {
@@ -793,6 +856,7 @@ Effect::Effect()
         if (m_active == w) {
             m_active = nullptr;
         }
+        m_tiledSent.remove(w->internalId());
         m_park.remove(w->internalId());
         m_inputShaped.remove(w->internalId());
         m_windowOutputs.remove(w->internalId());
@@ -859,6 +923,11 @@ Effect::~Effect()
         }
     }
     m_inputShaped.clear();
+    for (KWin::EffectWindow *w : KWin::effects->stackingOrder()) {
+        if (m_tiledSent.contains(w->internalId())) {
+            syncTiledState(w, true);
+        }
+    }
 #ifdef KIRI_BORDER_RADIUS
     for (KWin::EffectWindow *w : KWin::effects->stackingOrder()) {
         restoreBlurRadius(w);
@@ -1041,6 +1110,7 @@ Look Effect::parseLook(const QVariantMap &m) const
 {
     Look look;
     look.cornerRadius = std::max(0, integer(m, "cornerRadius", 0));
+    look.tiledState = flag(m, "tiledState", true);
     auto band = [&](BandStyle &b, const QString &prefix, bool enabled, const char *active, const char *inactive) {
         b.enabled = flag(m, qPrintable(prefix + QLatin1String("Enabled")), enabled);
         b.width = std::max(0, integer(m, qPrintable(prefix + QLatin1String("Width")), 4));
@@ -1123,6 +1193,9 @@ void Effect::applyOverride(Look &look, const QVariantMap &rule) const
         look.background = flag(rule, "drawBorderWithBackground", false) ? 1 : 0;
     }
     look.floating = flag(rule, "floating", false);
+    if (rule.contains(QStringLiteral("tiledState"))) {
+        look.tiledState = flag(rule, "tiledState", true);
+    }
     if (rule.contains(QStringLiteral("babaIsFloat"))) {
         look.baba = flag(rule, "babaIsFloat", false);
     }
@@ -1169,6 +1242,7 @@ Settings Effect::parseSettings(const QVariantMap &m, bool kiriEnabled) const
     const int number = position.toInt(&isNumber);
     s.tabPosition = isNumber ? positions.value(number, QStringLiteral("left")) : (positions.contains(position) ? position : QStringLiteral("left"));
     s.tabHideWhenSingle = flag(m, "tabIndicatorHideWhenSingleTab", false);
+    s.tabWheel = flag(m, "tabIndicatorWheelSwitches", false);
     s.insertHintEnabled = flag(m, "insertHintEnabled", true);
     s.insertHint = paint(m, QStringLiteral("insertHintColor"), QStringLiteral("insertHintGradient"), QColor(127, 200, 255, 128));
     // the accent gives the colour and the configured colour keeps its transparency; a gradient still wins
@@ -1241,6 +1315,7 @@ void Effect::loadSettings()
         }
     }
     updateReach();
+    queueTiledSync();
 }
 
 void Effect::setConfig(const QString &json)
@@ -1420,7 +1495,21 @@ void Effect::setInsertHint(const QString &json)
         return;
     }
     if (!m_insertHint.isEmpty()) {
-        KWin::effects->addRepaint(m_insertHint);
+        KWin::effects->addRepaintFull();
+    }
+    if (hint != m_insertHint) {
+        // the hint glides to its new place with the window-movement spring, and fades in where there was none
+        if (hint.isEmpty()) {
+            m_hintFrom = KWin::RectF();
+            m_hintFadeStart = 0;
+        } else if (m_insertHint.isEmpty()) {
+            m_hintFrom = hint;
+            m_hintFadeStart = clock();
+            m_hintStart = m_hintFadeStart;
+        } else {
+            m_hintFrom = hintNow();
+            m_hintStart = clock();
+        }
     }
     m_insertHint = hint;
     if (dragged != m_hintWindow) {
@@ -1433,8 +1522,39 @@ void Effect::setInsertHint(const QString &json)
     }
     m_hintWindow = dragged;
     if (!m_insertHint.isEmpty()) {
-        KWin::effects->addRepaint(m_insertHint);
+        KWin::effects->addRepaintFull();
     }
+}
+
+// where the hint is painted now: between where it was and where it goes
+KWin::RectF Effect::hintNow() const
+{
+    const double factor = NiriAnim::timeFactor();
+    if (m_insertHint.isEmpty() || m_hintFrom.isEmpty() || factor <= 0) {
+        return m_insertHint;
+    }
+    const double v = NiriAnim::moveSpring().value((m_frameTime - m_hintStart) / factor);
+    const double k = 1.0 - std::clamp(v, -0.5, 1.5); // the move spring runs 1 to 0
+    return KWin::RectF(m_hintFrom.x() + (m_insertHint.x() - m_hintFrom.x()) * k, m_hintFrom.y() + (m_insertHint.y() - m_hintFrom.y()) * k,
+                       m_hintFrom.width() + (m_insertHint.width() - m_hintFrom.width()) * k, m_hintFrom.height() + (m_insertHint.height() - m_hintFrom.height()) * k);
+}
+
+double Effect::hintAlpha() const
+{
+    const double factor = NiriAnim::timeFactor();
+    if (factor <= 0 || m_hintFadeStart <= 0) {
+        return 1.0;
+    }
+    return std::clamp(1.0 - NiriAnim::moveSpring().value((m_frameTime - m_hintFadeStart) / factor), 0.0, 1.0);
+}
+
+bool Effect::hintBusy() const
+{
+    const double factor = NiriAnim::timeFactor();
+    if (m_insertHint.isEmpty() || factor <= 0) {
+        return false;
+    }
+    return !NiriAnim::moveSpring().isDone((m_frameTime - m_hintStart) / factor);
 }
 
 // niri's insert hint: filled with a colour or gradient, drawn like a focus ring of width 0
@@ -1443,19 +1563,20 @@ void Effect::drawInsertHint(const KWin::RenderTarget &renderTarget, const KWin::
     if (m_insertHint.isEmpty() || deviceRegion.isEmpty() || !m_settings.insertHintEnabled) {
         return;
     }
+    const KWin::RectF hint = hintNow();
     const Look &look = m_settings.look;
     const double radius = std::min<double>(look.cornerRadius + (look.border.enabled ? look.border.width : 0),
-                                           std::min(m_insertHint.width(), m_insertHint.height()) / 2);
+                                           std::min(hint.width(), hint.height()) / 2);
     KWin::ShaderManager::instance()->pushShader(m_ringShader.get());
     setOutputColorspace(m_ringShader.get(), renderTarget);
     m_ringShader->setUniform(KWin::GLShader::Mat4Uniform::ModelViewProjectionMatrix, logicalProjection(viewport));
-    m_ringShader->setUniform("rect", QVector4D(m_insertHint.x(), m_insertHint.y(), m_insertHint.width(), m_insertHint.height()));
+    m_ringShader->setUniform("rect", QVector4D(hint.x(), hint.y(), hint.width(), hint.height()));
     m_ringShader->setUniform("radii", QVector4D(radius, radius, radius, radius));
     m_ringShader->setUniform("bands", QVector2D(0, 0));
     m_ringShader->setUniform("layers", QVector3D(0, 0, 1));
     m_ringShader->setUniform("pixel", float(1.0 / viewport.scale()));
-    m_ringShader->setUniform("alpha", 1.0f);
-    QRectF area(m_insertHint.x(), m_insertHint.y(), m_insertHint.width(), m_insertHint.height());
+    m_ringShader->setUniform("alpha", float(hintAlpha()));
+    QRectF area(hint.x(), hint.y(), hint.width(), hint.height());
     if (m_settings.insertHint.viewRelative) {
         for (KWin::LogicalOutput *output : KWin::effects->screens()) {
             if (QRectF(output->geometry()).intersects(area)) {
@@ -1466,7 +1587,7 @@ void Effect::drawInsertHint(const KWin::RenderTarget &renderTarget, const KWin::
     }
     setGradient(m_ringShader.get(), 2, m_settings.insertHint, area);
     std::vector<QVector2D> vertices;
-    appendQuads(vertices, viewport, deviceRegion, m_insertHint);
+    appendQuads(vertices, viewport, deviceRegion, hint);
     renderBlended(vertices);
     KWin::ShaderManager::instance()->popShader();
 }
@@ -1864,6 +1985,63 @@ bool Effect::decorated(KWin::EffectWindow *w) const
     return decoratable(w) && expandedProgress(w) < 1.0;
 }
 
+// niri's tiled-state (prefer-no-csd): windows that Kiri decorates are told they are tiled, so libadwaita and GTK draw square corners
+// and no shadow of their own, and Kiri's corner radius and ring apply to every window alike. A window the user put in one of KWin's
+// own tiles keeps what KWin sends for it. X11 windows have no such state.
+void Effect::syncTiledStates()
+{
+    for (KWin::EffectWindow *w : KWin::effects->stackingOrder()) {
+        syncTiledState(w);
+    }
+}
+
+void Effect::queueTiledSync()
+{
+    if (m_tiledPending) {
+        return;
+    }
+    m_tiledPending = true;
+    QTimer::singleShot(0, this, [this]() {
+        m_tiledPending = false;
+        syncTiledStates();
+    });
+}
+
+void Effect::syncTiledState(KWin::EffectWindow *w, bool off)
+{
+#ifdef KIRI_XDG_TILED
+    using namespace KiriPrivate;
+    KWin::Window *window = w->window();
+    // the class check works on the meta object (virtual, from KWin's moc), so it needs nothing that is not exported
+    if (!window || window->isDeleted() || !w->isWaylandClient() || w->opacity() <= 0
+        || qstrcmp(window->metaObject()->className(), "KWin::XdgToplevelWindow") != 0 || window->requestedTile()) {
+        return;
+    }
+    auto *xdg = static_cast<KWin::XdgToplevelWindow *>(window);
+    using States = KWin::XdgToplevelInterface::States;
+    constexpr States mask = States(KWin::XdgToplevelInterface::State::TiledLeft | KWin::XdgToplevelInterface::State::TiledRight
+                                   | KWin::XdgToplevelInterface::State::TiledTop | KWin::XdgToplevelInterface::State::TiledBottom);
+    const bool want = !off && decoratable(w) && lookOf(w).tiledState;
+    States &states = xdg->*privateMember(NextStatesTag{});
+    if (want) {
+        m_tiledSent.insert(w->internalId());
+    } else {
+        m_tiledSent.remove(w->internalId());
+    }
+    if ((states & mask) == (want ? mask : States())) {
+        return;
+    }
+    states &= ~mask;
+    if (want) {
+        states |= mask;
+    }
+    (xdg->*privateMember(ConfigureTimerTag{}))->start();
+#else
+    Q_UNUSED(w)
+    Q_UNUSED(off)
+#endif
+}
+
 double Effect::radiusFor(KWin::EffectWindow *w) const
 {
     return decorated(w) ? lookOf(w).cornerRadius * (1.0 - expandedProgress(w)) : 0;
@@ -2001,10 +2179,11 @@ KIRI_PAINT_RET Effect::paintWindow(const KWin::RenderTarget &renderTarget, const
     // A tiled window is painted only on the output its strip belongs to (niri clips a workspace to its monitor): a column
     // hanging past the edge, scrolling off it or coming back from the parking spot is cut off instead of showing up on the
     // neighbouring monitor. Not for snapshots, not while a full-screen effect (overview, desktop switch) lays the windows
-    // out, not while the user drags or resizes the window, not for full-screen windows.
+    // out, not while the user drags or resizes the window. Full-screen windows too while they stay in the strip
+    // (tileFullScreen): they scroll with it; one outside the grid has no output set, so it is never clipped (issue 117).
     if (!m_windowOutputs.isEmpty() && KWin::effects->screens().size() > 1 && !w->data(CaptureRole).toBool()
         && !(mask & PAINT_SCREEN_TRANSFORMED) && !KWin::effects->activeFullScreenEffect()
-        && !w->isUserMove() && !w->isUserResize() && !w->isFullScreen()) {
+        && !w->isUserMove() && !w->isUserResize()) {
         if (const auto it = m_windowOutputs.constFind(w->internalId()); it != m_windowOutputs.constEnd()) {
             if (KWin::LogicalOutput *home = KWin::effects->findScreen(*it)) {
                 const KWin::Region clip = deviceRegion & viewport.mapToDeviceCoordinatesAligned(KWin::RectF(home->geometry()));
@@ -2110,6 +2289,7 @@ KIRI_PAINT_RET Effect::drawWindow(const KWin::RenderTarget &renderTarget, const 
             const KWin::RectF frame = w->frameGeometry();
             const KWin::RectF visual(frame.x() + data.xTranslation(), frame.y() + data.yTranslation(),
                                      frame.width() * data.xScale(), frame.height() * data.yScale());
+            m_lastRing.insert(w->internalId(), QRectF(visual));
             drawRing(renderTarget, viewport, w, visual, deviceRegion, data.opacity() * (1.0 - expandedProgress(w)), true);
         }
     }
@@ -2283,6 +2463,63 @@ void Effect::clickOnTab(const QPointF &pos)
             }
             return;
         }
+    }
+}
+
+// the tab indicator of a tabbed column under `pos`: the strip around all its tabs, gaps between them included
+const Effect::TabHit *Effect::tabHitAt(const QPointF &pos) const
+{
+    for (auto it = m_tabHits.constBegin(); it != m_tabHits.constEnd(); ++it) {
+        QRectF strip;
+        for (const QRectF &rect : it->rects) {
+            strip = strip.united(rect);
+        }
+        if (strip.contains(pos)) {
+            KWin::EffectWindow *shown = KWin::effects->findWindow(it->windows.first());
+            if (shown && !shown->isDeleted() && !shown->isMinimized() && shown->isOnCurrentDesktop() && shown->isVisible()) {
+                return &*it;
+            }
+        }
+    }
+    return nullptr;
+}
+
+bool Effect::tabWheelEnabled() const
+{
+    return m_settings.kiriEnabled && m_settings.tabWheel && !m_tabHits.isEmpty() && isActive();
+}
+
+bool Effect::tabIndicatorAt(const QPointF &pos) const
+{
+    return tabHitAt(pos) != nullptr;
+}
+
+// the wheel over the indicator: the next (+1) or previous (-1) window of the column gets the focus; it stops at the ends
+// (a fast flick should not go round the column and come back to where it started)
+void Effect::wheelOnTab(const QPointF &pos, int step)
+{
+    const TabHit *hit = tabHitAt(pos);
+    if (!hit) {
+        return;
+    }
+    KWin::EffectWindow *current = KWin::effects->activeWindow();
+    int index = current ? hit->windows.indexOf(current->internalId()) : -1;
+    if (index < 0) {
+        for (const TabGroup &g : std::as_const(m_tabGroups)) {
+            if (g.windows == hit->windows) {
+                index = g.active;
+            }
+        }
+        if (index < 0) {
+            return;
+        }
+    }
+    const int next = std::clamp(index + step, 0, int(hit->windows.size()) - 1);
+    if (next == index && current && hit->windows.contains(current->internalId())) {
+        return;
+    }
+    if (KWin::EffectWindow *target = KWin::effects->findWindow(hit->windows[next]); target && target != current) {
+        KWin::effects->activateWindow(target);
     }
 }
 

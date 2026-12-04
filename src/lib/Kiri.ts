@@ -16,7 +16,7 @@ function loadConfig(): Config {
 function decorationsConfig(config: Config) {
     const out: Record<string, any> = {};
     for (const [name, value] of Object.entries(config)) {
-        if (/^(cornerRadius|focusRing|border|shadow|insertHint|tabIndicator|fullscreenBackdropColor|backgroundColor|pointerBinds|overview(Zoom|Backdrop|Shadow))/.test(name)) {
+        if (/^(cornerRadius|tiledState|focusRing|border|shadow|insertHint|tabIndicator|fullscreenBackdropColor|backgroundColor|pointerBinds|overview(Zoom|Backdrop|Shadow))/.test(name)) {
             out[name] = value;
         }
     }
@@ -85,6 +85,7 @@ interface WindowDecorationRule {
     fullscreenBackdropColor?: string;
     drawBorderWithBackground?: boolean;
     babaIsFloat?: boolean;
+    tiledState?: boolean; // niri's tiled-state: tell the window it is tiled, so it draws square corners and no shadow
     floating?: boolean; // set by Kiri for a window that is not tiled
     focusRing?: { enabled?: boolean, width?: number, useAccent?: boolean, activeColor?: string, inactiveColor?: string, urgentColor?: string, activeGradient?: string, inactiveGradient?: string, urgentGradient?: string };
     border?: { enabled?: boolean, width?: number, useAccent?: boolean, activeColor?: string, inactiveColor?: string, urgentColor?: string, activeGradient?: string, inactiveGradient?: string, urgentGradient?: string };

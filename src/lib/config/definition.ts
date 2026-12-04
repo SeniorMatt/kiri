@@ -374,6 +374,11 @@ const configDef = [
         default: true,
     },
     {
+        name: "tiledState",
+        type: "Bool",
+        default: true,
+    },
+    {
         name: "skipSwitcher",
         type: "Bool",
         default: false,

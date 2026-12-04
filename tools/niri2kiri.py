@@ -980,7 +980,7 @@ def rule_properties(rule, warn, radius_is_global):
             out[kiri] = size(node) or ""  # an empty block lets the window pick its own size
     for niri, kiri in (("open-fullscreen", "fullscreen"), ("open-maximized", "maximized"),
                        ("open-maximized-to-edges", "maximizedToEdges"), ("open-focused", "focused"),
-                       ("draw-border-with-background", "drawBorderWithBackground"), ("baba-is-float", "babaIsFloat")):
+                       ("draw-border-with-background", "drawBorderWithBackground"), ("baba-is-float", "babaIsFloat"), ("tiled-state", "tiledState")):
         value = flag(child(rule, niri))
         if value is not None:
             out[kiri] = value
@@ -1130,7 +1130,7 @@ MAPPED_OPTIONS = {
     "window-rule/default-column-display", "window-rule/default-floating-position", "window-rule/min-width", "window-rule/min-height",
     "window-rule/max-width", "window-rule/max-height", "window-rule/opacity", "window-rule/focus-ring", "window-rule/border",
     "window-rule/shadow", "window-rule/tab-indicator",
-    "window-rule/draw-border-with-background", "window-rule/baba-is-float",
+    "window-rule/draw-border-with-background", "window-rule/baba-is-float", "window-rule/tiled-state",
     "window-rule/clip-to-geometry",  # Kiri's effect clips every window that has a corner radius to its rounded corners
 }
 LOOKED_INTO = ["layout", "input", "gestures", "window-rule", "overview", "animations", "hotkey-overlay", "debug"]
@@ -1359,6 +1359,8 @@ def read_settings_inner(nodes, warn):
     L = layout_lookup(global_blocks)
 
     out["hideTitlebars"] = bool(find(nodes, "prefer-no-csd"))
+    # niri sets the tiled state together with prefer-no-csd and nothing else, so without it Kiri does not either
+    out["tiledState"] = out["hideTitlebars"]
     # niri always has dynamic workspaces; Kiri's are an option that stays as the user set it
     if L("empty-workspace-above-first"):
         out["emptyDesktopAboveFirst"] = True

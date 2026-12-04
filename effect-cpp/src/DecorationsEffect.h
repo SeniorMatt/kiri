@@ -98,6 +98,7 @@ struct Look
     int background = -1;
     bool baba = false;
     bool floating = false; // not tiled (set by the script)
+    bool tiledState = true; // niri's tiled-state: tell the window (xdg toplevel) it is tiled
 };
 
 struct Settings
@@ -224,6 +225,12 @@ private:
     void bind(Qt::KeyboardModifiers modifiers, const QString &trigger, const QString &shortcut, int cooldownMs);
     bool decoratable(KWin::EffectWindow *w) const;
     bool decorated(KWin::EffectWindow *w) const;
+    // niri's tiled-state: the xdg_toplevel tiled states of every window follow the setting and the window's rule
+    void syncTiledStates();
+    void syncTiledState(KWin::EffectWindow *w, bool off = false);
+    void queueTiledSync();
+    QSet<QUuid> m_tiledSent; // windows that have been told they are tiled
+    bool m_tiledPending = false;
     double radiusFor(KWin::EffectWindow *w) const;
     double expandedProgress(KWin::EffectWindow *w) const;
     double tabProgress(const TabGroup &group) const;

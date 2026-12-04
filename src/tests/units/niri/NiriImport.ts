@@ -337,3 +337,19 @@ tests.register("NiriImport monitor binds", 1, () => {
     Assert.equalArrays(result.shortcutKeys["window-move-to-monitor-down"], ["Meta+Alt+Down"]);
     Assert.equalArrays(result.shortcutKeys["focus-monitor-next"], ["Meta+Alt+N"]);
 });
+
+tests.register("NiriImport tiled-state: prefer-no-csd turns the setting on, the rule sets one window", 1, () => {
+    const on = NiriImport.parse(`
+        prefer-no-csd
+        window-rule { match app-id="gimp"; tiled-state false }
+        window-rule { match app-id="foot"; tiled-state true }
+    `);
+    Assert.equal(on.settings["tiledState"], true);
+    Assert.equal(on.settings["hideTitlebars"], true);
+    const rules = JSON.parse(on.settings["windowRules"]);
+    Assert.equal(rules[0].tiledState, false);
+    Assert.equal(rules[1].tiledState, true);
+    Assert.equal(on.skipped.filter(line => line.includes("tiled-state")).length, 0);
+    // niri sets the tiled state with prefer-no-csd and nothing else
+    Assert.equal(NiriImport.parse("layout { gaps 8 }").settings["tiledState"], false);
+});

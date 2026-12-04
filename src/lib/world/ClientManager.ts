@@ -778,6 +778,7 @@ class ClientManager {
     }
 
     private startDrag(client: ClientWrapper, floating: boolean) {
+        this.lastInsert = null;
         const kwinClient = client.kwinClient;
         const opacityBefore = kwinClient.opacity;
         const fadedByEffect = canParkWindows();
@@ -862,7 +863,13 @@ class ClientManager {
     }
 
     // niri's insert_position: the closest gap between columns or between the windows of the column under the pointer
-    private insertTarget(desktop: Desktop, columns: Column[], cursor: { x: number, y: number }): InsertTarget | null {
+    // `previous` is the target shown a moment ago: it keeps the win until another gap is closer by `insertHysteresis`, so
+    // a pointer resting where two gaps are almost equally far (the middle of a column) does not flip the hint with every
+    // pixel it moves or every size a client settles on (a terminal that snaps to its character cells)
+    public static readonly insertHysteresis = 24;
+    private lastInsert: { column: number, tile: number | null } | null = null;
+
+    private insertTarget(desktop: Desktop, columns: Column[], cursor: { x: number, y: number }, previous: { column: number, tile: number | null } | null = null): InsertTarget | null {
         if (columns.length === 0) {
             return { column: 0, tile: null, rect: null };
         }
@@ -873,9 +880,12 @@ class ClientManager {
         const offsetX = area.x - desktop.getScrollX();
         const xs = columns.map(column => column.getLeft() + offsetX - gap / 2);
         xs.push(columns[columns.length - 1].getRight() + offsetX + gap / 2);
+        const hysteresis = ClientManager.insertHysteresis;
+        const columnGapDistance = (i: number) => Math.abs(xs[i] - cursor.x) - (previous !== null && previous.tile === null && previous.column === i ? hysteresis : 0);
+        const tileGapDistance = (column: number, tile: number, distance: number) => distance - (previous !== null && previous.tile === tile && previous.column === column ? hysteresis : 0);
         let closest = 0;
         for (let i = 1; i < xs.length; i++) {
-            if (Math.abs(xs[i] - cursor.x) < Math.abs(xs[closest] - cursor.x)) {
+            if (columnGapDistance(i) < columnGapDistance(closest)) {
                 closest = i;
             }
         }
@@ -893,13 +903,15 @@ class ClientManager {
                 const index = windows.indexOf(active);
                 const top = active.client.kwinClient.frameGeometry.y - gapV / 2;
                 const bottom = top + active.height + gapV;
-                tileGap = Math.abs(top - cursor.y) <= Math.abs(bottom - cursor.y) ?
-                    { windowIndex: index, distance: Math.abs(top - cursor.y), y: top + gapV / 2 } :
-                    { windowIndex: index + 1, distance: Math.abs(bottom - cursor.y), y: bottom - gapV / 2 };
+                const topDistance = tileGapDistance(columnIndex, index, Math.abs(top - cursor.y));
+                const bottomDistance = tileGapDistance(columnIndex, index + 1, Math.abs(bottom - cursor.y));
+                tileGap = topDistance <= bottomDistance ?
+                    { windowIndex: index, distance: topDistance, y: top + gapV / 2 } :
+                    { windowIndex: index + 1, distance: bottomDistance, y: bottom - gapV / 2 };
             } else {
                 let y = area.y - gapV / 2;
                 for (let j = 0; j <= windows.length; j++) {
-                    const distance = Math.abs(y - cursor.y);
+                    const distance = tileGapDistance(columnIndex, j, Math.abs(y - cursor.y));
                     if (tileGap === null || distance < tileGap.distance) {
                         tileGap = { windowIndex: j, distance: distance, y: y + gapV / 2 };
                     }
@@ -909,7 +921,7 @@ class ClientManager {
                 }
             }
         }
-        const columnDistance = Math.abs(xs[closest] - cursor.x);
+        const columnDistance = columnGapDistance(closest);
         if (tileGap !== null && columnDistance > tileGap.distance) {
             // like niri's insert_hint_area: 150 px tall at the top or bottom of a column, 300 px between windows
             const column = columns[columnIndex];
@@ -950,7 +962,8 @@ class ClientManager {
             setInsertHint(null, String(kwinClient.internalId));
             return;
         }
-        const target = this.insertTarget(desktop, desktop.grid.getColumns(), Workspace.cursorPos);
+        const target = this.insertTarget(desktop, desktop.grid.getColumns(), Workspace.cursorPos, this.lastInsert);
+        this.lastInsert = target === null ? null : { column: target.column, tile: target.tile };
         setInsertHint(target === null ? null : target.rect, String(kwinClient.internalId));
     }
 
@@ -965,7 +978,7 @@ class ClientManager {
         }
         const grid = desktop.grid;
         const columns = grid.getColumns();
-        const target = this.insertTarget(desktop, columns, Workspace.cursorPos);
+        const target = this.insertTarget(desktop, columns, Workspace.cursorPos, this.lastInsert);
         this.tileClient(client, grid);
         const window = this.findTiledWindow(kwinClient);
         if (window === null || target === null || columns.length === 0) {

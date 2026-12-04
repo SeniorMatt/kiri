@@ -810,8 +810,26 @@ script_path() {
     IFS=$_oldifs
     return 1
 }
+# KWin's QML engine keeps a compiled main.qml (and main.js, Ring.qml ...) by file URL for as long as the session runs, so
+# after install.sh replaced the script in a running session every later start would run the OLD code (checked: an edited
+# main.qml is ignored until the next login), next to the new kiri-mode and effects. The script is therefore started from a
+# copy in a folder named after its content: new content, new URL, fresh code; unchanged content keeps its URL.
+fresh_script_path() { # main.qml path -> path to load
+    _src=$(dirname "$(dirname "$(dirname "$1")")")
+    _sum=$(cat "$_src"/contents/ui/* "$_src"/contents/code/* 2>/dev/null | cksum | cut -d' ' -f1) || _sum=
+    _run=${XDG_RUNTIME_DIR:-/tmp}/kiri-script-$_sum
+    [ -n "$_sum" ] || { echo "$1"; return; }
+    if [ ! -f "$_run/contents/ui/main.qml" ]; then
+        rm -rf "$_run.tmp"
+        mkdir -p "$_run.tmp" && cp -r "$_src/contents" "$_run.tmp/" 2>/dev/null && rm -rf "$_run" && mv "$_run.tmp" "$_run" || { rm -rf "$_run.tmp"; echo "$1"; return; }
+        # copies of older content are not needed: KWin has them loaded at most once
+        for _o in "${XDG_RUNTIME_DIR:-/tmp}"/kiri-script-*; do [ "$_o" = "$_run" ] || [ ! -d "$_o" ] || rm -rf "$_o"; done
+    fi
+    echo "$_run/contents/ui/main.qml"
+}
 start_script() {
     _p=$(script_path) || return 1
+    _p=$(fresh_script_path "$_p")
     _id=$(kint /Scripting org.kde.kwin.Scripting.loadDeclarativeScript string:"$_p" string:kiri)
     [ -n "$_id" ] && [ "$_id" -ge 0 ] 2>/dev/null || return 1
     run_script "$_id"
