@@ -216,6 +216,12 @@ public Q_SLOTS:
     void dndEdgeEnd(const QString &output);
     // the pointer in global logical coordinates (the QML scene polls it during a drag-and-drop, which sends it no events)
     QPointF cursorPosition() const;
+    // kiri_swipe's window-drag in the overview: phase b (begin: true when the overview is open and takes it), m (move by dx, dy
+    // of a virtual pointer that replaces the mouse pointer), e (end: drop) or c (cancel)
+    bool touchDrag(const QString &phase, double dx, double dy);
+    // the scene found no window to carry: the virtual pointer is let go
+    void touchRelease() { m_touch = false; }
+    void moveTouch(double x, double y) { m_touchPos = QPointF(x, y); }
     QPointF pointerPos() const { return m_pointerPos; }
     bool leftHeld() const { return m_leftHeld; }
     bool debugDrag() const { return qEnvironmentVariableIsSet("KIRI_OVERVIEW_DEBUG"); }
@@ -225,6 +231,9 @@ public Q_SLOTS:
     QVariantMap dropTarget() const { return m_dropTarget; }
 
 Q_SIGNALS:
+    void touchBegan();
+    void touchMoved();
+    void touchEnded(bool cancelled);
     void pointerChanged();
     void leftHeldChanged();
     void seatDragChanged();
@@ -342,6 +351,8 @@ private:
     bool m_hotCorner = true;
     bool m_insideCorner = false;
     QPointF m_pointerPos;
+    bool m_touch = false;
+    QPointF m_touchPos;
     bool m_pointerPending = false;
     bool m_leftHeld = false;
     void holdWindow(EffectWindow *w);

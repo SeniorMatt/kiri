@@ -206,6 +206,7 @@ OverviewEffect::OverviewEffect()
         m_keyFilter = std::make_unique<InhibitedKeyFilter>(this);
         input()->installInputEventFilter(m_keyFilter.get());
     }
+    effects->setProperty("kiriOverviewObject", QVariant::fromValue<QObject *>(this));
     connect(effects, &EffectsHandler::mouseChanged, this, &OverviewEffect::pointerMoved);
     connect(effects, &EffectsHandler::screenAboutToLock, this, [this]() {
         if (isRunning()) {
@@ -451,7 +452,40 @@ void OverviewEffect::setSeatDrag(bool on)
 
 QPointF OverviewEffect::cursorPosition() const
 {
-    return effects->cursorPos();
+    return m_touch ? m_touchPos : effects->cursorPos();
+}
+
+bool OverviewEffect::touchDrag(const QString &phase, double dx, double dy)
+{
+    if (phase == QLatin1String("b")) {
+        if (!isRunning() || isClosing() || m_touch) {
+            return false;
+        }
+        m_touch = true;
+        m_touchPos = effects->cursorPos();
+        Q_EMIT touchBegan();
+        if (!m_touch) {
+            return false; // no tile to carry
+        }
+        return true;
+    }
+    if (!m_touch) {
+        return false;
+    }
+    if (phase == QLatin1String("m")) {
+        if (!isRunning()) {
+            m_touch = false;
+            return false;
+        }
+        const QRectF screens = QRectF(effects->virtualScreenGeometry());
+        m_touchPos = QPointF(std::clamp(m_touchPos.x() + dx, screens.left(), screens.right() - 1), std::clamp(m_touchPos.y() + dy, screens.top(), screens.bottom() - 1));
+        Q_EMIT touchMoved();
+        effects->addRepaintFull();
+    } else {
+        Q_EMIT touchEnded(phase == QLatin1String("c"));
+        m_touch = false;
+    }
+    return true;
 }
 
 void OverviewEffect::dndHoldTick()
@@ -532,6 +566,7 @@ OverviewEffect::~OverviewEffect()
     if (m_keyFilter && input()) {
         input()->uninstallInputEventFilter(m_keyFilter.get());
     }
+    effects->setProperty("kiriOverviewObject", QVariant());
     KiriDBus::unregisterObject(QStringLiteral("/KiriOverview"), this);
 }
 

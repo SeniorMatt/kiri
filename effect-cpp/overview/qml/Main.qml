@@ -480,6 +480,10 @@ FocusScope {
                 }
             }
         }
+        // the touchpad's window-drag (kiri_swipe): a virtual pointer carries a tile, the drag is the mouse's own
+        function onTouchBegan() { root.touchBegin(); }
+        function onTouchMoved() { root.touchMoved(); }
+        function onTouchEnded(cancelled) { root.touchEnded(cancelled); }
         function onLeftHeldChanged() {
             if (root.effect.leftHeld) {
                 return;
@@ -788,6 +792,68 @@ FocusScope {
             effect.dragCancelled(wid, outName);
             back();
         }
+    }
+    // The virtual pointer (effect.cursorPosition() is it while the fingers drag) starts on the tile under the real pointer, or
+    // else on the focused one; the scene of the screen it is on takes the drag, the other scenes let it go.
+    function touchBegin() {
+        if (!mine || !targetScreen || dragWid !== "" || pressWid !== "") {
+            return;
+        }
+        const g = targetScreen.geometry, p = effect.cursorPosition();
+        const px = p.x - g.x, py = p.y - g.y;
+        const inside = px >= 0 && py >= 0 && px < width && py < height;
+        let under = null, active = null;
+        for (let i = 0; i < tiles.count; i++) {
+            const t = tiles.itemAt(i);
+            if (!t || !t.visible || t.closing || t.wid === "") {
+                continue;
+            }
+            if (inside && px >= t.x && px < t.x + t.width && py >= t.y && py < t.y + t.height && (under === null || t.z >= under.z)) {
+                under = t;
+            }
+            if (t.active) {
+                active = t;
+            }
+        }
+        const tile = under !== null ? under : active;
+        if (tile === null) {
+            if (inside) {
+                effect.touchRelease();
+            }
+            return;
+        }
+        dragCancelled = false;
+        if (under === null) {
+            effect.moveTouch(g.x + tile.x + tile.width / 2, g.y + tile.y + tile.height / 2);
+        }
+        pressOn(tile);
+        if (pressWid === "") {
+            effect.touchRelease();
+            return;
+        }
+        startDrag();
+    }
+    function touchMoved() {
+        if (dragWid === "" || !targetScreen) {
+            return;
+        }
+        const g = targetScreen.geometry, p = effect.cursorPosition();
+        dragX = p.x - g.x;
+        dragY = p.y - g.y;
+        updateHint();
+    }
+    function touchEnded(cancelled) {
+        pressWid = "";
+        pressTile = null;
+        if (dragWid === "") {
+            return;
+        }
+        if (cancelled) {
+            cancelDrag();
+        } else {
+            dropHeld();
+        }
+        dragCancelled = false;
     }
     // Escape during a drag: the window goes back and the rest of the drag does nothing
     property bool dragCancelled: false
