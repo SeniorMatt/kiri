@@ -9,6 +9,31 @@ function getKeyBindings(world: World, actions: Actions): KeyBinding[] {
             action: () => world.do(actions.windowToggleFloating),
         },
         {
+            name: "gesture-hint-consume-left",
+            description: "Kiri internal: insert hint of a gesture (consume left, don't bind)",
+            action: () => world.gestureHintPreview("consume-left"),
+        },
+        {
+            name: "gesture-hint-consume-right",
+            description: "Kiri internal: insert hint of a gesture (consume right, don't bind)",
+            action: () => world.gestureHintPreview("consume-right"),
+        },
+        {
+            name: "gesture-hint-move-up",
+            description: "Kiri internal: insert hint of a gesture (move up, don't bind)",
+            action: () => world.gestureHintPreview("move-up"),
+        },
+        {
+            name: "gesture-hint-move-down",
+            description: "Kiri internal: insert hint of a gesture (move down, don't bind)",
+            action: () => world.gestureHintPreview("move-down"),
+        },
+        {
+            name: "gesture-hint-clear",
+            description: "Kiri internal: insert hint of a gesture (clear, don't bind)",
+            action: () => world.gestureHintPreview("clear"),
+        },
+        {
             name: "window-drag-toggle-floating",
             description: "Kiri internal: toggle floating while dragging (don't bind)",
             action: () => world.toggleDragFloating(),

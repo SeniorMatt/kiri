@@ -199,6 +199,7 @@ private:
 
     enum class SwipePhase { Idle, Pending, Vertical, Other };
     SwipePhase m_swipePhase = SwipePhase::Idle;
+    int m_swipeFingers = 3;
     QPointF m_swipeCumulative;
     NiriSwipe::WorkspaceGesture m_swipeGesture;
     int m_swipeCenter = 0;

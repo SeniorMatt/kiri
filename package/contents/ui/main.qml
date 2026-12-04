@@ -93,6 +93,7 @@ Item {
     property bool overviewPollPending: false
     property double overviewPollSince: 0
     property bool swipePollPending: false
+    property bool swipeFast: false
     // the script's calls to kiri_swipe (begin / release / cancel of a raw swipe it paints itself): JSON {m, a, n};
     // swipeVisual is the effect's answer to the last begin: true when it paints this swipe
     property string swipeCall: ""
@@ -333,7 +334,9 @@ Item {
                     return;
                 }
                 qmlBase.karouselInstance.gestureRaw(value);
+                qmlBase.swipeFast = value.indexOf("\"a\":\"w\"") !== -1;
                 if (value.indexOf("\"phase\":\"i\"") !== -1) {
+                    qmlBase.swipeFast = false;
                     swipeTimer.running = false;
                 }
             },
@@ -347,7 +350,8 @@ Item {
     }
     Timer {
         id: swipeTimer
-        interval: 8
+        // a window drag is asked for at every few ms: the insert hint and the columns' reflow follow the fingers
+        interval: qmlBase.swipeFast ? 3 : 8
         repeat: true
         onTriggered: qmlBase.pollSwipe()
     }

@@ -711,7 +711,7 @@ class World {
 
     // raw swipe from kiri_swipe: the uncapped finger travel of a 3-finger horizontal swipe
     public gestureRaw(json: string) {
-        let swipe: { id?: number, phase: string, end: boolean, ev: number[][], f?: number, d0?: number, ptr?: boolean, a?: string };
+        let swipe: { id?: number, phase: string, end: boolean, ev: number[][], f?: number, d0?: number, ptr?: boolean, a?: string, c?: boolean };
         try {
             swipe = JSON.parse(json);
         } catch (error: any) {
@@ -720,6 +720,21 @@ class World {
         // a: what the gesture's bind does (s view scroll, o overview, "" none of the polled ones); old effects send none
         const action = swipe.a !== undefined ? swipe.a : (swipe.f === 4 ? "o" : "s");
         if (action === "") {
+            return;
+        }
+        if (action === "w") {
+            // the window drag: [ms, dx, dy] in pixels, the end carries c (the touchpad cancelled it)
+            this.do((clientManager) => {
+                for (const event of swipe.ev) {
+                    if (event.length >= 3 && (event[1] !== 0 || event[2] !== 0)) {
+                        clientManager.gestureDragUpdate(swipe.id ?? 0, event[1], event[2]);
+                    }
+                }
+                if (swipe.end) {
+                    clientManager.gestureDragFinish(swipe.c === true);
+                    clientManager.gestureDragEnded();
+                }
+            });
             return;
         }
         if (action === "o") {
@@ -786,6 +801,10 @@ class World {
         if (typeof qmlBase !== "undefined") {
             (qmlBase as any).startSwipePoll();
         }
+    }
+
+    public gestureHintPreview(kind: string) {
+        this.do((clientManager) => clientManager.gestureHintPreview(kind));
     }
 
     public toggleDragFloating() {

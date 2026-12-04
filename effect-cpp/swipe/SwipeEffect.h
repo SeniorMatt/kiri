@@ -79,6 +79,8 @@ public:
     void pointerButton(PointerButtonEvent *event) override;
     void pointerMotion(PointerMotionEvent *event) override;
     bool consumesPointerButton(PointerButtonEvent *event);
+    // keyboard modifiers and the held mouse buttons that some gesture bind uses as a modifier
+    Qt::KeyboardModifiers currentMods() const;
 
 public Q_SLOTS:
     // {"id":<swipe number>,"f":<fingers>,"phase":"i|p|h|v","end":<bool>,"ev":[[ms, dx or dy], ...]}; drains the queue.
@@ -146,6 +148,27 @@ private:
         double since = 0.0;
     } m_tile;
     void slideOffsets(EffectWindow *active, bool right, bool moveColumn);
+    void placeOffsets(EffectWindow *active, const QString &action);
+    void invokeShortcut(const QString &name);
+    QString m_hintShown; // the insert hint the script shows for a directional preview (its internal action's name)
+    // ---- window-drag: the focused window follows the fingers (the script moves the insert hint and drops it on release)
+    struct DragVis
+    {
+        enum class State { Off, Carry, Release } state = State::Off;
+        QPointer<EffectWindow> window;
+        QList<QPointer<EffectWindow>> family;
+        QPointF anchor;        // the window's top-left when the drag began
+        QPointF pos;           // the fingers' travel, in pixels
+        bool acked = false;    // the script took the drag (a tiled window): only then is it painted
+        QList<QPair<double, QPointF>> trail; // recent (time, pos) samples, for the finger velocity at the release
+        QPointF releaseOffset; // where it was painted off its place at the release
+        NiriAnim::Spring spring;
+        double since = 0.0;
+    } m_drag;
+    bool m_dragCancelled = false;
+    void startDrag();
+    void releaseDrag(bool cancelled);
+    QPointF dragOffset(EffectWindow *w) const;
     QPointF previewOffset(EffectWindow *w) const;
     double tileValue() const;
     double tileLean() const;
@@ -170,7 +193,7 @@ private:
     enum class Phase { Idle, Pending, Horizontal, Vertical };
     // what the locked swipe does: the polled continuous ones (the script drives them), a discrete bind (this effect runs
     // it), or nothing of ours (KWin's own gesture, or the desktop switch effect's)
-    enum class Action { None, Scroll, Overview, Discrete };
+    enum class Action { None, Scroll, Overview, Discrete, Drag };
     void lockAction(bool horizontal, bool positive);
     void discreteStep(std::chrono::microseconds time);
     std::optional<Qt::KeyboardModifiers> m_modsOverride; // the test hook's modifiers
@@ -201,7 +224,7 @@ private:
     QStringList m_dbgFired;
     QList<bool> m_dbgConsumed;
     int m_dbgEvents = 0;
-    struct Sample { double ms; double dx; };
+    struct Sample { double ms; double dx; double dy = 0.0; };
     void finish(std::chrono::microseconds time, bool cancelled = false);
     QString snapshot(bool forceEnd) const;
     void stashPrevious();
@@ -259,6 +282,15 @@ private:
 
     bool m_pointer = false;  // the swipe is a Mod+middle drag of the pointer, not fingers on the touchpad
     bool m_pointerSwipe = false; // the swipe that poll() reports is one
+    // mouse buttons as gesture modifiers: the press of one is held back until it is known what it was for (a swipe began
+    // while it was down: neither press nor release go on; none did: both are replayed as a plain click on release)
+    Qt::MouseButtons m_buttonsDown;
+    Qt::MouseButton m_heldButton = Qt::NoButton;
+    quint32 m_heldNative = 0;
+    std::chrono::microseconds m_heldPressTime{0};
+    QPointer<InputDevice> m_heldDevice;
+    bool m_heldUsed = false;
+    bool m_replayingButton = false;
     bool m_consume = false;  // the middle button's press went to the drag, so its release does too
     class PointerFilter;
     std::unique_ptr<PointerFilter> m_filter;

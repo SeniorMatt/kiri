@@ -994,6 +994,222 @@ class ClientManager {
         window.focus();
     }
 
+    // ---- the window-drag touchpad gesture (kiri_swipe sends the finger travel in pixels, the effect paints the window under the
+    // fingers). A tiled window keeps its place in the grid while it is carried: a virtual pointer, starting at the window's
+    // centre and moving with the fingers, picks the same drop target as the mouse drag does (insertTarget: a gap between
+    // columns, or above or below a window of a column), the same insert hint shows it and the same edge scroll applies.
+    // Letting go drops the window there; a cancel, or a drop near where it started, leaves it in its place.
+    private static readonly GESTURE_DROP_LEAD = 0.34;
+    private static readonly GESTURE_DROP_MIN = 60; // a drop closer than this to where the drag began puts the window back
+    private gestureDragState: ClientManager.GestureDrag | null = null;
+    private gestureDragIgnored = -1;
+
+    // The point that picks the drop target. The window's centre, pushed ahead in the direction it was carried by up to a
+    // third of its width (eased in over the first half width of travel, so nothing jumps): the target gap flips once the
+    // window's front has covered a third of the next column, so one moderate swipe moves it one column.
+    private gestureDragCursor(drag: ClientManager.GestureDrag): { x: number, y: number } {
+        const width = drag.startFrame.width;
+        const travel = drag.x - drag.startX;
+        const lead = width > 0 ? Math.max(-1, Math.min(1, travel / (width / 2))) * width * ClientManager.GESTURE_DROP_LEAD : 0;
+        return { x: drag.x + lead, y: drag.y };
+    }
+
+    public gestureDragUpdate(id: number, dx: number, dy: number) {
+        if (id === this.gestureDragIgnored) {
+            return;
+        }
+        let drag = this.gestureDragState;
+        if (drag !== null && drag.id !== id) {
+            this.gestureDragFinish(true);
+            drag = null;
+        }
+        if (drag === null) {
+            drag = this.gestureDragStart(id);
+            if (drag === null) {
+                this.gestureDragIgnored = id;
+                return;
+            }
+        }
+        drag.x += dx;
+        drag.y += dy;
+        if (drag.window !== null) {
+            this.updateGestureHint(drag);
+        } else {
+            const frame = drag.startFrame;
+            drag.client.kwinClient.frameGeometry = Qt.rect(frame.x + drag.x - drag.startX, frame.y + drag.y - drag.startY, frame.width, frame.height);
+        }
+    }
+
+    private gestureDragStart(id: number): ClientManager.GestureDrag | null {
+        const active = Workspace.activeWindow;
+        if (active === null || active.desktopWindow) {
+            return null;
+        }
+        const client = this.clientMap.get(active);
+        if (client === undefined) {
+            return null;
+        }
+        const frame = active.frameGeometry;
+        const drag: ClientManager.GestureDrag = {
+            id: id,
+            client: client,
+            window: null,
+            startFrame: Qt.rect(frame.x, frame.y, frame.width, frame.height),
+            startX: frame.x + frame.width / 2,
+            startY: frame.y + frame.height / 2,
+            x: frame.x + frame.width / 2,
+            y: frame.y + frame.height / 2,
+            edgeScroll: null,
+        };
+        const state = client.stateManager.getState();
+        if (state instanceof ClientState.Tiled) {
+            const window = this.findTiledWindow(active);
+            if (window === null) {
+                return null;
+            }
+            drag.window = window;
+            const desktop = window.column.grid.desktop;
+            drag.edgeScroll = new DndEdgeScroll(
+                this.config,
+                () => ({ x: drag.x, y: drag.y }),
+                () => this.desktopManager.getDesktopForClient(active),
+                () => this.world.do(() => this.updateGestureHint(drag)),
+            );
+            drag.edgeScroll.start();
+            if (desktop === undefined) {
+                return null;
+            }
+        } else if (!(state instanceof ClientState.Floating) || active.fullScreen) {
+            return null;
+        }
+        this.gestureDragState = drag;
+        swipeCall("drag", { id: id, ok: drag.window !== null, w: String(active.internalId) });
+        return drag;
+    }
+
+    private updateGestureHint(drag: ClientManager.GestureDrag) {
+        const window = drag.window;
+        if (window === null) {
+            return;
+        }
+        const kwinClient = window.client.kwinClient;
+        const desktop = this.desktopManager.getDesktopForClient(kwinClient);
+        if (desktop === undefined) {
+            setInsertHint(null, String(kwinClient.internalId));
+            return;
+        }
+        const target = this.insertTarget(desktop, desktop.grid.getColumns(), this.gestureDragCursor(drag));
+        setInsertHint(target === null ? null : target.rect, String(kwinClient.internalId));
+    }
+
+    // the fingers let go (or the touchpad cancelled the gesture: nothing moves)
+    public gestureDragFinish(cancelled: boolean) {
+        const drag = this.gestureDragState;
+        this.gestureDragState = null;
+        if (drag === null) {
+            return;
+        }
+        drag.edgeScroll?.stop();
+        setInsertHint(null);
+        const window = drag.window;
+        if (window === null || cancelled || Math.hypot(drag.x - drag.startX, drag.y - drag.startY) < ClientManager.GESTURE_DROP_MIN) {
+            return;
+        }
+        const desktop = this.desktopManager.getDesktopForClient(window.client.kwinClient);
+        if (desktop === undefined || this.findTiledWindow(window.client.kwinClient) !== window) {
+            return;
+        }
+        const columns = desktop.grid.getColumns();
+        const target = this.insertTarget(desktop, columns, this.gestureDragCursor(drag));
+        if (target === null || columns.length === 0) {
+            return;
+        }
+        this.placeWindow(window, desktop, columns, target);
+    }
+
+    public gestureDragEnded() {
+        this.gestureDragIgnored = -1;
+    }
+
+    // the window goes where the insert target says: into the column above or below a window of it, or into a column of its own at the gap
+    private placeWindow(window: Window, desktop: Desktop, columns: Column[], target: InsertTarget) {
+        const grid = desktop.grid;
+        const column = window.column;
+        if (target.tile !== null) {
+            const targetColumn = columns[target.column];
+            const windows = targetColumn.getWindows();
+            if (targetColumn === column) {
+                const index = windows.indexOf(window);
+                const wanted = target.tile > index ? target.tile - 1 : target.tile;
+                for (let i = index; i > wanted; i--) {
+                    column.moveWindowUp(window);
+                }
+                for (let i = index; i < wanted; i++) {
+                    column.moveWindowDown(window);
+                }
+            } else {
+                const above = windows[target.tile - 1] ?? null;
+                window.moveToColumn(targetColumn, true, FocusPassing.Type.None, above);
+            }
+        } else {
+            const after = target.column === 0 ? null : columns[target.column - 1];
+            if (column.getWindowCount() > 1) {
+                const newColumn = new Column(grid, column);
+                newColumn.setWidth(column.getRegularWidth(), false);
+                window.moveToColumn(newColumn, true, FocusPassing.Type.None);
+                if (after !== column) {
+                    grid.moveColumn(newColumn, after);
+                }
+            } else if (after !== column && columns[target.column] !== column) {
+                grid.moveColumn(column, after);
+            }
+        }
+        window.focus();
+        desktop.autoAdjustScroll();
+    }
+
+    // The insert hint of a directional placement (consume or expel left and right, move up and down) while its gesture is
+    // under way: the slot the window would go to, worked out with the same insert target
+    public gestureHintPreview(kind: string) {
+        const active = Workspace.activeWindow;
+        const window = active === null ? null : this.findTiledWindow(active);
+        if (kind === "clear" || active === null || window === null) {
+            setInsertHint(null);
+            return;
+        }
+        const column = window.column;
+        const grid = column.grid;
+        const desktop = grid.desktop;
+        const columns = grid.getColumns();
+        const area = desktop.tilingArea;
+        const offsetX = area.x - desktop.getScrollX();
+        const gap = grid.config.gapsInnerHorizontal;
+        const gapV = grid.config.gapsInnerVertical;
+        let cursor: { x: number, y: number } | null = null;
+        if (kind === "consume-left" || kind === "consume-right") {
+            const left = kind === "consume-left";
+            if (column.getWindowCount() === 1) {
+                const neighbour = left ? grid.getLeftColumn(column) : grid.getRightColumn(column);
+                if (neighbour !== null) {
+                    cursor = { x: neighbour.getLeft() + offsetX + neighbour.getWidth() / 2, y: area.y + area.height - 4 };
+                }
+            } else {
+                cursor = { x: left ? column.getLeft() + offsetX - gap / 2 : column.getRight() + offsetX + gap / 2, y: area.y + area.height / 2 };
+            }
+        } else {
+            const windows = column.getWindows();
+            const index = windows.indexOf(window);
+            const up = kind === "move-up";
+            const other = windows[index + (up ? -1 : 1)];
+            if (other !== undefined) {
+                const frame = other.client.kwinClient.frameGeometry;
+                cursor = { x: column.getLeft() + offsetX + column.getWidth() / 2, y: up ? frame.y - gapV / 2 : frame.y + frame.height + gapV / 2 };
+            }
+        }
+        const target = cursor === null ? null : this.insertTarget(desktop, columns, cursor);
+        setInsertHint(target === null ? null : target.rect, String(active.internalId));
+    }
+
     public tileClient(client: ClientWrapper, grid: Grid, placement?: ClientState.Tiled.Placement) {
         if (client.stateManager.getState() instanceof ClientState.Tiled) {
             return;
@@ -1643,6 +1859,18 @@ class ClientManager {
 }
 
 namespace ClientManager {
+    export interface GestureDrag {
+        id: number;
+        client: ClientWrapper;
+        window: Window | null;              // the tiled window being carried (null: a floating one)
+        startFrame: { x: number, y: number, width: number, height: number };
+        startX: number;                     // the virtual pointer where the gesture began
+        startY: number;
+        x: number;
+        y: number;
+        edgeScroll: DndEdgeScroll | null;
+    }
+
     export interface Drag {
         client: ClientWrapper;
         floating: boolean;

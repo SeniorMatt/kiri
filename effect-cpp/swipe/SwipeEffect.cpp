@@ -5,6 +5,7 @@
 
 #include "input.h"
 #include "input_event.h"
+#include "pointer_input.h"
 #include "../common/NiriSwipe.h"
 #include "../common/TouchpadConfig.h"
 #include "../common/PointerGrab.h"
@@ -16,6 +17,7 @@
 #include <opengl/glshadermanager.h>
 #include <opengl/glvertexbuffer.h>
 #include <QMetaObject>
+#include <QCoreApplication>
 #include <KConfigGroup>
 #include <KSharedConfig>
 
@@ -244,7 +246,10 @@ static constexpr double PinchLock = 0.03;
 
 void SwipeEffect::pinchGestureBegin(PointerPinchGestureBeginEvent *event)
 {
-    m_mods = (m_modsOverride ? *m_modsOverride : input()->keyboardModifiers()) & (Qt::MetaModifier | Qt::ControlModifier | Qt::AltModifier | Qt::ShiftModifier);
+    m_mods = currentMods();
+    if (m_heldButton != Qt::NoButton) {
+        m_heldUsed = true;
+    }
     m_pinchBind.reset();
     m_pinchScale = 1.0;
     m_pinchFingers = event->fingerCount;
@@ -462,7 +467,12 @@ void SwipeEffect::swipeGestureBegin(PointerSwipeGestureBeginEvent *event)
     m_cumulative = QPointF();
     const TouchpadConfig config = TouchpadConfig::read();
     m_natural = config.natural;
-    m_mods = (m_modsOverride ? *m_modsOverride : input()->keyboardModifiers()) & (Qt::MetaModifier | Qt::ControlModifier | Qt::AltModifier | Qt::ShiftModifier);
+    m_mods = currentMods();
+    if (m_heldButton != Qt::NoButton) {
+        m_heldUsed = true;
+    }
+    // the other kiri effects (the desktop switch) read the modifiers of this swipe from here
+    QCoreApplication::instance()->setProperty("kiriGestureMods", int(m_mods));
     m_action = Action::None;
     m_bind.reset();
     m_dbgEvents = 0;
@@ -470,6 +480,7 @@ void SwipeEffect::swipeGestureBegin(PointerSwipeGestureBeginEvent *event)
     const QList<KiriGestures::Bind> &binds = NiriAnim::gestures().binds;
     const bool wanted = KiriGestures::hasKind(binds, event->fingerCount, KiriGestures::Kind::ViewScroll)
         || KiriGestures::hasKind(binds, event->fingerCount, KiriGestures::Kind::Overview)
+        || KiriGestures::hasKind(binds, event->fingerCount, KiriGestures::Kind::WindowDrag)
         || KiriGestures::hasDiscrete(binds, event->fingerCount, m_mods);
     if (wanted) {
         m_fingers = event->fingerCount;
@@ -495,6 +506,9 @@ void SwipeEffect::lockAction(bool horizontal, bool positive)
         lockVisual();
     } else if (bind->kind == Kind::Overview && !horizontal) {
         m_action = Action::Overview;
+    } else if (bind->kind == Kind::WindowDrag) {
+        m_action = Action::Drag;
+        startDrag();
     } else if (bind->kind == Kind::Discrete) {
         m_action = Action::Discrete;
         m_bind = *bind;
@@ -664,6 +678,67 @@ void SwipeEffect::slideOffsets(EffectWindow *active, bool right, bool moveColumn
     }
 }
 
+// consume or expel (left, right) and move up and down: where the window and the windows it passes go, at 1
+void SwipeEffect::placeOffsets(EffectWindow *active, const QString &action)
+{
+    m_tile.offsets.clear();
+    const QRectF a = QRectF(active->frameGeometry());
+    QList<EffectWindow *> row;
+    for (EffectWindow *w : effects->stackingOrder()) {
+        if (w->isNormalWindow() && w->isOnCurrentDesktop() && !w->isMinimized() && w->isVisible() && !w->isDeleted() && w->screen() == active->screen()) {
+            row.append(w);
+        }
+    }
+    auto sameColumn = [&](const QRectF &r) { return std::abs(r.x() - a.x()) <= 4.0; };
+    if (action.startsWith(QLatin1String("window-move-"))) {
+        const double sign = action.endsWith(QLatin1String("down")) ? 1.0 : -1.0;
+        EffectWindow *neighbour = nullptr;
+        double best = 1e18;
+        for (EffectWindow *w : row) {
+            const QRectF r = QRectF(w->frameGeometry());
+            const double dy = (r.center().y() - a.center().y()) * sign;
+            if (w != active && sameColumn(r) && dy > 0 && dy < best) {
+                best = dy;
+                neighbour = w;
+            }
+        }
+        if (!neighbour) {
+            m_tile.offsets.insert(active, QPointF(0, sign * BumpPixels));
+            return;
+        }
+        const QRectF n = QRectF(neighbour->frameGeometry());
+        const double gap = std::max(0.0, sign > 0 ? n.top() - a.bottom() : a.top() - n.bottom());
+        m_tile.offsets.insert(active, QPointF(0, sign * (n.height() + gap)));
+        m_tile.offsets.insert(neighbour, QPointF(0, -sign * (a.height() + gap)));
+        return;
+    }
+    const double sign = action.endsWith(QLatin1String("right")) ? 1.0 : -1.0;
+    bool stacked = false;
+    EffectWindow *neighbour = nullptr;
+    double best = 1e18;
+    for (EffectWindow *w : row) {
+        const QRectF r = QRectF(w->frameGeometry());
+        if (w != active && sameColumn(r)) {
+            stacked = true;
+        }
+        const double dx = (r.center().x() - a.center().x()) * sign;
+        if (w != active && !sameColumn(r) && dx > 0 && dx < best) {
+            best = dx;
+            neighbour = w;
+        }
+    }
+    if (stacked) {
+        // expelled: out into a column of its own beside the stack
+        m_tile.offsets.insert(active, QPointF(sign * (a.width() * 0.55), 0));
+    } else if (neighbour) {
+        // consumed into the next column: it slides over to it
+        const QRectF n = QRectF(neighbour->frameGeometry());
+        m_tile.offsets.insert(active, QPointF(n.x() - a.x(), a.height() * 0.2));
+    } else {
+        m_tile.offsets.insert(active, QPointF(sign * BumpPixels, 0));
+    }
+}
+
 // Kiri's window corner radius (kwinrc [Script-kiri] cornerRadius), logical px
 static double kiriCornerRadius()
 {
@@ -711,6 +786,17 @@ void SwipeEffect::liveStart(const KiriGestures::Bind &bind)
     if (action.startsWith(QLatin1String("window-tile-"))) {
         m_tile.kind = Preview::Tile;
         m_tile.spec = &NiriAnim::config().windowMovement;
+    } else if (action == QLatin1String("window-consume-or-expel-left") || action == QLatin1String("window-consume-or-expel-right")
+               || action == QLatin1String("window-move-up") || action == QLatin1String("window-move-down")) {
+        // placing the window: it slides toward its slot and the script shows the insert hint there
+        m_tile.kind = Preview::Slide;
+        m_tile.spec = &NiriAnim::config().windowMovement;
+        placeOffsets(active, action);
+        m_hintShown = action == QLatin1String("window-consume-or-expel-left") ? QStringLiteral("gesture-hint-consume-left")
+            : action == QLatin1String("window-consume-or-expel-right")        ? QStringLiteral("gesture-hint-consume-right")
+            : action == QLatin1String("window-move-up")                       ? QStringLiteral("gesture-hint-move-up")
+                                                                              : QStringLiteral("gesture-hint-move-down");
+        invokeShortcut(m_hintShown);
     } else if (action == QLatin1String("focus-left") || action == QLatin1String("focus-right") || action == QLatin1String("column-move-left")
                || action == QLatin1String("column-move-right")) {
         m_tile.kind = Preview::Slide;
@@ -785,6 +871,10 @@ void SwipeEffect::liveEnd(bool cancelled, std::chrono::microseconds)
         effects->addRepaintFull();
     } else if (aborted) {
         m_tile = Tile();
+    }
+    if (!m_hintShown.isEmpty()) {
+        invokeShortcut(QStringLiteral("gesture-hint-clear"));
+        m_hintShown.clear();
     }
     if (commit) {
         runDiscrete(m_bind ? m_bind->action : QString());
@@ -985,9 +1075,85 @@ void SwipeEffect::drawHint(const RenderTarget &renderTarget, const RenderViewpor
     });
 }
 
+// ---- window-drag
+
+static constexpr double DragGain = 3.3; // pixels per unit of finger travel: one moderate swipe carries the window over a column (the script's drop target leads the window by a quarter of its width as well, see gestureDragCursor)
+
+void SwipeEffect::startDrag()
+{
+    m_drag = DragVis();
+    EffectWindow *w = effects->activeWindow();
+    if (!w || !(w->isNormalWindow() || w->isDialog()) || w->isDesktop() || w->isFullScreen() || effects->activeFullScreenEffect()) {
+        return;
+    }
+    m_speed = NiriAnim::timeFactor() > 0.0 ? 1.0 / NiriAnim::timeFactor() : 1.0;
+    m_drag.state = DragVis::State::Carry;
+    m_drag.window = w;
+    m_drag.family = familyOf(w);
+    m_drag.anchor = QPointF(w->frameGeometry().topLeft());
+    m_drag.pos = m_cumulative * DragGain;
+    // painted at once: waiting for the script's answer (a poll, the script's own work, a D-Bus call back) left the window
+    // standing still for the first frames of every drag. A window the script refuses (a floating one, which it moves
+    // itself) drops the picture again in command("drag"); until then the offset is relative to the live frame, so it stays right.
+    m_drag.acked = true;
+    m_drag.trail.append({nowSeconds(), m_drag.pos});
+    m_dragCancelled = false;
+    // the script polls only while a swipe handler has told it to: wake it (the effect's swipes have no handler of their own)
+    invokeShortcut(QStringLiteral("view-scroll-pointer"));
+}
+
+void SwipeEffect::releaseDrag(bool cancelled)
+{
+    m_dragCancelled = cancelled;
+    if (m_drag.state != DragVis::State::Carry || !m_drag.acked || !m_drag.window) {
+        m_drag = DragVis();
+        return;
+    }
+    // from where it is painted now back to its place: the script drops the window (or not) meanwhile, and kiri_motion carries
+    // the real change from the old frame, so the offset that is left adds up to one continuous motion
+    m_drag.releaseOffset = dragOffset(m_drag.window);
+    m_drag.state = DragVis::State::Release;
+    m_drag.since = nowSeconds();
+    // the window keeps the fingers' velocity into the settle: the offset shrinks by (v . o) / |o|^2 per second at the start
+    double velocity = 0.0;
+    const double len2 = m_drag.releaseOffset.x() * m_drag.releaseOffset.x() + m_drag.releaseOffset.y() * m_drag.releaseOffset.y();
+    if (len2 > 1.0 && m_drag.trail.size() >= 2 && std::abs(m_drag.trail.last().first - m_drag.trail.first().first) > 0.005
+        && nowSeconds() - m_drag.trail.last().first < 0.06) {
+        const double dt = m_drag.trail.last().first - m_drag.trail.first().first;
+        const QPointF v = (m_drag.trail.last().second - m_drag.trail.first().second) / dt;
+        velocity = -std::clamp((v.x() * m_drag.releaseOffset.x() + v.y() * m_drag.releaseOffset.y()) / len2, -30.0, 30.0);
+    }
+    m_drag.spring = NiriAnim::gestureSpring(NiriAnim::config().windowMovement, 1.0, 0.0, velocity);
+    effects->addRepaintFull();
+}
+
+QPointF SwipeEffect::dragOffset(EffectWindow *w) const
+{
+    if (m_drag.state == DragVis::State::Off || !m_drag.window || !m_drag.acked) {
+        return QPointF();
+    }
+    bool member = false;
+    for (const QPointer<EffectWindow> &candidate : m_drag.family) {
+        member = member || candidate == w;
+    }
+    if (!member) {
+        return QPointF();
+    }
+    if (m_drag.state == DragVis::State::Carry) {
+        // under the fingers wherever the layout puts the window (a view that scrolls at the edge moves it)
+        return m_drag.anchor + m_drag.pos - QPointF(m_drag.window->frameGeometry().topLeft());
+    }
+    return m_drag.releaseOffset * std::clamp(m_drag.spring.value((m_frameTime - m_drag.since) * m_speed), 0.0, 1.0);
+}
+
 void SwipeEffect::runDiscrete(const QString &action)
 {
     m_dbgFired << action;
+    invokeShortcut(action);
+}
+
+void SwipeEffect::invokeShortcut(const QString &action)
+{
     QDBusMessage message = QDBusMessage::createMethodCall(QStringLiteral("org.kde.kglobalaccel"), QStringLiteral("/component/kiri"),
                                                           QStringLiteral("org.kde.kglobalaccel.Component"), QStringLiteral("invokeShortcut"));
     message << action;
@@ -1021,7 +1187,24 @@ void SwipeEffect::swipeGestureUpdate(PointerSwipeGestureUpdateEvent *event)
                 discreteStep(event->time);
                 return;
             }
+            if (m_action == Action::Drag) {
+                // the travel before the lock counts: the window has been following the fingers all along
+                m_queue.append({event->time.count() / 1000.0, m_drag.pos.x(), m_drag.pos.y()});
+                effects->addRepaintFull();
+                return;
+            }
         }
+    }
+    if (m_action == Action::Drag) {
+        const QPointF d(ux * DragGain, uy * DragGain);
+        m_drag.pos += d;
+        m_drag.trail.append({event->time.count() / 1000.0, m_drag.pos});
+        while (m_drag.trail.size() > 2 && m_drag.trail.first().first < m_drag.trail.last().first - 0.1) {
+            m_drag.trail.removeFirst();
+        }
+        m_queue.append({event->time.count() / 1000.0, d.x(), d.y()});
+        effects->addRepaintFull();
+        return;
     }
     if (m_action == Action::Discrete) {
         m_travel += (m_axisH ? ux : uy) * m_dirSign;
@@ -1153,8 +1336,45 @@ void SwipeEffect::pointerMotion(PointerMotionEvent *event)
     }
 }
 
+Qt::KeyboardModifiers SwipeEffect::currentMods() const
+{
+    const Qt::KeyboardModifiers keys = Qt::MetaModifier | Qt::ControlModifier | Qt::AltModifier | Qt::ShiftModifier;
+    if (m_modsOverride) {
+        return *m_modsOverride & (keys | KiriGestures::buttonBits(Qt::LeftButton | Qt::RightButton | Qt::MiddleButton | Qt::BackButton | Qt::ForwardButton));
+    }
+    return (input()->keyboardModifiers() & keys) | KiriGestures::buttonBits(m_buttonsDown);
+}
+
 bool SwipeEffect::consumesPointerButton(PointerButtonEvent *event)
 {
+    // a mouse button that a gesture bind uses as its modifier ("MouseBack+3+SwipeLeft=focus-left"), like the pointerBinds chords
+    if (!m_replayingButton && (KiriGestures::modifierButtons(NiriAnim::gestures().binds) & event->button)) {
+        if (event->state == PointerButtonState::Pressed) {
+            m_buttonsDown |= event->button;
+            if (m_heldButton == Qt::NoButton || m_heldButton == event->button) {
+                m_heldButton = event->button;
+                m_heldNative = event->nativeButton;
+                m_heldPressTime = event->timestamp;
+                m_heldDevice = event->device;
+                m_heldUsed = false;
+                return true;
+            }
+            return false;
+        }
+        m_buttonsDown &= ~Qt::MouseButtons(event->button);
+        if (event->button == m_heldButton) {
+            m_heldButton = Qt::NoButton;
+            if (!m_heldUsed) {
+                if (PointerInputRedirection *pointer = input() ? input()->pointer() : nullptr) {
+                    m_replayingButton = true;
+                    pointer->processButton(m_heldNative, PointerButtonState::Pressed, m_heldPressTime, m_heldDevice.data());
+                    pointer->processButton(m_heldNative, PointerButtonState::Released, event->timestamp, m_heldDevice.data());
+                    m_replayingButton = false;
+                }
+            }
+            return true;
+        }
+    }
     if (event->button != Qt::MiddleButton || !m_consume) {
         return false;
     }
@@ -1178,6 +1398,9 @@ void SwipeEffect::finish(std::chrono::microseconds time, bool cancelled)
         m_action = Action::None;
         m_bind.reset();
         return;
+    }
+    if (m_action == Action::Drag) {
+        releaseDrag(cancelled);
     }
     qCDebug(KIRI_SWIPE) << "end" << std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
     // niri ends the view gesture on cancel as well
@@ -1214,21 +1437,24 @@ QString SwipeEffect::snapshot(bool forceEnd) const
         action = QStringLiteral("s");
     } else if (m_action == Action::Overview) {
         action = QStringLiteral("o");
+    } else if (m_action == Action::Drag) {
+        action = QStringLiteral("w");
     } else if (m_action == Action::None) {
         action = KiriGestures::hasKindFor(binds, m_fingers, KiriGestures::Kind::ViewScroll, m_mods) ? QStringLiteral("s")
             : KiriGestures::hasKindFor(binds, m_fingers, KiriGestures::Kind::Overview, m_mods)      ? QStringLiteral("o")
                                                                                            : QString();
     }
-    QString out = QStringLiteral("{\"id\":%1,\"f\":%4,\"phase\":\"%2\",\"end\":%3,\"d0\":%5,\"ptr\":%6,\"a\":\"%7\",\"ev\":[")
+    QString out = QStringLiteral("{\"id\":%1,\"f\":%4,\"phase\":\"%2\",\"end\":%3,\"c\":%8,\"d0\":%5,\"ptr\":%6,\"a\":\"%7\",\"ev\":[")
                       .arg(m_id)
                       .arg(QLatin1Char(phases[static_cast<int>(m_phase)]))
                       .arg(m_ended || forceEnd ? QStringLiteral("true") : QStringLiteral("false"))
                       .arg(m_fingers)
                       .arg(m_d0, 0, 'f', 3)
                       .arg(m_pointerSwipe ? QStringLiteral("true") : QStringLiteral("false"))
-                      .arg(action);
+                      .arg(action)
+                      .arg(m_dragCancelled && m_action == Action::Drag ? QStringLiteral("true") : QStringLiteral("false"));
     for (int i = 0; i < m_queue.size(); i++) {
-        out += QStringLiteral("%1[%2,%3]").arg(i ? QStringLiteral(",") : QString()).arg(m_queue[i].ms, 0, 'f', 3).arg(m_queue[i].dx, 0, 'f', 4);
+        out += QStringLiteral("%1[%2,%3,%4]").arg(i ? QStringLiteral(",") : QString()).arg(m_queue[i].ms, 0, 'f', 3).arg(m_queue[i].dx, 0, 'f', 4).arg(m_queue[i].dy, 0, 'f', 4);
     }
     out += QStringLiteral("]}");
     return out;
@@ -1267,7 +1493,7 @@ double SwipeEffect::nowSeconds()
 
 bool SwipeEffect::isActive() const
 {
-    return m_visual != Visual::Off || tileActive();
+    return m_visual != Visual::Off || tileActive() || m_drag.state != DragVis::State::Off;
 }
 
 int SwipeEffect::requestedEffectChainPosition() const
@@ -1431,6 +1657,19 @@ bool SwipeEffect::command(const QString &json)
 {
     const QJsonObject o = QJsonDocument::fromJson(json.toUtf8()).object();
     const QString m = o.value(QStringLiteral("m")).toString();
+    if (m == QLatin1String("drag")) {
+        // the script took the window drag (the window is a tiled one) or left it (a floating window, which the script moves)
+        if (o.value(QStringLiteral("id")).toInt() != m_id || m_drag.state != DragVis::State::Carry || !m_drag.window) {
+            return false;
+        }
+        if (!o.value(QStringLiteral("ok")).toBool() || plainId(m_drag.window->internalId().toString()) != plainId(o.value(QStringLiteral("w")).toString())) {
+            m_drag = DragVis();
+            return true;
+        }
+        m_drag.acked = true;
+        effects->addRepaintFull();
+        return true;
+    }
     // a call about an older swipe (its end arrived after a newer swipe had begun) must not act on the newer one's picture
     if (o.contains(QStringLiteral("id")) && o.value(QStringLiteral("id")).toInt() != m_visualId) {
         return false;
@@ -1507,6 +1746,14 @@ bool SwipeEffect::command(const QString &json)
 void SwipeEffect::prePaintScreen(ScreenPrePaintData &data)
 {
     m_frameTime = nowSeconds();
+    if (m_drag.state != DragVis::State::Off) {
+        if (!m_drag.window || (m_drag.state == DragVis::State::Release && (m_frameTime - m_drag.since) * m_speed >= m_drag.spring.duration())) {
+            m_drag = DragVis();
+        } else {
+            data.mask |= PAINT_SCREEN_WITH_TRANSFORMED_WINDOWS;
+            effects->addRepaintFull();
+        }
+    }
     if (tileActive() && effects->activeFullScreenEffect()) {
         m_tile = Tile(); // the overview opened mid-preview
     }
@@ -1578,6 +1825,10 @@ void SwipeEffect::prePaintScreen(ScreenPrePaintData &data)
 
 void SwipeEffect::prePaintWindow(RenderView *view, EffectWindow *w, WindowPrePaintData &data)
 {
+    if (m_drag.state != DragVis::State::Off && dragOffset(w) != QPointF()) {
+        data.setTransformed();
+        data.setTranslucent();
+    }
     if (tileActive() && previewOffset(w) != QPointF()) {
         data.setTransformed();
     }
@@ -1594,6 +1845,11 @@ void SwipeEffect::prePaintWindow(RenderView *view, EffectWindow *w, WindowPrePai
 // Applied in paintWindow so that blur effects, which blur in drawWindow, see where the window is painted
 KIRI_PAINT_RET SwipeEffect::paintWindow(const RenderTarget &renderTarget, const RenderViewport &viewport, EffectWindow *w, int mask, const Region &deviceRegion, WindowPaintData &data)
 {
+    {
+        const QPointF carried = dragOffset(w);
+        data.setXTranslation(data.xTranslation() + carried.x());
+        data.setYTranslation(data.yTranslation() + carried.y());
+    }
     const bool preview = tileActive() && m_tile.window;
     if (preview) {
         // the windows of a preview are painted away from their place (the tile lean, the slide)
@@ -1611,6 +1867,11 @@ KIRI_PAINT_RET SwipeEffect::paintWindow(const RenderTarget &renderTarget, const 
     const bool result = KIRI_CALL(effects->paintWindow(renderTarget, viewport, w, mask, deviceRegion, data));
     if (preview && m_tile.kind == Preview::Hint && w == m_tile.window) {
         drawHint(renderTarget, viewport); // over it
+    }
+    if (m_recording && m_drag.state != DragVis::State::Off && w == m_drag.window) {
+        const QPointF o = dragOffset(w);
+        const double v = m_drag.state == DragVis::State::Carry ? 1.0 : std::clamp(m_drag.spring.value((m_frameTime - m_drag.since) * m_speed), 0.0, 1.0);
+        m_recorded << QStringLiteral("[%1,\"%2\",%3,%4,%5,%6]").arg(m_frameTime, 0, 'f', 4).arg(QLatin1Char(m_drag.state == DragVis::State::Carry ? 'd' : 'k')).arg(v, 0, 'f', 5).arg(v, 0, 'f', 5).arg(o.x(), 0, 'f', 2).arg(o.y(), 0, 'f', 2);
     }
     if (m_recording && preview && w == m_tile.window) {
         const QPointF o = previewOffset(w);
@@ -1643,7 +1904,7 @@ void SwipeEffect::postPaintScreen()
     } else if (m_visual != Visual::Off) {
         effects->addRepaintFull();
     }
-    if (tileActive()) {
+    if (tileActive() || m_drag.state != DragVis::State::Off) {
         effects->addRepaintFull(); // the preview animates until its springs are done
     }
     effects->postPaintScreen();

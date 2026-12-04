@@ -205,6 +205,8 @@ public Q_SLOTS:
     // "config" once the script has sent its settings to this instance (for tests/test-mode.sh)
     // test hook: where the ring (or border) of the window with this internal id was last drawn ("x,y,w,h", logical px), "" if never
     Q_SCRIPTABLE QString debugRing(const QString &id) const { const auto it = m_lastRing.constFind(QUuid::fromString(id)); return it == m_lastRing.constEnd() ? QString() : QStringLiteral("%1,%2,%3,%4").arg(it->x(), 0, 'f', 2).arg(it->y(), 0, 'f', 2).arg(it->width(), 0, 'f', 2).arg(it->height(), 0, 'f', 2); }
+    // test hook: the insert hint now shown ("x,y,w,h"), "" when none
+    Q_SCRIPTABLE QString debugHint() const { return m_insertHint.isEmpty() ? QString() : QStringLiteral("%1,%2,%3,%4").arg(m_insertHint.x(), 0, 'f', 1).arg(m_insertHint.y(), 0, 'f', 1).arg(m_insertHint.width(), 0, 'f', 1).arg(m_insertHint.height(), 0, 'f', 1); }
     Q_SCRIPTABLE QString debugState() { return m_haveConfig ? QStringLiteral("config") : QStringLiteral("none"); }
     // "<Qt::MouseButtons> <Qt::KeyboardModifiers>" as numbers: the buttons and the keys held now
     Q_SCRIPTABLE QString pointerState();

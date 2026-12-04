@@ -237,17 +237,6 @@ inline bool hasKindFor(const QList<Bind> &binds, int fingers, Kind kind, Qt::Key
     return false;
 }
 
-// a bind of this kind that a swipe with these modifiers can run (one without modifiers follows the fingers whatever is held)
-inline bool hasKindFor(const QList<Bind> &binds, int fingers, Kind kind, Qt::KeyboardModifiers modifiers)
-{
-    for (const Bind &bind : binds) {
-        if (bind.fingers == fingers && bind.kind == kind && (bind.modifiers == modifiers || bind.modifiers == Qt::KeyboardModifiers())) {
-            return true;
-        }
-    }
-    return false;
-}
-
 // finger counts that have a bind of this kind (continuous ones take no modifiers)
 inline bool hasKind(const QList<Bind> &binds, int fingers, Kind kind)
 {
