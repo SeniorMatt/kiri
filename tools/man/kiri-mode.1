@@ -6,6 +6,13 @@ kiri-mode \- switch the running Plasma session between Kiri mode and Plasma mode
 .RI [ OPTIONS ]
 .I COMMAND
 .br
+.B kiri-mode export
+.RI [ FILE ]
+.br
+.B kiri-mode import
+.RB [ \-\-dry\-run ]
+.IR FILE | \fB\-\-karousel\fR
+.br
 .B kiri-mode completion
 .IR bash | zsh | fish
 .SH DESCRIPTION
@@ -52,6 +59,49 @@ loaded.
 The exit status tells the mode (see
 .BR "EXIT STATUS" ).
 .TP
+\fBexport\fR [\fIFILE\fR]
+Save all Kiri settings (the
+.B [Script-kiri]
+group of
+.IR kwinrc ,
+shortcuts included) as
+.IB key = value
+lines under a comment line.
+Without
+.I FILE
+they go to standard output; the note how many there are goes to standard
+error, so
+.B kiri\-mode export > kiri.conf
+works.
+.TP
+\fBimport\fR \fIFILE\fR
+Write the settings in
+.I FILE
+into
+.I kwinrc
+and ask the running Kiri to read them, which it does at once.
+Comments and blank lines are ignored; a
+.B [Script-kiri]
+header line is accepted, so a snippet copied from
+.I kwinrc
+works.
+A line that is not
+.IB key = value
+is reported and skipped.
+.TP
+.B import \-\-karousel
+The same, with the
+.B [Script-karousel]
+group of
+.I kwinrc
+as the source.
+Karousel's
+.BR stackColumnsByDefault ,
+.B stackOffsetX
+and
+.B stackOffsetY
+are skipped, Kiri has no column stacking.
+.TP
 \fBcompletion\fR \fISHELL\fR
 Print a completion script for
 .BR bash ,
@@ -87,6 +137,18 @@ print one JSON object:
 .B effects_loaded
 (array of the Kiri and Plasma effects that are loaded).
 .TP
+.BR \-n ", " \-\-dry\-run
+With
+.BR import :
+show every change as
+.IB key ": " old " -> " new
+and write nothing.
+.TP
+.B \-\-karousel
+With
+.BR import :
+take the settings from Karousel instead of a file.
+.TP
 .BI \-\-color= WHEN
 Colour the output:
 .B auto
@@ -114,6 +176,14 @@ Kiri mode is active.
 A runtime failure, for example neither
 .BR dbus\-send (1)
 nor qdbus6 was found.
+For
+.BR import :
+the file is missing or nothing in it could be imported.
+For
+.BR export :
+there are no Kiri settings in
+.I kwinrc
+or the file can't be written.
 .TP
 .B 2
 Usage error: unknown command or option, missing or surplus argument.
@@ -126,7 +196,8 @@ Plasma mode is active (like
 .SH FILES
 .TP
 .I ~/.config/kwinrc
-The mode (\fBPlugins kiriEnabled\fR) and your saved values (\fB[Kiri-mode]\fR).
+The mode (\fBPlugins kiriEnabled\fR), your saved values (\fB[Kiri-mode]\fR) and Kiri's
+settings (\fB[Script-kiri]\fR).
 .TP
 .I ~/.local/share/kiri/version
 The installed Kiri version, shown by \fB\-\-version\fR.
@@ -177,6 +248,24 @@ Machine-readable state:
 .nf
 $ kiri\-mode status \-\-json
 {"mode":"kiri","script_loaded":true,"effects_loaded":["kiri_motion"]}
+.fi
+.RE
+.PP
+Back up your settings, and restore them later:
+.PP
+.RS
+.nf
+$ kiri\-mode export ~/kiri.conf
+$ kiri\-mode import ~/kiri.conf
+.fi
+.RE
+.PP
+Bring Karousel's settings over, looking first:
+.PP
+.RS
+.nf
+$ kiri\-mode import \-\-karousel \-\-dry\-run
+$ kiri\-mode import \-\-karousel
 .fi
 .RE
 .SH SEE ALSO

@@ -1,6 +1,6 @@
 #!/bin/sh
 # kiri-mode: switch between Kiri mode and Plasma mode without logging out.
-#   kiri-mode [OPTIONS] kiri | plasma | toggle | status | completion SHELL | help [COMMAND]
+#   kiri-mode [OPTIONS] kiri | plasma | toggle | status | export | import | completion SHELL | help [COMMAND]
 # Run "kiri-mode --help" for the full description, or "man kiri-mode".
 #
 # Your Plasma settings stay the truth in kwinrc. Kiri mode loads the Kiri script and the kiri_* effects at runtime,
@@ -17,7 +17,7 @@
 set -e
 
 PROG=kiri-mode
-COMMANDS="kiri plasma toggle status completion help"
+COMMANDS="kiri plasma toggle status export import completion help"
 
 # ---- command line ----
 tool_version() {
@@ -64,6 +64,10 @@ ${B}Commands:${N}
                         Meta+Ctrl+Shift+K runs.
   status                Show the current mode, whether the Kiri script is
                         loaded and which effects are loaded.
+  export [FILE]         Save your Kiri settings to FILE (default: standard
+                        output).
+  import FILE           Load Kiri settings from a file saved by export.
+  import --karousel     Copy your Karousel settings to Kiri.
   completion SHELL      Print a completion script for bash, zsh or fish.
   help [COMMAND]        Show this help, or the help of one command.
 
@@ -71,6 +75,8 @@ ${B}Options:${N}
   -q, --quiet           Print nothing on standard output. With status only
                         the exit status tells the mode.
       --no-osd          Do not show the on-screen message after a switch.
+  -n, --dry-run         With import: show what would change, write nothing.
+      --karousel        With import: read Karousel's settings from kwinrc.
       --json            Print the status as JSON.
       --color=WHEN      Colour the output: auto (default), always or never.
                         auto colours only a terminal and honours NO_COLOR.
@@ -90,16 +96,21 @@ ${B}Examples:${N}
   kiri-mode plasma --no-osd     Go back to Plasma without the message.
   kiri-mode -q status && echo "in Kiri mode"
   kiri-mode status --json       Machine-readable state.
+  kiri-mode export ~/kiri.conf  Back up your settings.
+  kiri-mode import ~/kiri.conf  Restore them (Kiri applies them at once).
+  kiri-mode import --karousel -n  See what Karousel's settings would change.
 
 ${B}Exit status:${N}
   0   Success. For status: Kiri mode is active.
-  1   A runtime failure (no D-Bus tool found, KWin not reachable).
+  1   A runtime failure (no D-Bus tool found, KWin not reachable). For import:
+      nothing could be imported, or the file is missing.
   2   Usage error: unknown command or option, missing argument.
   3   Only for status: Plasma mode is active (like systemctl is-active).
 
 ${B}Files:${N}
-  ~/.config/kwinrc              Holds the mode (Plugins kiriEnabled) and your
-                                saved values ([Kiri-mode]).
+  ~/.config/kwinrc              Holds the mode (Plugins kiriEnabled), your
+                                saved values ([Kiri-mode]) and Kiri's settings
+                                ([Script-kiri]).
   ~/.local/share/kiri/version   The installed Kiri version.
 
 ${B}See also:${N}
@@ -174,6 +185,41 @@ ${B}Exit status:${N}
 ${B}See also:${N}     kiri-mode --help
 HELP
             ;;
+        export)
+            cat <<HELP
+${B}Usage:${N} kiri-mode [OPTIONS] export [FILE]
+
+Save all your Kiri settings (the [Script-kiri] group of kwinrc, shortcuts
+included) as key=value lines, under a one-line comment. Without FILE they go
+to standard output, and the note on how many there are to standard error, so
+this works: kiri-mode export > kiri.conf
+
+${B}Exit status:${N}  0 done, 1 no Kiri settings or FILE not writable, 2 usage.
+${B}See also:${N}     kiri-mode import, kiri-mode --help
+HELP
+            ;;
+        import)
+            cat <<HELP
+${B}Usage:${N} kiri-mode [OPTIONS] import FILE
+       kiri-mode [OPTIONS] import --karousel
+
+Write the settings in FILE (made by export; a [Script-kiri] snippet pasted
+from kwinrc works too) into kwinrc, then tell the running Kiri, which applies
+them at once. Comments and blank lines are ignored; a line that is not
+key=value is reported and skipped.
+
+With --karousel the source is the [Script-karousel] group of kwinrc. Karousel's
+stackColumnsByDefault, stackOffsetX and stackOffsetY are skipped: Kiri has no
+column stacking.
+
+${B}Options:${N}
+  -n, --dry-run     Show each change as key: old -> new and write nothing.
+      --karousel    Take the settings from Karousel instead of FILE.
+
+${B}Exit status:${N}  0 done, 1 FILE missing or nothing imported, 2 usage.
+${B}See also:${N}     kiri-mode export, kiri-mode --help
+HELP
+            ;;
         completion)
             cat <<HELP
 ${B}Usage:${N} kiri-mode completion SHELL
@@ -215,13 +261,14 @@ _kiri_mode() {
     case $prev in
         --color) mapfile -t COMPREPLY < <(compgen -W "auto always never" -- "$cur"); return ;;
         completion) mapfile -t COMPREPLY < <(compgen -W "bash zsh fish" -- "$cur"); return ;;
-        help) mapfile -t COMPREPLY < <(compgen -W "kiri plasma toggle status completion help" -- "$cur"); return ;;
+        help) mapfile -t COMPREPLY < <(compgen -W "kiri plasma toggle status export import completion help" -- "$cur"); return ;;
+        export | import) mapfile -t COMPREPLY < <(compgen -f -- "$cur"); return ;;
     esac
     if [[ $cur == -* ]]; then
-        mapfile -t COMPREPLY < <(compgen -W "-q --quiet --no-osd --json --color= -h --help -V --version" -- "$cur")
+        mapfile -t COMPREPLY < <(compgen -W "-q --quiet --no-osd -n --dry-run --karousel --json --color= -h --help -V --version" -- "$cur")
         [[ ${COMPREPLY[0]} == *= ]] && compopt -o nospace 2>/dev/null
     else
-        mapfile -t COMPREPLY < <(compgen -W "kiri plasma toggle status completion help" -- "$cur")
+        mapfile -t COMPREPLY < <(compgen -W "kiri plasma toggle status export import completion help" -- "$cur")
     fi
 }
 complete -F _kiri_mode kiri-mode
@@ -234,17 +281,20 @@ COMP
 _arguments -s \
     '(-q --quiet)'{-q,--quiet}'[print nothing on standard output]' \
     '--no-osd[do not show the on-screen message]' \
+    '(-n --dry-run)'{-n,--dry-run}'[import: show what would change, write nothing]' \
+    '--karousel[import: take the settings from Karousel]' \
     '--json[print the status as JSON]' \
     '--color=[colour the output]:when:(auto always never)' \
     '(- *)'{-h,--help}'[show help and exit]' \
     '(- *)'{-V,--version}'[show the version and exit]' \
-    '1:command:((kiri\:"switch to Kiri mode" plasma\:"switch to Plasma mode" toggle\:"switch to the other mode" status\:"show the current mode" completion\:"print a completion script" help\:"show help"))' \
+    '1:command:((kiri\:"switch to Kiri mode" plasma\:"switch to Plasma mode" toggle\:"switch to the other mode" status\:"show the current mode" export\:"save your Kiri settings" import\:"load Kiri settings" completion\:"print a completion script" help\:"show help"))' \
     '*::argument:->args'
 case $state in
     args)
         case $words[1] in
             completion) _values shell bash zsh fish ;;
-            help) _values command kiri plasma toggle status completion help ;;
+            export | import) _files ;;
+            help) _values command kiri plasma toggle status export import completion help ;;
         esac
         ;;
 esac
@@ -258,10 +308,15 @@ complete -c kiri-mode -n __fish_use_subcommand -a kiri -d 'Switch to Kiri mode'
 complete -c kiri-mode -n __fish_use_subcommand -a plasma -d 'Switch to Plasma mode'
 complete -c kiri-mode -n __fish_use_subcommand -a toggle -d 'Switch to the other mode'
 complete -c kiri-mode -n __fish_use_subcommand -a status -d 'Show the current mode'
+complete -c kiri-mode -n __fish_use_subcommand -a export -d 'Save your Kiri settings'
+complete -c kiri-mode -n __fish_use_subcommand -a import -d 'Load Kiri settings'
 complete -c kiri-mode -n __fish_use_subcommand -a completion -d 'Print a completion script'
 complete -c kiri-mode -n __fish_use_subcommand -a help -d 'Show help'
 complete -c kiri-mode -n '__fish_seen_subcommand_from completion' -a 'bash zsh fish'
-complete -c kiri-mode -n '__fish_seen_subcommand_from help' -a 'kiri plasma toggle status completion help'
+complete -c kiri-mode -n '__fish_seen_subcommand_from help' -a 'kiri plasma toggle status export import completion help'
+complete -c kiri-mode -n '__fish_seen_subcommand_from export import' -F
+complete -c kiri-mode -s n -l dry-run -d 'import: show what would change, write nothing'
+complete -c kiri-mode -l karousel -d 'import: take the settings from Karousel'
 complete -c kiri-mode -s q -l quiet -d 'Print nothing on standard output'
 complete -c kiri-mode -l no-osd -d 'No on-screen message'
 complete -c kiri-mode -l json -d 'Print the status as JSON'
@@ -275,7 +330,7 @@ COMP
     esac
 }
 
-osd=true quiet=false json=false color=auto want_help=false want_version=false
+osd=true quiet=false json=false dry=false karousel=false color=auto want_help=false want_version=false
 cmd= arg1= nargs=0
 while [ $# -gt 0 ]; do
     case $1 in
@@ -284,6 +339,8 @@ while [ $# -gt 0 ]; do
         -q | --quiet) quiet=true ;;
         --no-osd) osd=false ;;
         --json) json=true ;;
+        -n | --dry-run) dry=true ;;
+        --karousel) karousel=true ;;
         --color=*) color=${1#--color=} ;;
         --color)
             [ $# -ge 2 ] || usage_error "option '--color' requires an argument"
@@ -321,7 +378,7 @@ fi
 case $cmd in
     '')
         printf 'Usage: kiri-mode [OPTIONS] COMMAND\n' >&2
-        printf 'Commands: kiri, plasma, toggle, status, completion, help\n' >&2
+        printf 'Commands: kiri, plasma, toggle, status, export, import, completion, help\n' >&2
         printf 'Try '"'"'kiri-mode --help'"'"' for more information.\n' >&2
         exit 2
         ;;
@@ -333,7 +390,121 @@ case $cmd in
     kiri | plasma | toggle | status)
         [ "$nargs" -eq 0 ] || usage_error "unexpected argument '$arg1'"
         ;;
+    export | import) ;;
     *) usage_error "unknown command '$cmd'" ;;
+esac
+if { $dry || $karousel; } && [ "$cmd" != import ]; then usage_error "--dry-run and --karousel only go with import"; fi
+
+# ---- export / import: the [Script-kiri] group of kwinrc as a plain key=value file ----
+IO_KWINRC=${XDG_CONFIG_HOME:-$HOME/.config}/kwinrc
+# Lines of one source as records: "K<TAB>key<TAB>value" (value as KConfig reads it) or "W<TAB>warning". group: the kwinrc
+# group to take (a snippet header [group] of another group is skipped); all=1: lines before any header count (a plain file).
+io_parse() { # file group all
+    awk -v want="$2" -v on="$3" '
+        BEGIN { OFS = "\t" }
+        { sub(/\r$/, "") }
+        /^[ \t]*(#|;|$)/ { next }
+        /^\[.*\]$/ {
+            g = substr($0, 2, length($0) - 2); on = (g == want)
+            if (!on && !(g in warned)) { warned[g] = 1; print "W", "line " NR ": skipping group [" g "], only [" want "] is used" }
+            next
+        }
+        !on { next }
+        {
+            i = index($0, "=")
+            if (i == 0) { print "W", "line " NR ": not key=value, skipped: " $0; next }
+            k = substr($0, 1, i - 1); v = substr($0, i + 1)
+            gsub(/^[ \t]+|[ \t]+$/, "", k)
+            if (k !~ /^[A-Za-z0-9_][A-Za-z0-9_.-]*$/) { print "W", "line " NR ": bad key, skipped: " k; next }
+            if (v ~ /\\/) { # KConfig escapes: \\ \s \t \n \r
+                out = ""
+                while ((j = index(v, "\\")) > 0) {
+                    c = substr(v, j + 1, 1)
+                    out = out substr(v, 1, j - 1) (c == "s" ? " " : c == "t" ? "\t" : c == "n" ? "\n" : c == "r" ? "\r" : c)
+                    v = substr(v, j + 2)
+                }
+                v = out v
+            }
+            print "K", k, v
+        }
+    ' "$1"
+}
+io_raw() { # lines of [Script-kiri] as they stand in kwinrc
+    awk '/^\[/ { on = ($0 == "[Script-kiri]"); next } on && /^[A-Za-z0-9_][A-Za-z0-9_.-]*=/' "$IO_KWINRC"
+}
+io_reload() { # the running Kiri re-reads kwinrc itself (file watcher); this asks it at once, silently
+    if command -v dbus-send >/dev/null 2>&1; then
+        dbus-send --session --print-reply --dest=org.kde.KWin /Scripting org.kde.kwin.Scripting.start >/dev/null 2>&1 || true
+    else
+        for _c in qdbus6 qdbus-qt6; do
+            command -v "$_c" >/dev/null 2>&1 && { "$_c" org.kde.KWin /Scripting org.kde.kwin.Scripting.start >/dev/null 2>&1 || true; break; }
+        done
+    fi
+}
+io_export() {
+    _n=$(io_raw 2>/dev/null | wc -l) || _n=0
+    _n=$((_n + 0))
+    if [ "$_n" -eq 0 ]; then
+        echo "kiri-mode: no Kiri settings in $IO_KWINRC (Kiri runs on its defaults, nothing to export)" >&2
+        exit 1
+    fi
+    _head="# Kiri settings, $(date +%Y-%m-%d), kiri-mode import FILE to restore"
+    if [ -z "$arg1" ] || [ "$arg1" = - ]; then
+        { echo "$_head"; io_raw; }
+        echo "kiri-mode: exported $_n settings" >&2
+    else
+        { echo "$_head"; io_raw; } >"$arg1" || { echo "kiri-mode: can't write $arg1" >&2; exit 1; }
+        $quiet || echo "Exported $_n settings to $arg1"
+    fi
+}
+io_import() {
+    command -v kwriteconfig6 >/dev/null 2>&1 && command -v kreadconfig6 >/dev/null 2>&1 || { echo "kiri-mode: kwriteconfig6 and kreadconfig6 not found" >&2; exit 1; }
+    if $karousel; then
+        [ -z "$arg1" ] || usage_error "--karousel takes no FILE"
+        src=$IO_KWINRC from="the Karousel settings in kwinrc" initon=0 want=Script-karousel
+        [ -r "$src" ] || { echo "kiri-mode: no Karousel settings found ($src is missing)" >&2; exit 1; }
+    else
+        [ -n "$arg1" ] || usage_error "import needs a FILE (or --karousel)"
+        src=$arg1 from=$arg1 initon=1 want=Script-kiri
+        [ -f "$src" ] && [ -r "$src" ] || { echo "kiri-mode: can't read $src" >&2; exit 1; }
+    fi
+    _tmp=$(mktemp "${TMPDIR:-/tmp}/kiri-mode.XXXXXX") || exit 1
+    trap 'rm -f "$_tmp"' EXIT
+    io_parse "$src" "$want" "$initon" >"$_tmp"
+    if $karousel && ! grep -q '^K' "$_tmp"; then
+        echo "kiri-mode: no Karousel settings found (no [Script-karousel] group in kwinrc)" >&2
+        exit 1
+    fi
+    _tab=$(printf '\t') n=0 changed=0 skipped=0
+    while IFS=$_tab read -r _t _k _v; do
+        if [ "$_t" = W ]; then echo "kiri-mode: warning: $_k" >&2; continue; fi
+        if $karousel; then
+            case $_k in stackColumnsByDefault | stackOffsetX | stackOffsetY) skipped=$((skipped + 1)); continue ;; esac
+        fi
+        n=$((n + 1))
+        _old=$(kreadconfig6 --file kwinrc --group Script-kiri --key "$_k" --default "$MISSING_MARK")
+        [ "$_old" = "$_v" ] && continue
+        changed=$((changed + 1))
+        if $dry; then
+            [ "$_old" = "$MISSING_MARK" ] && _old="(unset)"
+            echo "  $_k: $_old -> $_v"
+        else
+            kwriteconfig6 --file kwinrc --group Script-kiri --key "$_k" "$_v" || { echo "kiri-mode: can't write $_k" >&2; exit 1; }
+        fi
+    done <"$_tmp"
+    $karousel && [ "$skipped" -gt 0 ] && echo "Skipped $skipped column stacking settings (stackColumnsByDefault, stackOffsetX, stackOffsetY): Kiri has no stacking." >&2
+    if [ "$n" -eq 0 ]; then echo "kiri-mode: no settings could be imported from $from" >&2; exit 1; fi
+    if $dry; then
+        $quiet || echo "Dry run: $changed of $n settings from $from would change, nothing written."
+    else
+        [ "$changed" -eq 0 ] || io_reload
+        $quiet || echo "Imported $n settings from $from ($changed changed)."
+    fi
+}
+MISSING_MARK=__kiri_mode_missing__
+case $cmd in
+    export) io_export; exit 0 ;;
+    import) io_import; exit 0 ;;
 esac
 
 # two switches at once (the shortcut pressed twice quickly) would mix their steps: the second waits for the first
