@@ -91,6 +91,8 @@ public Q_SLOTS:
     Q_SCRIPTABLE bool command(const QString &json);
     // {active, id, shift, s0, absolute, x0, ids}: the picture's place for kiri_overview (see the .cpp)
     Q_INVOKABLE QVariantMap viewState();
+    // kiri_desktop_switch asks: is this window carried by the fingers (then it is not slid with the desktop switch, it stays under them)
+    Q_INVOKABLE bool carries(QObject *window) const;
     // test hook (like kiri_decorations' debugWheel): runs a synthetic touchpad swipe through the spies and the input
     // filters. spec: "dx,dy;dx,dy;...;end" (or ";cancel"). Four probe gestures (KWin's own, one per direction) are
     // registered for the finger count; the JSON says which bind the swipe took, what ran, which events the filter
@@ -164,8 +166,14 @@ private:
         QPointF releaseOffset; // where it was painted off its place at the release
         NiriAnim::Spring spring;
         double since = 0.0;
+        NiriAnim::Spring lift; // the pick-up: 0 to 1, the window grows a little smaller under the fingers
+        double liftSince = 0.0;
+        double liftRelease = 0.0; // how far lifted it was at the release
     } m_drag;
     bool m_dragCancelled = false;
+    bool m_dragInOverview = false; // the drag of this swipe belongs to kiri_overview (a virtual pointer carries a tile)
+    void overviewTouch(const char *phase, const QPointF &delta);
+    double dragLift() const;
     void startDrag();
     void releaseDrag(bool cancelled);
     QPointF dragOffset(EffectWindow *w) const;

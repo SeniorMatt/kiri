@@ -78,12 +78,88 @@ tests.register("Gesture drag: a window of a stacked column dropped at a gap beco
     Assert.assert(c.getActualFrameGeometry().x < a.getActualFrameGeometry().x || c.getActualFrameGeometry().x < b.getActualFrameGeometry().x, { message: "C is to the left" });
 });
 
-tests.register("Gesture drag: a floating window follows the pointer", 2, () => {
+tests.register("Gesture drag: a floating window stays put while carried (the effect paints it) and lands where it was dropped", 3, () => {
     const { world, workspaceMock, qtMock, c } = dragSetup();
     workspaceMock.activeWindow = c;
     qtMock.fireShortcut("window-toggle-floating");
     const before = c.getActualFrameGeometry();
-    dragTo(world, center(c), { x: center(c).x + 100, y: center(c).y + 50 }, true);
+    const from = center(c);
+    world.do((clientManager) => clientManager.gestureDragUpdate(1, 60, 30));
+    Assert.equal(JSON.stringify(c.getActualFrameGeometry()), JSON.stringify(before), { message: "no move of the real window while carried" });
+    world.do((clientManager) => {
+        clientManager.gestureDragUpdate(1, 40, 20);
+        clientManager.gestureDragFinish(false);
+        clientManager.gestureDragEnded();
+    });
     Assert.assert(Math.abs(c.getActualFrameGeometry().x - (before.x + 100)) < 1, { message: "moved right" });
     Assert.assert(Math.abs(c.getActualFrameGeometry().y - (before.y + 50)) < 1, { message: "moved down" });
+    void from;
+});
+
+tests.register("Gesture drag: a cancelled floating drag leaves the window where it was", 1, () => {
+    const { world, workspaceMock, qtMock, c } = dragSetup();
+    workspaceMock.activeWindow = c;
+    qtMock.fireShortcut("window-toggle-floating");
+    const before = JSON.stringify(c.getActualFrameGeometry());
+    dragTo(world, center(c), { x: center(c).x + 100, y: center(c).y + 50 }, true);
+    Assert.equal(JSON.stringify(c.getActualFrameGeometry()), before, { message: "in place" });
+});
+
+tests.register("Gesture drag: held beyond the bottom edge a tiled window goes on to the next desktop", 3, () => {
+    const { world, workspaceMock, a, c } = dragSetup();
+    const first = workspaceMock.desktops[0];
+    const from = center(c);
+    timeControl((addTime) => {
+        world.do((clientManager) => clientManager.gestureDragUpdate(1, 0, tilingArea.y + tilingArea.height - from.y + 100));
+        addTime(400);
+        world.do((clientManager) => clientManager.gestureDragUpdate(1, 0, 1));
+    });
+    Assert.equal(c.desktops.length, 1, { message: "one desktop" });
+    Assert.assert(c.desktops[0] !== first, { message: "C is on another desktop" });
+    Assert.assert(a.desktops[0] === first, { message: "A stays" });
+    world.do((clientManager) => {
+        clientManager.gestureDragFinish(false);
+        clientManager.gestureDragEnded();
+    });
+    Assert.assert(c.desktops[0] !== first, { message: "stays there after the drop" });
+});
+
+tests.register("Gesture drag: cancelled after an edge dwell the window is back on its desktop and in its place", 4, () => {
+    const { world, workspaceMock, a, b, c } = dragSetup();
+    const first = workspaceMock.desktops[0];
+    const before = [a, b, c].map(client => JSON.stringify(client.getActualFrameGeometry()));
+    const from = center(c);
+    timeControl((addTime) => {
+        world.do((clientManager) => clientManager.gestureDragUpdate(1, 0, tilingArea.y + tilingArea.height - from.y + 100));
+        addTime(400);
+        world.do((clientManager) => clientManager.gestureDragUpdate(1, 0, 1));
+    });
+    Assert.assert(c.desktops[0] !== first, { message: "C is on another desktop" });
+    world.do((clientManager) => {
+        clientManager.gestureDragFinish(true);
+        clientManager.gestureDragEnded();
+    });
+    Assert.assert(c.desktops[0] === first, { message: "back on the first desktop" });
+    Assert.equal(workspaceMock.currentDesktop, first, { message: "the view is back" });
+    Assert.equal([a, b, c].map(client => JSON.stringify(client.getActualFrameGeometry())).join(), before.join(), { message: "everything in place" });
+});
+
+tests.register("Gesture drag: cancelled after an edge dwell a window of a stack goes back under its neighbour", 4, () => {
+    const { world, workspaceMock, qtMock, a, b, c } = dragSetup();
+    const first = workspaceMock.desktops[0];
+    qtMock.fireShortcut("window-consume-or-expel-left");
+    const before = [a, b, c].map(client => JSON.stringify(client.getActualFrameGeometry()));
+    const from = center(c);
+    timeControl((addTime) => {
+        world.do((clientManager) => clientManager.gestureDragUpdate(1, 0, tilingArea.y + tilingArea.height - from.y + 100));
+        addTime(400);
+        world.do((clientManager) => clientManager.gestureDragUpdate(1, 0, 1));
+    });
+    Assert.assert(c.desktops[0] !== first, { message: "C is on another desktop" });
+    world.do((clientManager) => {
+        clientManager.gestureDragFinish(true);
+        clientManager.gestureDragEnded();
+    });
+    Assert.assert(c.desktops[0] === first, { message: "back on the first desktop" });
+    Assert.equal([a, b, c].map(client => JSON.stringify(client.getActualFrameGeometry())).join(), before.join(), { message: "everything in place" });
 });

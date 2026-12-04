@@ -1000,6 +1000,8 @@ class ClientManager {
     // columns, or above or below a window of a column), the same insert hint shows it and the same edge scroll applies.
     // Letting go drops the window there; a cancel, or a drop near where it started, leaves it in its place.
     private static readonly GESTURE_DROP_LEAD = 0.34;
+    private static readonly GESTURE_EDGE_MARGIN = 40; // the window's centre this far beyond the top or bottom edge...
+    private static readonly GESTURE_EDGE_DWELL = 300; // ...for this long sends it to the neighbouring desktop
     private static readonly GESTURE_DROP_MIN = 60; // a drop closer than this to where the drag began puts the window back
     private gestureDragState: ClientManager.GestureDrag | null = null;
     private gestureDragIgnored = -1;
@@ -1032,11 +1034,89 @@ class ClientManager {
         }
         drag.x += dx;
         drag.y += dy;
+        // the effect paints the window under the fingers (a floating one too: it is put where it was dropped on the release,
+        // so nothing jumps between the effect's picture and a move of the real window)
         if (drag.window !== null) {
             this.updateGestureHint(drag);
+        }
+        this.gestureDragEdge(drag, Date.now());
+    }
+
+    // Dragged past the top or bottom edge of the screen and held there, the window goes to the neighbouring desktop and the
+    // view follows it; the fingers carry it on there. It must come back inside before the next desktop.
+    private gestureDragEdge(drag: ClientManager.GestureDrag, now: number) {
+        const kwinClient = drag.client.kwinClient;
+        const kwinDesktop = drag.window !== null ? drag.window.column.grid.desktop.kwinDesktop : Clients.getKwinDesktopApprox(kwinClient);
+        const area = Workspace.clientArea(ClientAreaOption.FullScreenArea, kwinClient.output, kwinDesktop);
+        const step = drag.y < area.y - ClientManager.GESTURE_EDGE_MARGIN ? -1 : (drag.y > area.y + area.height + ClientManager.GESTURE_EDGE_MARGIN ? 1 : 0);
+        if (step === 0) {
+            drag.edgeSince = null;
+            drag.edgeArmed = true;
+            return;
+        }
+        if (!drag.edgeArmed) {
+            return;
+        }
+        if (drag.edgeSince === null || drag.edgeStep !== step) {
+            drag.edgeSince = now;
+            drag.edgeStep = step;
+            drag.edgeTimer?.run();
+            return;
+        }
+        if (now - drag.edgeSince < ClientManager.GESTURE_EDGE_DWELL) {
+            return;
+        }
+        const index = Workspace.desktops.indexOf(kwinDesktop);
+        const target = Workspace.desktops[index + step];
+        drag.edgeSince = null;
+        if (index < 0 || target === undefined) {
+            return;
+        }
+        drag.edgeArmed = false;
+        drag.moved = true;
+        const output = kwinClient.output;
+        if (drag.origin === null) {
+            // where the window came from, for a cancel
+            const window = drag.window;
+            const column = window?.column ?? null;
+            const columns = column?.grid.getColumns() ?? [];
+            const index = column === null ? -1 : columns.indexOf(column);
+            const windows = column?.getWindows() ?? [];
+            drag.origin = {
+                kwinDesktop: kwinDesktop,
+                column: column,
+                grid: column?.grid ?? null,
+                leftColumn: index > 0 ? columns[index - 1] : null,
+                above: window === null ? null : (windows[windows.indexOf(window) - 1] ?? null),
+                alone: windows.length === 1,
+            };
+        }
+        if (drag.window !== null) {
+            const window = drag.window;
+            const newDesktop = this.desktopManager.getDesktopInCurrentActivity(target, window.column.grid.desktop.outputName);
+            if (newDesktop === undefined || newDesktop.grid === window.column.grid) {
+                return;
+            }
+            const newGrid = newDesktop.grid;
+            if (window.column.getWindowCount() === 1) {
+                window.column.moveToGrid(newGrid, newGrid.getLastFocusedColumn() ?? newGrid.getLastColumn());
+            } else {
+                const newColumn = new Column(newGrid, newGrid.getLastFocusedColumn() ?? newGrid.getLastColumn());
+                window.moveToColumn(newColumn, true, FocusPassing.Type.None);
+                kwinClient.desktops = [target];
+            }
+            gotoDesktop(target, "gesture-drag", output);
+            window.focus();
+            this.updateGestureHint(drag);
         } else {
-            const frame = drag.startFrame;
-            drag.client.kwinClient.frameGeometry = Qt.rect(frame.x + drag.x - drag.startX, frame.y + drag.y - drag.startY, frame.width, frame.height);
+            kwinClient.desktops = [target];
+            gotoDesktop(target, "gesture-drag", output);
+            // the switch may have made KWin pick another window or another desktop for this one: it is put where the fingers took it
+            if (kwinClient.desktops.length !== 1 || kwinClient.desktops[0] !== target) {
+                log("gesture drag: the floating window was not on the next desktop after the switch, moved again");
+                kwinClient.desktops = [target];
+            }
+            activateWindow(kwinClient, "gesture-drag");
         }
     }
 
@@ -1060,7 +1140,28 @@ class ClientManager {
             x: frame.x + frame.width / 2,
             y: frame.y + frame.height / 2,
             edgeScroll: null,
+            edgeTimer: null,
+            edgeSince: null,
+            edgeStep: 0,
+            edgeArmed: true,
+            moved: false,
+            origin: null,
         };
+        let ticking = false; // the test mock fires a timer at once when it is restarted
+        drag.edgeTimer = new Delayer(ClientManager.GESTURE_EDGE_DWELL / 2, () => {
+            if (ticking || this.gestureDragState !== drag) {
+                return;
+            }
+            ticking = true;
+            try {
+                this.world.do(() => this.gestureDragEdge(drag, Date.now()));
+                if (drag.edgeSince !== null) {
+                    drag.edgeTimer?.run();
+                }
+            } finally {
+                ticking = false;
+            }
+        });
         const state = client.stateManager.getState();
         if (state instanceof ClientState.Tiled) {
             const window = this.findTiledWindow(active);
@@ -1083,7 +1184,7 @@ class ClientManager {
             return null;
         }
         this.gestureDragState = drag;
-        swipeCall("drag", { id: id, ok: drag.window !== null, w: String(active.internalId) });
+        swipeCall("drag", { id: id, ok: true, w: String(active.internalId) });
         return drag;
     }
 
@@ -1110,9 +1211,27 @@ class ClientManager {
             return;
         }
         drag.edgeScroll?.stop();
+        drag.edgeTimer?.stop();
+        drag.edgeTimer?.destroy();
         setInsertHint(null);
         const window = drag.window;
-        if (window === null || cancelled || Math.hypot(drag.x - drag.startX, drag.y - drag.startY) < ClientManager.GESTURE_DROP_MIN) {
+        if (cancelled && drag.moved && drag.origin !== null) {
+            this.gestureDragRestore(drag, drag.origin);
+            return;
+        }
+        if (window === null) {
+            // a floating window is put where the fingers carried it, the picture of the effect settles into that
+            if (!cancelled) {
+                const frame = drag.startFrame;
+                const kwinClient = drag.client.kwinClient;
+                const area = Workspace.clientArea(ClientAreaOption.FullScreenArea, kwinClient.output, Clients.getKwinDesktopApprox(kwinClient));
+                const cx = Math.max(area.x, Math.min(drag.x, area.x + area.width));
+                const cy = Math.max(area.y, Math.min(drag.y, area.y + area.height));
+                kwinClient.frameGeometry = Qt.rect(Math.round(frame.x + cx - drag.startX), Math.round(frame.y + cy - drag.startY), frame.width, frame.height);
+            }
+            return;
+        }
+        if (cancelled || (!drag.moved && Math.hypot(drag.x - drag.startX, drag.y - drag.startY) < ClientManager.GESTURE_DROP_MIN)) {
             return;
         }
         const desktop = this.desktopManager.getDesktopForClient(window.client.kwinClient);
@@ -1125,6 +1244,29 @@ class ClientManager {
             return;
         }
         this.placeWindow(window, desktop, columns, target);
+    }
+
+    // a cancelled drag that had moved the window to another desktop: back to the desktop, the column and the place it came from
+    private gestureDragRestore(drag: ClientManager.GestureDrag, origin: ClientManager.GestureOrigin) {
+        const kwinClient = drag.client.kwinClient;
+        const window = drag.window;
+        if (window !== null && origin.column !== null && origin.grid !== null) {
+            const grid = origin.grid;
+            if (origin.alone) {
+                const left = origin.leftColumn !== null && origin.leftColumn.grid === grid ? origin.leftColumn : null;
+                window.column.moveToGrid(grid, left);
+            } else if (window.column !== origin.column) {
+                const above = origin.above !== null && origin.above.column === origin.column ? origin.above : null;
+                window.moveToColumn(origin.column, true, FocusPassing.Type.None, above);
+                kwinClient.desktops = [origin.kwinDesktop];
+            }
+            gotoDesktop(origin.kwinDesktop, "gesture-drag", kwinClient.output);
+            window.focus();
+        } else if (window === null) {
+            kwinClient.desktops = [origin.kwinDesktop];
+            gotoDesktop(origin.kwinDesktop, "gesture-drag", kwinClient.output);
+            activateWindow(kwinClient, "gesture-drag");
+        }
     }
 
     public gestureDragEnded() {
@@ -1859,6 +2001,15 @@ class ClientManager {
 }
 
 namespace ClientManager {
+    export interface GestureOrigin {
+        kwinDesktop: KwinDesktop;
+        column: Column | null;              // the column it was in (tiled windows)
+        grid: Grid | null;                  // its grid (the column goes along with a window that was alone in it)
+        leftColumn: Column | null;          // the column left of that one
+        above: Window | null;               // the window above it in that column
+        alone: boolean;                     // it was the only window of its column
+    }
+
     export interface GestureDrag {
         id: number;
         client: ClientWrapper;
@@ -1869,6 +2020,12 @@ namespace ClientManager {
         x: number;
         y: number;
         edgeScroll: DndEdgeScroll | null;
+        edgeTimer: Delayer | null;          // wakes the vertical edge check while the fingers rest
+        edgeSince: number | null;           // when the window's centre got beyond the top or bottom edge
+        edgeStep: number;
+        edgeArmed: boolean;
+        moved: boolean;                     // the window changed desktop during the drag
+        origin: GestureOrigin | null;       // its place before the first desktop change
     }
 
     export interface Drag {

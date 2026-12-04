@@ -1077,11 +1077,35 @@ void SwipeEffect::drawHint(const RenderTarget &renderTarget, const RenderViewpor
 
 // ---- window-drag
 
+static constexpr double OverviewDragGain = 2.4; // the same, for the virtual pointer that carries a tile of the overview
+static constexpr double LiftScale = 0.035; // a carried window is painted 3.5 % smaller, as if lifted off the desktop
 static constexpr double DragGain = 3.3; // pixels per unit of finger travel: one moderate swipe carries the window over a column (the script's drop target leads the window by a quarter of its width as well, see gestureDragCursor)
+
+// the overview carries the window itself: a virtual pointer moves with the fingers and the overview's own drag (the one a
+// mouse does) takes the tile it is on, in the overview's scale, with its drop targets on the desktop rows
+void SwipeEffect::overviewTouch(const char *phase, const QPointF &delta)
+{
+    if (QObject *overview = effects->property("kiriOverviewObject").value<QObject *>()) {
+        bool taken = false;
+        QMetaObject::invokeMethod(overview, "touchDrag", Qt::DirectConnection, Q_RETURN_ARG(bool, taken), Q_ARG(QString, QString::fromLatin1(phase)), Q_ARG(double, delta.x()),
+                                  Q_ARG(double, delta.y()));
+        Q_UNUSED(taken)
+    }
+}
 
 void SwipeEffect::startDrag()
 {
     m_drag = DragVis();
+    m_dragInOverview = false;
+    if (QObject *overview = effects->property("kiriOverviewObject").value<QObject *>()) {
+        bool taken = false;
+        QMetaObject::invokeMethod(overview, "touchDrag", Qt::DirectConnection, Q_RETURN_ARG(bool, taken), Q_ARG(QString, QStringLiteral("b")), Q_ARG(double, 0.0), Q_ARG(double, 0.0));
+        if (taken) {
+            m_dragInOverview = true;
+            overviewTouch("m", m_cumulative * OverviewDragGain);
+            return;
+        }
+    }
     EffectWindow *w = effects->activeWindow();
     if (!w || !(w->isNormalWindow() || w->isDialog()) || w->isDesktop() || w->isFullScreen() || effects->activeFullScreenEffect()) {
         return;
@@ -1096,6 +1120,8 @@ void SwipeEffect::startDrag()
     // standing still for the first frames of every drag. A window the script refuses (a floating one, which it moves
     // itself) drops the picture again in command("drag"); until then the offset is relative to the live frame, so it stays right.
     m_drag.acked = true;
+    m_drag.lift = NiriAnim::gestureSpring(NiriAnim::config().windowMovement, 0.0, 1.0, 0.0);
+    m_drag.liftSince = nowSeconds();
     m_drag.trail.append({nowSeconds(), m_drag.pos});
     m_dragCancelled = false;
     // the script polls only while a swipe handler has told it to: wake it (the effect's swipes have no handler of their own)
@@ -1105,6 +1131,11 @@ void SwipeEffect::startDrag()
 void SwipeEffect::releaseDrag(bool cancelled)
 {
     m_dragCancelled = cancelled;
+    if (m_dragInOverview) {
+        overviewTouch(cancelled ? "c" : "e", QPointF());
+        m_drag = DragVis();
+        return;
+    }
     if (m_drag.state != DragVis::State::Carry || !m_drag.acked || !m_drag.window) {
         m_drag = DragVis();
         return;
@@ -1112,6 +1143,7 @@ void SwipeEffect::releaseDrag(bool cancelled)
     // from where it is painted now back to its place: the script drops the window (or not) meanwhile, and kiri_motion carries
     // the real change from the old frame, so the offset that is left adds up to one continuous motion
     m_drag.releaseOffset = dragOffset(m_drag.window);
+    m_drag.liftRelease = dragLift();
     m_drag.state = DragVis::State::Release;
     m_drag.since = nowSeconds();
     // the window keeps the fingers' velocity into the settle: the offset shrinks by (v . o) / |o|^2 per second at the start
@@ -1125,6 +1157,11 @@ void SwipeEffect::releaseDrag(bool cancelled)
     }
     m_drag.spring = NiriAnim::gestureSpring(NiriAnim::config().windowMovement, 1.0, 0.0, velocity);
     effects->addRepaintFull();
+}
+
+bool SwipeEffect::carries(QObject *window) const
+{
+    return window && m_drag.state == DragVis::State::Carry && m_drag.acked && m_drag.window == window;
 }
 
 QPointF SwipeEffect::dragOffset(EffectWindow *w) const
@@ -1144,6 +1181,18 @@ QPointF SwipeEffect::dragOffset(EffectWindow *w) const
         return m_drag.anchor + m_drag.pos - QPointF(m_drag.window->frameGeometry().topLeft());
     }
     return m_drag.releaseOffset * std::clamp(m_drag.spring.value((m_frameTime - m_drag.since) * m_speed), 0.0, 1.0);
+}
+
+// how far the window is lifted (0 to 1): it rises with the window-movement spring on the pick-up and settles with the release
+double SwipeEffect::dragLift() const
+{
+    if (m_drag.state == DragVis::State::Off || !m_drag.window || !m_drag.acked) {
+        return 0.0;
+    }
+    if (m_drag.state == DragVis::State::Carry) {
+        return std::clamp(m_drag.lift.value((m_frameTime - m_drag.liftSince) * m_speed), 0.0, 1.2);
+    }
+    return m_drag.liftRelease * std::clamp(m_drag.spring.value((m_frameTime - m_drag.since) * m_speed), 0.0, 1.0);
 }
 
 void SwipeEffect::runDiscrete(const QString &action)
@@ -1187,6 +1236,9 @@ void SwipeEffect::swipeGestureUpdate(PointerSwipeGestureUpdateEvent *event)
                 discreteStep(event->time);
                 return;
             }
+            if (m_action == Action::Drag && m_dragInOverview) {
+                return;
+            }
             if (m_action == Action::Drag) {
                 // the travel before the lock counts: the window has been following the fingers all along
                 m_queue.append({event->time.count() / 1000.0, m_drag.pos.x(), m_drag.pos.y()});
@@ -1194,6 +1246,10 @@ void SwipeEffect::swipeGestureUpdate(PointerSwipeGestureUpdateEvent *event)
                 return;
             }
         }
+    }
+    if (m_action == Action::Drag && m_dragInOverview) {
+        overviewTouch("m", QPointF(ux, uy) * OverviewDragGain);
+        return;
     }
     if (m_action == Action::Drag) {
         const QPointF d(ux * DragGain, uy * DragGain);
@@ -1400,7 +1456,15 @@ void SwipeEffect::finish(std::chrono::microseconds time, bool cancelled)
         return;
     }
     if (m_action == Action::Drag) {
+        const bool overview = m_dragInOverview;
         releaseDrag(cancelled);
+        if (overview) {
+            // the script hears nothing of it: the overview's own drag reports the drop
+            m_dragInOverview = false;
+            m_phase = Phase::Idle;
+            m_action = Action::None;
+            return;
+        }
     }
     qCDebug(KIRI_SWIPE) << "end" << std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
     // niri ends the view gesture on cancel as well
@@ -1438,7 +1502,7 @@ QString SwipeEffect::snapshot(bool forceEnd) const
     } else if (m_action == Action::Overview) {
         action = QStringLiteral("o");
     } else if (m_action == Action::Drag) {
-        action = QStringLiteral("w");
+        action = m_dragInOverview ? QString() : QStringLiteral("w");
     } else if (m_action == Action::None) {
         action = KiriGestures::hasKindFor(binds, m_fingers, KiriGestures::Kind::ViewScroll, m_mods) ? QStringLiteral("s")
             : KiriGestures::hasKindFor(binds, m_fingers, KiriGestures::Kind::Overview, m_mods)      ? QStringLiteral("o")
@@ -1849,6 +1913,15 @@ KIRI_PAINT_RET SwipeEffect::paintWindow(const RenderTarget &renderTarget, const 
         const QPointF carried = dragOffset(w);
         data.setXTranslation(data.xTranslation() + carried.x());
         data.setYTranslation(data.yTranslation() + carried.y());
+        if (w == m_drag.window) {
+            // lifted: a little smaller, about its centre
+            const double s = 1.0 - LiftScale * dragLift();
+            const QRectF frame = QRectF(w->frameGeometry());
+            data.setXTranslation(data.xTranslation() + frame.width() * (1.0 - s) / 2.0);
+            data.setYTranslation(data.yTranslation() + frame.height() * (1.0 - s) / 2.0);
+            data.setXScale(data.xScale() * s);
+            data.setYScale(data.yScale() * s);
+        }
     }
     const bool preview = tileActive() && m_tile.window;
     if (preview) {

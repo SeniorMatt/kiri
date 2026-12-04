@@ -723,6 +723,9 @@ class World {
             return;
         }
         if (action === "w") {
+            if (this.overview.isOpen()) {
+                return; // the overview carries its own tiles
+            }
             // the window drag: [ms, dx, dy] in pixels, the end carries c (the touchpad cancelled it)
             this.do((clientManager) => {
                 for (const event of swipe.ev) {

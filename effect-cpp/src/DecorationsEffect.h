@@ -323,6 +323,11 @@ private:
     QHash<QUuid, QPointF> m_lastVisualOffset;
     QHash<QUuid, VisualRelease> m_releasing;
     KWin::RectF m_insertHint;
+    KWin::RectF m_hintFrom; // the glide of the hint: where it came from
+    double m_hintStart = 0, m_hintFadeStart = 0;
+    KWin::RectF hintNow() const;
+    double hintAlpha() const;
+    bool hintBusy() const;
     QUuid m_hintWindow;
     struct AlphaAnim
     {
