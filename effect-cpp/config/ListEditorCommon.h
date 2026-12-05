@@ -1,0 +1,674 @@
+/*
+    What the visual editors of the list settings (gesture binds, mouse binds, window classes, column widths) share: the table of
+    actions with human labels, the modifiers menu button, the warning row for a line that does not parse, and the scaffolding of
+    a list (help text, rows, "No entries", the buttons). The hidden kcfg_ QPlainTextEdit stays the single source of truth
+    (KConfig saving, defaults and the "changed" state keep working on it): every edit rewrites its text, and a change of the
+    text (reset, load) reloads the rows.
+    License: GPL-3.0-or-later.
+*/
+#pragma once
+
+#include <KColorScheme>
+
+#include <QApplication>
+#include <QComboBox>
+#include <QCompleter>
+#include <QFontDatabase>
+#include <QFrame>
+#include <QHBoxLayout>
+#include <QIcon>
+#include <QLabel>
+#include <QLineEdit>
+#include <QMenu>
+#include <QPainter>
+#include <QPalette>
+#include <QPlainTextEdit>
+#include <QPushButton>
+#include <QRegularExpression>
+#include <QTimer>
+#include <QToolButton>
+#include <QVBoxLayout>
+
+#include <functional>
+
+namespace KiriListEditor
+{
+
+inline QString tr(const char *s)
+{
+    return QCoreApplication::translate("KiriListEditor", s);
+}
+
+struct Named
+{
+    const char *name;
+    const char *label;
+    bool gestureOnly = false; // follows the fingers: only a touchpad gesture can use it, not a shortcut-like bind
+};
+
+// the follow-the-fingers actions come first; the others are the Kiri shortcut names (keep in step with
+// src/lib/keyBindings/definition.ts)
+inline const QList<Named> &actionTable()
+{
+    static const QList<Named> table = {
+        {"view-scroll", "View: scroll", true},
+        {"desktop-switch", "Desktop: switch", true},
+        {"overview", "Overview: follow the swipe", true},
+        {"window-drag", "Window: drag", true},
+        {"window-toggle-floating", "Window: toggle floating"},
+        {"window-switch-focus-floating-tiling", "Focus: switch between floating and tiled"},
+        {"focus-left", "Focus: column left"},
+        {"focus-right", "Focus: column right"},
+        {"focus-up", "Focus: window up"},
+        {"focus-down", "Focus: window down"},
+        {"focus-next", "Focus: next window"},
+        {"focus-previous", "Focus: previous window"},
+        {"focus-start", "Focus: first column"},
+        {"focus-end", "Focus: last column"},
+        {"focus-column-right-or-first", "Focus: column right or first"},
+        {"focus-column-left-or-last", "Focus: column left or last"},
+        {"focus-window-down-or-column-left", "Focus: window down or column left"},
+        {"focus-window-down-or-column-right", "Focus: window down or column right"},
+        {"focus-window-up-or-column-left", "Focus: window up or column left"},
+        {"focus-window-up-or-column-right", "Focus: window up or column right"},
+        {"focus-window-top", "Focus: top window"},
+        {"focus-window-bottom", "Focus: bottom window"},
+        {"focus-window-down-or-top", "Focus: window down or top"},
+        {"focus-window-up-or-bottom", "Focus: window up or bottom"},
+        {"focus-window-or-desktop-down", "Focus: window or desktop down"},
+        {"focus-window-or-desktop-up", "Focus: window or desktop up"},
+        {"focus-window-previous", "Focus: previous-used window"},
+        {"focus-window-previous-workspace", "Focus: previous-used window on this desktop"},
+        {"focus-window-previous-output", "Focus: previous-used window on this screen"},
+        {"focus-window-previous-app", "Focus: previous-used window of the same app"},
+        {"focus-window-previous-workspace-app", "Focus: previous-used window of the same app on this desktop"},
+        {"focus-window-previous-output-app", "Focus: previous-used window of the same app on this screen"},
+        {"focus-floating", "Focus: floating windows"},
+        {"focus-tiling", "Focus: tiled windows"},
+        {"window-move-left", "Move: window left"},
+        {"window-move-right", "Move: window right"},
+        {"window-consume-or-expel-left", "Move: consume or expel window left"},
+        {"window-consume-or-expel-right", "Move: consume or expel window right"},
+        {"window-consume-into-column", "Move: consume window into column"},
+        {"window-expel-from-column", "Move: expel window from column"},
+        {"window-move-up", "Move: window up"},
+        {"window-move-down", "Move: window down"},
+        {"window-move-up-no-focus", "Move: window up, keep the focus in place"},
+        {"window-move-down-no-focus", "Move: window down, keep the focus in place"},
+        {"window-move-down-or-to-desktop-down", "Move: window down or to desktop below"},
+        {"window-move-up-or-to-desktop-up", "Move: window up or to desktop above"},
+        {"window-swap-left", "Move: swap window left"},
+        {"window-swap-right", "Move: swap window right"},
+        {"window-swap-left-no-focus", "Move: swap window left, keep the focus in place"},
+        {"window-swap-right-no-focus", "Move: swap window right, keep the focus in place"},
+        {"window-move-to-floating", "Window: move to floating layer"},
+        {"window-move-to-tiling", "Window: move to tiled layer"},
+        {"column-display-normal", "Column: display normal"},
+        {"column-display-tabbed", "Column: display tabbed"},
+        {"column-center-visible", "Scroll: center visible columns"},
+        {"window-height-increase", "Height: increase"},
+        {"window-height-decrease", "Height: decrease"},
+        {"desktop-previous-used", "Desktop: go to last used"},
+        {"window-move-next", "Move: window to next position"},
+        {"window-move-previous", "Move: window to previous position"},
+        {"window-move-start", "Move: window to start"},
+        {"window-move-end", "Move: window to end"},
+        {"window-height-increase-up", "Height: increase upwards"},
+        {"window-height-increase-down", "Height: increase downwards"},
+        {"column-toggle-tabbed", "Column: toggle tabbed"},
+        {"column-move-left", "Move: column left"},
+        {"column-move-right", "Move: column right"},
+        {"column-move-start", "Move: column to start"},
+        {"column-move-end", "Move: column to end"},
+        {"column-move-left-no-focus", "Move: column left, keep the focus in place"},
+        {"column-move-right-no-focus", "Move: column right, keep the focus in place"},
+        {"column-move-start-no-focus", "Move: column to start, keep the focus in place"},
+        {"column-move-end-no-focus", "Move: column to end, keep the focus in place"},
+        {"column-move-to-next-desktop", "Desktop: move column to next"},
+        {"column-move-to-previous-desktop", "Desktop: move column to previous"},
+        {"column-move-to-next-desktop-no-focus", "Desktop: move column to next, stay on this one"},
+        {"column-move-to-previous-desktop-no-focus", "Desktop: move column to previous, stay on this one"},
+        {"window-move-to-next-desktop", "Desktop: move window to next"},
+        {"window-move-to-previous-desktop", "Desktop: move window to previous"},
+        {"window-move-to-next-desktop-no-focus", "Desktop: move window to next, stay on this one"},
+        {"window-move-to-previous-desktop-no-focus", "Desktop: move window to previous, stay on this one"},
+        {"column-width-increase", "Width: increase"},
+        {"column-width-decrease", "Width: decrease"},
+        {"column-width-fit-increase", "Width: increase to fit visible columns"},
+        {"column-width-fit-decrease", "Width: decrease to fit visible columns"},
+        {"column-width-maximize", "Width: toggle maximized"},
+        {"window-tile-left", "Window: tile to the left half"},
+        {"window-tile-right", "Window: tile to the right half"},
+        {"window-tile-up", "Window: tile to the full width"},
+        {"window-tile-down", "Window: untile"},
+        {"window-maximize-to-edges", "Window: toggle maximized to edges"},
+        {"column-width-minimize", "Width: minimize"},
+        {"cycle-preset-widths", "Width: next preset"},
+        {"cycle-preset-widths-reverse", "Width: previous preset"},
+        {"column-width-expand", "Width: expand to available space"},
+        {"window-height-cycle-presets", "Height: next preset"},
+        {"window-height-cycle-presets-reverse", "Height: previous preset"},
+        {"window-height-reset", "Height: reset"},
+        {"columns-width-equalize", "Width: equalize visible columns"},
+        {"columns-squeeze-left", "Scroll: squeeze left column onto screen"},
+        {"columns-squeeze-right", "Scroll: squeeze right column onto screen"},
+        {"grid-scroll-focused", "Scroll: center focused window"},
+        {"grid-scroll-left-column", "Scroll: one column left"},
+        {"grid-scroll-right-column", "Scroll: one column right"},
+        {"grid-scroll-left", "Scroll: left"},
+        {"grid-scroll-right", "Scroll: right"},
+        {"grid-scroll-start", "Scroll: to start"},
+        {"grid-scroll-end", "Scroll: to end"},
+        {"screen-switch", "Screen: gather all columns on this screen"},
+        {"focus-monitor-left", "Screen: focus left"},
+        {"column-move-to-monitor-left", "Screen: move column left"},
+        {"window-move-to-monitor-left", "Screen: move window left"},
+        {"focus-monitor-right", "Screen: focus right"},
+        {"column-move-to-monitor-right", "Screen: move column right"},
+        {"window-move-to-monitor-right", "Screen: move window right"},
+        {"focus-monitor-up", "Screen: focus up"},
+        {"column-move-to-monitor-up", "Screen: move column up"},
+        {"window-move-to-monitor-up", "Screen: move window up"},
+        {"focus-monitor-down", "Screen: focus down"},
+        {"column-move-to-monitor-down", "Screen: move column down"},
+        {"window-move-to-monitor-down", "Screen: move window down"},
+        {"focus-monitor-next", "Screen: focus next"},
+        {"column-move-to-monitor-next", "Screen: move column next"},
+        {"window-move-to-monitor-next", "Screen: move window next"},
+        {"focus-monitor-previous", "Screen: focus previous"},
+        {"column-move-to-monitor-previous", "Screen: move column previous"},
+        {"window-move-to-monitor-previous", "Screen: move window previous"},
+        {"tail-move-to-next-desktop", "Desktop: move this and later columns to next"},
+        {"tail-move-to-previous-desktop", "Desktop: move this and later columns to previous"},
+        {"desktop-next", "Desktop: go to next"},
+        {"desktop-previous", "Desktop: go to previous"},
+        {"desktop-move-down", "Desktop: move down"},
+        {"desktop-move-up", "Desktop: move up"},
+        {"column-move-to-new-desktop-below", "Move column to a new desktop below this one"},
+        {"column-move-to-new-desktop-above", "Move column to a new desktop above this one"},
+        {"window-move-to-new-desktop-below", "Move window to a new desktop below this one"},
+        {"window-move-to-new-desktop-above", "Move window to a new desktop above this one"},
+        {"column-move-to-new-desktop-below-no-focus", "Desktop: move column to new below, stay on this one"},
+        {"column-move-to-new-desktop-above-no-focus", "Desktop: move column to new above, stay on this one"},
+        {"window-move-to-new-desktop-below-no-focus", "Desktop: move window to new below, stay on this one"},
+        {"window-move-to-new-desktop-above-no-focus", "Desktop: move window to new above, stay on this one"},
+        {"unset-desktop-name", "Remove the name of the current desktop (niri's unset-workspace-name)"},
+        {"window-close", "Window: close"},
+        {"window-toggle-rule-opacity", "Window: toggle rule opacity"},
+        {"window-toggle-fullscreen", "Window: toggle full-screen"},
+        {"window-toggle-windowed-fullscreen", "Window: toggle windowed full-screen"},
+        {"window-set-fullscreen", "Window: set full-screen"},
+        {"window-unset-fullscreen", "Window: unset full-screen (also windowed full-screen)"},
+        {"window-set-windowed-fullscreen", "Window: set windowed full-screen"},
+        {"window-unset-windowed-fullscreen", "Window: unset windowed full-screen"},
+        {"window-set-maximized-to-edges", "Window: set maximized to edges"},
+        {"window-unset-maximized-to-edges", "Window: unset maximized to edges"},
+        {"overview", "Overview: toggle"},
+        {"settings-toggle", "Kiri: Toggle settings"},
+        {"show-hotkey-overlay", "Kiri: Show hotkey overlay"},
+        {"overview-open", "Overview: open"},
+        {"overview-close", "Overview: close"},
+    };
+    return table;
+}
+
+inline const QList<Named> &modifierTable()
+{
+    static const QList<Named> table = {
+        {"Meta", "Meta"}, {"Ctrl", "Ctrl"}, {"Alt", "Alt"}, {"Shift", "Shift"}, {"MouseLeft", "Mouse left"},
+        {"MouseRight", "Mouse right"}, {"MouseMiddle", "Mouse middle"}, {"MouseBack", "Mouse back"}, {"MouseForward", "Mouse forward"},
+    };
+    return table;
+}
+
+// the menu button of the modifiers: keys and mouse buttons that must be held
+class ModsButton : public QToolButton
+{
+public:
+    std::function<void()> onChanged; // the user changed the selection
+
+    explicit ModsButton(const QString &tip, QWidget *parent = nullptr)
+        : QToolButton(parent)
+    {
+        setPopupMode(QToolButton::InstantPopup);
+        setToolButtonStyle(Qt::ToolButtonTextOnly);
+        setMinimumWidth(fontMetrics().horizontalAdvance(QStringLiteral("Meta+Shift")) + 28);
+        setToolTip(tip);
+        auto *menu = new QMenu(this);
+        for (const Named &m : modifierTable()) {
+            QAction *act = menu->addAction(tr(m.label));
+            act->setCheckable(true);
+            act->setData(QLatin1String(m.name));
+            connect(act, &QAction::toggled, this, [this] {
+                if (m_silent) {
+                    return;
+                }
+                refreshText();
+                if (onChanged) {
+                    onChanged();
+                }
+            });
+        }
+        setMenu(menu);
+        refreshText();
+    }
+
+    // names in the order of modifierTable()
+    QStringList mods() const
+    {
+        QStringList out;
+        for (const QAction *act : menu()->actions()) {
+            if (act->isChecked()) {
+                out << act->data().toString();
+            }
+        }
+        return out;
+    }
+
+    void setMods(const QStringList &names)
+    {
+        m_silent = true;
+        for (QAction *act : menu()->actions()) {
+            act->setChecked(names.contains(act->data().toString()));
+        }
+        m_silent = false;
+        refreshText();
+    }
+
+    // the entries a bind can not use are greyed out
+    void setAllowed(const QStringList &names)
+    {
+        for (QAction *act : menu()->actions()) {
+            act->setEnabled(names.contains(act->data().toString()));
+        }
+    }
+
+private:
+    void refreshText()
+    {
+        QStringList labels;
+        for (const Named &m : modifierTable()) {
+            for (const QAction *act : menu()->actions()) {
+                if (act->isChecked() && act->data().toString() == QLatin1String(m.name)) {
+                    labels << tr(m.label);
+                }
+            }
+        }
+        setText(labels.isEmpty() ? tr("None") : labels.join(QLatin1Char('+')));
+    }
+
+    bool m_silent = false;
+};
+
+// a searchable combo of the actions; `gestures` includes the ones that follow the fingers
+inline QComboBox *makeActionCombo(bool gestures, QWidget *parent = nullptr)
+{
+    auto *box = new QComboBox(parent);
+    box->setEditable(true);
+    box->setInsertPolicy(QComboBox::NoInsert);
+    box->setMinimumContentsLength(21);
+    box->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+    for (const Named &a : actionTable()) {
+        if (gestures || !a.gestureOnly) {
+            box->addItem(tr(a.label), QLatin1String(a.name));
+        }
+    }
+    auto *completer = new QCompleter(box->model(), box);
+    completer->setCaseSensitivity(Qt::CaseInsensitive);
+    completer->setFilterMode(Qt::MatchContains);
+    box->setCompleter(completer);
+    return box;
+}
+
+// shows `action`; a name outside the list is added and stays as it is
+inline void setActionCombo(QComboBox *box, const QString &action)
+{
+    int index = box->findData(action);
+    if (index < 0) {
+        box->addItem(action, action);
+        index = box->count() - 1;
+    }
+    box->setCurrentIndex(index);
+    if (box->lineEdit()) {
+        box->lineEdit()->setCursorPosition(0); // a long label shows its start
+    }
+}
+
+// the action name of what is typed or picked, or an empty string if it is none
+inline QString typedAction(const QComboBox *box)
+{
+    const QString typed = box->currentText().trimmed();
+    int index = box->findText(typed, Qt::MatchFixedString);
+    if (index < 0) {
+        index = box->findData(typed);
+    }
+    return index >= 0 ? box->itemData(index).toString() : QString();
+}
+
+inline void drawArrow(QPainter &p, const QPointF &from, const QPointF &to)
+{
+    p.drawLine(from, to);
+    const double angle = QLineF(to, from).angle();
+    for (const double turn : {28.0, -28.0}) {
+        QLineF side(to, to + QPointF(1, 0));
+        side.setLength(4.5);
+        side.setAngle(angle + turn);
+        p.drawLine(to, side.p2());
+    }
+}
+
+inline QColor warningBackground()
+{
+    return KColorScheme(QPalette::Active, KColorScheme::View).background(KColorScheme::NeutralBackground).color();
+}
+
+// one line of the text: a valid entry, a line that does not parse, or a comment (not shown)
+class RowFrame : public QFrame
+{
+public:
+    enum Kind { Bind, Invalid, Comment };
+
+    Kind kind = Bind;
+    QString raw;
+    bool touched = false;
+    bool loading = false;
+    QLineEdit *rawEdit = nullptr;
+    QToolButton *removeButton = nullptr;
+    QLabel *warnIcon = nullptr;
+
+    explicit RowFrame(QWidget *parent)
+        : QFrame(parent)
+    {
+    }
+};
+
+// the scaffolding of a list editor: intro and "?" help, the rows, a dim "No entries", the buttons
+class ListEditorBase : public QWidget
+{
+public:
+    ListEditorBase(QWidget *text, const QString &note, const QString &helpTip, const QString &addLabel, bool withReset, QWidget *parent)
+        : QWidget(parent)
+        , m_text(text)
+    {
+        auto *outer = new QVBoxLayout(this);
+        outer->setContentsMargins(0, 0, 0, 0);
+
+        auto *intro = new QHBoxLayout;
+        auto *label = new QLabel(note);
+        label->setWordWrap(true);
+        intro->addWidget(label, 1);
+        m_helpButton = new QToolButton;
+        m_helpButton->setText(QStringLiteral("?"));
+        m_helpButton->setCheckable(true);
+        m_helpButton->setAutoRaise(true);
+        m_helpButton->setToolTip(helpTip);
+        intro->addWidget(m_helpButton);
+        outer->addLayout(intro);
+        m_help = new QLabel(text->toolTip());
+        m_help->setTextFormat(Qt::PlainText);
+        m_help->setWordWrap(true);
+        m_help->setTextInteractionFlags(Qt::TextSelectableByMouse);
+        m_help->hide();
+        outer->addWidget(m_help);
+        connect(m_helpButton, &QToolButton::toggled, m_help, &QWidget::setVisible);
+        if (text->toolTip().isEmpty()) {
+            m_helpButton->hide();
+        }
+        text->setToolTip(QString());
+
+        m_rows = new QWidget;
+        m_rowsLayout = new QVBoxLayout(m_rows);
+        m_rowsLayout->setContentsMargins(0, 0, 0, 0);
+        m_rowsLayout->setSpacing(2);
+        outer->addWidget(m_rows);
+        m_empty = new QLabel(tr("No entries"));
+        m_empty->setContentsMargins(6, 4, 6, 4);
+        QPalette dim = m_empty->palette();
+        dim.setColor(QPalette::WindowText, dim.color(QPalette::Disabled, QPalette::WindowText));
+        m_empty->setPalette(dim);
+        outer->addWidget(m_empty);
+        outer->addWidget(text); // the source of truth, never shown
+        text->hide();
+
+        auto *buttons = new QHBoxLayout;
+        m_add = new QPushButton(QIcon::fromTheme(QStringLiteral("list-add")), addLabel);
+        buttons->addWidget(m_add);
+        if (withReset) {
+            m_reset = new QPushButton(QIcon::fromTheme(QStringLiteral("edit-undo")), tr("Reset to defaults"));
+            buttons->addWidget(m_reset);
+            connect(m_reset, &QPushButton::clicked, this, [this] { setSourceText(defaultText()); });
+        }
+        buttons->addStretch();
+        outer->addLayout(buttons);
+
+        connect(m_add, &QPushButton::clicked, this, [this] { addEntry(); });
+        // a change that did not come from this editor (reset, load): show the new rows
+        auto changed = [this] {
+            if (!m_syncing) {
+                reload();
+            }
+        };
+        if (auto *plain = qobject_cast<QPlainTextEdit *>(text)) {
+            connect(plain, &QPlainTextEdit::textChanged, this, changed);
+        } else if (auto *line = qobject_cast<QLineEdit *>(text)) {
+            connect(line, &QLineEdit::textChanged, this, changed);
+        }
+    }
+
+protected:
+    virtual void reload() = 0;            // the rows from the text (call it once at the end of the constructor)
+    virtual QString compose() const = 0;  // the text from the rows
+    virtual void addEntry() = 0;          // the "Add" button
+    virtual QString defaultText() const { return QString(); }
+    virtual void refreshWarnings() {}     // duplicates and the like
+    virtual bool lineValid(const QString &) const { return false; } // does an edited warning row parse now?
+
+    QString sourceText() const
+    {
+        if (auto *plain = qobject_cast<QPlainTextEdit *>(m_text)) {
+            return plain->toPlainText();
+        }
+        return static_cast<QLineEdit *>(m_text)->text();
+    }
+
+    void setSourceText(const QString &text)
+    {
+        if (auto *plain = qobject_cast<QPlainTextEdit *>(m_text)) {
+            plain->setPlainText(text);
+        } else {
+            static_cast<QLineEdit *>(m_text)->setText(text);
+        }
+    }
+    const QList<RowFrame *> &frames() const { return m_frames; }
+    template<class R> QList<R *> rowsAs() const
+    {
+        QList<R *> out;
+        for (RowFrame *f : m_frames) {
+            out << static_cast<R *>(f);
+        }
+        return out;
+    }
+
+    // call before building the rows of a load
+    void clearFrames()
+    {
+        for (RowFrame *row : std::as_const(m_frames)) {
+            row->hide();
+            m_rowsLayout->removeWidget(row);
+            row->deleteLater();
+        }
+        m_frames.clear();
+    }
+
+    QWidget *rowParent() const { return m_rows; }
+
+    void appendFrame(RowFrame *row)
+    {
+        m_frames << row;
+        m_rowsLayout->addWidget(row);
+        if (row->kind == RowFrame::Comment) {
+            row->hide();
+        }
+    }
+
+    // after the rows of a load are built
+    void finishLoad()
+    {
+        refreshWarnings();
+        updateEmpty();
+        invalidateSizes();
+    }
+
+    // a page that is not shown ignores layout requests, so the cached minimum sizes of everything above the rows go stale
+    // (and the window would be too narrow for them); clear them by hand
+    void invalidateSizes()
+    {
+        alignColumns();
+        m_rowsLayout->invalidate();
+        for (QWidget *p = this; p; p = p->parentWidget()) {
+            if (p->layout()) {
+                p->layout()->invalidate();
+            }
+            if (p->isWindow()) {
+                break;
+            }
+        }
+    }
+
+    void removeFrame(RowFrame *row)
+    {
+        m_frames.removeOne(row);
+        row->hide();
+        m_rowsLayout->removeWidget(row);
+        row->deleteLater();
+        write();
+    }
+
+    // the text from the rows
+    void write()
+    {
+        const QString text = compose();
+        if (text != sourceText()) {
+            m_syncing = true;
+            setSourceText(text);
+            m_syncing = false;
+        }
+        refreshWarnings();
+        updateEmpty();
+        invalidateSizes();
+    }
+
+    QToolButton *makeRemoveButton(RowFrame *row, const QString &tip)
+    {
+        auto *button = new QToolButton;
+        button->setIcon(QIcon::fromTheme(QStringLiteral("edit-delete")));
+        button->setToolTip(tip);
+        button->setAutoRaise(true);
+        connect(button, &QToolButton::clicked, row, [this, row] { removeFrame(row); });
+        return button;
+    }
+
+    // a line that does not parse stays as it is: icon, the text in a line edit, remove
+    void buildWarningRow(RowFrame *row, QHBoxLayout *layout, const QString &tip, const QSize &iconBox = QSize(24, 24))
+    {
+        row->kind = RowFrame::Invalid;
+        row->warnIcon = new QLabel;
+        row->warnIcon->setPixmap(QIcon::fromTheme(QStringLiteral("dialog-warning")).pixmap(22, 22));
+        row->warnIcon->setFixedSize(iconBox);
+        row->warnIcon->setAlignment(Qt::AlignCenter);
+        row->rawEdit = new QLineEdit(row->raw);
+        row->rawEdit->setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
+        row->removeButton = makeRemoveButton(row, tr("Remove this line"));
+        row->setToolTip(tip);
+        layout->addWidget(row->warnIcon);
+        layout->addWidget(row->rawEdit, 1);
+        layout->addWidget(row->removeButton);
+        connect(row->rawEdit, &QLineEdit::editingFinished, row, [this, row] {
+            const QString text = row->rawEdit->text().trimmed();
+            if (text == row->raw) {
+                return;
+            }
+            if (text.isEmpty()) {
+                removeFrame(row);
+                return;
+            }
+            row->raw = text;
+            write();
+            if (lineValid(text)) {
+                QTimer::singleShot(0, this, [this] { reload(); }); // it parses now: show it as an entry
+            }
+        });
+        row->setAutoFillBackground(true);
+        QPalette pal = row->palette();
+        pal.setColor(QPalette::Window, warningBackground());
+        row->setPalette(pal);
+    }
+
+    // a row that repeats an earlier one gets the warning colour
+    static void markDuplicate(QFrame *row, bool dup, const QString &tip)
+    {
+        row->setAutoFillBackground(dup);
+        QPalette pal = QApplication::palette();
+        if (dup) {
+            pal.setColor(QPalette::Window, warningBackground());
+        }
+        row->setPalette(pal);
+        row->setToolTip(dup ? tip : QString());
+    }
+
+    // the rows of a list share their column widths: each column (a widget of the row's box layout, not the stretching
+    // one) gets the width of its widest cell, so the combos line up whatever the text of the modifiers button is
+    void alignColumns()
+    {
+        QList<QHBoxLayout *> layouts;
+        int columns = 0;
+        for (const RowFrame *row : std::as_const(m_frames)) {
+            if (auto *l = row->kind == RowFrame::Bind ? qobject_cast<QHBoxLayout *>(row->layout()) : nullptr) {
+                layouts << l;
+                columns = qMax(columns, l->count());
+            }
+        }
+        for (int c = 0; c < columns; ++c) {
+            int widest = 0;
+            for (QHBoxLayout *l : std::as_const(layouts)) {
+                QWidget *x = c < l->count() ? l->itemAt(c)->widget() : nullptr;
+                if (x && l->stretch(c) == 0) {
+                    widest = qMax(widest, x->sizeHint().width());
+                }
+            }
+            for (QHBoxLayout *l : std::as_const(layouts)) {
+                QWidget *x = c < l->count() ? l->itemAt(c)->widget() : nullptr;
+                if (x && l->stretch(c) == 0) {
+                    if (!x->property("kiriBaseMin").isValid()) {
+                        x->setProperty("kiriBaseMin", x->minimumWidth());
+                    }
+                    x->setMinimumWidth(qMax(x->property("kiriBaseMin").toInt(), widest));
+                }
+            }
+        }
+    }
+
+    void updateEmpty()
+    {
+        bool any = false;
+        for (const RowFrame *row : std::as_const(m_frames)) {
+            any = any || row->kind != RowFrame::Comment;
+        }
+        m_empty->setVisible(!any);
+    }
+
+    QPushButton *m_add = nullptr;
+    QPushButton *m_reset = nullptr;
+    QVBoxLayout *m_rowsLayout = nullptr;
+    bool m_syncing = false;
+
+private:
+    QWidget *m_text;
+    QToolButton *m_helpButton = nullptr;
+    QLabel *m_help = nullptr;
+    QWidget *m_rows = nullptr;
+    QLabel *m_empty = nullptr;
+    QList<RowFrame *> m_frames;
+};
+
+} // namespace KiriListEditor

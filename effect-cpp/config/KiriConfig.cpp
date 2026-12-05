@@ -62,8 +62,13 @@
 #include <QVBoxLayout>
 
 #include <cmath>
+#include <functional>
 
 #include "GestureEditor.h"
+#include "OverridesEditor.h"
+#include "PointerBindEditor.h"
+#include "SimpleRuleEditors.h"
+#include "WindowRulesEditor.h"
 #include "ReconfigureEffects.h"
 #include "SettingsBackup.h"
 
@@ -315,6 +320,12 @@ private:
         }
         layout->addWidget(form);
         m_form = form;
+        qApp->installEventFilter(this); // the wheel guard (see eventFilter); one filter covers the widgets the editors create later too
+        for (QWidget *w : form->findChildren<QWidget *>()) {
+            if (isWheelGuarded(w)) {
+                w->setFocusPolicy(Qt::StrongFocus);
+            }
+        }
         addConfig(m_loader, form);
         auto *tabs = form->findChild<QTabWidget *>();
         if (tabs) {
@@ -345,7 +356,7 @@ private:
         }
         addResetButtons(form);
         addImportButton(form);
-        addGestureEditor(form);
+        addListEditors(form);
         if (m_shortcutsBuilt) {
             setupShortcuts(form);
         }
@@ -464,6 +475,66 @@ private:
         }
         if (!outer || win == w || !m_form) {
             return;
+        }
+        // a page that was never shown has all its widgets "hidden" as far as the layouts can tell and reports a tiny
+        // minimum size: show every page once (no repaint happens in between), then measure
+        if (auto *tabs = m_form->findChild<QTabWidget *>()) {
+            const QSignalBlocker block(tabs); // the Shortcuts tab builds itself when it is really opened
+            const int current = tabs->currentIndex();
+            for (int i = 0; i < tabs->count(); ++i) {
+                if (i != current && i != m_shortcutsTab) {
+                    tabs->setCurrentIndex(i);
+                }
+            }
+            tabs->setCurrentIndex(current);
+        }
+        // every page is at least as wide as its widest row (the list editors' rows), so no page scrolls sideways: the
+        // window's minimum width grows to that instead
+        const auto areas = m_form->findChildren<QScrollArea *>(QRegularExpression(QStringLiteral("^scroll_")));
+        for (QScrollArea *area : areas) {
+            if (area->objectName().startsWith(QLatin1String("scroll_shortcuts_")) || !area->widget()) {
+                continue;
+            }
+            // the pages that were never shown are not polished yet, and their widgets report smaller hints (combo boxes
+            // above all), and a hidden page keeps stale layout sizes: polish and invalidate them, then ask
+            const auto inside = area->widget()->findChildren<QWidget *>();
+            for (QWidget *child : inside) {
+                child->ensurePolished();
+                if (child->layout()) {
+                    child->layout()->invalidate(); // a hidden page ignores the layout requests: its cached sizes are stale
+                }
+            }
+            area->widget()->ensurePolished();
+            if (area->widget()->layout()) {
+                area->widget()->layout()->invalidate();
+                area->widget()->layout()->activate();
+            }
+            const int bar = area->style()->pixelMetric(QStyle::PM_ScrollBarExtent, nullptr, area);
+            area->setMinimumWidth(area->widget()->minimumSizeHint().width() + bar + 2 * area->frameWidth());
+            area->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+        }
+        for (QWidget *above = m_form; above && above != win; above = above->parentWidget()) {
+            if (above->layout()) {
+                above->layout()->invalidate(); // the minimum widths of the pages count from here up
+            }
+        }
+        if (auto *tabs = m_form->findChild<QTabWidget *>()) {
+            for (QWidget *above = tabs; above && above != m_form; above = above->parentWidget()) {
+                if (above->layout()) {
+                    above->layout()->invalidate();
+                }
+            }
+            if (tabs->currentWidget() && tabs->currentWidget()->layout()) {
+                tabs->currentWidget()->layout()->invalidate();
+            }
+            if (auto *stack = tabs->findChild<QStackedWidget *>()) {
+                stack->layout()->invalidate();
+            }
+        }
+        // the form's own explicit minimum size (set in load) would hide the width its pages need: raise it to that
+        m_form->setMinimumSize(m_form->minimumSizeHint().expandedTo(m_form->minimumSize()));
+        if (w->layout()) {
+            w->layout()->invalidate();
         }
         const QSize need = w->minimumSizeHint().expandedTo(m_form->minimumSize());
         w->setMinimumSize(need);
@@ -979,31 +1050,83 @@ private:
         field->setFocus(Qt::OtherFocusReason);
     }
 
-    // The gesture binds' text box gets rows (kcfg_gestureBinds stays the setting; the editor only rewrites its text)
-    void addGestureEditor(QWidget *form)
+    // The list settings' text boxes get visual editors (the kcfg_ text box stays the setting; an editor only rewrites its
+    // text). Every text setting has one except the niri config paste.
+    void addListEditors(QWidget *form)
     {
-        auto *text = form->findChild<QPlainTextEdit *>(QStringLiteral("kcfg_gestureBinds"));
+        swapInEditor(form, "gestureBinds", [](QPlainTextEdit *text) { return new KiriGestureEditor::Editor(text); });
+        swapInEditor(form, "windowRules", [](QPlainTextEdit *text) { return KiriWindowRules::create(text); });
+        swapInEditor(form, "desktopLayouts", [](QPlainTextEdit *text) { return KiriOverrides::create(text, false); });
+        swapInEditor(form, "outputOverrides", [](QPlainTextEdit *text) { return KiriOverrides::create(text, true); });
+        swapInEditor(form, "pointerBinds", [](QPlainTextEdit *text) { return new KiriPointerEditor::Editor(text); });
+        swapInEditor(form, "floatClasses", [](QPlainTextEdit *text) {
+            return new KiriRuleEditors::ClassListEditor(text, QCoreApplication::translate("KiriRuleEditors", "Windows of these classes are never tiled."));
+        });
+        swapInEditor(form, "tileClasses", [](QPlainTextEdit *text) {
+            return new KiriRuleEditors::ClassListEditor(text, QCoreApplication::translate("KiriRuleEditors", "Windows of these classes are always tiled."));
+        });
+        swapInEditor(form, "columnWidthRules", [](QPlainTextEdit *text) { return new KiriRuleEditors::ColumnWidthEditor(text); });
+        swapInLineEditor(form, "namedDesktops", [](QLineEdit *text) {
+            return new KiriRuleEditors::NameListEditor(text, QCoreApplication::translate("KiriRuleEditors", "Desktops that always exist, at the top, in this order."), true);
+        });
+        swapInLineEditor(form, "desktopBindNames", [](QLineEdit *text) {
+            return new KiriRuleEditors::NameListEditor(text, QCoreApplication::translate("KiriRuleEditors", "The first name is what \"Desktop: focus named 1\" goes to, the second is for 2, and so on."), true);
+        });
+        // more editors: one swapInEditor line each
+    }
+
+    // puts `make(text)` where the text box of `name` was; the editor takes the text box in (hidden) and owns it
+    void swapInEditor(QWidget *form, const char *name, const std::function<QWidget *(QPlainTextEdit *)> &make)
+    {
+        swapInWidget<QPlainTextEdit>(form, name, [&make](QWidget *w) { return make(static_cast<QPlainTextEdit *>(w)); });
+    }
+
+    // the same for a single-line setting
+    void swapInLineEditor(QWidget *form, const char *name, const std::function<QWidget *(QLineEdit *)> &make)
+    {
+        swapInWidget<QLineEdit>(form, name, [&make](QWidget *w) { return make(static_cast<QLineEdit *>(w)); });
+    }
+
+    template<class W>
+    void swapInWidget(QWidget *form, const char *name, const std::function<QWidget *(QWidget *)> &make)
+    {
+        W *text = form->findChild<W *>(QStringLiteral("kcfg_") + QLatin1String(name));
         QLayout *where = text && text->parentWidget() ? layoutOf(text->parentWidget()->layout(), text) : nullptr;
+        QWidget *editor = nullptr;
         if (auto *grid = qobject_cast<QGridLayout *>(where)) {
             int row, col, rowSpan, colSpan;
             grid->getItemPosition(grid->indexOf(text), &row, &col, &rowSpan, &colSpan);
             grid->removeWidget(text);
-            grid->addWidget(new KiriGestureEditor::Editor(text), row, col, rowSpan, colSpan);
+            editor = make(text);
+            grid->addWidget(editor, row, col, rowSpan, colSpan);
+        } else if (auto *box = qobject_cast<QBoxLayout *>(where)) {
+            const int index = box->indexOf(text);
+            box->removeWidget(text);
+            editor = make(text);
+            box->insertWidget(index, editor);
         } else if (auto *formLayout = qobject_cast<QFormLayout *>(where)) {
             int row;
             QFormLayout::ItemRole role;
             formLayout->getWidgetPosition(text, &row, &role);
-            formLayout->takeRow(text);
-            auto *editor = new KiriGestureEditor::Editor(text);
-            formLayout->insertRow(row, editor);
-            // the reset button floats beside the editor now, not beside the text box
-            // take the button out first: inserting into the hash can move its nodes, so an iterator into it would dangle
-            if (QToolButton *button = m_anchors.take(text)) {
-                m_anchors.insert(editor, button);
-                editor->installEventFilter(this);
-                text->setProperty("kiriAnchor", QVariant::fromValue<QWidget *>(editor));
-                place(editor, button);
+            const QFormLayout::TakeRowResult taken = formLayout->takeRow(text);
+            editor = make(text);
+            if (taken.labelItem && taken.labelItem->widget()) {
+                formLayout->insertRow(row, taken.labelItem->widget(), editor);
+                delete taken.labelItem;
+            } else {
+                formLayout->insertRow(row, editor);
             }
+            delete taken.fieldItem;
+        }
+        if (!editor) {
+            return;
+        }
+        // take the button out first: inserting into the hash can move its nodes, so an iterator into it would dangle
+        if (QToolButton *button = m_anchors.take(text)) {
+            m_anchors.insert(editor, button);
+            editor->installEventFilter(this);
+            text->setProperty("kiriAnchor", QVariant::fromValue<QWidget *>(editor));
+            place(editor, button);
         }
     }
 
@@ -1581,6 +1704,28 @@ public:
             QTimer::singleShot(0, this, &KiriConfig::afterShow);
             QTimer::singleShot(0, this, &KiriConfig::fitWindow);
         }
+        // scrolling the page over a combo box or spin box that has no focus scrolls the page: the box gets the
+        // focus by a click or Tab only (StrongFocus), and its wheel event goes to the parent
+        if ((e->type() == QEvent::Polish || e->type() == QEvent::Wheel) && m_form && o->isWidgetType()) {
+            auto *w = static_cast<QWidget *>(o);
+            if (e->type() == QEvent::Polish) {
+                if (isWheelGuarded(w) && m_form->isAncestorOf(w)) {
+                    w->setFocusPolicy(Qt::StrongFocus);
+                }
+            } else if (m_form->isAncestorOf(w)) {
+                QWidget *box = w;
+                while (box && box != m_form && !isWheelGuarded(box)) {
+                    box = box->parentWidget();
+                }
+                if (box && box != m_form) {
+                    QWidget *focus = QApplication::focusWidget();
+                    if (focus != box && !(focus && box->isAncestorOf(focus)) && box->parentWidget()) {
+                        QApplication::sendEvent(box->parentWidget(), e);
+                        return true;
+                    }
+                }
+            }
+        }
         switch (e->type()) {
         case QEvent::Move:
         case QEvent::Resize:
@@ -1600,6 +1745,11 @@ public:
     }
 
 private:
+    static bool isWheelGuarded(const QWidget *w)
+    {
+        return qobject_cast<const QComboBox *>(w) || qobject_cast<const QAbstractSpinBox *>(w);
+    }
+
     bool isDefault(const QWidget *w) const
     {
         const Setting &s = m_settings[w];

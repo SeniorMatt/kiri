@@ -269,9 +269,8 @@ FIELDS = [
 
 # One-line hints shown at the top of a group: (tab, group) -> text. Keep them to a line or two, details go in tooltips.
 NOTES = {
-    ("Focus & Mouse", "Mouse wheel and buttons"): "One bind per line: Modifiers+Trigger=action@cooldown ms. Hover over the box for the triggers.",
-    ("Window Rules", "Simple rules"): "One window class per line, regular expressions are allowed. Find a class with: qdbus6 org.kde.KWin /KWin org.kde.KWin.queryWindowInfo",
-    ("Window Rules", "JSON rules"): "Rules like niri's window-rule, matching the app id and title. Hover over the box for the fields.",
+    ("Window Rules", "Simple rules"): "Window classes can be regular expressions. To find a window's class, run: qdbus6 org.kde.KWin /KWin org.kde.KWin.queryWindowInfo and click the window",
+    ("Window Rules", "JSON rules"): "Rules like niri's window-rule: what a window matches, and what it gets.",
     ("Advanced", "Import niri config"): "Kiri applies the pasted config on top of the other tabs. Hover over the box for what it reads.",
 }
 
