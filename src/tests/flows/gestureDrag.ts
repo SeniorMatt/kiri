@@ -182,3 +182,33 @@ tests.register("Gesture drag: a floating window carried while the view switches 
     Assert.equal(c.desktops.length, 1, { message: "on one desktop" });
     Assert.equal(c.desktops[0], workspaceMock.desktops[1], { message: "dropped on the new desktop" });
 });
+
+// the carried window closes under the fingers: the drag goes on and ends without touching the grid with a window that is gone
+tests.register("Gesture drag: the carried window closes mid-drag", 4, () => {
+    const { world, workspaceMock, a, b, c } = dragSetup();
+    const from = center(c);
+    world.do((clientManager) => clientManager.gestureDragUpdate(1, -20, 0));
+    workspaceMock.removeWindow(c);
+    const realNow = Date.now;
+    let t = 1e12;
+    Date.now = () => t;
+    try {
+        // held below the screen long enough to switch desktops
+        for (let i = 0; i < 10; i++) {
+            t += 100;
+            world.do((clientManager) => clientManager.gestureDragUpdate(1, 0, 300));
+        }
+        world.do((clientManager) => {
+            clientManager.gestureDragFinish(false);
+            clientManager.gestureDragEnded();
+        });
+    } finally {
+        Date.now = realNow;
+    }
+    world.do((clientManager) => {
+        Assert.assert(clientManager.findTiledWindow(c) === null, { message: "the closed window is not tiled again" });
+    });
+    Assert.equal(workspaceMock.currentDesktop, workspaceMock.desktops[0], { message: "no desktop switch for a window that is gone" });
+    Assert.assert(from.x > 0);
+    Assert.assert(a.getActualFrameGeometry().x < b.getActualFrameGeometry().x);
+});

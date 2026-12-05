@@ -541,6 +541,9 @@ class ClientManager {
         if (client === undefined) {
             return;
         }
+        if (this.gestureDragState !== null && this.gestureDragState.client === client) {
+            this.gestureDragAbandon(this.gestureDragState);
+        }
         // KWin may have dropped the focus already; a neighbour must get it
         const focusLost = Workspace.activeWindow === null || Workspace.activeWindow === kwinClient;
         // KWin's own pick right before the close is reported does not count, only a click does
@@ -1021,6 +1024,11 @@ class ClientManager {
             return;
         }
         let drag = this.gestureDragState;
+        if (drag !== null && drag.id === id && !this.gestureDragCarries(drag)) {
+            // the carried window is gone (closed) or no longer in its place in the grid: the rest of this swipe does nothing
+            this.gestureDragAbandon(drag);
+            return;
+        }
         if (drag !== null && drag.id !== id) {
             log(`gesture drag: a new swipe (${id}) began while ${drag.id} was running, the old one is ended (it stays where it is)`);
             this.gestureDragFinish(true);
@@ -1041,6 +1049,25 @@ class ClientManager {
             this.updateGestureHint(drag);
         }
         this.gestureDragEdge(drag, Date.now());
+    }
+
+    private gestureDragCarries(drag: ClientManager.GestureDrag) {
+        const kwinClient = drag.client.kwinClient;
+        return this.clientMap.get(kwinClient) === drag.client && (drag.window === null || this.findTiledWindow(kwinClient) === drag.window);
+    }
+
+    // the carried window closed or was tiled or floated by something else: the drag ends, and the fingers' remaining
+    // updates (until the swipe ends) are ignored
+    private gestureDragAbandon(drag: ClientManager.GestureDrag) {
+        if (this.gestureDragState !== drag) {
+            return;
+        }
+        this.gestureDragState = null;
+        this.gestureDragIgnored = drag.id;
+        drag.edgeScroll?.stop();
+        drag.edgeTimer?.stop();
+        drag.edgeTimer?.destroy();
+        setInsertHint(null);
     }
 
     // Dragged past the top or bottom edge of the screen and held there, the window goes to the neighbouring desktop and the
