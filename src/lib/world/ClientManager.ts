@@ -1170,6 +1170,10 @@ class ClientManager {
             return;
         }
         const kwinClient = drag.client.kwinClient;
+        if (!this.gestureDragCarries(drag)) {
+            this.gestureDragAbandon(drag);
+            return;
+        }
         if (output !== undefined && output !== kwinClient.output) {
             return;
         }
@@ -1261,7 +1265,7 @@ class ClientManager {
             return;
         }
         const kwinClient = window.client.kwinClient;
-        const desktop = this.desktopManager.getDesktopForClient(kwinClient);
+        const desktop: Desktop | undefined = window.column.grid.desktop;
         if (desktop === undefined) {
             setInsertHint(null, String(kwinClient.internalId));
             return;
@@ -1283,6 +1287,9 @@ class ClientManager {
         drag.edgeTimer?.stop();
         drag.edgeTimer?.destroy();
         setInsertHint(null);
+        if (!this.gestureDragCarries(drag)) {
+            return;
+        }
         const window = drag.window;
         if (window === null) {
             // a floating window is put where the fingers carried it, the picture of the effect settles into that
@@ -1299,7 +1306,7 @@ class ClientManager {
         if (!drag.moved && Math.hypot(drag.x - drag.startX, drag.y - drag.startY) < ClientManager.GESTURE_DROP_MIN) {
             return;
         }
-        const desktop = this.desktopManager.getDesktopForClient(window.client.kwinClient);
+        const desktop: Desktop | undefined = window.column.grid.desktop; // where the window is now: a shortcut may have sent it to another grid
         if (desktop === undefined || this.findTiledWindow(window.client.kwinClient) !== window) {
             return;
         }

@@ -797,6 +797,11 @@ class World {
         this.gestureEndDelayer.stop();
         this.gestureRelease();
         this.overview.gestureEnd();
+        // a window carried by a drag swipe stays where the fingers left it
+        this.do((clientManager) => {
+            clientManager.gestureDragFinish(true);
+            clientManager.gestureDragEnded();
+        });
     }
 
     // a new swipe starts on the view where it is now, as niri's does
