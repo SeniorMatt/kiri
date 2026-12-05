@@ -165,6 +165,21 @@ const configDef = [
         default: 100,
     },
     {
+        name: "edgeScroll", // not in niri: the pointer pushed against the left or right screen edge focuses the neighbouring column
+        type: "Bool",
+        default: false,
+    },
+    {
+        name: "edgeScrollDelay", // ms the pointer rests at the edge before the first step
+        type: "UInt",
+        default: 250,
+    },
+    {
+        name: "edgeScrollRepeat", // ms between the further steps while it stays there
+        type: "UInt",
+        default: 450,
+    },
+    {
         name: "cursorFollowsFocus",
         type: "Bool",
         default: false,

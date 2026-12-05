@@ -587,6 +587,17 @@ class World {
         this.doIfTiledFocusedOrEnterGrid(f);
     }
 
+    // the edge-scroll option: focus the column beside the tiled active window; false when there is none that way
+    public edgeScrollStep(dx: number) {
+        const active = Workspace.activeWindow;
+        if (active === null || this.clientManager.findTiledWindow(active) === null) {
+            return false;
+        }
+        const before = Workspace.activeWindow;
+        this.doIfTiled(active, dx < 0 ? this.actions.focusLeft : this.actions.focusRight);
+        return Workspace.activeWindow !== before;
+    }
+
     public doFocusInDirection(
         f: (clientManager: ClientManager, desktopManager: DesktopManager, window: Window, column: Column, grid: Grid) => void,
         dx: number,

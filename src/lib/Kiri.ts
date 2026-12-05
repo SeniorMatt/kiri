@@ -631,12 +631,18 @@ class Kiri {
     private world: World;
     private configJson: string;
     private focusFollowsMouse: FocusFollowsMouse | null;
+    private edgeScroll: EdgeScroll | null;
 
     constructor(private config: Config, world = new World(config)) {
         setRingConfig(config);
         this.configJson = JSON.stringify(config);
         this.world = world;
         this.focusFollowsMouse = config.focusFollowsMouse ? new FocusFollowsMouse(() => this.world.isScrollBusy(), config.focusFollowsMouseMaxScroll, config.focusFollowsMouseModifier) : null;
+        this.edgeScroll = this.makeEdgeScroll(config);
+    }
+
+    private makeEdgeScroll(config: Config) {
+        return config.edgeScroll ? new EdgeScroll(dx => this.world.edgeScrollStep(dx), () => this.world.isScrollBusy(), config.edgeScrollDelay, config.edgeScrollRepeat) : null;
     }
 
     public gestureScroll(amount: number) {
@@ -696,6 +702,8 @@ class Kiri {
             this.configJson = configJson;
             this.focusFollowsMouse?.destroy();
             this.focusFollowsMouse = config.focusFollowsMouse ? new FocusFollowsMouse(() => this.world.isScrollBusy(), config.focusFollowsMouseMaxScroll, config.focusFollowsMouseModifier) : null;
+            this.edgeScroll?.destroy();
+            this.edgeScroll = this.makeEdgeScroll(config);
             setRingConfig(config);
         } catch (error: any) {
             log("failed to apply the new settings, going back to the old ones:", error, error.stack);
@@ -746,6 +754,8 @@ class Kiri {
     public destroy() {
         this.focusFollowsMouse?.destroy();
         this.focusFollowsMouse = null;
+        this.edgeScroll?.destroy();
+        this.edgeScroll = null;
         this.world.destroy();
     }
 }

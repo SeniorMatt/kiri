@@ -998,6 +998,20 @@ check "tabs: Meta+3+SwipeUp switched to another tab of the column" test "$t1" !=
 echo "   tabs: down fired=$(swf 3 '0,60;0,60;end' "d['fired'], d['decision']" 268435456) desktop=$(jsprobe 'out = String(workspace.currentDesktop.x11DesktopNumber) + " active=" + (workspace.activeWindow ? "yes" : "none");')"; sleep 1.5
 check "tabs: the desktop did not switch (Meta+3+SwipeDown is the bind's, not the desktop switch's)" eq "$(jsprobe 'out = String(workspace.currentDesktop.x11DesktopNumber);')" 1
 check "tabs: Meta+3+SwipeDown switched back" eq "$(act_short)" "$t0"
+echo "-- edge scroll: the pointer resting at a screen edge focuses the neighbouring column"
+w Script-kiri edgeScroll true; w Script-kiri edgeScrollDelay 150; w Script-kiri edgeScrollRepeat 400
+qdbus6 org.kde.KWin /KWin org.kde.KWin.reconfigure >/dev/null 2>&1; sleep 3
+es_id0=$(act_id)
+es_w=$(jsprobe 'var s = workspace.activeScreen.geometry; out = s.x + s.width - 1;')
+es_h=$(jsprobe 'var s = workspace.activeScreen.geometry; out = s.y + Math.round(s.height / 2);')
+qdbus6 org.kde.KWin /KiriDecorations warpPointer "$es_w,$es_h" >/dev/null 2>&1; sleep 1.5
+es_id1=$(act_id)
+qdbus6 org.kde.KWin /KiriDecorations warpPointer "$(jsprobe 'out = workspace.activeScreen.geometry.x;'),$es_h" >/dev/null 2>&1; sleep 1.5
+es_id2=$(act_id)
+qdbus6 org.kde.KWin /KiriDecorations warpPointer "$((es_w / 2)),$es_h" >/dev/null 2>&1
+check "edge scroll: resting at the right or left screen edge moved the focus" python3 -I -c "assert '$es_id0' != '$es_id1' or '$es_id1' != '$es_id2', ('$es_id0', '$es_id1', '$es_id2')"
+w Script-kiri edgeScroll false
+qdbus6 org.kde.KWin /KWin org.kde.KWin.reconfigure >/dev/null 2>&1; sleep 3
 echo "-- modifiers on a gesture that follows the fingers: Meta+4+SwipeVertical=overview"
 w Script-kiri gestureBinds "Meta+4+SwipeVertical=overview
 3+SwipeHorizontal=view-scroll"
