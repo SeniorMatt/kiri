@@ -1666,13 +1666,16 @@ void Effect::setGradient(KWin::GLShader *shader, int layer, const Gradient &g, c
 KIRI_PAINT_RET Effect::paintScreen(const KWin::RenderTarget &renderTarget, const KWin::RenderViewport &viewport, int mask, const KWin::Region &deviceRegion, KWin::LogicalOutput *screen)
 {
     m_tiledShadowsDrawn = false;
+    m_hintWindowPainted.reset();
     const bool result = KIRI_CALL(OffscreenEffect::paintScreen(renderTarget, viewport, mask, deviceRegion, screen));
     if (!m_insertHint.isEmpty() && isActive()) {
         KWin::Region region = deviceRegion;
         if (!m_hintWindow.isNull()) {
+            // cut out where the window was painted, not its frame: the touchpad drag paints it under the fingers while the
+            // real window stays in its place, and the hint drawn over it there covered the carried window
             for (KWin::EffectWindow *w : KWin::effects->stackingOrder()) {
                 if (w->internalId() == m_hintWindow) {
-                    region = region.subtracted(viewport.mapToDeviceCoordinatesAligned(w->frameGeometry()));
+                    region = region.subtracted(viewport.mapToDeviceCoordinatesAligned(m_hintWindowPainted.value_or(KWin::RectF(w->frameGeometry()))));
                 }
             }
         }
@@ -2351,6 +2354,10 @@ KIRI_PAINT_RET Effect::drawWindow(const KWin::RenderTarget &renderTarget, const 
     // faded window keeps its blur behind it, like in the overview
     if (!m_alpha.isEmpty() && w == m_painting) {
         data.multiplyOpacity(alphaOf(w->internalId()));
+    }
+    if (!m_hintWindow.isNull() && w->internalId() == m_hintWindow && !w->data(CaptureRole).toBool()) {
+        const KWin::RectF f = w->frameGeometry();
+        m_hintWindowPainted = KWin::RectF(f.x() + data.xTranslation(), f.y() + data.yTranslation(), f.width() * data.xScale(), f.height() * data.yScale());
     }
     QColor background = m_settings.background;
     if (w->isDesktop() && w->screen()) {

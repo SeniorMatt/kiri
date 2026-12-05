@@ -8,6 +8,8 @@
 */
 
 #pragma once
+
+#include <optional>
 #include "KwinCompat.h"
 
 #include <QAction>
@@ -347,6 +349,7 @@ private:
     bool shadowUnderTiled(KWin::EffectWindow *w) const;
     KWin::RectF paintedFrameOf(KWin::EffectWindow *w) const;
     bool m_tiledShadowsDrawn = false; // this screen paint has drawn the shadows of the tiled windows already
+    std::optional<KWin::RectF> m_hintWindowPainted; // where the dragged window was really painted this frame (a touchpad drag paints it off its frame)
     void fadeTo(const QUuid &id, double to);
     void drawInsertHint(const KWin::RenderTarget &renderTarget, const KWin::RenderViewport &viewport, const KWin::Region &deviceRegion);
     QHash<KWin::EffectWindow *, KWin::RectF> m_painted;
