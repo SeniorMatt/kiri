@@ -12,7 +12,9 @@
 
 #include <QApplication>
 #include <QComboBox>
-#include <QCompleter>
+#include <QDialog>
+#include <QDialogButtonBox>
+#include <QJsonDocument>
 #include <QFontDatabase>
 #include <QFrame>
 #include <QHBoxLayout>
@@ -25,6 +27,7 @@
 #include <QPlainTextEdit>
 #include <QPushButton>
 #include <QRegularExpression>
+#include <QScrollArea>
 #include <QTimer>
 #include <QToolButton>
 #include <QVBoxLayout>
@@ -221,6 +224,113 @@ inline const QList<Named> &modifierTable()
     return table;
 }
 
+// the hidden kcfg_ widget of a setting is a QPlainTextEdit or a QLineEdit
+inline QString sourceText(const QWidget *source)
+{
+    if (auto *plain = qobject_cast<const QPlainTextEdit *>(source)) {
+        return plain->toPlainText();
+    }
+    return static_cast<const QLineEdit *>(source)->text();
+}
+
+inline void setSourceText(QWidget *source, const QString &text)
+{
+    if (auto *plain = qobject_cast<QPlainTextEdit *>(source)) {
+        plain->setPlainText(text);
+    } else {
+        static_cast<QLineEdit *>(source)->setText(text);
+    }
+}
+
+// the small dialog behind "Edit as text...": the raw value of the setting (to paste into, say), with the format
+// described under it. OK writes it back to the hidden text, which makes the visual editor show it again.
+inline void editAsText(QWidget *parent, QWidget *source, const QString &help)
+{
+    QDialog dialog(parent);
+    dialog.setWindowTitle(tr("Edit as text"));
+    dialog.resize(600, 400);
+    auto *layout = new QVBoxLayout(&dialog);
+    auto *intro = new QLabel(tr("The setting as plain text. A line the editor does not understand is kept and shown with a warning."));
+    intro->setWordWrap(true);
+    layout->addWidget(intro);
+    auto *edit = new QPlainTextEdit;
+    edit->setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
+    edit->setLineWrapMode(QPlainTextEdit::WidgetWidth);
+    edit->setTabChangesFocus(true);
+    // JSON is shown pretty-printed (2 spaces), and stored compact again when it still parses
+    const QString original = sourceText(source);
+    QString shown = original;
+    bool json = false;
+    {
+        QJsonParseError error;
+        const QJsonDocument doc = QJsonDocument::fromJson(original.toUtf8(), &error);
+        if (error.error == QJsonParseError::NoError && !doc.isNull() && !original.trimmed().isEmpty()) {
+            json = true;
+            QStringList lines = QString::fromUtf8(doc.toJson(QJsonDocument::Indented)).split(QLatin1Char('\n'));
+            for (QString &line : lines) {
+                int spaces = 0;
+                while (spaces < line.size() && line[spaces] == QLatin1Char(' ')) {
+                    ++spaces;
+                }
+                line = QString(spaces / 2, QLatin1Char(' ')) + line.mid(spaces);
+            }
+            shown = lines.join(QLatin1Char('\n')).trimmed();
+        }
+    }
+    edit->setPlainText(shown);
+    layout->addWidget(edit, 1);
+    if (!help.isEmpty()) {
+        auto *area = new QScrollArea;
+        area->setFrameShape(QFrame::NoFrame);
+        area->setWidgetResizable(true);
+        area->setMaximumHeight(130);
+        auto *label = new QLabel(help);
+        label->setTextFormat(Qt::PlainText);
+        label->setWordWrap(true);
+        label->setAlignment(Qt::AlignTop | Qt::AlignLeft);
+        label->setTextInteractionFlags(Qt::TextSelectableByMouse);
+        QPalette dim = label->palette();
+        dim.setColor(QPalette::WindowText, dim.color(QPalette::Disabled, QPalette::WindowText));
+        label->setPalette(dim);
+        area->setWidget(label);
+        layout->addWidget(area);
+    }
+    auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
+    QObject::connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
+    QObject::connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+    layout->addWidget(buttons);
+    if (dialog.exec() == QDialog::Accepted) {
+        QString text = edit->toPlainText();
+        if (qobject_cast<QLineEdit *>(source)) { // a single-line setting: the lines run together
+            text = text.split(QLatin1Char('\n')).join(QLatin1Char(' ')).simplified();
+        }
+        if (json && text.trimmed() == shown) {
+            return; // untouched
+        }
+        QJsonParseError error;
+        const QJsonDocument doc = QJsonDocument::fromJson(text.toUtf8(), &error);
+        if (error.error == QJsonParseError::NoError && !doc.isNull() && !qobject_cast<QLineEdit *>(source)) {
+            text = QString::fromUtf8(doc.toJson(QJsonDocument::Compact)); // valid: stored compact; otherwise as typed
+        }
+        if (text != sourceText(source)) {
+            setSourceText(source, text);
+        }
+    }
+}
+
+// the low-key button of a footer; `help` is the description of the format (the setting's tooltip)
+inline QToolButton *makeEditAsTextButton(QWidget *source, const QString &help, bool iconOnly = false)
+{
+    auto *button = new QToolButton;
+    button->setAutoRaise(true);
+    button->setIcon(QIcon::fromTheme(QStringLiteral("document-edit")));
+    button->setText(tr("Edit as text..."));
+    button->setToolButtonStyle(iconOnly ? Qt::ToolButtonIconOnly : Qt::ToolButtonTextBesideIcon);
+    button->setToolTip(tr("Show this setting as plain text: to read it, or to paste a whole list"));
+    QObject::connect(button, &QToolButton::clicked, button, [button, source, help] { editAsText(button->window(), source, help); });
+    return button;
+}
+
 // the menu button of the modifiers: keys and mouse buttons that must be held
 class ModsButton : public QToolButton
 {
@@ -300,23 +410,17 @@ private:
     bool m_silent = false;
 };
 
-// a searchable combo of the actions; `gestures` includes the ones that follow the fingers
+// a combo of the actions; `gestures` includes the ones that follow the fingers
 inline QComboBox *makeActionCombo(bool gestures, QWidget *parent = nullptr)
 {
     auto *box = new QComboBox(parent);
-    box->setEditable(true);
-    box->setInsertPolicy(QComboBox::NoInsert);
-    box->setMinimumContentsLength(21);
+    box->setMinimumContentsLength(21); // not editable: a free text goes through "Edit as text..."
     box->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
     for (const Named &a : actionTable()) {
         if (gestures || !a.gestureOnly) {
             box->addItem(tr(a.label), QLatin1String(a.name));
         }
     }
-    auto *completer = new QCompleter(box->model(), box);
-    completer->setCaseSensitivity(Qt::CaseInsensitive);
-    completer->setFilterMode(Qt::MatchContains);
-    box->setCompleter(completer);
     return box;
 }
 
@@ -329,9 +433,6 @@ inline void setActionCombo(QComboBox *box, const QString &action)
         index = box->count() - 1;
     }
     box->setCurrentIndex(index);
-    if (box->lineEdit()) {
-        box->lineEdit()->setCursorPosition(0); // a long label shows its start
-    }
 }
 
 // the action name of what is typed or picked, or an empty string if it is none
@@ -386,34 +487,17 @@ public:
 class ListEditorBase : public QWidget
 {
 public:
-    ListEditorBase(QWidget *text, const QString &note, const QString &helpTip, const QString &addLabel, bool withReset, QWidget *parent)
+    ListEditorBase(QWidget *text, const QString &note, const QString &addLabel, bool withReset, QWidget *parent)
         : QWidget(parent)
         , m_text(text)
     {
         auto *outer = new QVBoxLayout(this);
         outer->setContentsMargins(0, 0, 0, 0);
 
-        auto *intro = new QHBoxLayout;
         auto *label = new QLabel(note);
         label->setWordWrap(true);
-        intro->addWidget(label, 1);
-        m_helpButton = new QToolButton;
-        m_helpButton->setText(QStringLiteral("?"));
-        m_helpButton->setCheckable(true);
-        m_helpButton->setAutoRaise(true);
-        m_helpButton->setToolTip(helpTip);
-        intro->addWidget(m_helpButton);
-        outer->addLayout(intro);
-        m_help = new QLabel(text->toolTip());
-        m_help->setTextFormat(Qt::PlainText);
-        m_help->setWordWrap(true);
-        m_help->setTextInteractionFlags(Qt::TextSelectableByMouse);
-        m_help->hide();
-        outer->addWidget(m_help);
-        connect(m_helpButton, &QToolButton::toggled, m_help, &QWidget::setVisible);
-        if (text->toolTip().isEmpty()) {
-            m_helpButton->hide();
-        }
+        outer->addWidget(label);
+        const QString help = text->toolTip();
         text->setToolTip(QString());
 
         m_rows = new QWidget;
@@ -439,6 +523,7 @@ public:
             connect(m_reset, &QPushButton::clicked, this, [this] { setSourceText(defaultText()); });
         }
         buttons->addStretch();
+        buttons->addWidget(makeEditAsTextButton(text, help));
         outer->addLayout(buttons);
 
         connect(m_add, &QPushButton::clicked, this, [this] { addEntry(); });
@@ -664,8 +749,6 @@ protected:
 
 private:
     QWidget *m_text;
-    QToolButton *m_helpButton = nullptr;
-    QLabel *m_help = nullptr;
     QWidget *m_rows = nullptr;
     QLabel *m_empty = nullptr;
     QList<RowFrame *> m_frames;

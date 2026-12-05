@@ -13,7 +13,13 @@
 #include <KSharedConfig>
 
 #include <QColor>
+#include <QAbstractItemView>
 #include <QBuffer>
+#include <QHelpEvent>
+#include <QScreen>
+#include <QScrollBar>
+#include <QSlider>
+#include <QToolTip>
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDBusConnection>
@@ -64,6 +70,7 @@
 #include <cmath>
 #include <functional>
 
+#include "AnimationEditor.h"
 #include "GestureEditor.h"
 #include "OverridesEditor.h"
 #include "PointerBindEditor.h"
@@ -1072,6 +1079,13 @@ private:
         swapInLineEditor(form, "desktopBindNames", [](QLineEdit *text) {
             return new KiriRuleEditors::NameListEditor(text, QCoreApplication::translate("KiriRuleEditors", "The first name is what \"Desktop: focus named 1\" goes to, the second is for 2, and so on."), true);
         });
+        swapInLineEditor(form, "animWindowOpen", [](QLineEdit *text) { return new KiriAnimEditor::Editor(text, QStringLiteral("ease-out-expo 150")); });
+        swapInLineEditor(form, "animWindowClose", [](QLineEdit *text) { return new KiriAnimEditor::Editor(text, QStringLiteral("ease-out-quad 150")); });
+        swapInLineEditor(form, "animWindowMovement", [](QLineEdit *text) { return new KiriAnimEditor::Editor(text, QStringLiteral("spring 1 800 0.0001")); });
+        swapInLineEditor(form, "animWindowResize", [](QLineEdit *text) { return new KiriAnimEditor::Editor(text, QStringLiteral("spring 1 800 0.0001")); });
+        swapInLineEditor(form, "animHorizontalViewMovement", [](QLineEdit *text) { return new KiriAnimEditor::Editor(text, QStringLiteral("spring 1 800 0.0001")); });
+        swapInLineEditor(form, "animWorkspaceSwitch", [](QLineEdit *text) { return new KiriAnimEditor::Editor(text, QStringLiteral("spring 1 1000 0.0001")); });
+        swapInLineEditor(form, "animOverviewOpenClose", [](QLineEdit *text) { return new KiriAnimEditor::Editor(text, QStringLiteral("spring 1 800 0.0001")); });
         // more editors: one swapInEditor line each
     }
 
@@ -1726,6 +1740,19 @@ public:
                 }
             }
         }
+        // a combo box's popup list never elides an item and is as wide as its widest one
+        if (e->type() == QEvent::Show && o->isWidgetType() && m_form && qstrcmp(o->metaObject()->className(), "QComboBoxPrivateContainer") == 0) {
+            widenPopup(static_cast<QWidget *>(o));
+        }
+        // tooltips wrap at a readable width, not at the edge of the screen
+        if (e->type() == QEvent::ToolTip && o->isWidgetType() && m_form && m_form->isAncestorOf(static_cast<QWidget *>(o))) {
+            auto *w = static_cast<QWidget *>(o);
+            const QString tip = w->toolTip();
+            if (!tip.isEmpty() && !Qt::mightBeRichText(tip)) {
+                QToolTip::showText(static_cast<QHelpEvent *>(e)->globalPos(), wrappedTip(tip, w), w);
+                return true;
+            }
+        }
         switch (e->type()) {
         case QEvent::Move:
         case QEvent::Resize:
@@ -1745,9 +1772,48 @@ public:
     }
 
 private:
+    // the tooltip as rich text in a table, about 50 characters wide at most (the text is kept whole)
+    static QString wrappedTip(const QString &tip, const QWidget *w)
+    {
+        const QFontMetrics fm(QToolTip::font());
+        const int most = fm.averageCharWidth() * 52;
+        int widest = 0;
+        for (const QString &line : tip.split(QLatin1Char('\n'))) {
+            widest = qMax(widest, fm.horizontalAdvance(line));
+        }
+        Q_UNUSED(w)
+        QString html = tip.toHtmlEscaped();
+        html.replace(QLatin1Char('\n'), QStringLiteral("<br/>"));
+        return QStringLiteral("<table width='%1'><tr><td>%2</td></tr></table>").arg(qMin(widest + 12, most)).arg(html);
+    }
+
+    static void widenPopup(QWidget *container)
+    {
+        auto *box = qobject_cast<QComboBox *>(container->parentWidget());
+        if (!box || !box->view()) {
+            return;
+        }
+        box->view()->setTextElideMode(Qt::ElideNone);
+        const int bar = box->view()->verticalScrollBar() && box->view()->verticalScrollBar()->isVisible() ? box->view()->verticalScrollBar()->width() : 0;
+        const int want = box->view()->sizeHintForColumn(0) + bar + 2 * container->style()->pixelMetric(QStyle::PM_DefaultFrameWidth) + 24;
+        if (want <= container->width()) {
+            return;
+        }
+        QRect r = container->geometry();
+        r.setWidth(want);
+        const QRect screen = box->screen() ? box->screen()->availableGeometry() : QRect(0, 0, 100000, 100000);
+        if (r.right() > screen.right()) {
+            r.moveRight(screen.right());
+        }
+        if (r.left() < screen.left()) {
+            r.moveLeft(screen.left());
+        }
+        container->setGeometry(r);
+    }
+
     static bool isWheelGuarded(const QWidget *w)
     {
-        return qobject_cast<const QComboBox *>(w) || qobject_cast<const QAbstractSpinBox *>(w);
+        return qobject_cast<const QComboBox *>(w) || qobject_cast<const QAbstractSpinBox *>(w) || qobject_cast<const QSlider *>(w);
     }
 
     bool isDefault(const QWidget *w) const

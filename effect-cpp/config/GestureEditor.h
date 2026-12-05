@@ -235,8 +235,7 @@ class Editor : public KiriListEditor::ListEditorBase
 {
 public:
     explicit Editor(QPlainTextEdit *text, QWidget *parent = nullptr)
-        : ListEditorBase(text, tr("Each row binds a touchpad gesture to an action."), tr("Show the full description of the gesture binds"),
-                         tr("Add gesture"), true, parent)
+        : ListEditorBase(text, tr("Each row binds a touchpad gesture to an action."), tr("Add gesture"), true, parent)
     {
         reload();
     }
@@ -469,7 +468,6 @@ private:
             }
         };
         connect(row->actionBox, &QComboBox::activated, row, commitAction);
-        connect(row->actionBox->lineEdit(), &QLineEdit::editingFinished, row, commitAction);
     }
     static void setAction(Row *row)
     {

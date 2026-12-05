@@ -294,7 +294,7 @@ class Editor : public KiriListEditor::ListEditorBase
 public:
     explicit Editor(QPlainTextEdit *text, QWidget *parent = nullptr)
         : ListEditorBase(text, tr("Each row binds the mouse wheel or a mouse button, with the keys held, to an action."),
-                         tr("Show the full description of the mouse binds"), tr("Add bind"), true, parent)
+                         tr("Add bind"), true, parent)
     {
         reload();
     }
@@ -447,7 +447,6 @@ private:
             row->loading = false;
         };
         connect(row->actionBox, &QComboBox::activated, row, commitAction);
-        connect(row->actionBox->lineEdit(), &QLineEdit::editingFinished, row, commitAction);
 
         row->loading = true;
         populate(row);

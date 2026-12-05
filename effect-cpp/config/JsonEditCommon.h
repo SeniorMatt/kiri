@@ -40,6 +40,8 @@
 
 #include <cmath>
 #include <functional>
+
+#include "ListEditorCommon.h"
 #include <memory>
 #include <vector>
 
@@ -674,6 +676,8 @@ public:
     {
         auto *outer = new QVBoxLayout(this);
         outer->setContentsMargins(0, 0, 0, 0);
+        const QString helpText = text->toolTip();
+        text->setToolTip(QString());
         auto *note = new QLabel(intro);
         note->setWordWrap(true);
         outer->addWidget(note);
@@ -702,6 +706,7 @@ public:
         auto *bar = new QHBoxLayout;
         bar->addWidget(m_add);
         bar->addStretch();
+        bar->addWidget(KiriListEditor::makeEditAsTextButton(text, helpText));
         outer->addLayout(bar);
 
         outer->addStretch(1);

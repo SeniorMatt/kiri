@@ -39,7 +39,7 @@ class ClassListEditor : public KiriListEditor::ListEditorBase
 {
 public:
     explicit ClassListEditor(QPlainTextEdit *text, const QString &note, QWidget *parent = nullptr)
-        : ListEditorBase(text, note, tr("Show the full description"), tr("Add class"), false, parent)
+        : ListEditorBase(text, note, tr("Add class"), false, parent)
     {
         reload();
     }
@@ -161,8 +161,7 @@ class ColumnWidthEditor : public KiriListEditor::ListEditorBase
 {
 public:
     explicit ColumnWidthEditor(QPlainTextEdit *text, QWidget *parent = nullptr)
-        : ListEditorBase(text, tr("Each row sets the width of the columns of one window class."), tr("Show the full description"),
-                         tr("Add rule"), false, parent)
+        : ListEditorBase(text, tr("Each row sets the width of the columns of one window class."), tr("Add rule"), false, parent)
     {
         reload();
     }
@@ -333,7 +332,7 @@ class NameListEditor : public KiriListEditor::ListEditorBase
 {
 public:
     explicit NameListEditor(QWidget *text, const QString &note, bool ordered, QWidget *parent = nullptr)
-        : ListEditorBase(text, note, tr("Show the full description"), tr("Add name"), false, parent)
+        : ListEditorBase(text, note, tr("Add name"), false, parent)
         , m_ordered(ordered)
     {
         reload();
