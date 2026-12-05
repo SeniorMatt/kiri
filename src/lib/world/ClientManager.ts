@@ -1247,10 +1247,10 @@ class ClientManager {
                 () => this.desktopManager.getDesktopForClient(active),
                 () => this.world.do(() => this.updateGestureHint(drag)),
             );
-            drag.edgeScroll.start();
             if (desktop === undefined) {
                 return null;
             }
+            drag.edgeScroll.start();
         } else if (!(state instanceof ClientState.Floating) || active.fullScreen) {
             return null;
         }
