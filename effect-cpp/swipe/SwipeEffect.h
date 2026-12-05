@@ -108,7 +108,7 @@ public Q_SLOTS:
     Q_SCRIPTABLE QString debugGesture(const QString &kind, const QString &phase, int fingers, const QString &value, int modifiers = 0);
     // the live preview as JSON: {live, preview, p, v, fired}
     Q_SCRIPTABLE QString debugLive();
-    // the visual preview (tile, slide, hint) of the active window, one entry per frame: [time, phase, value, lean, dx, dy]; start clears and starts recording
+    // the visual preview (tile, slide, lift) of the active window, one entry per frame: [time, phase, value, lean, dx, dy]; start clears and starts recording
     Q_SCRIPTABLE QString debugVisual(bool start);
     Q_SCRIPTABLE QString debugPinch(int fingers, const QString &spec, int modifiers = 0);
 
@@ -119,7 +119,7 @@ private:
     QString debugRun(bool pinch, int fingers, const QString &spec, int modifiers);
     // ---- cancellable discrete actions: a gesture with a discrete bind drives a live preview with progress p (1 is the
     // threshold, where letting go commits); letting go earlier, or against the direction, springs back and nothing runs
-    enum class Preview { None, Close, Tile, Slide, Hint, Lift };
+    enum class Preview { None, Close, Tile, Slide, Lift };
     struct Live
     {
         bool on = false;
@@ -136,12 +136,13 @@ private:
     static double closeVisual(double p, double *slope = nullptr);
     QObject *motion() const;
     // the visual previews: the tile zone (the window leans toward it), a slide (focus and column-move: the view or the
-    // columns follow the fingers up to one step), a hint (the focus ring brightens). The window close preview is kiri_motion's.
+    // columns follow the fingers up to one step), a lift (the window is painted a little smaller). The window close preview is kiri_motion's.
     struct Tile
     {
         enum class State { Off, Drag, Commit, Cancel } state = State::Off;
         Preview kind = Preview::Tile;
         QString action;
+        double liftScale = 0.035;                 // Lift: how much smaller the window is painted at 1 (see LiftScale, HintScale)
         QPointer<EffectWindow> window;
         QList<QPointer<EffectWindow>> family;     // the window and its dialogs
         QHash<EffectWindow *, QPointF> offsets;   // Slide: where each window is painted when the preview is at 1
@@ -191,7 +192,6 @@ private:
     double tileFade() const;
     bool tileActive() const { return m_tile.state != Tile::State::Off; }
     void drawZone(const RenderTarget &renderTarget, const RenderViewport &viewport);
-    void drawHint(const RenderTarget &renderTarget, const RenderViewport &viewport);
     void drawRounded(const QRectF &device, double radius, double inset, double alpha);
     void drawAccent(const RenderTarget &renderTarget, const RenderViewport &viewport, const std::function<void()> &draw);
     // a pinch: progress from the scale (see KiriGestures::pinchProgress)

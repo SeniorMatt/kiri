@@ -1679,6 +1679,13 @@ KIRI_PAINT_RET Effect::paintScreen(const KWin::RenderTarget &renderTarget, const
                 }
             }
         }
+        // floating windows (and the ones kept above) are above the tiled layer the hint belongs to: it does not cover them
+        for (KWin::EffectWindow *w : KWin::effects->stackingOrder()) {
+            if (w->internalId() != m_hintWindow && (w->isNormalWindow() || w->isDialog()) && w->isOnCurrentDesktop() && w->isVisible()
+                && !w->isMinimized() && !w->isDeleted() && (lookOf(w).floating || w->keepAbove() || w->isDialog())) {
+                region = region.subtracted(viewport.mapToDeviceCoordinatesAligned(paintedFrameOf(w)));
+            }
+        }
         drawInsertHint(renderTarget, viewport, region);
     }
     KIRI_RET(result);

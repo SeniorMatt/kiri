@@ -591,6 +591,7 @@ static constexpr double CloseAtThreshold = 0.6;
 static constexpr double LeanPixels = 26.0;
 static constexpr double ZoneFade = 0.32;
 static constexpr double LiftScale = 0.035; // a carried window is painted 3.5 % smaller, as if lifted off the desktop
+static constexpr double HintScale = 0.03;  // the window of any other action on the window (maximize, full-screen, widths...) is lifted by this much at full progress
 static constexpr double ZoneFillAlpha = 0.30;
 static constexpr double ZoneLineAlpha = 1.0;
 static constexpr double BumpPixels = 28.0; // a slide with nothing to slide to only bumps this far
@@ -846,9 +847,17 @@ void SwipeEffect::liveStart(const KiriGestures::Bind &bind)
         // the window lifts off a little under the fingers, as in the touchpad drag; no outline
         m_tile.kind = Preview::Lift;
         m_tile.spec = &NiriAnim::config().windowMovement;
-    } else {
-        m_tile.kind = Preview::Hint;
+    } else if (action.startsWith(QLatin1String("window-")) || action.startsWith(QLatin1String("column-")) || action.startsWith(QLatin1String("cycle-preset-"))) {
+        // any other action on the window or its column (maximize, full-screen, tabbed, widths, heights, centring): the window
+        // lifts a little, gentler than for floating
+        m_tile.kind = Preview::Lift;
+        m_tile.liftScale = HintScale;
         m_tile.spec = &NiriAnim::config().windowMovement;
+    } else {
+        // an action that is not about the window (desktop-next, ...): nothing to show, it runs on release
+        m_tile = Tile();
+        m_live.window = nullptr;
+        return;
     }
     m_live.preview = m_tile.kind;
     effects->addRepaintFull();
@@ -1099,23 +1108,6 @@ void SwipeEffect::drawZone(const RenderTarget &renderTarget, const RenderViewpor
     drawAccent(renderTarget, viewport, [&] {
         drawRounded(device, radius, 0, ZoneFillAlpha * fade);
         drawRounded(device, radius, std::max(3.0, 3.0 * scale), ZoneLineAlpha * fade);
-    });
-}
-
-// the progress hint of an action without a visual: the focus ring brightens around the window
-void SwipeEffect::drawHint(const RenderTarget &renderTarget, const RenderViewport &viewport)
-{
-    EffectWindow *w = m_tile.window;
-    const double fade = smooth01(tileValue() / 0.8);
-    if (fade <= 0.002) {
-        return;
-    }
-    const double scale = viewport.scale();
-    const double grow = 3.0 + 3.0 * std::min(tileValue(), 1.0);
-    const QRectF frame = QRectF(w->frameGeometry()).adjusted(-grow, -grow, grow, grow);
-    const QRectF device = QRectF(viewport.mapToRenderTarget(KWin::RectF(frame)));
-    drawAccent(renderTarget, viewport, [&] {
-        drawRounded(device, (m_radius + grow) * scale, std::max(2.0, 3.0 * scale), 0.75 * fade);
     });
 }
 
@@ -1992,7 +1984,7 @@ KIRI_PAINT_RET SwipeEffect::paintWindow(const RenderTarget &renderTarget, const 
             for (const QPointer<EffectWindow> &member : m_tile.family) {
                 if (member == w) {
                     // a little smaller about its centre, like the window the touchpad drag carries
-                    const double s = 1.0 - LiftScale * std::clamp(tileLean(), 0.0, 1.2);
+                    const double s = 1.0 - m_tile.liftScale * std::clamp(tileLean(), 0.0, 1.2);
                     const QRectF frame = QRectF(w->frameGeometry());
                     data.setXTranslation(data.xTranslation() + frame.width() * (1.0 - s) / 2.0);
                     data.setYTranslation(data.yTranslation() + frame.height() * (1.0 - s) / 2.0);
@@ -2007,9 +1999,6 @@ KIRI_PAINT_RET SwipeEffect::paintWindow(const RenderTarget &renderTarget, const 
         data.setYTranslation(data.yTranslation() - parkLift(w));
     }
     const bool result = KIRI_CALL(effects->paintWindow(renderTarget, viewport, w, mask, deviceRegion, data));
-    if (preview && m_tile.kind == Preview::Hint && w == m_tile.window) {
-        drawHint(renderTarget, viewport); // over it
-    }
     if (m_recording && m_drag.state != DragVis::State::Off && w == m_drag.window) {
         const QPointF o = dragOffset(w);
         const double v = m_drag.state == DragVis::State::Carry ? 1.0 : std::clamp(m_drag.spring.value((m_frameTime - m_drag.since) * m_speed), 0.0, 1.0);
@@ -2242,7 +2231,7 @@ QString SwipeEffect::debugLive()
     out[QStringLiteral("on")] = m_live.on;
     out[QStringLiteral("p")] = m_live.p;
     out[QStringLiteral("tile")] = m_tile.state != Tile::State::Off;
-    out[QStringLiteral("kind")] = m_live.preview == Preview::Close ? QStringLiteral("close") : m_live.preview == Preview::Tile ? QStringLiteral("tile") : m_live.preview == Preview::Slide ? QStringLiteral("slide") : m_live.preview == Preview::Hint ? QStringLiteral("hint") : m_live.preview == Preview::Lift ? QStringLiteral("lift") : QStringLiteral("none");
+    out[QStringLiteral("kind")] = m_live.preview == Preview::Close ? QStringLiteral("close") : m_live.preview == Preview::Tile ? QStringLiteral("tile") : m_live.preview == Preview::Slide ? QStringLiteral("slide") : m_live.preview == Preview::Lift ? QStringLiteral("lift") : QStringLiteral("none");
     out[QStringLiteral("decision")] = m_dbgDecision;
     return QString::fromUtf8(QJsonDocument(out).toJson(QJsonDocument::Compact));
 }
