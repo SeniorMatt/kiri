@@ -1155,8 +1155,6 @@ void SwipeEffect::startDrag()
     // standing still for the first frames of every drag. A window the script refuses (a floating one, which it moves
     // itself) drops the picture again in command("drag"); until then the offset is relative to the live frame, so it stays right.
     m_drag.acked = true;
-    m_drag.lift = NiriAnim::gestureSpring(NiriAnim::config().windowMovement, 0.0, 1.0, 0.0);
-    m_drag.liftSince = nowSeconds();
     m_drag.trail.append({nowSeconds(), m_drag.pos});
     m_dragCancelled = false;
     // the script polls only while a swipe handler has told it to: wake it (the effect's swipes have no handler of their own)
@@ -1178,7 +1176,6 @@ void SwipeEffect::releaseDrag(bool cancelled)
     // from where it is painted now back to its place: the script drops the window (or not) meanwhile, and kiri_motion carries
     // the real change from the old frame, so the offset that is left adds up to one continuous motion
     m_drag.releaseOffset = dragOffset(m_drag.window);
-    m_drag.liftRelease = dragLift();
     m_drag.state = DragVis::State::Release;
     m_drag.since = nowSeconds();
     // the window keeps the fingers' velocity into the settle: the offset shrinks by (v . o) / |o|^2 per second at the start
@@ -1219,17 +1216,6 @@ QPointF SwipeEffect::dragOffset(EffectWindow *w) const
 }
 
 // how far the window is lifted (0 to 1): it rises with the window-movement spring on the pick-up and settles with the release
-double SwipeEffect::dragLift() const
-{
-    if (m_drag.state == DragVis::State::Off || !m_drag.window || !m_drag.acked) {
-        return 0.0;
-    }
-    if (m_drag.state == DragVis::State::Carry) {
-        return std::clamp(m_drag.lift.value((m_frameTime - m_drag.liftSince) * m_speed), 0.0, 1.2);
-    }
-    return m_drag.liftRelease * std::clamp(m_drag.spring.value((m_frameTime - m_drag.since) * m_speed), 0.0, 1.0);
-}
-
 void SwipeEffect::runDiscrete(const QString &action)
 {
     m_dbgFired << action;
@@ -1961,15 +1947,6 @@ KIRI_PAINT_RET SwipeEffect::paintWindow(const RenderTarget &renderTarget, const 
         const QPointF carried = dragOffset(w);
         data.setXTranslation(data.xTranslation() + carried.x());
         data.setYTranslation(data.yTranslation() + carried.y());
-        if (w == m_drag.window) {
-            // lifted: a little smaller, about its centre
-            const double s = 1.0 - LiftScale * dragLift();
-            const QRectF frame = QRectF(w->frameGeometry());
-            data.setXTranslation(data.xTranslation() + frame.width() * (1.0 - s) / 2.0);
-            data.setYTranslation(data.yTranslation() + frame.height() * (1.0 - s) / 2.0);
-            data.setXScale(data.xScale() * s);
-            data.setYScale(data.yScale() * s);
-        }
     }
     const bool preview = tileActive() && m_tile.window;
     if (preview) {
