@@ -169,14 +169,10 @@ private:
         QPointF releaseOffset; // where it was painted off its place at the release
         NiriAnim::Spring spring;
         double since = 0.0;
-        NiriAnim::Spring lift; // the pick-up: 0 to 1, the window grows a little smaller under the fingers
-        double liftSince = 0.0;
-        double liftRelease = 0.0; // how far lifted it was at the release
     } m_drag;
     bool m_dragCancelled = false;
     bool m_dragInOverview = false; // the drag of this swipe belongs to kiri_overview (a virtual pointer carries a tile)
     void overviewTouch(const char *phase, const QPointF &delta);
-    double dragLift() const;
     void startDrag();
     void releaseDrag(bool cancelled);
     QPointF dragOffset(EffectWindow *w) const;
