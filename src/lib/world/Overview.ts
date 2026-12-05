@@ -10,7 +10,10 @@ class Overview {
 
     private open = false;
     private lastLayout = "";
-    private gesture: { start: number, pos: number, history: { delta: number, time: number }[] } | null = null;
+    private gesture: { id: number | undefined, start: number, pos: number, history: { delta: number, time: number }[] } | null = null;
+    // a shortcut toggled the overview during this swipe: like niri, the rest of it does nothing (by id, so a swipe whose
+    // end got lost never blocks the next one)
+    private gestureCut: number | undefined = undefined;
     private lastGestureValue = -1;
     private openedAt = 0;
     // the window being dragged out of a column: the layout keeps showing it in its place
@@ -30,7 +33,10 @@ class Overview {
         if (!overviewEffectLoaded()) {
             return false;
         }
-        this.gesture = null;
+        if (this.gesture !== null) {
+            this.gestureCut = this.gesture.id;
+            this.gesture = null;
+        }
         this.lastLayout = this.buildLayout();
         overviewCall("toggle", this.lastLayout);
         this.open = !this.open;
@@ -310,15 +316,15 @@ class Overview {
 
 
     // niri's overview gesture: 300 units of vertical finger travel per progress; the release velocity decides open or closed
-    public gestureUpdate(events: number[][]) {
-        if (events.length === 0) {
+    public gestureUpdate(events: number[][], id?: number) {
+        if (events.length === 0 || (id !== undefined && id === this.gestureCut)) {
             return;
         }
         if (this.gesture === null) {
             if (plasmaEditMode() && !this.open) {
                 return;
             }
-            this.gesture = { start: this.open ? 1 : 0, pos: 0, history: [] };
+            this.gesture = { id: id, start: this.open ? 1 : 0, pos: 0, history: [] };
             this.lastGestureValue = -1;
             this.lastLayout = this.buildLayout();
             overviewCall("gesture", JSON.stringify({ layout: JSON.parse(this.lastLayout) }));

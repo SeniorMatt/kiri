@@ -642,3 +642,27 @@ tests.register("Overview: a layout change while it is open is sent at once, not 
     Assert.equal(cols[0].wins[0].id, String(b.internalId));
     Assert.equal(cols[1].wins[0].id, String(a.internalId));
 });
+
+tests.register("Overview: a shortcut during an overview swipe ends that swipe", 1, () => {
+    const config = getDefaultConfig();
+    const { qtMock, workspaceMock, world } = init(config);
+    workspaceMock.createClientsWithWidths(300, 300);
+    overviewCalls.length = 0;
+    const swipe = (end: boolean, ev: number[][], id = 7) => world.gestureRaw(JSON.stringify({ id: id, phase: "v", end: end, ev: ev, a: "o" }));
+
+    swipe(false, [[1000, -30], [1010, -30]]);
+    Assert.equal(overviewCalls.filter(c => c.member === "gesture").length > 0, true, { message: "the swipe drives the overview" });
+    qtMock.fireShortcut("overview");
+    Assert.equal(world["overview"].isOpen(), true);
+
+    overviewCalls.length = 0;
+    swipe(false, [[1020, 40], [1030, 40]]);
+    swipe(true, [[1040, 40]]);
+    Assert.equal(overviewCalls.filter(c => c.member === "gesture").length, 0, { message: "the rest of the swipe does nothing" });
+    Assert.equal(world["overview"].isOpen(), true);
+
+    // the next swipe works again and starts from the open overview
+    swipe(false, [[2000, 30]], 8);
+    const first = overviewCalls.find(c => c.member === "gesture");
+    Assert.assert(first !== undefined);
+});

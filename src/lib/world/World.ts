@@ -754,7 +754,7 @@ class World {
         if (action === "o") {
             if (overviewEffectLoaded()) {
                 if (swipe.phase === "v") {
-                    this.overview.gestureUpdate(swipe.ev);
+                    this.overview.gestureUpdate(swipe.ev, swipe.id);
                 }
                 if (swipe.end) {
                     this.overview.gestureEnd();
