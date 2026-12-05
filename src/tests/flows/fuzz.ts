@@ -170,7 +170,11 @@ function withoutKiriLog<T>(f: () => T): T {
             const live = this.liveWindows();
             const roll = this.int(100);
             let description: string;
-            if (this.extended && this.chance(0.3)) {
+            if (this.gestureOpen !== null && this.chance(0.5)) {
+                description = this.gestureStep();
+            } else if (this.chance(0.06)) {
+                description = this.gestureStep();
+            } else if (this.extended && this.chance(0.3)) {
                 description = this.extraStep();
             } else if (roll < (live.length > 24 ? 3 : 12)) {
                 description = this.open();
@@ -305,6 +309,7 @@ function withoutKiriLog<T>(f: () => T): T {
                 description = "reload, dynamic desktops " + this.config.dynamicDesktops;
                 const json = JSON.stringify(this.world.captureLayout());
                 this.world.destroy();
+                this.gestureOpen = null;
                 this.world = new World(this.config, null, Kiri.parseState(json));
             } else {
                 description = "pointer";
@@ -365,6 +370,68 @@ function withoutKiriLog<T>(f: () => T): T {
 
         private randomFrame() {
             return new MockQmlRect(this.int(300), this.int(300), 60 + this.int(700), 60 + this.int(500));
+        }
+
+        // a touchpad swipe that may stay open across other operations (fingers still down), end, get cancelled or be lost
+        private gestureOpen: { id: number, action: string, t: number } | null = null;
+        private gestureId = 1;
+
+        private gestureStep(): string {
+            const world = this.world;
+            const realNow = Date.now;
+            let t = realNow();
+            const send = (action: string, events: number[][], end: boolean, cancel = false) => {
+                const phase = "h";
+                world.gestureRaw(JSON.stringify({ id: this.gestureOpen!.id, phase: phase, end: end, ev: events, a: action, c: cancel }));
+            };
+            const events = (action: string): number[][] => {
+                const n = 1 + this.int(5);
+                const out: number[][] = [];
+                for (let i = 0; i < n; i++) {
+                    t += 8;
+                    out.push(action === "w" ? [t, this.int(120) - 60, this.int(120) - 60] : [t, this.int(160) - 80]);
+                }
+                return out;
+            };
+            Date.now = () => t;
+            setSwipeVisualForTests(this.chance(0.5));
+            try {
+                if (this.gestureOpen === null) {
+                    const action = this.pick(["s", "s", "s", "w"]);
+                    this.gestureOpen = { id: this.gestureId++, action: action, t: t };
+                    send(action, events(action), false);
+                    return "swipe " + action + " begins";
+                }
+                const open = this.gestureOpen;
+                const roll = this.int(10);
+                if (roll < 4) {
+                    send(open.action, events(open.action), false);
+                    return "swipe " + open.action + " goes on";
+                } else if (roll < 8) {
+                    const cancel = this.chance(0.3);
+                    send(open.action, open.action === "w" ? [] : [[t + 8, 0]], true, cancel);
+                    this.gestureOpen = null;
+                    // the settle runs out
+                    for (let i = 0; i < 40 && world.isScrollBusy(); i++) {
+                        t += 16;
+                        (world as any).gestureAnimationTimer.triggered.fire();
+                    }
+                    return "swipe " + open.action + " ends" + (cancel ? " cancelled" : "");
+                } else if (roll < 9) {
+                    for (let i = 0; i < 3; i++) {
+                        t += 16;
+                        (world as any).gestureAnimationTimer.triggered.fire();
+                    }
+                    return "swipe settle ticks";
+                } else {
+                    this.gestureOpen = null;
+                    world.gestureRawLost();
+                    return "swipe lost";
+                }
+            } finally {
+                Date.now = realNow;
+                setSwipeVisualForTests(true);
+            }
         }
 
         private extraStep(): string {
@@ -702,7 +769,7 @@ function withoutKiriLog<T>(f: () => T): T {
                 }
                 const tiled = clientManager.findTiledWindow(active);
                 if (tiled !== null && currentDesktop !== undefined && tiled.column.grid === currentDesktop.grid
-                    && this.viewDetached !== this.signature() && !active.minimized && !active.fullScreen && !active.maximizedHorizontally && !overviewActive()) {
+                    && this.viewDetached !== this.signature() && this.gestureOpen === null && !this.world.isScrollBusy() && !active.minimized && !active.fullScreen && !active.maximizedHorizontally && !overviewActive()) {
                     const column = tiled.column;
                     const range = currentDesktop.getCurrentVisibleRange();
                     // a column with a full-screen or maximized window reaches past its edges by the margins, which are
