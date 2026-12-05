@@ -86,6 +86,8 @@ public Q_SLOTS:
     // {"id":<swipe number>,"f":<fingers>,"phase":"i|p|h|v","end":<bool>,"ev":[[ms, dx or dy], ...]}; drains the queue.
     // i idle (no 3-finger swipe), p pending (axis not chosen yet), h horizontal, v vertical.
     Q_SCRIPTABLE QString poll();
+    // whether a touchpad has natural scrolling on; the script flips its own desktop-switch swipe (desktops in a row) with it
+    Q_SCRIPTABLE bool natural();
     // {"m":"begin","scale":<scroll px per unit of travel, signed>,"ids":[<window ids that scroll>]}
     // {"m":"release","from":F,"to":T,"v":V} (scroll positions in px, V in px/s) or {"m":"cancel"}
     Q_SCRIPTABLE bool command(const QString &json);

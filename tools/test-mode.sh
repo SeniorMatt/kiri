@@ -312,6 +312,7 @@ reload_swipe() {
 }
 sleep 2
 check "gestures: the debug hook answers" test -n "$(swipe 3 '20,0;end')"
+check "gestures: natural() answers true or false" test "$(qdbus6 org.kde.KWin /KiriSwipe org.kde.kwin.KWin.SwipeEffect.natural)" = false
 check "gestures defaults: 3 fingers horizontal is the view scroll" eq "$(swf 3 '20,0;30,0;40,0;end' "d['poll']['a'] + d['poll']['phase'] + str(len(d['poll']['ev']))")" "sh3"
 check "gestures defaults: 4 fingers vertical is the overview" eq "$(swf 4 '0,20;0,30;end' "d['poll']['a'] + d['poll']['phase'] + str(len(d['poll']['ev']))")" "ov2"
 check "gestures defaults: nothing is run once" eq "$(swf 3 '20,0;30,0;end' "d['fired']")" "[]"

@@ -1580,6 +1580,11 @@ void SwipeEffect::stashPrevious()
     }
 }
 
+bool SwipeEffect::natural()
+{
+    return TouchpadConfig::read().natural;
+}
+
 QString SwipeEffect::poll()
 {
     if (!m_backlog.isEmpty()) {

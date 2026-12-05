@@ -540,6 +540,13 @@ d() { kwriteconfig6 --file kwinrc --group "$1" --key "$2" --delete; }
 # ---- the script and the animation effect ---------------------------------------------------------------
 step 92 "Installing the Kiri script"
 kpackagetool6 --type=KWin/Script --upgrade "$root/package" >/dev/null 2>&1 || qx kpackagetool6 --type=KWin/Script --install "$root/package"
+# an upgrade that left the old files (System Settings then still shows the old version on the About page): reinstall
+want_version=$(sed -n 's/.*"Version": *"\([^"]*\)".*/\1/p' "$root/package/metadata.json" | head -1)
+have_version=$(sed -n 's/.*"Version": *"\([^"]*\)".*/\1/p' "$data/kwin/scripts/kiri/metadata.json" 2>/dev/null | head -1)
+if [ -n "$want_version" ] && [ "$want_version" != "$have_version" ]; then
+    kpackagetool6 --type=KWin/Script --remove kiri >/dev/null 2>&1 || true
+    qx kpackagetool6 --type=KWin/Script --install "$root/package"
+fi
 # the settings page with reset buttons is a compiled plugin; without it KWin's generic page shows the same settings
 if [ -f "$data/kwin/scripts/kiri/metadata.json" ]; then
     if [ ! -f "$plugindir/kwin/effects/configs/kcm_kiri.so" ]; then

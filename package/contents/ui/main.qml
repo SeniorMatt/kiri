@@ -313,6 +313,27 @@ Item {
             swipeTimer.running = true;
         }
     }
+    function askNatural(callback) {
+        if (!swipeEffect) {
+            callback(false);
+            return;
+        }
+        DBus.SessionBus.asyncCall(
+            {
+                service: "org.kde.KWin",
+                path: "/KiriSwipe",
+                iface: "org.kde.kwin.KWin.SwipeEffect",
+                member: "natural",
+                arguments: [],
+                signature: "()",
+            },
+            (reply) => {
+                const value = reply && reply.value !== undefined && reply.value !== null && typeof reply.value === "object" && "value" in reply.value ? reply.value.value : reply.value;
+                callback(value === true);
+            },
+            (error) => { callback(false); },
+        );
+    }
     function pollSwipe() {
         if (swipePollPending) {
             return;
@@ -1098,7 +1119,9 @@ Item {
                 if (modelData.k === "s" && !qmlBase.swipeEffect) {
                     qmlBase.karouselInstance.gestureScrollFinish(false);
                 } else if (modelData.k === "d" && Workspace.desktopGridHeight <= 1) {
-                    qmlBase.karouselInstance.gestureSwitchDesktop(modelData.d === "u" ? 1 : -1);
+                    const offset = modelData.d === "u" ? 1 : -1;
+                    // the swipe follows natural scrolling like the effect's own (a single column) does
+                    qmlBase.askNatural((natural) => qmlBase.karouselInstance.gestureSwitchDesktop(offset, natural));
                 }
             }
             onCancelled: if (modelData.k === "s" && !qmlBase.swipeEffect) qmlBase.karouselInstance.gestureScrollFinish(true)

@@ -974,9 +974,13 @@ class World {
         });
     }
 
-    public gestureSwitchDesktop(offset: number) {
+    // natural: the touchpad has natural scrolling on, which flips the swipe like it flips the view scroll (niri)
+    public gestureSwitchDesktop(offset: number, natural = false) {
         if (!this.gestureDesktopSwitch) {
             return;
+        }
+        if (natural) {
+            offset = -offset;
         }
         const index = Workspace.desktops.indexOf(this.getFocusedKwinDesktop()) + offset;
         if (index >= 0 && index < Workspace.desktops.length) {

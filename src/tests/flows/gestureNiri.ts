@@ -341,6 +341,22 @@ tests.register("Gesture swipe: nothing pulls the user back from an empty desktop
     }
 });
 
+// natural scrolling flips the desktop-switch swipe the way it flips the view scroll (issue 119); desktops in a row use this path
+tests.register("Gesture: the desktop swipe follows natural scrolling", 1, () => {
+    const config = getDefaultConfig();
+    config.gestureScroll = true;
+    config.gestureDesktopSwitch = true;
+    const { workspaceMock, world } = init(config, { width: 1600, height: 900 });
+    workspaceMock.createClientsWithWidths(800);
+    workspaceMock.currentDesktop = workspaceMock.desktops[0];
+    world.gestureSwitchDesktop(1, false);
+    Assert.equal(workspaceMock.currentDesktop, workspaceMock.desktops[1], { message: "off: next" });
+    world.gestureSwitchDesktop(1, true);
+    Assert.equal(workspaceMock.currentDesktop, workspaceMock.desktops[0], { message: "on: the same swipe goes back" });
+    world.gestureSwitchDesktop(-1, true);
+    Assert.equal(workspaceMock.currentDesktop, workspaceMock.desktops[1], { message: "on: the other swipe goes on" });
+});
+
 // niri never wraps around: the last workspace is the last one, however KWin's "navigation wraps around" is set
 tests.register("Gesture: switching desktops never wraps around", 1, () => {
     const config = getDefaultConfig();
