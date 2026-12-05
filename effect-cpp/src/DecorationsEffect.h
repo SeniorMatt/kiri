@@ -147,6 +147,7 @@ struct PointerChord
 };
 
 class PointerChordFilter;
+class OverhangFilter;
 
 class Effect final : public KWin::OffscreenEffect
 {
@@ -161,6 +162,8 @@ public:
 
     // for PointerChordFilter: whether a press of this button is held back as a possible chord, and running a chord
     bool isChordButton(Qt::MouseButton button) const;
+    // for OverhangFilter: after KWin picked the pointer focus, hand it to the window really visible there (issue 124)
+    void correctPointerFocus(bool pressing);
     void runChord(Qt::MouseButton button, Qt::KeyboardModifiers modifiers, KWin::PointerAxisDirection direction);
     // the wheel over a tab indicator switches tabs (setting tabIndicatorWheelSwitches)
     bool tabWheelEnabled() const;
@@ -210,6 +213,8 @@ public Q_SLOTS:
     Q_SCRIPTABLE QString debugState() { return m_haveConfig ? QStringLiteral("config") : QStringLiteral("none"); }
     // "<Qt::MouseButtons> <Qt::KeyboardModifiers>" as numbers: the buttons and the keys held now
     Q_SCRIPTABLE QString pointerState();
+    // the id of the window that has the pointer focus right now (empty: none); for the tests
+    Q_SCRIPTABLE QString pointerFocus();
     // niri's warp-mouse-to-focus: moves the pointer to "x,y" in global logical coordinates
     Q_SCRIPTABLE void warpPointer(const QString &xy);
     Q_SCRIPTABLE bool isX11Window(const QString &id);
@@ -317,6 +322,10 @@ private:
     // parked windows whose X input shape is empty (they stay over the screen but take no pointer input)
     QSet<QUuid> m_inputShaped;
     void setInputShape(KWin::EffectWindow *w, bool empty);
+    // X11 windows hanging past the edge of their strip's output: the input shape holds only the part on that output
+    QHash<QUuid, QRect> m_overhangShaped;
+    void syncOverhangShape(KWin::EffectWindow *w, const KWin::RectF &home);
+    void releaseOverhangShapes(const QSet<QUuid> &keep);
     QPointF parkedPosition(KWin::EffectWindow *w, const ParkAnim &anim) const;
     bool isParked(KWin::EffectWindow *w) const;
     void clickOnParked(const QPointF &pos);
@@ -352,6 +361,7 @@ private:
     bool m_pointerBindsRegistered = false;
     std::vector<PointerChord> m_chords;
     std::unique_ptr<PointerChordFilter> m_chordFilter;
+    std::unique_ptr<OverhangFilter> m_overhangFilter;
 };
 
 } // namespace KiriDecorations

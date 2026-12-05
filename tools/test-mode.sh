@@ -1195,6 +1195,44 @@ n_two=$(win_count)
 live_pinch 0.65 end 0.05
 sleep 1.5
 check "two outputs, scale 1.5: a committed pinch closes that window" eq "$(win_count)" "$((n_two - 1))"
+# issue 124: a column that hangs over the shared edge is painted only on its own output, and it takes no pointer
+# either: over the other output's window and over the empty desktop the focus is not the invisible overhang
+ensure_windows 4
+key kiri column-move-to-monitor-right
+key kiri focus-monitor-left
+for _i in 1 2 3; do key kiri column-width-increase; key kiri focus-left; done
+sleep 1
+oh_probe() {
+    echo $(jsprobe 'var e = workspace.screens[0].geometry.x + workspace.screens[0].geometry.width, over = null, vis = null; workspace.windowList().filter(function (w) { return w.normalWindow && w.frameGeometry.y < 500; }).forEach(function (w) { var g = w.frameGeometry; if (g.x < e && g.x + g.width > e) { over = w; } else if (g.x >= e) { vis = w; } }); out = over && vis ? [String(over.internalId), String(vis.internalId), e, vis.frameGeometry.x].join(" ") : "none";')
+}
+oh=$(oh_probe)
+set -- $oh
+oh_over=$1; oh_vis=$2; oh_edge=$3; oh_visx=$4
+check "overhang: a column hangs over the edge and the other output has a window" test "$oh_over" != none
+# focus follows the mouse would scroll the hovered column into view and move the overhang away: off while the pointer is tested
+w Windows FocusPolicy ClickToFocus; w Script-kiri focusFollowsMouse false
+qdbus6 org.kde.KWin /KWin org.kde.KWin.reconfigure >/dev/null 2>&1; sleep 3
+# two warps: the first one can start window activation (focus follows mouse), which makes KWin look the pointer focus up again
+pfocus() { qdbus6 org.kde.KWin /KiriDecorations warpPointer "$1,300" >/dev/null 2>&1; sleep 0.7; qdbus6 org.kde.KWin /KiriDecorations warpPointer "$1,301" >/dev/null 2>&1; sleep 0.3; qdbus6 org.kde.KWin /KiriDecorations pointerFocus; }
+set -- $(oh_probe)
+oh_over=$1; oh_vis=$2; oh_edge=$3; oh_visx=$4
+# the control first: with no clip known to the effect, KWin's own hit test gives the overhang the pointer (so the checks can fail);
+# the clip map is then given back as the script keeps it (window -> the output of its strip: here the second output holds only the moved window)
+qdbus6 org.kde.KWin /KiriDecorations setWindowOutputs '{}' >/dev/null 2>&1; sleep 1
+oh_ctl=$(pfocus $((oh_edge + 6)))
+oh_map=$(jsprobe 'var m = {}, e = workspace.screens[0].geometry.x + workspace.screens[0].geometry.width; workspace.windowList().filter(function (w) { return w.normalWindow; }).forEach(function (w) { m[String(w.internalId)] = workspace.screens[w.frameGeometry.x >= e && w.frameGeometry.y < 500 ? 1 : 0].name; }); out = JSON.stringify(m).replace(/"/g, "\x27");' | tr "'" '"')
+qdbus6 org.kde.KWin /KiriDecorations setWindowOutputs "$oh_map" >/dev/null 2>&1; sleep 1
+check "overhang control: without a clip the point beside the other output's window goes to the overhang" eq "$oh_ctl" "$oh_over"
+check "overhang: over the other output's window the pointer focus is that window" eq "$(pfocus $((oh_visx + 20)))" "$oh_vis"
+oh_empty=$(pfocus $((oh_edge + 6)))
+check "overhang: over the empty desktop the focus is not the overhanging window" test "$oh_empty" != "$oh_over"
+check "overhang: on its own output the overhanging window still gets the pointer" eq "$(pfocus $((oh_edge - 40)))" "$oh_over"
+# with focus follows mouse the hovered window is activated: where the overhang is, that is the visible window
+w Windows FocusPolicy FocusUnderMouse; w Script-kiri focusFollowsMouse true
+qdbus6 org.kde.KWin /KWin org.kde.KWin.reconfigure >/dev/null 2>&1; sleep 3
+pfocus $((oh_visx + 20)) >/dev/null; sleep 1
+check "overhang: focus follows mouse activates the visible window, not the overhang" eq "$(act_id)" "$oh_vis"
+# the control: with no clipping known to the effect KWin's own hit test gives the overhang the pointer (so the checks can fail)
 stop_kwin
 KWIN_EXTRA=; start_kwin
 sleep 4

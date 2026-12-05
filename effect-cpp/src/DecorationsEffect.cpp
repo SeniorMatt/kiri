@@ -11,6 +11,8 @@
 #include <input_event.h>
 #include <pointer_input.h>
 #include <virtualdesktops.h>
+#include <workspace.h>
+#include <main.h>
 #include <window.h>
 #include <scene/surfaceitem.h>
 #include <scene/windowitem.h>
@@ -605,6 +607,41 @@ void Effect::postPaintScreen()
     KWin::OffscreenEffect::postPaintScreen();
 }
 
+// Issue 124: a tiled column scrolled partly past the edge shared with another output is painted only on its own output
+// (paintWindow), but its frame still reaches over the neighbour, so KWin's hit test (InputRedirection::findToplevel:
+// the topmost window whose frame and input region contain the point, no hook for a plugin) sends the pointer to the
+// invisible part. This filter runs after KWin chose the focus and before anything uses it (window actions, activation,
+// the Wayland seat's forward filter): if the focus is a clipped window under the pointer outside its output, the
+// focus goes to the topmost window that really shows there, or to what is under it when nothing does.
+class OverhangFilter : public KWin::InputEventFilter
+{
+public:
+    explicit OverhangFilter(Effect *effect)
+        : KWin::InputEventFilter(KWin::InputFilterOrder::GlobalShortcut)
+        , m_effect(effect)
+    {
+    }
+    bool pointerMotion(KWin::PointerMotionEvent *) override
+    {
+        m_effect->correctPointerFocus(false);
+        return false;
+    }
+    bool pointerButton(KWin::PointerButtonEvent *event) override
+    {
+        // the press itself is already counted as held; a second held button means the grab started earlier
+        m_effect->correctPointerFocus(event->state == KWin::PointerButtonState::Pressed && (event->buttons & ~event->button) == 0);
+        return false;
+    }
+    bool pointerAxis(KWin::PointerAxisEvent *) override
+    {
+        m_effect->correctPointerFocus(false);
+        return false;
+    }
+
+private:
+    Effect *m_effect;
+};
+
 // "MouseBack+WheelScrollDown=focus-right": a held mouse button as the modifier of the wheel. KWin's axis shortcuts take
 // keyboard modifiers only, so this filter does it. The press of a button used that way is held back until it is known
 // what it was for: if the wheel turned while the button was down, neither the press nor the release reaches anything;
@@ -860,6 +897,7 @@ Effect::Effect()
         m_park.remove(w->internalId());
         m_inputShaped.remove(w->internalId());
         m_windowOutputs.remove(w->internalId());
+        m_overhangShaped.remove(w->internalId());
         m_windowOpacities.remove(w->internalId());
         m_parkPainted.remove(w->internalId());
         m_textureView.remove(w->internalId());
@@ -873,6 +911,8 @@ Effect::Effect()
     });
     m_chordFilter = std::make_unique<PointerChordFilter>(this);
     KWin::input()->installInputEventFilter(m_chordFilter.get());
+    m_overhangFilter = std::make_unique<OverhangFilter>(this);
+    KWin::input()->installInputEventFilter(m_overhangFilter.get());
 }
 
 bool Effect::blurredBehind(KWin::EffectWindow *w)
@@ -923,6 +963,7 @@ Effect::~Effect()
         }
     }
     m_inputShaped.clear();
+    releaseOverhangShapes({});
     for (KWin::EffectWindow *w : KWin::effects->stackingOrder()) {
         if (m_tiledSent.contains(w->internalId())) {
             syncTiledState(w, true);
@@ -940,6 +981,9 @@ Effect::~Effect()
     }
     if (m_chordFilter) {
         KWin::input()->uninstallInputEventFilter(m_chordFilter.get());
+    }
+    if (m_overhangFilter) {
+        KWin::input()->uninstallInputEventFilter(m_overhangFilter.get());
     }
     KiriDBus::unregisterObject(QStringLiteral("/KiriDecorations"), this);
 }
@@ -1417,6 +1461,12 @@ QString Effect::pointerState()
     return QString::number(buttons) + QLatin1Char(' ') + QString::number(modifiers);
 }
 
+QString Effect::pointerFocus()
+{
+    KWin::Window *focus = KWin::input() && KWin::input()->pointer() ? KWin::input()->pointer()->focus() : nullptr;
+    return focus ? focus->internalId().toString() : QString();
+}
+
 void Effect::warpPointer(const QString &xy)
 {
     const QStringList parts = xy.split(QLatin1Char(','));
@@ -1779,6 +1829,7 @@ void Effect::setWindowOutputs(const QString &json)
     }
     if (outputs != m_windowOutputs) {
         m_windowOutputs = outputs;
+        releaseOverhangShapes(QSet<QUuid>(outputs.keyBegin(), outputs.keyEnd()));
         KWin::effects->addRepaintFull();
     }
 }
@@ -1815,6 +1866,102 @@ void Effect::setInputShape(KWin::EffectWindow *w, bool empty)
         xcb_shape_mask(connection, XCB_SHAPE_SO_SET, XCB_SHAPE_SK_INPUT, id, 0, 0, XCB_PIXMAP_NONE);
     }
     xcb_flush(connection);
+}
+
+// the X input shape of a window that hangs past the edge of its strip's output holds only the part on that output
+// (the client window's coordinates, in X pixels); a window that does not hang gets the plain shape back
+void Effect::syncOverhangShape(KWin::EffectWindow *w, const KWin::RectF &home)
+{
+    if (!w->isX11Client() || w->isDeleted() || m_inputShaped.contains(w->internalId())) {
+        return;
+    }
+    const KWin::RectF client = w->clientGeometry();
+    const KWin::RectF visible = client & home;
+    const auto it = m_overhangShaped.constFind(w->internalId());
+    if (visible == client) {
+        if (it != m_overhangShaped.constEnd()) {
+            setInputShape(w, false);
+            m_overhangShaped.erase(it);
+        }
+        return;
+    }
+    const double scale = KWin::kwinApp()->xwaylandScale();
+    const QRect local = QRectF((visible.x() - client.x()) * scale, (visible.y() - client.y()) * scale, visible.width() * scale, visible.height() * scale).toAlignedRect();
+    if (it != m_overhangShaped.constEnd() && *it == local) {
+        return;
+    }
+    xcb_connection_t *connection = KWin::effects->xcbConnection();
+    if (!connection) {
+        return;
+    }
+    if (visible.isEmpty()) {
+        xcb_shape_rectangles(connection, XCB_SHAPE_SO_SET, XCB_SHAPE_SK_INPUT, XCB_CLIP_ORDERING_UNSORTED, w->windowId(), 0, 0, 0, nullptr);
+    } else {
+        const xcb_rectangle_t rect{int16_t(local.x()), int16_t(local.y()), uint16_t(local.width()), uint16_t(local.height())};
+        xcb_shape_rectangles(connection, XCB_SHAPE_SO_SET, XCB_SHAPE_SK_INPUT, XCB_CLIP_ORDERING_UNSORTED, w->windowId(), 0, 0, 1, &rect);
+    }
+    xcb_flush(connection);
+    m_overhangShaped.insert(w->internalId(), local);
+}
+
+void Effect::releaseOverhangShapes(const QSet<QUuid> &keep)
+{
+    for (auto it = m_overhangShaped.begin(); it != m_overhangShaped.end();) {
+        if (keep.contains(it.key())) {
+            ++it;
+            continue;
+        }
+        if (KWin::EffectWindow *w = KWin::effects->findWindow(it.key())) {
+            setInputShape(w, false);
+        }
+        it = m_overhangShaped.erase(it);
+    }
+}
+
+// OverhangFilter: see there. Not while a button is held (KWin keeps the focus on the window that got the press), nor
+// when a full-screen effect, the lock screen or a window drag decides who gets the pointer, the same cases in which
+// paintWindow does not clip.
+void Effect::correctPointerFocus(bool pressing)
+{
+    if (m_windowOutputs.isEmpty() || KWin::effects->screens().size() < 2 || KWin::effects->isScreenLocked() || KWin::effects->activeFullScreenEffect()) {
+        return;
+    }
+    KWin::PointerInputRedirection *pointer = KWin::input() ? KWin::input()->pointer() : nullptr;
+    if (!pointer || (!pressing && pointer->areButtonsPressed())) {
+        return;
+    }
+    const QPointF pos = pointer->pos();
+    const auto outside = [&](KWin::Window *window) {
+        const auto it = m_windowOutputs.constFind(window->internalId());
+        if (it == m_windowOutputs.constEnd() || window->isInteractiveMove() || window->isInteractiveResize()) {
+            return false;
+        }
+        const KWin::LogicalOutput *home = KWin::effects->findScreen(*it);
+        return home && !KWin::RectF(home->geometry()).contains(pos);
+    };
+    KWin::Window *hover = pointer->hover();
+    if (!hover || !outside(hover)) {
+        return;
+    }
+    KWin::Window *target = nullptr;
+    const QList<KWin::Window *> &stacking = KWin::Workspace::self()->stackingOrder();
+    for (auto it = stacking.crbegin(); it != stacking.crend(); ++it) {
+        KWin::Window *window = *it;
+        if (window->isDeleted() || !window->isOnCurrentActivity() || !window->isOnCurrentDesktop() || window->isMinimized()
+            || window->isHidden() || window->isHiddenByShowDesktop() || !window->readyForPainting()) {
+            continue;
+        }
+        if (window->hitTest(pos) && !outside(window)) {
+            target = window;
+            break;
+        }
+    }
+    if (pointer->decoration()) {
+        pointer->setDecoration(nullptr);
+    }
+    if (pointer->focus() != target) {
+        pointer->setFocus(target);
+    }
 }
 
 void Effect::setParkedPositions(const QString &json)
@@ -2186,6 +2333,7 @@ KIRI_PAINT_RET Effect::paintWindow(const KWin::RenderTarget &renderTarget, const
         && !w->isUserMove() && !w->isUserResize()) {
         if (const auto it = m_windowOutputs.constFind(w->internalId()); it != m_windowOutputs.constEnd()) {
             if (KWin::LogicalOutput *home = KWin::effects->findScreen(*it)) {
+                syncOverhangShape(w, KWin::RectF(home->geometry()));
                 const KWin::Region clip = deviceRegion & viewport.mapToDeviceCoordinatesAligned(KWin::RectF(home->geometry()));
                 if (clip.isEmpty()) {
                     KIRI_RET(true); // nothing of this window belongs on the output being painted
