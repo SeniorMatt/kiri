@@ -63,6 +63,7 @@
 
 #include <cmath>
 
+#include "GestureEditor.h"
 #include "ReconfigureEffects.h"
 #include "SettingsBackup.h"
 
@@ -344,6 +345,7 @@ private:
         }
         addResetButtons(form);
         addImportButton(form);
+        addGestureEditor(form);
         if (m_shortcutsBuilt) {
             setupShortcuts(form);
         }
@@ -977,6 +979,34 @@ private:
         field->setFocus(Qt::OtherFocusReason);
     }
 
+    // The gesture binds' text box gets rows (kcfg_gestureBinds stays the setting; the editor only rewrites its text)
+    void addGestureEditor(QWidget *form)
+    {
+        auto *text = form->findChild<QPlainTextEdit *>(QStringLiteral("kcfg_gestureBinds"));
+        QLayout *where = text && text->parentWidget() ? layoutOf(text->parentWidget()->layout(), text) : nullptr;
+        if (auto *grid = qobject_cast<QGridLayout *>(where)) {
+            int row, col, rowSpan, colSpan;
+            grid->getItemPosition(grid->indexOf(text), &row, &col, &rowSpan, &colSpan);
+            grid->removeWidget(text);
+            grid->addWidget(new KiriGestureEditor::Editor(text), row, col, rowSpan, colSpan);
+        } else if (auto *formLayout = qobject_cast<QFormLayout *>(where)) {
+            int row;
+            QFormLayout::ItemRole role;
+            formLayout->getWidgetPosition(text, &row, &role);
+            formLayout->takeRow(text);
+            auto *editor = new KiriGestureEditor::Editor(text);
+            formLayout->insertRow(row, editor);
+            // the reset button floats beside the editor now, not beside the text box
+            // take the button out first: inserting into the hash can move its nodes, so an iterator into it would dangle
+            if (QToolButton *button = m_anchors.take(text)) {
+                m_anchors.insert(editor, button);
+                editor->installEventFilter(this);
+                text->setProperty("kiriAnchor", QVariant::fromValue<QWidget *>(editor));
+                place(editor, button);
+            }
+        }
+    }
+
     // "Import niri config..." under the paste box: converts a niri config.kdl with niri2kiri --json and puts the
     // result into the widgets (Apply or OK saves, like any other change)
     void addImportButton(QWidget *form)
@@ -1586,7 +1616,13 @@ private:
     {
         QToolButton *button = m_units[u].button;
         button->setProperty("wanted", !unitIsDefault(u));
-        if (QWidget *anchor = m_units[u].widgets.value(0); anchor && m_anchors.contains(anchor)) {
+        QWidget *anchor = m_units[u].widgets.value(0);
+        if (anchor) {
+            if (auto *proxy = anchor->property("kiriAnchor").value<QWidget *>()) {
+                anchor = proxy;
+            }
+        }
+        if (anchor && m_anchors.contains(anchor)) {
             place(anchor, button);
         } else {
             button->setVisible(button->property("wanted").toBool());
