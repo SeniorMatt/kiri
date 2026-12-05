@@ -2,6 +2,7 @@
     Kiri motion. See MotionEffect.h. License: GPL-3.0-or-later.
 */
 
+#include <QRegularExpression>
 #include <utility>
 #include "MotionEffect.h"
 
@@ -175,7 +176,19 @@ bool Effect::animatable(KWin::EffectWindow *w) const
     if (w->caption().startsWith(QLatin1String("kiri-ring-"))) {
         return false;
     }
+    if (w->isOnScreenDisplay() || w->isNotification() || w->isCriticalNotification()) {
+        return false;
+    }
     const QString windowClass = w->windowClass();
+    // the logout/shutdown screen and the splash fade themselves, and Spectacle's full-screen capture overlay must appear at once
+    // (its normal window, with a title bar, animates like any app)
+    static const QRegularExpression session(QStringLiteral("^(ksmserver|ksmserver-logout-greeter|ksplashqml|org\\.kde\\.ksplashqml)\\b"));
+    if (session.match(windowClass).hasMatch()) {
+        return false;
+    }
+    if (windowClass.contains(QLatin1String("spectacle"), Qt::CaseInsensitive) && (w->isFullScreen() || !w->hasDecoration() || coversScreen(w))) {
+        return false;
+    }
     if (windowClass == QLatin1String("plasmashell plasmashell") || windowClass == QLatin1String("plasmashell org.kde.plasmashell")) {
         return w->hasDecoration();
     }
