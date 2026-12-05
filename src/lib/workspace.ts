@@ -110,7 +110,7 @@ function initWorkspaceSignalHandlers(world: World, focusPasser: FocusPassing.Pas
         logDesktopChange(output);
         focusPasser.clear(); // a focus request from before the switch belongs to the old desktop
         world.onDesktopChanged();
-        world.do(() => {}); // re-arrange desktop
+        world.do((clientManager) => clientManager.gestureDragFollowDesktop(current, output)); // re-arranges the desktop too
     });
 
     manager.connect(Workspace.currentActivityChanged, () => {

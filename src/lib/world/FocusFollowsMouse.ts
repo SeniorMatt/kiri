@@ -103,6 +103,14 @@ class FocusFollowsMouse {
     public static topWindowAt(point: { x: number, y: number }) {
         // the cheap geometry test comes first
         const stack = Workspace.stackingOrder;
+        // a panel wins wherever it is, like a niri layer surface: a full-screen game can be stacked above it (KWin's active
+        // layer) while Kiri shows it elsewhere, and the pointer on the panel (on its way to the hot corner) must not focus it
+        for (const window of stack) {
+            const g = window.frameGeometry;
+            if (window.dock && !window.minimized && !window.hidden && point.x >= g.x && point.x < g.x + g.width && point.y >= g.y && point.y < g.y + g.height) {
+                return window;
+            }
+        }
         for (let i = stack.length - 1; i >= 0; i--) {
             const window = stack[i];
             const g = window.frameGeometry;

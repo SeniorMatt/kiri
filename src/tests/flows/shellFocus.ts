@@ -137,3 +137,33 @@ tests.register("Shell windows: a new tiled app still warps the pointer, a notifi
     const app = workspaceMock.createWindowActivatedFirst(new MockQmlRect(20, 20, 300, 300));
     Assert.assert(rectContainsPoint(app.getActualFrameGeometry(), Workspace.cursorPos), { message: "a new app gets the pointer" });
 });
+
+// a full-screen game stacked above the panel (KWin's active layer) while another window has the focus: the pointer on the
+// panel, on its way to the hot corner, must not focus the game
+tests.register("Shell windows: hovering a panel does not focus a window stacked above it", 2, () => {
+    const { workspaceMock } = init(getDefaultConfig());
+    const [a, b] = workspaceMock.createClients(2);
+    const panel = shellWindow("org.kde.plasmashell", { normalWindow: false, dock: true });
+    workspaceMock.createWindows(panel);
+    workspaceMock.stackingOrder.push(panel, a, b);
+    const ffm = new FocusFollowsMouse(() => false, 100);
+    const originalQmlBase = qmlBase;
+    qmlBase = { queryPointerButtons: (callback: (buttons: number) => void) => callback(0) } as any;
+    try {
+        workspaceMock.activeWindow = a;
+        const p = panel.frameGeometry;
+        b.frameGeometry = new MockQmlRect(p.x - 10, p.y - 10, p.width + 400, p.height + 400); // b covers the panel too
+        for (const [x, y] of [[p.x + 5, p.y + 5], [p.x + 10, p.y + 10]]) {
+            workspaceMock.cursorPos = new MockQmlPoint(x, y);
+            workspaceMock.cursorPosChanged.fire();
+        }
+        Assert.assert(workspaceMock.activeWindow === a, { message: "the focus stays on A over the panel" });
+        const g = b.getActualFrameGeometry();
+        workspaceMock.cursorPos = new MockQmlPoint(Math.floor(g.x + g.width / 2), Math.floor(g.y + g.height / 2));
+        workspaceMock.cursorPosChanged.fire();
+        Assert.assert(workspaceMock.activeWindow === b, { message: "off the panel, B is hovered and focused" });
+    } finally {
+        qmlBase = originalQmlBase;
+        ffm.destroy();
+    }
+});

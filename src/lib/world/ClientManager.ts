@@ -1092,31 +1092,70 @@ class ClientManager {
                 alone: windows.length === 1,
             };
         }
+        if (!this.gestureDragMove(drag, target)) {
+            return;
+        }
+        gotoDesktop(target, "gesture-drag", output);
         if (drag.window !== null) {
-            const window = drag.window;
-            const newDesktop = this.desktopManager.getDesktopInCurrentActivity(target, window.column.grid.desktop.outputName);
-            if (newDesktop === undefined || newDesktop.grid === window.column.grid) {
-                return;
-            }
-            const newGrid = newDesktop.grid;
-            if (window.column.getWindowCount() === 1) {
-                window.column.moveToGrid(newGrid, newGrid.getLastFocusedColumn() ?? newGrid.getLastColumn());
-            } else {
-                const newColumn = new Column(newGrid, newGrid.getLastFocusedColumn() ?? newGrid.getLastColumn());
-                window.moveToColumn(newColumn, true, FocusPassing.Type.None);
-                kwinClient.desktops = [target];
-            }
-            gotoDesktop(target, "gesture-drag", output);
-            window.focus();
+            drag.window.focus();
             this.updateGestureHint(drag);
         } else {
-            kwinClient.desktops = [target];
-            gotoDesktop(target, "gesture-drag", output);
             // the switch may have made KWin pick another window or another desktop for this one: it is put where the fingers took it
             if (kwinClient.desktops.length !== 1 || kwinClient.desktops[0] !== target) {
                 log("gesture drag: the floating window was not on the next desktop after the switch, moved again");
                 kwinClient.desktops = [target];
             }
+            activateWindow(kwinClient, "gesture-drag");
+        }
+    }
+
+    // the carried window goes to the desktop target (the view is switched by whoever calls this); false when it is there already
+    private gestureDragMove(drag: ClientManager.GestureDrag, target: KwinDesktop) {
+        const kwinClient = drag.client.kwinClient;
+        if (drag.window === null) {
+            if (kwinClient.desktops.length === 1 && kwinClient.desktops[0] === target) {
+                return false;
+            }
+            kwinClient.desktops = [target];
+            return true;
+        }
+        const window = drag.window;
+        const newDesktop = this.desktopManager.getDesktopInCurrentActivity(target, window.column.grid.desktop.outputName);
+        if (newDesktop === undefined || newDesktop.grid === window.column.grid) {
+            return false;
+        }
+        const newGrid = newDesktop.grid;
+        if (window.column.getWindowCount() === 1) {
+            window.column.moveToGrid(newGrid, newGrid.getLastFocusedColumn() ?? newGrid.getLastColumn());
+        } else {
+            const newColumn = new Column(newGrid, newGrid.getLastFocusedColumn() ?? newGrid.getLastColumn());
+            window.moveToColumn(newColumn, true, FocusPassing.Type.None);
+            kwinClient.desktops = [target];
+        }
+        return true;
+    }
+
+    // The view went to another desktop while the fingers still carry a window (a desktop shortcut, the pager): the window
+    // goes along and stays under the fingers, like a window held with the mouse; letting go drops it on that desktop.
+    public gestureDragFollowDesktop(current: KwinDesktop | undefined, output: Output | undefined) {
+        const drag = this.gestureDragState;
+        if (drag === null || current === undefined) {
+            return;
+        }
+        const kwinClient = drag.client.kwinClient;
+        if (output !== undefined && output !== kwinClient.output) {
+            return;
+        }
+        if (!this.gestureDragMove(drag, current)) {
+            return;
+        }
+        log("gesture drag: the view switched desktops, the carried window goes along");
+        drag.moved = true;
+        drag.edgeSince = null;
+        if (drag.window !== null) {
+            drag.window.focus();
+            this.updateGestureHint(drag);
+        } else {
             activateWindow(kwinClient, "gesture-drag");
         }
     }

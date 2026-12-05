@@ -152,3 +152,33 @@ tests.register("Gesture drag: held beyond the bottom edge a tiled window goes on
     });
     Assert.assert(c.desktops[0] !== first, { message: "stays there after the drop" });
 });
+
+// a desktop shortcut while the fingers still carry the window: it goes along and is dropped on the new desktop
+tests.register("Gesture drag: a tiled window carried while the view switches desktops goes along", 3, () => {
+    const { world, workspaceMock, a, b, c } = dragSetup();
+    world.do((clientManager) => clientManager.gestureDragUpdate(1, -100, 0));
+    workspaceMock.currentDesktop = workspaceMock.desktops[1];
+    Assert.equal(c.desktops[0], workspaceMock.desktops[1], { message: "C went along with the view" });
+    world.do((clientManager) => clientManager.gestureDragUpdate(1, -50, 0));
+    world.do((clientManager) => {
+        clientManager.gestureDragFinish(false);
+        clientManager.gestureDragEnded();
+    });
+    Assert.equal(c.desktops[0], workspaceMock.desktops[1], { message: "dropped on the new desktop" });
+    Assert.assert(a.desktops[0] === workspaceMock.desktops[0] && b.desktops[0] === workspaceMock.desktops[0], { message: "the others stayed" });
+});
+
+tests.register("Gesture drag: a floating window carried while the view switches desktops goes along", 2, () => {
+    const { world, workspaceMock, qtMock, c } = dragSetup();
+    workspaceMock.activeWindow = c;
+    qtMock.fireShortcut("window-toggle-floating");
+    workspaceMock.activeWindow = c;
+    world.do((clientManager) => clientManager.gestureDragUpdate(1, 40, 40));
+    workspaceMock.currentDesktop = workspaceMock.desktops[1];
+    world.do((clientManager) => {
+        clientManager.gestureDragFinish(false);
+        clientManager.gestureDragEnded();
+    });
+    Assert.equal(c.desktops.length, 1, { message: "on one desktop" });
+    Assert.equal(c.desktops[0], workspaceMock.desktops[1], { message: "dropped on the new desktop" });
+});
