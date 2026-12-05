@@ -188,6 +188,8 @@ public Q_SLOTS:
     // {"open":bool,"p":progress,"events":[...]}; drains the events
     Q_SCRIPTABLE QString poll();
     // differs between two loads of the effect: the script sends its state again when it changes
+    // for tools/test-mode.sh: a touchpad scroll event on the first desktop of the first screen; "<axis> <view offset>"
+    Q_SCRIPTABLE QString debugScroll(double right, double down);
     Q_SCRIPTABLE int generation() { return m_generation; }
     // "style" once the script has sent its style to this instance (for tools/test-mode.sh)
     Q_SCRIPTABLE QString debugState() { return m_styleSet ? QStringLiteral("style") : QStringLiteral("none"); }
@@ -299,6 +301,8 @@ private:
     // niri overview_scroll_swipe_gesture (two-finger touchpad scroll in the overview)
     bool m_swipeOn = false;
     bool m_swipeVertical = false;
+    int m_swipeAxis = 0; // 0 undecided, 1 horizontal, 2 vertical
+    double m_swipeAccX = 0, m_swipeAccY = 0;
     double m_swipeStart = 0;
     QString m_swipeDesktop;
     QString m_swipeOutput;

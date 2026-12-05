@@ -966,6 +966,22 @@ sleep 2
 d3=$(win_desk)
 echo "   overview drag: desktop $d2 -> $d3"
 check "overview drag: dropped on a lower desktop row, the window moved to that desktop" python3 -I -c "assert $d3 > $d2, ($d2, $d3)"
+# overview two-finger touchpad scroll: the axis is chosen after a few px of travel, so a horizontal swipe whose first event has a little y still scrolls the view
+ovs() { qdbus6 org.kde.KWin /KiriOverview org.kde.kiri.Overview.debugScroll "$1" "$2"; }
+dsc0=$(cur_desk)
+key kiri overview
+sleep 2
+ovs 14 3 >/dev/null
+r1=$(ovs 14 1)
+sleep 0.5
+check "overview touchpad scroll: a horizontal swipe with a little y first locks the horizontal axis and scrolls the view" python3 -I -c "a, x = '$r1'.split(); assert a == '1' and float(x) > 0, '$r1'"
+check "overview touchpad scroll: a horizontal swipe leaves the desktop alone" eq "$(cur_desk)" "$dsc0"
+ovs 2 12 >/dev/null
+r2=$(ovs 1 12)
+sleep 0.5
+check "overview touchpad scroll: a mostly vertical swipe locks the vertical axis" eq "${r2%% *}" 2
+key kiri overview
+sleep 2
 # back to the first desktop (held beyond the top edge) and stacked again for the tabs test below
 drag_run end "cx,-120"
 sleep 1

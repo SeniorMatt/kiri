@@ -1524,7 +1524,8 @@ void OverviewEffect::touchpadScroll(qreal right, qreal down, const QString &desk
     }
     if (!m_swipeOn) {
         m_swipeOn = true;
-        m_swipeVertical = down != 0;
+        m_swipeAxis = 0;
+        m_swipeAccX = m_swipeAccY = 0;
         m_swipeTracker = NiriSwipe::SwipeTracker();
         m_swipeStart = ws.index;
         m_swipeDesktop = desktopId;
@@ -1537,6 +1538,18 @@ void OverviewEffect::touchpadScroll(qreal right, qreal down, const QString &desk
         connect(&m_swipeEnd, &QTimer::timeout, this, &OverviewEffect::endTouchpadScroll);
     }
     m_swipeEnd.start();
+    if (m_swipeAxis == 0) {
+        // the first events of a scroll nearly always carry a bit of the other axis: wait for a few px of travel, then the larger side wins
+        m_swipeAccX += right;
+        m_swipeAccY += down;
+        if (std::hypot(m_swipeAccX, m_swipeAccY) < 16.0) {
+            return;
+        }
+        m_swipeAxis = std::abs(m_swipeAccY) > std::abs(m_swipeAccX) ? 2 : 1;
+        right = m_swipeAccX;
+        down = m_swipeAccY;
+    }
+    m_swipeVertical = m_swipeAxis == 2;
     if (m_swipeVertical) {
         // like niri's workspace_switch_gesture_update: the zoom reduces the effect somewhat
         const double zoom = m_zoom;
@@ -1554,13 +1567,24 @@ void OverviewEffect::touchpadScroll(qreal right, qreal down, const QString &desk
     }
 }
 
+QString OverviewEffect::debugScroll(double right, double down)
+{
+    const QString key = m_scrolls.isEmpty() ? QString() : m_scrolls.keys().first();
+    const int slash = key.indexOf(QLatin1Char('/'));
+    if (slash < 0) {
+        return QStringLiteral("none");
+    }
+    touchpadScroll(right, down, key.mid(slash + 1), key.left(slash));
+    return QStringLiteral("%1 %2").arg(m_swipeAxis).arg(m_scrolls.value(key).target, 0, 'f', 1);
+}
+
 void OverviewEffect::endTouchpadScroll()
 {
     if (!m_swipeOn) {
         return;
     }
     m_swipeOn = false;
-    if (!m_swipeVertical) {
+    if (m_swipeAxis != 2) {
         return;
     }
     Ws &ws = m_ws[m_swipeOutput];
