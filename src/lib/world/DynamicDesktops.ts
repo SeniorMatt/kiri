@@ -98,6 +98,24 @@ class DynamicDesktops {
     }
 
 
+    // an unnamed desktop is called after its place, Desktop 1, Desktop 2 ..., like niri's workspace index: KWin keeps
+    // the name a desktop got when it was made, so removing or adding one above leaves "Desktop 2" under "Desktop 4";
+    // names someone chose (set-workspace-name, or any name that is not "Desktop N") stay
+    private renumber() {
+        const desktops = Workspace.desktops;
+        const taken = new Set(desktops.filter(desktop => !this.isAutoNamed(desktop)).map(desktop => desktop.name));
+        desktops.forEach((desktop, i) => {
+            const name = "Desktop " + (i + 1);
+            if (this.isAutoNamed(desktop) && desktop.name !== name && !taken.has(name)) {
+                desktop.name = name;
+            }
+        });
+    }
+
+    private isAutoNamed(kwinDesktop: KwinDesktop) {
+        return !this.named.has(kwinDesktop.id) && /^Desktop \d+$/.test(kwinDesktop.name);
+    }
+
     public update() {
         if (this.suspended) {
             return;
@@ -265,6 +283,7 @@ class DynamicDesktops {
     }
 
     private publishRows() {
+        this.renumber();
         const count = Workspace.desktops.length;
         if ((this.config.enabled || this.touched) && count !== this.rows) {
             this.rows = count;
@@ -294,6 +313,7 @@ class DynamicDesktops {
             return;
         }
         current.name = DynamicDesktops.freeName();
+        this.renumber();
     }
 
 
@@ -334,6 +354,7 @@ class DynamicDesktops {
             }
             this.onReplaced(neighbor, replacement);
             Workspace.removeDesktop(neighbor);
+            this.renumber();
             return true;
         } finally {
             this.suspended = wasSuspended;
@@ -368,6 +389,7 @@ class DynamicDesktops {
         try {
             Workspace.createDesktop(Math.min(index, desktops.length), DynamicDesktops.freeName());
             this.touched = true;
+            this.renumber();
         } finally {
             this.suspended = wasSuspended;
         }

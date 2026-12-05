@@ -112,7 +112,8 @@ tests.register("move-workspace-up and move-workspace-down", 5, () => {
         Assert.equal(workspaceMock.currentDesktop.id, beforeCurrentId, { message: "the moved desktop stays current" });
         const order = workspaceMock.desktops;
         Assert.equal(order[1].id, beforeCurrentId);
-        Assert.equal(order[0].name, name2, { message: "the neighbour keeps its name" });
+        Assert.equal(order[0].name, "Desktop 1", { message: "unnamed desktops are named after their place" });
+        Assert.equal(order[1].name, "Desktop 2");
         Assert.equalArrays(a.desktops, [order[1]]);
         Assert.equalArrays(b.desktops, [order[0]]);
         Assert.equalArrays(c.desktops, [order[0]]);
@@ -124,11 +125,38 @@ tests.register("move-workspace-up and move-workspace-down", 5, () => {
         Assert.equal(workspaceMock.desktops[0].id, beforeCurrentId);
         Assert.equalArrays(a.desktops, [workspaceMock.desktops[0]]);
         Assert.equalArrays(b.desktops, [workspaceMock.desktops[1]]);
-        Assert.equal(workspaceMock.desktops[1].name, name2);
+        Assert.equal(workspaceMock.desktops[1].name, name2, { message: "Desktop 2 is Desktop 2 again" });
 
         // at the top, moving up does nothing
         qtMock.fireShortcut("desktop-move-up");
         Assert.equal(workspaceMock.desktops[0].id, beforeCurrentId);
         Assert.assert(d1 !== undefined && d2 !== undefined);
     }
+});
+
+tests.register("Dynamic desktops: unnamed desktops are named after their place", 3, () => {
+    const config = getDefaultConfig();
+    config.dynamicDesktops = true;
+    const { qtMock, workspaceMock, world } = init(config);
+    const [a, b, c, d] = workspaceMock.createClients(4);
+    const [d1, d2] = workspaceMock.desktops;
+    [b, c, d].forEach((kwinClient, i) => {
+        workspaceMock.currentDesktop = workspaceMock.desktops[0];
+        workspaceMock.activeWindow = kwinClient;
+        qtMock.fireShortcut("window-move-to-desktop-" + (i + 2));
+    });
+    // d1: a, d2: b, d3: c, d4: d, d5: empty; d3 gets a name
+    Assert.equal(workspaceMock.desktops.length, 5);
+    workspaceMock.currentDesktop = workspaceMock.desktops[2];
+    world.do(() => world.dynamicDesktops.setName("web"));
+    // d1 and d2 empty into d3 and go away: the others move up two places
+    for (const [desktop, kwinClient] of [[d1, a], [d2, b]] as const) {
+        workspaceMock.currentDesktop = desktop;
+        workspaceMock.activeWindow = kwinClient;
+        qtMock.fireShortcut("window-move-to-desktop-3");
+    }
+    workspaceMock.currentDesktop = workspaceMock.desktops[workspaceMock.desktops.length - 1];
+    const names = () => workspaceMock.desktops.map(desktop => desktop.name).join(", ");
+    Assert.equal(names(), "web, Desktop 2, Desktop 3", { message: names() });
+    Assert.assert(!workspaceMock.desktops.includes(d1) && !workspaceMock.desktops.includes(d2));
 });

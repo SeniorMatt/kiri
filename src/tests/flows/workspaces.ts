@@ -60,7 +60,7 @@ tests.register("Named desktops: they exist from the start and stay when empty", 
     const { qtMock, workspaceMock } = init(config);
     Assert.equalArrays(desktopNames().slice(0, 2), ["browser", "chat"], { message: "named desktops are created at the top, in the order of the config" });
     const named = workspaceMock.desktops.slice(0, 2);
-    Assert.equal(workspaceMock.currentDesktop.name, "Desktop 1", { message: "the current desktop stays" });
+    Assert.equal(workspaceMock.currentDesktop.name, "Desktop 3", { message: "the current desktop stays, named after its new place" });
 
     qtMock.fireShortcut("desktop-named-1");
     Assert.equal(workspaceMock.currentDesktop, named[0], { message: "focus-workspace \"browser\"" });
@@ -212,8 +212,9 @@ tests.register("move-workspace-to-index", 3, () => {
     workspaceMock.activeWindow = a;
 
     qtMock.fireShortcut("move-desktop-to-index-3");
-    Assert.equalArrays(desktopNames(), ["Desktop 2", "Desktop 3", "Desktop 1"]);
-    Assert.equal(workspaceMock.currentDesktop.name, "Desktop 1");
+    // unnamed desktops are named after their place, so the names stay in order
+    Assert.equalArrays(desktopNames(), ["Desktop 1", "Desktop 2", "Desktop 3"]);
+    Assert.equal(workspaceMock.currentDesktop.name, "Desktop 3");
     Assert.equal(workspaceMock.desktops.indexOf(workspaceMock.currentDesktop), 2);
     Assert.equalArrays(a.desktops, [workspaceMock.currentDesktop]);
     Assert.equalArrays(b.desktops, [workspaceMock.desktops[0]]);
