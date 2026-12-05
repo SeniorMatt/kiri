@@ -590,6 +590,7 @@ static constexpr double FlickMinProgress = 0.3;
 static constexpr double CloseAtThreshold = 0.6;
 static constexpr double LeanPixels = 26.0;
 static constexpr double ZoneFade = 0.32;
+static constexpr double LiftScale = 0.035; // a carried window is painted 3.5 % smaller, as if lifted off the desktop
 static constexpr double ZoneFillAlpha = 0.30;
 static constexpr double ZoneLineAlpha = 1.0;
 static constexpr double BumpPixels = 28.0; // a slide with nothing to slide to only bumps this far
@@ -841,6 +842,10 @@ void SwipeEffect::liveStart(const KiriGestures::Bind &bind)
         m_tile.kind = Preview::Slide;
         slideOffsets(active, action.endsWith(QLatin1String("right")), action.startsWith(QLatin1String("column-move")));
         m_tile.spec = action.startsWith(QLatin1String("column-move")) ? &NiriAnim::config().windowMovement : &NiriAnim::config().horizontalViewMovement;
+    } else if (action == QLatin1String("window-toggle-floating")) {
+        // the window lifts off a little under the fingers, as in the touchpad drag; no outline
+        m_tile.kind = Preview::Lift;
+        m_tile.spec = &NiriAnim::config().windowMovement;
     } else {
         m_tile.kind = Preview::Hint;
         m_tile.spec = &NiriAnim::config().windowMovement;
@@ -1117,7 +1122,6 @@ void SwipeEffect::drawHint(const RenderTarget &renderTarget, const RenderViewpor
 // ---- window-drag
 
 static constexpr double OverviewDragGain = 2.4; // the same, for the virtual pointer that carries a tile of the overview
-static constexpr double LiftScale = 0.035; // a carried window is painted 3.5 % smaller, as if lifted off the desktop
 static constexpr double DragGain = 3.3; // pixels per unit of finger travel: one moderate swipe carries the window over a column (the script's drop target leads the window by a quarter of its width as well, see gestureDragCursor)
 
 // the overview carries the window itself: a virtual pointer moves with the fingers and the overview's own drag (the one a
@@ -1949,6 +1953,9 @@ void SwipeEffect::prePaintWindow(RenderView *view, EffectWindow *w, WindowPrePai
         data.setTransformed();
         data.setTranslucent();
     }
+    if (tileActive() && m_tile.kind == Preview::Lift && m_tile.family.contains(w)) {
+        data.setTransformed(); // its dialogs lift with it
+    }
     if (m_visual != Visual::Off && m_began && (windowOffset(w) != 0.0 || parkLift(w) != 0.0)) {
         data.setTransformed();
     }
@@ -1980,6 +1987,19 @@ KIRI_PAINT_RET SwipeEffect::paintWindow(const RenderTarget &renderTarget, const 
         data.setYTranslation(data.yTranslation() + offset.y());
         if (m_tile.kind == Preview::Tile && w == m_tile.window) {
             drawZone(renderTarget, viewport); // under the window
+        }
+        if (m_tile.kind == Preview::Lift) {
+            for (const QPointer<EffectWindow> &member : m_tile.family) {
+                if (member == w) {
+                    // a little smaller about its centre, like the window the touchpad drag carries
+                    const double s = 1.0 - LiftScale * std::clamp(tileLean(), 0.0, 1.2);
+                    const QRectF frame = QRectF(w->frameGeometry());
+                    data.setXTranslation(data.xTranslation() + frame.width() * (1.0 - s) / 2.0);
+                    data.setYTranslation(data.yTranslation() + frame.height() * (1.0 - s) / 2.0);
+                    data.setXScale(data.xScale() * s);
+                    data.setYScale(data.yScale() * s);
+                }
+            }
         }
     }
     if (m_visual != Visual::Off && m_began) {
@@ -2222,7 +2242,7 @@ QString SwipeEffect::debugLive()
     out[QStringLiteral("on")] = m_live.on;
     out[QStringLiteral("p")] = m_live.p;
     out[QStringLiteral("tile")] = m_tile.state != Tile::State::Off;
-    out[QStringLiteral("kind")] = m_live.preview == Preview::Close ? QStringLiteral("close") : m_live.preview == Preview::Tile ? QStringLiteral("tile") : m_live.preview == Preview::Slide ? QStringLiteral("slide") : m_live.preview == Preview::Hint ? QStringLiteral("hint") : QStringLiteral("none");
+    out[QStringLiteral("kind")] = m_live.preview == Preview::Close ? QStringLiteral("close") : m_live.preview == Preview::Tile ? QStringLiteral("tile") : m_live.preview == Preview::Slide ? QStringLiteral("slide") : m_live.preview == Preview::Hint ? QStringLiteral("hint") : m_live.preview == Preview::Lift ? QStringLiteral("lift") : QStringLiteral("none");
     out[QStringLiteral("decision")] = m_dbgDecision;
     return QString::fromUtf8(QJsonDocument(out).toJson(QJsonDocument::Compact));
 }

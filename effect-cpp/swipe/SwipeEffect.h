@@ -119,7 +119,7 @@ private:
     QString debugRun(bool pinch, int fingers, const QString &spec, int modifiers);
     // ---- cancellable discrete actions: a gesture with a discrete bind drives a live preview with progress p (1 is the
     // threshold, where letting go commits); letting go earlier, or against the direction, springs back and nothing runs
-    enum class Preview { None, Close, Tile, Slide, Hint };
+    enum class Preview { None, Close, Tile, Slide, Hint, Lift };
     struct Live
     {
         bool on = false;
