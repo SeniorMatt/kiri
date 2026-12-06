@@ -1,6 +1,6 @@
 // the optional edge scroll: the pointer pushed against an outer left or right screen edge focuses the next column
 {
-    function setupEdge(outputs = false) {
+    function setupEdge(outputs = false, inner = false) {
         const config = getDefaultConfig();
         config.edgeScroll = true;
         const result = init(config);
@@ -8,7 +8,7 @@
             result.workspaceMock.setOutputs(["DP-1", screen], ["DP-2", new MockQmlRect(800, 0, 800, 600)]);
         }
         const clients = result.workspaceMock.createClientsWithWidths(700, 700, 700);
-        const edge = new EdgeScroll(dx => result.world.edgeScrollStep(dx), () => false, 250, 450);
+        const edge = new EdgeScroll(dx => result.world.edgeScrollStep(dx), () => false, 250, 450, inner);
         return { ...result, clients, edge };
     }
 
@@ -116,6 +116,36 @@
             workspaceMock.activeWindow = b;
             MockQmlTimer.flush();
             Assert.equal(workspaceMock.activeWindow, a, { message: "the outer left edge steps left" });
+        }));
+        edge.destroy();
+    });
+
+    tests.register("Edge scroll: with the inner-edge option the shared edge steps after the delay on the pointer's screen", 1, () => {
+        const { workspaceMock, clients, edge } = setupEdge(true, true);
+        const [a, b] = clients;
+        withButtons(() => 0, () => deferTimers(() => {
+            workspaceMock.activeWindow = a;
+            moveTo(workspaceMock, 799);
+            Assert.equal(workspaceMock.activeWindow, a, { message: "nothing before the delay" });
+            MockQmlTimer.flush();
+            Assert.equal(workspaceMock.activeWindow, b, { message: "resting at the inner edge steps" });
+            workspaceMock.activeWindow = a;
+            moveTo(workspaceMock, 800);
+            MockQmlTimer.flush();
+            Assert.equal(workspaceMock.activeWindow, a, { message: "the focus is on the other screen: no step" });
+        }));
+        edge.destroy();
+    });
+
+    tests.register("Edge scroll: with the inner-edge option, crossing to the other screen before the delay cancels the step", 1, () => {
+        const { workspaceMock, clients, edge } = setupEdge(true, true);
+        const [a] = clients;
+        withButtons(() => 0, () => deferTimers(() => {
+            workspaceMock.activeWindow = a;
+            moveTo(workspaceMock, 799);
+            moveTo(workspaceMock, 900);
+            MockQmlTimer.flush();
+            Assert.equal(workspaceMock.activeWindow, a, { message: "crossed over" });
         }));
         edge.destroy();
     });

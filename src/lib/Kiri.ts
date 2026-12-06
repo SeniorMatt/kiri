@@ -642,7 +642,7 @@ class Kiri {
     }
 
     private makeEdgeScroll(config: Config) {
-        return config.edgeScroll ? new EdgeScroll(dx => this.world.edgeScrollStep(dx), () => this.world.isScrollBusy(), config.edgeScrollDelay, config.edgeScrollRepeat) : null;
+        return config.edgeScroll ? new EdgeScroll(dx => this.world.edgeScrollStep(dx), () => this.world.isScrollBusy(), config.edgeScrollDelay, config.edgeScrollRepeat, config.edgeScrollInner) : null;
     }
 
     public gestureScroll(amount: number) {

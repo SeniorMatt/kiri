@@ -1020,6 +1020,14 @@ msgid "All animations"
 msgstr "Alle Animationen"
 
 #: package/contents/ui/config.ui
+msgid "Also at an edge next to another monitor, after the same delay: moving across quickly still just crosses. Needs KWin's edge barrier (System Settings > Screen Edges)"
+msgstr "Auch an einem Rand neben einem anderen Bildschirm, nach derselben Verzögerung: schnelles Bewegen wechselt einfach hinüber. Benötigt die Randbarriere von KWin (Systemeinstellungen > Bildschirmränder)"
+
+#: package/contents/ui/config.ui
+msgid "Also at edges between screens"
+msgstr "Auch an Rändern zwischen Bildschirmen"
+
+#: package/contents/ui/config.ui
 msgid "Also draw the shadow under the window itself, for see-through windows"
 msgstr "Den Schatten auch unter dem Fenster selbst zeichnen, für durchsichtige Fenster"
 

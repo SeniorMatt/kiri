@@ -14,6 +14,7 @@ class EdgeScroll {
         private readonly busy: () => boolean,
         private readonly delay: number,
         private readonly repeat: number,
+        private readonly inner = false, // also the edges another output continues past
     ) {
         this.timer = initQmlTimer();
         this.timer?.triggered.connect(() => this.onTimer());
@@ -30,7 +31,7 @@ class EdgeScroll {
     }
 
     private onPointerMoved() {
-        const side = EdgeScroll.edgeAt(Workspace.cursorPos);
+        const side = this.edgeAt(Workspace.cursorPos);
         if (side === this.side) {
             return;
         }
@@ -47,7 +48,7 @@ class EdgeScroll {
     }
 
     private onTimer() {
-        const side = EdgeScroll.edgeAt(Workspace.cursorPos);
+        const side = this.edgeAt(Workspace.cursorPos);
         if (side === 0 || side !== this.side || this.timer === null) {
             this.side = side;
             return;
@@ -61,25 +62,25 @@ class EdgeScroll {
         }
         const dx = side;
         queryPointerButtons(buttons => {
-            if (buttons === 0 && side === this.side && !overviewActive() && EdgeScroll.edgeAt(Workspace.cursorPos) === side) {
+            if (buttons === 0 && side === this.side && !overviewActive() && this.edgeAt(Workspace.cursorPos) === side) {
                 this.step(dx);
             }
         });
     }
 
-    // -1 / 1 when the pointer is at the left / right edge of an output that no other output continues past
-    private static edgeAt(pos: { x: number, y: number }) {
+    // -1 / 1 when the pointer is at the left / right edge of an output; unless `inner`, one that no other output continues past
+    private edgeAt(pos: { x: number, y: number }) {
         const areas = Workspace.screens.map(output => Workspace.clientArea(ClientAreaOption.ScreenArea, output, currentDesktopOn(output)));
         const contains = (x: number, y: number) => areas.some(a => x >= a.x && x < a.x + a.width && y >= a.y && y < a.y + a.height);
         for (const area of areas) {
             if (pos.y < area.y || pos.y >= area.y + area.height) {
                 continue;
             }
-            if (pos.x >= area.x && pos.x < area.x + EdgeScroll.EDGE_PX && !contains(area.x - 1, pos.y)) {
+            if (pos.x >= area.x && pos.x < area.x + EdgeScroll.EDGE_PX && (this.inner || !contains(area.x - 1, pos.y))) {
                 return -1;
             }
             const right = area.x + area.width;
-            if (pos.x >= right - EdgeScroll.EDGE_PX && pos.x < right && !contains(right, pos.y)) {
+            if (pos.x >= right - EdgeScroll.EDGE_PX && pos.x < right && (this.inner || !contains(right, pos.y))) {
                 return 1;
             }
         }

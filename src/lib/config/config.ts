@@ -21,6 +21,7 @@ interface Config {
     focusFollowsMouseModifier: string;
     focusFollowsMouseMaxScroll: number;
     edgeScroll: boolean;
+    edgeScrollInner: boolean;
     edgeScrollDelay: number;
     edgeScrollRepeat: number;
     tabbedColumnsByDefault: boolean;

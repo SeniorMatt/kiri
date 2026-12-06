@@ -1021,6 +1021,14 @@ msgid "All animations"
 msgstr "Усі анімації"
 
 #: package/contents/ui/config.ui
+msgid "Also at an edge next to another monitor, after the same delay: moving across quickly still just crosses. Needs KWin's edge barrier (System Settings > Screen Edges)"
+msgstr "Також на краю поруч з іншим монітором, з тією ж затримкою: при швидкому русі вказівник просто переходить. Потрібен бар'єр країв KWin (Системні параметри > Краї екрана)"
+
+#: package/contents/ui/config.ui
+msgid "Also at edges between screens"
+msgstr "Також на межах між екранами"
+
+#: package/contents/ui/config.ui
 msgid "Also draw the shadow under the window itself, for see-through windows"
 msgstr "Малювати тінь і під самим вікном, для прозорих вікон"
 

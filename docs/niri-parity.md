@@ -219,7 +219,7 @@ Action list = niri `Action` enum, `niri-config/src/binds.rs` 240-540 (every vari
 | Floating windows in the overview | | | done | Main.qml | overview |
 | Layer rules: place-within-backdrop; top/overlay layers stay above | | layer_rule.rs | n/a | Plasma panels and wallpaper are KWin-managed | - |
 | No cursor warp / focus follows mouse while the overview is up | | | done | | overview |
-| Pointer pushed against a screen edge scrolls to the neighbouring column | not in niri, optional (off) | | done | `edgeScroll`, `edgeScrollDelay` (250 ms), `edgeScrollRepeat` (450 ms); EdgeScroll.ts (script only): outer left/right edges only, not while a button is held, in the overview or with a full-screen window focused | edgeScroll |
+| Pointer pushed against a screen edge scrolls to the neighbouring column | not in niri, optional (off) | | done | `edgeScroll`, `edgeScrollInner` (off: also edges between monitors), `edgeScrollDelay` (250 ms), `edgeScrollRepeat` (450 ms); EdgeScroll.ts (script only): outer left/right edges only (also the ones between monitors with `edgeScrollInner`), not while a button is held, in the overview or with a full-screen window focused | edgeScroll, edgeScrollInner |
 
 ## 6. Input config (`input {}`)
 
