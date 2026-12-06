@@ -494,7 +494,12 @@ void SwipeEffect::swipeGestureBegin(PointerSwipeGestureBeginEvent *event)
 {
     if (KiriGestures::swallowsGesture(event->fingerCount)) {
         // the rest of a touch that just ended a gesture of ours (a finger lifted early, libinput cancelled the swipe and
-        // began another with the fingers left): not a gesture of its own; the filter consumes it
+        // began another with the fingers left): not a gesture of its own; the filter consumes it. The swipe that was just
+        // cancelled keeps its end for the script (it is not polled yet: cancel and begin come in one go), with the action it
+        // had: without it a window drag was never released and the view of a scroll stayed where the fingers left it
+        stashPrevious();
+        m_queue.clear();
+        m_ended = false;
         m_phase = Phase::Idle;
         m_action = Action::None;
         return;
