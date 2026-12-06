@@ -117,10 +117,25 @@ class FocusFollowsMouse {
             if (point.x < g.x || point.x >= g.x + g.width || point.y < g.y || point.y >= g.y + g.height) {
                 continue;
             }
-            if (!window.minimized && !window.hidden && isOnShownDesktop(window)) {
+            if (!window.minimized && !window.hidden && isOnShownDesktop(window) && FocusFollowsMouse.isInOwnOutput(window, point)) {
                 return window;
             }
         }
         return null;
+    }
+
+    // a column that peeks over the edge of its output lies over the next output, but only its picture is clipped there:
+    // the pointer on that output is not on the column
+    private static isInOwnOutput(window: KwinClient, point: { x: number, y: number }) {
+        const strip = windowOutputs.get(String(window.internalId));
+        if (strip === undefined) {
+            return true;
+        }
+        const output = Workspace.screens.find(screen => screen.name === strip);
+        if (output === undefined) {
+            return true;
+        }
+        const area = Workspace.clientArea(ClientAreaOption.ScreenArea, output, currentDesktopOn(output));
+        return point.x >= area.x && point.x < rectRight(area) && point.y >= area.y && point.y < rectBottom(area);
     }
 }
