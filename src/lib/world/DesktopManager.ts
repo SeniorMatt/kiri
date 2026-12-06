@@ -19,6 +19,30 @@ class DesktopManager {
         this.kwinActivities = new Set(Workspace.activities);
         this.kwinDesktops = new Set(Workspace.desktops);
         this.screenList = Workspace.screens;
+        this.rememberIdentities();
+    }
+
+    // like niri, an output that comes back is the same one when its make, model and serial are: a dock or a hub may give
+    // the connector another name (DP-5 then DP-7)
+    private readonly identities = new Map<string, string>();
+
+    private rememberIdentities() {
+        for (const screen of this.screenList) {
+            const ids = LayoutProfiles.outputIds(screen, screen.name);
+            if (ids.length > 1) {
+                this.identities.set(screen.name, ids[1]);
+            }
+        }
+    }
+
+    // the output that is the one called `name` before, under another name: only a new name, and only a single one
+    private renamedOutput(name: string, screens: Output[], newNames: Set<string>) {
+        const identity = this.identities.get(name);
+        if (identity === undefined) {
+            return null;
+        }
+        const found = screens.filter(screen => newNames.has(screen.name) && LayoutProfiles.outputIds(screen, screen.name)[1] === identity);
+        return found.length === 1 ? found[0].name : null;
     }
 
 
@@ -230,6 +254,7 @@ class DesktopManager {
         if (names.size === 0) {
             return;
         }
+        const newNames = new Set(screens.map(screen => screen.name).filter(name => !this.identities.has(name)));
         const active = Workspace.activeWindow;
         const survivor = screens.some(screen => screen.name === Workspace.activeScreen?.name) ? Workspace.activeScreen.name : screens[0].name;
         for (const [key, desktop] of Array.from(this.desktops)) {
@@ -237,9 +262,10 @@ class DesktopManager {
                 continue;
             }
             const [activity] = key.split("|");
-            const target = this.getDesktop(activity, desktop.kwinDesktop, survivor);
+            const renamed = this.renamedOutput(desktop.outputName, screens, newNames);
+            const target = this.getDesktop(activity, desktop.kwinDesktop, renamed ?? survivor);
             if (target !== undefined && target !== desktop) {
-                this.moveAllColumns(desktop, target, desktop.outputName);
+                this.moveAllColumns(desktop, target, renamed === null ? desktop.outputName : undefined);
             }
             if (desktop.grid.getColumns().length === 0) {
                 desktop.destroy();
@@ -249,7 +275,7 @@ class DesktopManager {
         for (const [key, desktop] of Array.from(this.desktops)) {
             const [activity] = key.split("|");
             for (const column of desktop.grid.getColumns()) {
-                const home = column.homeOutput;
+                const home = column.homeOutput === undefined || names.has(column.homeOutput) ? column.homeOutput : this.renamedOutput(column.homeOutput, screens, newNames) ?? undefined;
                 if (home === undefined || home === desktop.outputName || !names.has(home)) {
                     continue;
                 }
@@ -260,6 +286,7 @@ class DesktopManager {
                 }
             }
         }
+        this.rememberIdentities();
         if (active !== null && Workspace.activeWindow !== active && !active.minimized) {
             activateWindow(active, "screens-changed");
         }
