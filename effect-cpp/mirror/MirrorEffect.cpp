@@ -45,11 +45,11 @@ MirrorEffect::MirrorEffect()
     });
 }
 
-void MirrorEffect::prePaintScreen(ScreenPrePaintData &data)
+void MirrorEffect::prePaintScreen(ScreenPrePaintData &data KIRI_PT_DECL)
 {
     // paintScreen gets no view, only this call does
     m_view = data.view;
-    Effect::prePaintScreen(data);
+    Effect::prePaintScreen(data KIRI_PT_ARG);
 }
 
 static bool isOutputView(RenderView *view)

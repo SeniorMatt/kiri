@@ -13,8 +13,12 @@ namespace PerScreen
 
 inline bool enabled()
 {
+#ifdef KIRI_KWIN_66
+    return false; // KWin 6.6 has no per-screen desktops
+#else
     const VirtualDesktopManager *manager = VirtualDesktopManager::self();
     return manager && manager->isPerOutputVirtualDesktops();
+#endif
 }
 
 // the screen a workspace gesture acts on: niri uses the output under the pointer; without per-screen desktops it

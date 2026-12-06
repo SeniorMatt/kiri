@@ -17,7 +17,7 @@ and [Cardboard](https://gitlab.com/cardboardwm/cardboard).
 
 ## Install
 
-Needs Plasma 6.7 or newer.
+Needs Plasma 6.6 or newer (Kubuntu 26.04 LTS works). On Plasma 6.6 the overview builds its views again at every opening, and there are no per-screen desktops (KWin 6.7 added them).
 
 ### Universal install
 

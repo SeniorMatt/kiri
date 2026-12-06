@@ -1838,7 +1838,7 @@ bool SwipeEffect::command(const QString &json)
     return false;
 }
 
-void SwipeEffect::prePaintScreen(ScreenPrePaintData &data)
+void SwipeEffect::prePaintScreen(ScreenPrePaintData &data KIRI_PT_DECL)
 {
     m_frameTime = nowSeconds();
     if (m_drag.state != DragVis::State::Off) {
@@ -1915,10 +1915,10 @@ void SwipeEffect::prePaintScreen(ScreenPrePaintData &data)
             qCDebug(KIRI_SWIPE) << "paint" << std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now().time_since_epoch()).count() / 1000 << line;
         }
     }
-    effects->prePaintScreen(data);
+    effects->prePaintScreen(data KIRI_PT_ARG);
 }
 
-void SwipeEffect::prePaintWindow(RenderView *view, EffectWindow *w, WindowPrePaintData &data)
+void SwipeEffect::prePaintWindow(RenderView *view, EffectWindow *w, WindowPrePaintData &data KIRI_PT_DECL)
 {
     if (m_drag.state != DragVis::State::Off && dragOffset(w) != QPointF()) {
         data.setTransformed();
@@ -1937,7 +1937,7 @@ void SwipeEffect::prePaintWindow(RenderView *view, EffectWindow *w, WindowPrePai
     if (m_visual != Visual::Off && m_began && (windowOffset(w) != 0.0 || parkLift(w) != 0.0)) {
         data.setTransformed();
     }
-    effects->prePaintWindow(view, w, data);
+    effects->prePaintWindow(view, w, data KIRI_PT_ARG);
 }
 
 // Applied in paintWindow so that blur effects, which blur in drawWindow, see where the window is painted

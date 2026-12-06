@@ -56,8 +56,8 @@ public:
     void reconfigure(ReconfigureFlags flags) override;
     bool isActive() const override;
     int requestedEffectChainPosition() const override;
-    void prePaintScreen(ScreenPrePaintData &data) override;
-    void prePaintWindow(RenderView *view, EffectWindow *w, WindowPrePaintData &data) override;
+    void prePaintScreen(ScreenPrePaintData &data KIRI_PT_DECL) override;
+    void prePaintWindow(RenderView *view, EffectWindow *w, WindowPrePaintData &data KIRI_PT_DECL) override;
     KIRI_PAINT_RET paintWindow(const RenderTarget &renderTarget, const RenderViewport &viewport, EffectWindow *w, int mask, const Region &deviceRegion, WindowPaintData &data) override;
     void postPaintScreen() override;
 

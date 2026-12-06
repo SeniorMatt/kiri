@@ -43,10 +43,14 @@ find_package(KF6 REQUIRED COMPONENTS Config CoreAddons)
 find_package(KWin REQUIRED COMPONENTS kwineffects)
 find_package(epoxy REQUIRED)
 
-if(KWin_VERSION VERSION_LESS 6.7.0)
-    message(FATAL_ERROR "Kiri effects need KWin 6.7 or newer, found ${KWin_VERSION}")
+if(KWin_VERSION VERSION_LESS 6.6.0)
+    message(FATAL_ERROR "Kiri effects need KWin 6.6 or newer, found ${KWin_VERSION}")
 endif()
 # 6.7 has the void paint hooks and QRectF geometry; 6.7.90 (the 6.8 beta) has the bool ones and RectF
+# 6.6 (Kubuntu 26.04 LTS) also passes the present time to prePaintScreen/prePaintWindow and has no per-screen desktops
+if(KWin_VERSION VERSION_LESS 6.7.0)
+    add_compile_definitions(KIRI_KWIN_66)
+endif()
 if(KWin_VERSION VERSION_LESS 6.7.90)
     add_compile_definitions(KIRI_KWIN_OLD)
 endif()

@@ -63,7 +63,7 @@ public:
     ~DesktopSwitchScreen();
     void reconfigure();
 
-    void prePaintScreen(ScreenPrePaintData &data);
+    void prePaintScreen(ScreenPrePaintData &data KIRI_PT_DECL);
     void paintScreen();
     void postPaintScreen();
 
@@ -152,11 +152,11 @@ public:
 
     void reconfigure(ReconfigureFlags) override;
 
-    void prePaintScreen(ScreenPrePaintData &data) override;
+    void prePaintScreen(ScreenPrePaintData &data KIRI_PT_DECL) override;
     KIRI_PAINT_RET paintScreen(const RenderTarget &renderTarget, const RenderViewport &viewport, int mask, const Region &deviceRegion, LogicalOutput *screen) override;
     void postPaintScreen() override;
 
-    void prePaintWindow(RenderView *view, EffectWindow *w, WindowPrePaintData &data) override;
+    void prePaintWindow(RenderView *view, EffectWindow *w, WindowPrePaintData &data KIRI_PT_DECL) override;
     KIRI_PAINT_RET paintWindow(const RenderTarget &renderTarget, const RenderViewport &viewport, EffectWindow *w, int mask, const Region &deviceGeometry, WindowPaintData &data) override;
 
     bool isActive() const override;

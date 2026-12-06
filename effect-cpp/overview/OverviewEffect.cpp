@@ -142,7 +142,9 @@ private:
 OverviewEffect::OverviewEffect()
 {
     // keep the views alive after the overview closes, so opening it again right away reuses them
+#ifndef KIRI_KWIN_66 // KWin 6.6 has no view caching: the views are built again at every opening
     setViewCachingEnabled(true);
+#endif
     m_clock.start();
     KiriDBus::registerObject(QStringLiteral("/KiriOverview"), this);
     setSource(QUrl(QStringLiteral("qrc:/kiri/overview/qml/Main.qml")));
@@ -861,7 +863,7 @@ bool OverviewEffect::tick()
     return more;
 }
 
-void OverviewEffect::prePaintScreen(ScreenPrePaintData &data)
+void OverviewEffect::prePaintScreen(ScreenPrePaintData &data KIRI_PT_DECL)
 {
     if (isRunning()) {
         const qint64 t = now();
@@ -901,17 +903,17 @@ void OverviewEffect::prePaintScreen(ScreenPrePaintData &data)
         m_moving = false;
     }
     flushPointer();
-    QuickSceneEffect::prePaintScreen(data);
+    QuickSceneEffect::prePaintScreen(data KIRI_PT_ARG);
 }
 
-void OverviewEffect::prePaintWindow(RenderView *view, EffectWindow *w, WindowPrePaintData &data)
+void OverviewEffect::prePaintWindow(RenderView *view, EffectWindow *w, WindowPrePaintData &data KIRI_PT_DECL)
 {
     static const bool trace = qEnvironmentVariableIsSet("KIRI_OVERVIEW_TRACE");
     if (trace && w->isNormalWindow() && !w->isOnCurrentDesktop()) {
         qCInfo(KIRI_OVERVIEW).nospace() << "TRACE other-desktop window painted: " << w->caption() << " running=" << isRunning() << " open=" << m_open
                                         << " closedZoom=" << m_closedZoom << " progress=" << m_progress << " ws=" << m_wsTick << " refs=" << m_visibleRefs.size();
     }
-    QuickSceneEffect::prePaintWindow(view, w, data);
+    QuickSceneEffect::prePaintWindow(view, w, data KIRI_PT_ARG);
 }
 
 // the next frame is asked for once this one is painted, or KWin draws it only when something else changes

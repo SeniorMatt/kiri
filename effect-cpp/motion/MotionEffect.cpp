@@ -565,7 +565,7 @@ void Effect::onGeometryChanged(KWin::EffectWindow *w, const KWin::RectF &old)
     KWin::effects->addRepaintFull();
 }
 
-void Effect::prePaintScreen(KWin::ScreenPrePaintData &data)
+void Effect::prePaintScreen(KWin::ScreenPrePaintData &data KIRI_PT_DECL)
 {
     m_frameTime = now();
     if (m_preview.state == PreviewState::Drag && KWin::effects->activeFullScreenEffect()) {
@@ -590,10 +590,10 @@ void Effect::prePaintScreen(KWin::ScreenPrePaintData &data)
             }
         }
     }
-    KWin::CrossFadeEffect::prePaintScreen(data);
+    KWin::CrossFadeEffect::prePaintScreen(data KIRI_PT_ARG);
 }
 
-void Effect::prePaintWindow(KWin::RenderView *view, KWin::EffectWindow *w, KWin::WindowPrePaintData &data)
+void Effect::prePaintWindow(KWin::RenderView *view, KWin::EffectWindow *w, KWin::WindowPrePaintData &data KIRI_PT_DECL)
 {
     const auto it = m_windows.constFind(w);
     if (inFamily(w)) {
@@ -604,7 +604,7 @@ void Effect::prePaintWindow(KWin::RenderView *view, KWin::EffectWindow *w, KWin:
         data.setTransformed();
         data.setTranslucent();
     }
-    KWin::CrossFadeEffect::prePaintWindow(view, w, data);
+    KWin::CrossFadeEffect::prePaintWindow(view, w, data KIRI_PT_ARG);
 }
 
 // The offsets are applied here, not in drawWindow, so that blur effects (which blur in drawWindow) see where the window is painted
