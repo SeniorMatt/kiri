@@ -57,10 +57,14 @@
                 for (const column of desktop.grid.getColumns()) {
                     for (const window of column.getWindows()) {
                         const client = window.client.kwinClient as MockKwinClient;
-                        if (client.fullScreen || client.maximizedHorizontally || client.maximizedVertically) {
+                        const special = client.fullScreen || client.maximizedHorizontally || client.maximizedVertically;
+                        const frame = client.getActualFrameGeometry();
+                        if (special && process.env.HUNT_SPECIAL !== undefined && frame.y < unionBottom - 1 && (frame.y < rect.y - 1 || rectBottom(frame) > rectBottom(rect) + 1)) {
+                            fail(`${client.caption} (full-screen ${client.fullScreen}) sticks out vertically on ${key}: ${JSON.stringify([frame.x, frame.y, frame.width, frame.height])} out ${JSON.stringify([rect.x, rect.y, rect.width, rect.height])}`);
+                        }
+                        if (special) {
                             continue;
                         }
-                        const frame = client.getActualFrameGeometry();
                         if (![frame.x, frame.y, frame.width, frame.height].every(isFinite)) {
                             fail("not finite " + key);
                         }
