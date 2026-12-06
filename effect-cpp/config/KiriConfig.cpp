@@ -1,6 +1,8 @@
 // Kiri's settings page: KWin's generic script page (config.ui + main.xml on kwinrc [Script-kiri]) with a reset
 // button next to every setting and a "Reset page" button on every tab. Resetting only changes the widgets;
 // Apply or OK saves, like any other change.
+#include <algorithm>
+
 #include <KCModule>
 #include <KConfigDialogManager>
 #include <KConfigGroup>
@@ -211,7 +213,17 @@ public:
         const QByteArray comment = disambiguation ? QByteArray(disambiguation) : QByteArray();
         auto lookup = [&comment](const QString &what) {
             const QByteArray utf8 = what.toUtf8();
-            const KLocalizedString message = comment.isEmpty() ? ki18nd("kiri", utf8.constData()) : ki18ndc("kiri", comment.constData(), utf8.constData());
+            KLocalizedString message = comment.isEmpty() ? ki18nd("kiri", utf8.constData()) : ki18ndc("kiri", comment.constData(), utf8.constData());
+            // Qt fills in %1 ... itself (tr("%1 fingers").arg(n)): each one is handed back as it is, else ki18n marks it
+            // "(I18N_ARGUMENT_MISSING)"
+            static const QRegularExpression placeholder(QStringLiteral("%([1-9])"));
+            int highest = 0;
+            for (auto it = placeholder.globalMatch(what); it.hasNext();) {
+                highest = std::max(highest, it.next().captured(1).toInt());
+            }
+            for (int i = 1; i <= highest; ++i) {
+                message = message.subs(QStringLiteral("%") + QString::number(i));
+            }
             const QString result = message.toString();
             return result == what ? QString() : result;
         };
