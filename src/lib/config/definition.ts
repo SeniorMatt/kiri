@@ -170,6 +170,11 @@ const configDef = [
         default: false,
     },
     {
+        name: "edgeScrollInner", // also at an edge another output continues past (the pointer steps on the screen it is on)
+        type: "Bool",
+        default: false,
+    },
+    {
         name: "edgeScrollDelay", // ms the pointer rests at the edge before the first step
         type: "UInt",
         default: 250,
