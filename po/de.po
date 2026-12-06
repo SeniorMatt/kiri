@@ -22,11 +22,15 @@ msgstr ""
 msgid "Remove"
 msgstr "Entfernen"
 
-#: KiriConfig.cpp:417 effect-cpp/config/KiriConfig.cpp:383
+#: KiriConfig.cpp:429 effect-cpp/config/KiriConfig.cpp:395
 msgid "Error loading the settings page: %1"
 msgstr "Die Einstellungsseite konnte nicht geladen werden: %1"
 
-#: PointerBindEditor.h:395 effect-cpp/config/AnimationEditor.h:518
+#: PointerBindEditor.h:368 effect-cpp/config/GestureEditor.h:325
+msgid "This row could not be written as a valid line (%1), so Kiri ignores it."
+msgstr "Diese Zeile ließ sich nicht als gültige Zeile schreiben (%1), daher ignoriert Kiri sie."
+
+#: PointerBindEditor.h:400 effect-cpp/config/AnimationEditor.h:518
 msgid " ms"
 msgstr " ms"
 
@@ -158,51 +162,51 @@ msgstr "Geste hinzufügen"
 msgid "Each row binds a touchpad gesture to an action."
 msgstr "Jede Zeile verbindet eine Touchpad-Geste mit einer Aktion."
 
-#: effect-cpp/config/GestureEditor.h:321
+#: effect-cpp/config/GestureEditor.h:326
 msgid "Same fingers, gesture and modifiers as a bind above: only the first one works."
 msgstr "Dieselben Finger, dieselbe Geste und dieselben Modifikatoren wie bei einer Belegung weiter oben: Nur die erste funktioniert."
 
-#: effect-cpp/config/GestureEditor.h:338
+#: effect-cpp/config/GestureEditor.h:343
 msgid "This line is not a valid gesture bind, so it does nothing. Edit it here or remove it; it is kept as it is."
 msgstr "Diese Zeile ist keine gültige Gesten-Belegung und bewirkt daher nichts. Bearbeiten Sie sie hier oder entfernen Sie sie; sie bleibt unverändert erhalten."
 
-#: effect-cpp/config/GestureEditor.h:377
+#: effect-cpp/config/GestureEditor.h:382
 msgid "%1 fingers"
 msgstr "Finger: %1"
 
-#: effect-cpp/config/GestureEditor.h:380
+#: effect-cpp/config/GestureEditor.h:385
 msgid "Keys or mouse buttons that must be held while you swipe"
 msgstr "Tasten oder Maustasten, die beim Wischen gehalten werden müssen"
 
-#: effect-cpp/config/GestureEditor.h:393
+#: effect-cpp/config/GestureEditor.h:398
 msgid "The action runs again for every this many units of travel"
 msgstr "Die Aktion wird nach jeweils so vielen Einheiten Weg erneut ausgeführt"
 
-#: effect-cpp/config/GestureEditor.h:395
+#: effect-cpp/config/GestureEditor.h:400
 msgid "Remove this gesture"
 msgstr "Diese Geste entfernen"
 
-#: effect-cpp/config/GestureEditor.h:497
+#: effect-cpp/config/GestureEditor.h:502
 msgid "Follows fingers"
 msgstr "Folgt den Fingern"
 
-#: effect-cpp/config/GestureEditor.h:500
+#: effect-cpp/config/GestureEditor.h:505
 msgid "On release"
 msgstr "Beim Loslassen"
 
-#: effect-cpp/config/GestureEditor.h:501
+#: effect-cpp/config/GestureEditor.h:506
 msgid "At threshold"
 msgstr "Bei Schwelle"
 
-#: effect-cpp/config/GestureEditor.h:502
+#: effect-cpp/config/GestureEditor.h:507
 msgid "Every..."
 msgstr "Alle …"
 
-#: effect-cpp/config/GestureEditor.h:510
+#: effect-cpp/config/GestureEditor.h:515
 msgid "The action follows your fingers; letting go early cancels it"
 msgstr "Die Aktion folgt Ihren Fingern; zu frühes Loslassen bricht sie ab"
 
-#: effect-cpp/config/GestureEditor.h:511
+#: effect-cpp/config/GestureEditor.h:516
 msgid "On release: the action runs when you let go past the threshold. At the threshold: it runs as soon as the travel passes it. Every: it runs again for every this many units of travel."
 msgstr "Beim Loslassen: Die Aktion läuft, wenn Sie nach der Schwelle loslassen. Bei Schwelle: Sie läuft, sobald der Weg die Schwelle erreicht. Alle: Sie läuft erneut nach jeweils so vielen Einheiten Weg."
 
@@ -254,11 +258,11 @@ msgstr "Neu beginnen (löscht ihn)"
 msgid "kept: "
 msgstr "beibehalten: "
 
-#: effect-cpp/config/KiriConfig.cpp:359
+#: effect-cpp/config/KiriConfig.cpp:371
 msgid "Could not locate the Kiri package"
 msgstr "Das Kiri-Paket wurde nicht gefunden"
 
-#: effect-cpp/config/KiriConfig.cpp:366
+#: effect-cpp/config/KiriConfig.cpp:378
 msgid ""
 "Could not read %1\n"
 "\n"
@@ -270,67 +274,67 @@ msgstr ""
 "Das passiert, wenn Kiri aus dem Quellcode statt aus einem Release installiert wurde.\n"
 "Installieren Sie kiri_<Version>.tar.gz von https://github.com/SeniorMatt/kiri/releases mit ./install.sh."
 
-#: effect-cpp/config/KiriConfig.cpp:911
+#: effect-cpp/config/KiriConfig.cpp:923
 msgid "No shortcut matches"
 msgstr "Kein Tastenkürzel passt"
 
-#: effect-cpp/config/KiriConfig.cpp:913
+#: effect-cpp/config/KiriConfig.cpp:925
 msgid "%1 more matches, type more to narrow them down"
 msgstr "Weitere Treffer: %1, verfeinern Sie die Suche"
 
-#: effect-cpp/config/KiriConfig.cpp:1096
+#: effect-cpp/config/KiriConfig.cpp:1108
 msgid "Programs with a shortcut in System Settings. The hotkey overlay lists the ones with a Meta key as \"Spawn <name>\"; tick or untick one to change that."
 msgstr "Programme mit einem Tastenkürzel in den Systemeinstellungen. Die Tastenkürzel-Übersicht listet die mit einer Meta-Taste als „Spawn <Name>“; setzen oder entfernen Sie das Häkchen, um das zu ändern."
 
-#: effect-cpp/config/KiriConfig.cpp:1101
+#: effect-cpp/config/KiriConfig.cpp:1113
 msgid "Program"
 msgstr "Programm"
 
-#: effect-cpp/config/KiriConfig.cpp:1126
+#: effect-cpp/config/KiriConfig.cpp:1138
 msgid "Programs"
 msgstr "Programme"
 
-#: effect-cpp/config/KiriConfig.cpp:1196
+#: effect-cpp/config/KiriConfig.cpp:1208
 msgid "Windows of these classes are never tiled."
 msgstr "Fenster dieser Klassen werden nie gekachelt."
 
-#: effect-cpp/config/KiriConfig.cpp:1199
+#: effect-cpp/config/KiriConfig.cpp:1211
 msgid "Windows of these classes are always tiled."
 msgstr "Fenster dieser Klassen werden immer gekachelt."
 
-#: effect-cpp/config/KiriConfig.cpp:1203
+#: effect-cpp/config/KiriConfig.cpp:1215
 msgid "Desktops that always exist, at the top, in this order."
 msgstr "Arbeitsflächen, die immer existieren, oben, in dieser Reihenfolge."
 
-#: effect-cpp/config/KiriConfig.cpp:1206
+#: effect-cpp/config/KiriConfig.cpp:1218
 msgid "The first name is what \"Desktop: focus named 1\" goes to, the second is for 2, and so on."
 msgstr "Der erste Name ist das Ziel von „Arbeitsfläche: zur benannten 1 wechseln“, der zweite gehört zu 2 und so weiter."
 
-#: effect-cpp/config/KiriConfig.cpp:1282
+#: effect-cpp/config/KiriConfig.cpp:1294
 msgid "Import niri config..."
 msgstr "niri-Konfiguration importieren …"
 
-#: effect-cpp/config/KiriConfig.cpp:1283
+#: effect-cpp/config/KiriConfig.cpp:1295
 msgid "Convert a niri config.kdl into this dialog's settings, shortcuts and window rules, once. Nothing is saved until you press Apply. Things Kiri has no use for are listed afterwards."
 msgstr "Wandelt einmalig eine config.kdl von niri in Einstellungen, Tastenkürzel und Fensterregeln dieses Dialogs um. Nichts wird gespeichert, bis Sie „Anwenden“ drücken. Was Kiri nicht braucht, wird anschließend aufgelistet."
 
-#: effect-cpp/config/KiriConfig.cpp:1318
+#: effect-cpp/config/KiriConfig.cpp:1330
 msgid "The converter niri2kiri was not found. It is installed by Kiri's install.sh (as ~/.local/bin/niri2kiri); run ./install.sh again from the release, or copy tools/niri2kiri.py to ~/.local/bin/niri2kiri."
 msgstr "Der Konverter niri2kiri wurde nicht gefunden. Er wird von Kiris install.sh installiert (als ~/.local/bin/niri2kiri); führen Sie ./install.sh aus dem Release erneut aus oder kopieren Sie tools/niri2kiri.py nach ~/.local/bin/niri2kiri."
 
-#: effect-cpp/config/KiriConfig.cpp:1326
+#: effect-cpp/config/KiriConfig.cpp:1338
 msgid "Import the config pasted in the box below (Yes), or choose a file (No)?"
 msgstr "Die Konfiguration aus dem Feld unten importieren (Ja) oder eine Datei wählen (Nein)?"
 
-#: effect-cpp/config/KiriConfig.cpp:1335
+#: effect-cpp/config/KiriConfig.cpp:1347
 msgid "Choose a niri config"
 msgstr "niri-Konfiguration wählen"
 
-#: effect-cpp/config/KiriConfig.cpp:1336
+#: effect-cpp/config/KiriConfig.cpp:1348
 msgid "niri config (*.kdl);;All files (*)"
 msgstr "niri-Konfiguration (*.kdl);;Alle Dateien (*)"
 
-#: effect-cpp/config/KiriConfig.cpp:1344
+#: effect-cpp/config/KiriConfig.cpp:1356
 msgid ""
 "niri2kiri failed:\n"
 "%1"
@@ -338,15 +342,15 @@ msgstr ""
 "niri2kiri ist fehlgeschlagen:\n"
 "%1"
 
-#: effect-cpp/config/KiriConfig.cpp:1350
+#: effect-cpp/config/KiriConfig.cpp:1362
 msgid "niri2kiri printed something unexpected (%1)."
 msgstr "niri2kiri hat etwas Unerwartetes ausgegeben (%1)."
 
-#: effect-cpp/config/KiriConfig.cpp:1427
+#: effect-cpp/config/KiriConfig.cpp:1439
 msgid "Filled in %1 settings and %2 shortcut keys in this dialog (%3 of them already had that value). Press Apply to save them."
 msgstr "In diesem Dialog wurden %1 Einstellungen und %2 Tastenkürzel eingetragen (davon hatten %3 bereits diesen Wert). Drücken Sie „Anwenden“, um sie zu speichern."
 
-#: effect-cpp/config/KiriConfig.cpp:1430
+#: effect-cpp/config/KiriConfig.cpp:1442
 msgid ""
 "\n"
 "\n"
@@ -356,7 +360,7 @@ msgstr ""
 "\n"
 "%1 Belegungen, die Programme starten, wurden nicht importiert. Um daraus Plasma-Tastenkürzel zu machen, führen Sie aus: niri2kiri --apply <Ihre config.kdl>"
 
-#: effect-cpp/config/KiriConfig.cpp:1432
+#: effect-cpp/config/KiriConfig.cpp:1444
 msgid ""
 "\n"
 "\n"
@@ -366,7 +370,7 @@ msgstr ""
 "\n"
 "Übersprungen: %1 Dinge, die Kiri nicht braucht (Einzelheiten unten)."
 
-#: effect-cpp/config/KiriConfig.cpp:1433
+#: effect-cpp/config/KiriConfig.cpp:1445
 msgid ""
 "\n"
 "\n"
@@ -376,39 +380,39 @@ msgstr ""
 "\n"
 "„Diese niri-Konfiguration verwenden“ wurde ausgeschaltet, daher überschreibt der eingefügte Text Ihre Einstellungen nicht mehr."
 
-#: effect-cpp/config/KiriConfig.cpp:1437
+#: effect-cpp/config/KiriConfig.cpp:1449
 msgid "%1: no setting on this page"
 msgstr "%1: keine Einstellung auf dieser Seite"
 
-#: effect-cpp/config/KiriConfig.cpp:1461
+#: effect-cpp/config/KiriConfig.cpp:1473
 msgid "focus=false only for numbers up to %1"
 msgstr "focus=false nur für Nummern bis %1"
 
-#: effect-cpp/config/KiriConfig.cpp:1465
+#: effect-cpp/config/KiriConfig.cpp:1477
 msgid "more than %1 different sizes"
 msgstr "mehr als %1 verschiedene Größen"
 
-#: effect-cpp/config/KiriConfig.cpp:1595
+#: effect-cpp/config/KiriConfig.cpp:1607
 msgid "The key System Settings has for this action"
 msgstr "Das Tastenkürzel, das die Systemeinstellungen für diese Aktion haben"
 
-#: effect-cpp/config/KiriConfig.cpp:1705
+#: effect-cpp/config/KiriConfig.cpp:1717
 msgid "%1 is also %2"
 msgstr "%1 ist auch %2"
 
-#: effect-cpp/config/KiriConfig.cpp:1721
+#: effect-cpp/config/KiriConfig.cpp:1733
 msgid "Both actions use this key; only one of them gets it. Change one of them in System Settings > Shortcuts."
 msgstr "Beide Aktionen verwenden diese Taste; nur eine bekommt sie. Ändern Sie eine davon unter Systemeinstellungen > Tastenkürzel."
 
-#: effect-cpp/config/KiriConfig.cpp:1813
+#: effect-cpp/config/KiriConfig.cpp:1825
 msgid "Reset page"
 msgstr "Seite zurücksetzen"
 
-#: effect-cpp/config/KiriConfig.cpp:1814
+#: effect-cpp/config/KiriConfig.cpp:1826
 msgid "Reset every setting on this page to its default"
 msgstr "Alle Einstellungen dieser Seite auf die Standardwerte zurücksetzen"
 
-#: effect-cpp/config/KiriConfig.cpp:1840
+#: effect-cpp/config/KiriConfig.cpp:1852
 msgid "Reset to default"
 msgstr "Auf Standardwert zurücksetzen"
 
@@ -448,31 +452,31 @@ msgstr "Mittlere Maustaste"
 msgid "Mouse right"
 msgstr "Rechte Maustaste"
 
-#: effect-cpp/config/ListEditorCommon.h:250
+#: effect-cpp/config/ListEditorCommon.h:253
 msgid "Edit as text"
 msgstr "Als Text bearbeiten"
 
-#: effect-cpp/config/ListEditorCommon.h:253
+#: effect-cpp/config/ListEditorCommon.h:256
 msgid "The setting as plain text. A line the editor does not understand is kept and shown with a warning."
 msgstr "Die Einstellung als einfacher Text. Eine Zeile, die der Editor nicht versteht, bleibt erhalten und wird mit einer Warnung angezeigt."
 
-#: effect-cpp/config/ListEditorCommon.h:327
+#: effect-cpp/config/ListEditorCommon.h:330
 msgid "Edit as text..."
 msgstr "Als Text bearbeiten …"
 
-#: effect-cpp/config/ListEditorCommon.h:329
+#: effect-cpp/config/ListEditorCommon.h:332
 msgid "Show this setting as plain text: to read it, or to paste a whole list"
 msgstr "Diese Einstellung als einfachen Text zeigen: zum Lesen oder um eine ganze Liste einzufügen"
 
-#: effect-cpp/config/ListEditorCommon.h:508
+#: effect-cpp/config/ListEditorCommon.h:511
 msgid "No entries"
 msgstr "Keine Einträge"
 
-#: effect-cpp/config/ListEditorCommon.h:521
+#: effect-cpp/config/ListEditorCommon.h:524
 msgid "Reset to defaults"
 msgstr "Auf Standardwerte zurücksetzen"
 
-#: effect-cpp/config/ListEditorCommon.h:666
+#: effect-cpp/config/ListEditorCommon.h:688
 msgid "Remove this line"
 msgstr "Diese Zeile entfernen"
 
@@ -608,27 +612,27 @@ msgstr "Jede Zeile verbindet das Mausrad oder eine Maustaste, bei gehaltenen Tas
 msgid "Add bind"
 msgstr "Belegung hinzufügen"
 
-#: effect-cpp/config/PointerBindEditor.h:364
+#: effect-cpp/config/PointerBindEditor.h:369
 msgid "Same modifiers and trigger as a bind above: both would run."
 msgstr "Dieselben Modifikatoren und derselbe Auslöser wie bei einer Belegung weiter oben: Beide würden ausgeführt."
 
-#: effect-cpp/config/PointerBindEditor.h:377
+#: effect-cpp/config/PointerBindEditor.h:382
 msgid "This line is not a valid mouse bind, so it does nothing. Edit it here or remove it; it is kept as it is."
 msgstr "Diese Zeile ist keine gültige Maus-Belegung und bewirkt daher nichts. Bearbeiten Sie sie hier oder entfernen Sie sie; sie bleibt unverändert erhalten."
 
-#: effect-cpp/config/PointerBindEditor.h:386
+#: effect-cpp/config/PointerBindEditor.h:391
 msgid "Keys or mouse buttons that must be held (a held mouse button works with the wheel)"
 msgstr "Tasten oder Maustasten, die gehalten werden müssen (eine gehaltene Maustaste funktioniert mit dem Mausrad)"
 
-#: effect-cpp/config/PointerBindEditor.h:396
+#: effect-cpp/config/PointerBindEditor.h:401
 msgid "No cooldown"
 msgstr "Keine Pause"
 
-#: effect-cpp/config/PointerBindEditor.h:397
+#: effect-cpp/config/PointerBindEditor.h:402
 msgid "The bind runs at most once in this time (a wheel notch gives many events)"
 msgstr "Die Belegung wird höchstens einmal in dieser Zeit ausgeführt (eine Rasterung des Mausrads erzeugt viele Ereignisse)"
 
-#: effect-cpp/config/PointerBindEditor.h:398
+#: effect-cpp/config/PointerBindEditor.h:403
 msgid "Remove this bind"
 msgstr "Diese Belegung entfernen"
 

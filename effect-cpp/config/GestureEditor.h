@@ -308,7 +308,9 @@ protected:
         write();
     }
 
-    // a bind that repeats an earlier one is ignored by Kiri
+    void beforeEditAsText() override { syncLines(); }
+
+    // a bind that repeats an earlier one is ignored by Kiri; a row whose line does not parse back is shown, never dropped quietly
     void refreshWarnings() override
     {
         QSet<QString> seen;
@@ -318,7 +320,10 @@ protected:
             }
             const bool dup = seen.contains(row->id());
             seen.insert(row->id());
-            markDuplicate(row, dup, tr("Same fingers, gesture and modifiers as a bind above: only the first one works."));
+            const bool bad = !lineValid(row->line());
+            markDuplicate(row, dup || bad,
+                          bad ? tr("This row could not be written as a valid line (%1), so Kiri ignores it.").arg(row->line())
+                              : tr("Same fingers, gesture and modifiers as a bind above: only the first one works."));
         }
     }
 
