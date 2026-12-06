@@ -444,7 +444,7 @@ case $cmd in
         exit 0
         ;;
     completion) print_completion "$arg1"; exit 0 ;;
-    check | install | kwin | enable | disable | status | log) ;;
+    check | install | kwin | gone | enable | disable | status | log) ;;
     *) usage_error "unknown command '$cmd'" ;;
 esac
 if [ "$cmd" != completion ] && [ "$nargs" -gt 0 ]; then usage_error "unexpected argument '$arg1'"; fi
@@ -464,7 +464,7 @@ mkdir -p "$state"
 
 say() { $quiet || echo "$*"; }
 err() { echo "kiri-update: $*" >&2; }
-log() { printf '%s %s\n' "$(date '+%F %T')" "$*" >>"$logfile"; }
+log() { printf '%s %s\n' "$(date '+%F %T')" "$*" 2>/dev/null >>"$logfile" || true; }
 [ -f "$logfile" ] && [ "$(wc -c <"$logfile")" -gt 200000 ] && tail -n 500 "$logfile" >"$logfile.tmp" && mv "$logfile.tmp" "$logfile"
 
 # one run at a time (the timer, the path unit and the login unit can overlap)
@@ -607,6 +607,33 @@ cmd_kwin() {
     notify "$(i18n "Kiri's effects were rebuilt")" "$(i18nf "Kiri's effects were rebuilt for KWin %1, log out and in" "$cur")"
 }
 
+# gone: the Kiri script is no longer in KWin's script folder while the rest of a full install is still here. System
+# Settings > KWin Scripts (and the KDE Store's "Get New" page) delete only that folder, so the effects, the timers and
+# the commands would stay for good: this runs the copy of uninstall.sh that install.sh keeps (settings are kept, as
+# without --purge). Run by kiri-update-gone.path whenever the script folder changes, and by the daily check.
+cmd_gone() {
+    sdir=$data/kwin/scripts/kiri
+    [ ! -e "$sdir/metadata.json" ] || return 0
+    [ -f "$state/release/uninstall.sh" ] || return 0
+    # install.sh and an update remove the script and install it again: wait, and look again
+    sleep "${KIRI_GONE_SECS:-300}"
+    [ ! -e "$sdir/metadata.json" ] || return 0
+    log "the Kiri script was removed from $data/kwin/scripts: removing the rest of Kiri"
+    notify "$(i18n "Kiri was removed")" "$(i18n "Its script is gone, so Kiri's effects, commands and updater are being removed too.")" || true
+    copy=$(mktemp) || return 1
+    cp "$state/release/uninstall.sh" "$copy" || { rm -f "$copy"; return 1; }
+    rc=0
+    sh "$copy" --yes >"${TMPDIR:-/tmp}/kiri-gone-uninstall.log" 2>&1 || rc=$?
+    rm -f "$copy"
+    if [ "$rc" -ne 0 ]; then
+        notify "$(i18n "Kiri could not be removed completely")" "$(i18nf "Run the uninstaller yourself. Log: %1" "${TMPDIR:-/tmp}/kiri-gone-uninstall.log")" || true
+        return "$rc"
+    fi
+    rm -f "${TMPDIR:-/tmp}/kiri-gone-uninstall.log"
+    notify "$(i18n "Kiri was removed completely")" "$(i18n "Log out and in so KWin lets go of Kiri's effects.")" || true
+    return 0
+}
+
 cmd_check() {
     if fetch_release; then
         cur=$(version)
@@ -624,6 +651,7 @@ cmd_check() {
         fi
     fi
     cmd_kwin
+    cmd_gone
     return 0
 }
 
@@ -716,6 +744,7 @@ case $cmd in
     check) lock; cmd_check ;;
     install) lock; cmd_install ;;
     kwin) lock; cmd_kwin ;;
+    gone) lock; cmd_gone ;;
     enable) cmd_systemd on ;;
     disable) cmd_systemd off ;;
     status) cmd_status ;;

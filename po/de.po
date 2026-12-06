@@ -96,7 +96,9 @@ msgstr "Federung"
 
 #: effect-cpp/config/AnimationEditor.h:507
 msgid "The damping ratio: 1 is no bounce at all, lower values bounce more"
-msgstr "Das Dämpfungsverhältnis: 1 bedeutet kein Nachschwingen, kleinere Werte schwingen stärker nach"
+msgstr ""
+"Das Dämpfungsverhältnis: 1 bedeutet kein Nachschwingen, kleinere Werte "
+"schwingen stärker nach"
 
 #: effect-cpp/config/AnimationEditor.h:508
 msgid "Stiffness"
@@ -111,8 +113,14 @@ msgid "Duration"
 msgstr "Dauer"
 
 #: effect-cpp/config/AnimationEditor.h:539
-msgid "This is not an animation in niri's format, so the default is used. Edit it here (off, spring 1 800 0.0001, ease-out-expo 150, cubic-bezier 200 0.25 0.1 0.25 1) or use Reset."
-msgstr "Das ist keine Animation im Format von niri, daher gilt der Standardwert. Bearbeiten Sie sie hier (off, spring 1 800 0.0001, ease-out-expo 150, cubic-bezier 200 0.25 0.1 0.25 1) oder wählen Sie „Zurücksetzen“."
+msgid ""
+"This is not an animation in niri's format, so the default is used. Edit it "
+"here (off, spring 1 800 0.0001, ease-out-expo 150, cubic-bezier 200 0.25 0.1 "
+"0.25 1) or use Reset."
+msgstr ""
+"Das ist keine Animation im Format von niri, daher gilt der Standardwert. "
+"Bearbeiten Sie sie hier (off, spring 1 800 0.0001, ease-out-expo 150, cubic-"
+"bezier 200 0.25 0.1 0.25 1) oder wählen Sie „Zurücksetzen“."
 
 #: effect-cpp/config/GestureEditor.h:31
 msgid "Swipe down"
@@ -159,12 +167,21 @@ msgid "Each row binds a touchpad gesture to an action."
 msgstr "Jede Zeile verbindet eine Touchpad-Geste mit einer Aktion."
 
 #: effect-cpp/config/GestureEditor.h:321
-msgid "Same fingers, gesture and modifiers as a bind above: only the first one works."
-msgstr "Dieselben Finger, dieselbe Geste und dieselben Modifikatoren wie bei einer Belegung weiter oben: Nur die erste funktioniert."
+msgid ""
+"Same fingers, gesture and modifiers as a bind above: only the first one "
+"works."
+msgstr ""
+"Dieselben Finger, dieselbe Geste und dieselben Modifikatoren wie bei einer "
+"Belegung weiter oben: Nur die erste funktioniert."
 
 #: effect-cpp/config/GestureEditor.h:338
-msgid "This line is not a valid gesture bind, so it does nothing. Edit it here or remove it; it is kept as it is."
-msgstr "Diese Zeile ist keine gültige Gesten-Belegung und bewirkt daher nichts. Bearbeiten Sie sie hier oder entfernen Sie sie; sie bleibt unverändert erhalten."
+msgid ""
+"This line is not a valid gesture bind, so it does nothing. Edit it here or "
+"remove it; it is kept as it is."
+msgstr ""
+"Diese Zeile ist keine gültige Gesten-Belegung und bewirkt daher nichts. "
+"Bearbeiten Sie sie hier oder entfernen Sie sie; sie bleibt unverändert "
+"erhalten."
 
 #: effect-cpp/config/GestureEditor.h:377
 msgid "%1 fingers"
@@ -203,8 +220,14 @@ msgid "The action follows your fingers; letting go early cancels it"
 msgstr "Die Aktion folgt Ihren Fingern; zu frühes Loslassen bricht sie ab"
 
 #: effect-cpp/config/GestureEditor.h:511
-msgid "On release: the action runs when you let go past the threshold. At the threshold: it runs as soon as the travel passes it. Every: it runs again for every this many units of travel."
-msgstr "Beim Loslassen: Die Aktion läuft, wenn Sie nach der Schwelle loslassen. Bei Schwelle: Sie läuft, sobald der Weg die Schwelle erreicht. Alle: Sie läuft erneut nach jeweils so vielen Einheiten Weg."
+msgid ""
+"On release: the action runs when you let go past the threshold. At the "
+"threshold: it runs as soon as the travel passes it. Every: it runs again for "
+"every this many units of travel."
+msgstr ""
+"Beim Loslassen: Die Aktion läuft, wenn Sie nach der Schwelle loslassen. Bei "
+"Schwelle: Sie läuft, sobald der Weg die Schwelle erreicht. Alle: Sie läuft "
+"erneut nach jeweils so vielen Einheiten Weg."
 
 #: effect-cpp/config/JsonEditCommon.h:370
 msgid "(everything is set)"
@@ -243,8 +266,13 @@ msgid "Duplicate"
 msgstr "Duplizieren"
 
 #: effect-cpp/config/JsonEditCommon.h:689
-msgid "The saved text is not valid here, so it cannot be shown as cards. It is kept as it is, shown below. Starting over clears it."
-msgstr "Der gespeicherte Text ist hier ungültig und kann daher nicht als Karten angezeigt werden. Er bleibt unverändert erhalten und steht unten. „Neu beginnen“ löscht ihn."
+msgid ""
+"The saved text is not valid here, so it cannot be shown as cards. It is kept "
+"as it is, shown below. Starting over clears it."
+msgstr ""
+"Der gespeicherte Text ist hier ungültig und kann daher nicht als Karten "
+"angezeigt werden. Er bleibt unverändert erhalten und steht unten. „Neu "
+"beginnen“ löscht ihn."
 
 #: effect-cpp/config/JsonEditCommon.h:697
 msgid "Start over (clears it)"
@@ -262,13 +290,17 @@ msgstr "Das Kiri-Paket wurde nicht gefunden"
 msgid ""
 "Could not read %1\n"
 "\n"
-"This happens when Kiri is installed from the source code instead of a release.\n"
-"Install kiri_<version>.tar.gz from https://github.com/SeniorMatt/kiri/releases with ./install.sh."
+"This happens when Kiri is installed from the source code instead of a "
+"release.\n"
+"Install kiri_<version>.tar.gz from https://github.com/SeniorMatt/kiri/"
+"releases with ./install.sh."
 msgstr ""
 "%1 konnte nicht gelesen werden\n"
 "\n"
-"Das passiert, wenn Kiri aus dem Quellcode statt aus einem Release installiert wurde.\n"
-"Installieren Sie kiri_<Version>.tar.gz von https://github.com/SeniorMatt/kiri/releases mit ./install.sh."
+"Das passiert, wenn Kiri aus dem Quellcode statt aus einem Release "
+"installiert wurde.\n"
+"Installieren Sie kiri_<Version>.tar.gz von https://github.com/SeniorMatt/"
+"kiri/releases mit ./install.sh."
 
 #: effect-cpp/config/KiriConfig.cpp:911
 msgid "No shortcut matches"
@@ -279,8 +311,13 @@ msgid "%1 more matches, type more to narrow them down"
 msgstr "Weitere Treffer: %1, verfeinern Sie die Suche"
 
 #: effect-cpp/config/KiriConfig.cpp:1096
-msgid "Programs with a shortcut in System Settings. The hotkey overlay lists the ones with a Meta key as \"Spawn <name>\"; tick or untick one to change that."
-msgstr "Programme mit einem Tastenkürzel in den Systemeinstellungen. Die Tastenkürzel-Übersicht listet die mit einer Meta-Taste als „Spawn <Name>“; setzen oder entfernen Sie das Häkchen, um das zu ändern."
+msgid ""
+"Programs with a shortcut in System Settings. The hotkey overlay lists the "
+"ones with a Meta key as \"Spawn <name>\"; tick or untick one to change that."
+msgstr ""
+"Programme mit einem Tastenkürzel in den Systemeinstellungen. Die "
+"Tastenkürzel-Übersicht listet die mit einer Meta-Taste als „Spawn <Name>“; "
+"setzen oder entfernen Sie das Häkchen, um das zu ändern."
 
 #: effect-cpp/config/KiriConfig.cpp:1101
 msgid "Program"
@@ -303,24 +340,43 @@ msgid "Desktops that always exist, at the top, in this order."
 msgstr "Arbeitsflächen, die immer existieren, oben, in dieser Reihenfolge."
 
 #: effect-cpp/config/KiriConfig.cpp:1206
-msgid "The first name is what \"Desktop: focus named 1\" goes to, the second is for 2, and so on."
-msgstr "Der erste Name ist das Ziel von „Arbeitsfläche: zur benannten 1 wechseln“, der zweite gehört zu 2 und so weiter."
+msgid ""
+"The first name is what \"Desktop: focus named 1\" goes to, the second is for "
+"2, and so on."
+msgstr ""
+"Der erste Name ist das Ziel von „Arbeitsfläche: zur benannten 1 wechseln“, "
+"der zweite gehört zu 2 und so weiter."
 
 #: effect-cpp/config/KiriConfig.cpp:1282
 msgid "Import niri config..."
 msgstr "niri-Konfiguration importieren …"
 
 #: effect-cpp/config/KiriConfig.cpp:1283
-msgid "Convert a niri config.kdl into this dialog's settings, shortcuts and window rules, once. Nothing is saved until you press Apply. Things Kiri has no use for are listed afterwards."
-msgstr "Wandelt einmalig eine config.kdl von niri in Einstellungen, Tastenkürzel und Fensterregeln dieses Dialogs um. Nichts wird gespeichert, bis Sie „Anwenden“ drücken. Was Kiri nicht braucht, wird anschließend aufgelistet."
+msgid ""
+"Convert a niri config.kdl into this dialog's settings, shortcuts and window "
+"rules, once. Nothing is saved until you press Apply. Things Kiri has no use "
+"for are listed afterwards."
+msgstr ""
+"Wandelt einmalig eine config.kdl von niri in Einstellungen, Tastenkürzel und "
+"Fensterregeln dieses Dialogs um. Nichts wird gespeichert, bis Sie „Anwenden“ "
+"drücken. Was Kiri nicht braucht, wird anschließend aufgelistet."
 
 #: effect-cpp/config/KiriConfig.cpp:1318
-msgid "The converter niri2kiri was not found. It is installed by Kiri's install.sh (as ~/.local/bin/niri2kiri); run ./install.sh again from the release, or copy tools/niri2kiri.py to ~/.local/bin/niri2kiri."
-msgstr "Der Konverter niri2kiri wurde nicht gefunden. Er wird von Kiris install.sh installiert (als ~/.local/bin/niri2kiri); führen Sie ./install.sh aus dem Release erneut aus oder kopieren Sie tools/niri2kiri.py nach ~/.local/bin/niri2kiri."
+msgid ""
+"The converter niri2kiri was not found. It is installed by Kiri's install.sh "
+"(as ~/.local/bin/niri2kiri); run ./install.sh again from the release, or "
+"copy tools/niri2kiri.py to ~/.local/bin/niri2kiri."
+msgstr ""
+"Der Konverter niri2kiri wurde nicht gefunden. Er wird von Kiris install.sh "
+"installiert (als ~/.local/bin/niri2kiri); führen Sie ./install.sh aus dem "
+"Release erneut aus oder kopieren Sie tools/niri2kiri.py nach ~/.local/bin/"
+"niri2kiri."
 
 #: effect-cpp/config/KiriConfig.cpp:1326
 msgid "Import the config pasted in the box below (Yes), or choose a file (No)?"
-msgstr "Die Konfiguration aus dem Feld unten importieren (Ja) oder eine Datei wählen (Nein)?"
+msgstr ""
+"Die Konfiguration aus dem Feld unten importieren (Ja) oder eine Datei wählen "
+"(Nein)?"
 
 #: effect-cpp/config/KiriConfig.cpp:1335
 msgid "Choose a niri config"
@@ -343,18 +399,26 @@ msgid "niri2kiri printed something unexpected (%1)."
 msgstr "niri2kiri hat etwas Unerwartetes ausgegeben (%1)."
 
 #: effect-cpp/config/KiriConfig.cpp:1427
-msgid "Filled in %1 settings and %2 shortcut keys in this dialog (%3 of them already had that value). Press Apply to save them."
-msgstr "In diesem Dialog wurden %1 Einstellungen und %2 Tastenkürzel eingetragen (davon hatten %3 bereits diesen Wert). Drücken Sie „Anwenden“, um sie zu speichern."
+msgid ""
+"Filled in %1 settings and %2 shortcut keys in this dialog (%3 of them "
+"already had that value). Press Apply to save them."
+msgstr ""
+"In diesem Dialog wurden %1 Einstellungen und %2 Tastenkürzel eingetragen "
+"(davon hatten %3 bereits diesen Wert). Drücken Sie „Anwenden“, um sie zu "
+"speichern."
 
 #: effect-cpp/config/KiriConfig.cpp:1430
 msgid ""
 "\n"
 "\n"
-"%1 binds that start programs were not imported. To turn them into Plasma shortcuts, run: niri2kiri --apply <your config.kdl>"
+"%1 binds that start programs were not imported. To turn them into Plasma "
+"shortcuts, run: niri2kiri --apply <your config.kdl>"
 msgstr ""
 "\n"
 "\n"
-"%1 Belegungen, die Programme starten, wurden nicht importiert. Um daraus Plasma-Tastenkürzel zu machen, führen Sie aus: niri2kiri --apply <Ihre config.kdl>"
+"%1 Belegungen, die Programme starten, wurden nicht importiert. Um daraus "
+"Plasma-Tastenkürzel zu machen, führen Sie aus: niri2kiri --apply <Ihre "
+"config.kdl>"
 
 #: effect-cpp/config/KiriConfig.cpp:1432
 msgid ""
@@ -370,11 +434,13 @@ msgstr ""
 msgid ""
 "\n"
 "\n"
-"\"Use this niri config\" was switched off, so the pasted text no longer overrides your settings."
+"\"Use this niri config\" was switched off, so the pasted text no longer "
+"overrides your settings."
 msgstr ""
 "\n"
 "\n"
-"„Diese niri-Konfiguration verwenden“ wurde ausgeschaltet, daher überschreibt der eingefügte Text Ihre Einstellungen nicht mehr."
+"„Diese niri-Konfiguration verwenden“ wurde ausgeschaltet, daher überschreibt "
+"der eingefügte Text Ihre Einstellungen nicht mehr."
 
 #: effect-cpp/config/KiriConfig.cpp:1437
 msgid "%1: no setting on this page"
@@ -397,8 +463,12 @@ msgid "%1 is also %2"
 msgstr "%1 ist auch %2"
 
 #: effect-cpp/config/KiriConfig.cpp:1721
-msgid "Both actions use this key; only one of them gets it. Change one of them in System Settings > Shortcuts."
-msgstr "Beide Aktionen verwenden diese Taste; nur eine bekommt sie. Ändern Sie eine davon unter Systemeinstellungen > Tastenkürzel."
+msgid ""
+"Both actions use this key; only one of them gets it. Change one of them in "
+"System Settings > Shortcuts."
+msgstr ""
+"Beide Aktionen verwenden diese Taste; nur eine bekommt sie. Ändern Sie eine "
+"davon unter Systemeinstellungen > Tastenkürzel."
 
 #: effect-cpp/config/KiriConfig.cpp:1813
 msgid "Reset page"
@@ -453,8 +523,12 @@ msgid "Edit as text"
 msgstr "Als Text bearbeiten"
 
 #: effect-cpp/config/ListEditorCommon.h:253
-msgid "The setting as plain text. A line the editor does not understand is kept and shown with a warning."
-msgstr "Die Einstellung als einfacher Text. Eine Zeile, die der Editor nicht versteht, bleibt erhalten und wird mit einer Warnung angezeigt."
+msgid ""
+"The setting as plain text. A line the editor does not understand is kept and "
+"shown with a warning."
+msgstr ""
+"Die Einstellung als einfacher Text. Eine Zeile, die der Editor nicht "
+"versteht, bleibt erhalten und wird mit einer Warnung angezeigt."
 
 #: effect-cpp/config/ListEditorCommon.h:327
 msgid "Edit as text..."
@@ -462,7 +536,9 @@ msgstr "Als Text bearbeiten …"
 
 #: effect-cpp/config/ListEditorCommon.h:329
 msgid "Show this setting as plain text: to read it, or to paste a whole list"
-msgstr "Diese Einstellung als einfachen Text zeigen: zum Lesen oder um eine ganze Liste einzufügen"
+msgstr ""
+"Diese Einstellung als einfachen Text zeigen: zum Lesen oder um eine ganze "
+"Liste einzufügen"
 
 #: effect-cpp/config/ListEditorCommon.h:508
 msgid "No entries"
@@ -534,7 +610,9 @@ msgstr "Bildschirm:"
 
 #: effect-cpp/config/OverridesEditor.h:97
 msgid "The connector name (DP-1) or \"Make Model Serial\" of the screen"
-msgstr "Der Anschlussname (DP-1) oder „Hersteller Modell Seriennummer“ des Bildschirms"
+msgstr ""
+"Der Anschlussname (DP-1) oder „Hersteller Modell Seriennummer“ des "
+"Bildschirms"
 
 #: effect-cpp/config/OverridesEditor.h:103
 msgid "the name of the virtual desktop"
@@ -549,12 +627,20 @@ msgid "Add setting"
 msgstr "Einstellung hinzufügen"
 
 #: effect-cpp/config/OverridesEditor.h:128
-msgid "Each card changes the layout, the overview backdrop color or the hot corners of one output."
-msgstr "Jede Karte ändert das Layout, die Hintergrundfarbe der Übersicht oder die aktiven Ecken eines Bildschirms."
+msgid ""
+"Each card changes the layout, the overview backdrop color or the hot corners "
+"of one output."
+msgstr ""
+"Jede Karte ändert das Layout, die Hintergrundfarbe der Übersicht oder die "
+"aktiven Ecken eines Bildschirms."
 
 #: effect-cpp/config/OverridesEditor.h:129
-msgid "Each card changes layout settings on the virtual desktop of that name. It wins over the output's layout."
-msgstr "Jede Karte ändert Layout-Einstellungen auf der virtuellen Arbeitsfläche mit diesem Namen. Sie hat Vorrang vor dem Layout des Bildschirms."
+msgid ""
+"Each card changes layout settings on the virtual desktop of that name. It "
+"wins over the output's layout."
+msgstr ""
+"Jede Karte ändert Layout-Einstellungen auf der virtuellen Arbeitsfläche mit "
+"diesem Namen. Sie hat Vorrang vor dem Layout des Bildschirms."
 
 #: effect-cpp/config/OverridesEditor.h:130
 msgid "Add desktop"
@@ -601,8 +687,12 @@ msgid "Middle button"
 msgstr "Mittlere Taste"
 
 #: effect-cpp/config/PointerBindEditor.h:296
-msgid "Each row binds the mouse wheel or a mouse button, with the keys held, to an action."
-msgstr "Jede Zeile verbindet das Mausrad oder eine Maustaste, bei gehaltenen Tasten, mit einer Aktion."
+msgid ""
+"Each row binds the mouse wheel or a mouse button, with the keys held, to an "
+"action."
+msgstr ""
+"Jede Zeile verbindet das Mausrad oder eine Maustaste, bei gehaltenen Tasten, "
+"mit einer Aktion."
 
 #: effect-cpp/config/PointerBindEditor.h:297
 msgid "Add bind"
@@ -610,23 +700,37 @@ msgstr "Belegung hinzufügen"
 
 #: effect-cpp/config/PointerBindEditor.h:364
 msgid "Same modifiers and trigger as a bind above: both would run."
-msgstr "Dieselben Modifikatoren und derselbe Auslöser wie bei einer Belegung weiter oben: Beide würden ausgeführt."
+msgstr ""
+"Dieselben Modifikatoren und derselbe Auslöser wie bei einer Belegung weiter "
+"oben: Beide würden ausgeführt."
 
 #: effect-cpp/config/PointerBindEditor.h:377
-msgid "This line is not a valid mouse bind, so it does nothing. Edit it here or remove it; it is kept as it is."
-msgstr "Diese Zeile ist keine gültige Maus-Belegung und bewirkt daher nichts. Bearbeiten Sie sie hier oder entfernen Sie sie; sie bleibt unverändert erhalten."
+msgid ""
+"This line is not a valid mouse bind, so it does nothing. Edit it here or "
+"remove it; it is kept as it is."
+msgstr ""
+"Diese Zeile ist keine gültige Maus-Belegung und bewirkt daher nichts. "
+"Bearbeiten Sie sie hier oder entfernen Sie sie; sie bleibt unverändert "
+"erhalten."
 
 #: effect-cpp/config/PointerBindEditor.h:386
-msgid "Keys or mouse buttons that must be held (a held mouse button works with the wheel)"
-msgstr "Tasten oder Maustasten, die gehalten werden müssen (eine gehaltene Maustaste funktioniert mit dem Mausrad)"
+msgid ""
+"Keys or mouse buttons that must be held (a held mouse button works with the "
+"wheel)"
+msgstr ""
+"Tasten oder Maustasten, die gehalten werden müssen (eine gehaltene Maustaste "
+"funktioniert mit dem Mausrad)"
 
 #: effect-cpp/config/PointerBindEditor.h:396
 msgid "No cooldown"
 msgstr "Keine Pause"
 
 #: effect-cpp/config/PointerBindEditor.h:397
-msgid "The bind runs at most once in this time (a wheel notch gives many events)"
-msgstr "Die Belegung wird höchstens einmal in dieser Zeit ausgeführt (eine Rasterung des Mausrads erzeugt viele Ereignisse)"
+msgid ""
+"The bind runs at most once in this time (a wheel notch gives many events)"
+msgstr ""
+"Die Belegung wird höchstens einmal in dieser Zeit ausgeführt (eine Rasterung "
+"des Mausrads erzeugt viele Ereignisse)"
 
 #: effect-cpp/config/PointerBindEditor.h:398
 msgid "Remove this bind"
@@ -653,8 +757,13 @@ msgid "This class has a rule above already."
 msgstr "Für diese Klasse gibt es oben bereits eine Regel."
 
 #: effect-cpp/config/SimpleRuleEditors.h:249
-msgid "This line is not a rule of the form class=width with a width in % or px, so it does nothing. Edit it here or remove it; it is kept as it is."
-msgstr "Diese Zeile ist keine Regel der Form Klasse=Breite mit einer Breite in % oder px und bewirkt daher nichts. Bearbeiten Sie sie hier oder entfernen Sie sie; sie bleibt unverändert erhalten."
+msgid ""
+"This line is not a rule of the form class=width with a width in % or px, so "
+"it does nothing. Edit it here or remove it; it is kept as it is."
+msgstr ""
+"Diese Zeile ist keine Regel der Form Klasse=Breite mit einer Breite in % "
+"oder px und bewirkt daher nichts. Bearbeiten Sie sie hier oder entfernen Sie "
+"sie; sie bleibt unverändert erhalten."
 
 #: effect-cpp/config/SimpleRuleEditors.h:260
 msgid "Remove this rule"
@@ -666,7 +775,8 @@ msgstr "Name hinzufügen"
 
 #: effect-cpp/config/SimpleRuleEditors.h:406
 msgid "This name is listed above already, so this one is ignored."
-msgstr "Dieser Name steht oben bereits in der Liste, daher wird dieser ignoriert."
+msgstr ""
+"Dieser Name steht oben bereits in der Liste, daher wird dieser ignoriert."
 
 #: effect-cpp/config/SimpleRuleEditors.h:422
 msgid "Name"
@@ -758,7 +868,9 @@ msgstr "Hinter dem Fenster zeichnen"
 
 #: effect-cpp/config/WindowRulesEditor.h:99
 msgid "Distance from the corner or edge; a share of the screen below 1 as niri"
-msgstr "Abstand von der Ecke oder vom Rand; ein Anteil des Bildschirms unter 1, wie bei niri"
+msgstr ""
+"Abstand von der Ecke oder vom Rand; ein Anteil des Bildschirms unter 1, wie "
+"bei niri"
 
 #: effect-cpp/config/WindowRulesEditor.h:99
 msgid "X"
@@ -853,8 +965,12 @@ msgid "Draw the border with a background"
 msgstr "Rahmen mit Hintergrund zeichnen"
 
 #: effect-cpp/config/WindowRulesEditor.h:130
-msgid "false: the border and focus ring are outlines only; true: a solid rectangle under the window"
-msgstr "false: Rahmen und Fokusring sind nur Umrisse; true: ein ausgefülltes Rechteck unter dem Fenster"
+msgid ""
+"false: the border and focus ring are outlines only; true: a solid rectangle "
+"under the window"
+msgstr ""
+"false: Rahmen und Fokusring sind nur Umrisse; true: ein ausgefülltes "
+"Rechteck unter dem Fenster"
 
 #: effect-cpp/config/WindowRulesEditor.h:131
 msgid "Bob up and down (baba is float)"
@@ -866,7 +982,8 @@ msgstr "Dem Fenster mitteilen, dass es gekachelt ist"
 
 #: effect-cpp/config/WindowRulesEditor.h:132
 msgid "false lets the window keep its own rounded corners and shadow"
-msgstr "false: Das Fenster behält seine eigenen runden Ecken und seinen Schatten"
+msgstr ""
+"false: Das Fenster behält seine eigenen runden Ecken und seinen Schatten"
 
 #: effect-cpp/config/WindowRulesEditor.h:167
 msgid "Matches (all of them must hold; none = every window)"
@@ -913,29 +1030,71 @@ msgid "every window"
 msgstr "jedes Fenster"
 
 #: effect-cpp/config/WindowRulesEditor.h:330
-msgid "Each card is a rule like niri's window-rule: what it matches and what it sets. The last rule that sets a property wins."
-msgstr "Jede Karte ist eine Regel wie window-rule von niri: was sie erfasst und was sie festlegt. Die letzte Regel, die eine Eigenschaft festlegt, gewinnt."
+msgid ""
+"Each card is a rule like niri's window-rule: what it matches and what it "
+"sets. The last rule that sets a property wins."
+msgstr ""
+"Jede Karte ist eine Regel wie window-rule von niri: was sie erfasst und was "
+"sie festlegt. Die letzte Regel, die eine Eigenschaft festlegt, gewinnt."
 
 #. i18n: the title of the list of the most important keyboard shortcuts (niri's "Important Hotkeys")
-#: package/contents/ui/HotkeyOverlay.qml:250
+#: package/contents/ui/HotkeyOverlay.qml:252
 msgid "Important Hotkeys"
 msgstr "Wichtige Tastenkürzel"
 
 #. i18n: below the list when it is cut off; %1 is the number of shortcuts that are not shown
-#: package/contents/ui/HotkeyOverlay.qml:336
+#: package/contents/ui/HotkeyOverlay.qml:338
 msgid "%1 more, type to narrow down"
 msgid_plural "%1 more, type to narrow down"
 msgstr[0] "%1 weitere – tippen zum Eingrenzen"
 msgstr[1] "%1 weitere – tippen zum Eingrenzen"
 
 #. i18n: shown in the list of keyboard shortcuts when nothing is found / when there are none
-#: package/contents/ui/HotkeyOverlay.qml:344
+#: package/contents/ui/HotkeyOverlay.qml:346
 msgid "No hotkey matches"
 msgstr "Kein passendes Tastenkürzel"
 
-#: package/contents/ui/HotkeyOverlay.qml:344
+#: package/contents/ui/HotkeyOverlay.qml:346
 msgid "No hotkeys"
 msgstr "Keine Tastenkürzel"
+
+#. i18n: the title of the popup in the KDE Store version of Kiri
+#: package/contents/ui/LightInstall.qml:129
+msgid "This is the light version of Kiri"
+msgstr "Das ist die Light-Version von Kiri"
+
+#. i18n: the popup of the KDE Store version; the full version has these effects, built for the user's KWin
+#: package/contents/ui/LightInstall.qml:138
+msgid ""
+"It has no overview, no touchpad gestures and no window decorations (focus "
+"ring, borders, rounded corners). The full version adds them."
+msgstr ""
+"Sie hat keine Übersicht, keine Touchpad-Gesten und keine Fensterdekoration "
+"(Fokusring, Rahmen, runde Ecken). Die Vollversion bringt sie mit."
+
+#. i18n: the popup of the KDE Store version; %1 is a version number such as 1.3. A terminal opens, so the user sees every step
+#: package/contents/ui/LightInstall.qml:146
+msgid ""
+"A terminal opens that downloads Kiri %1 from GitHub, checks it and runs its "
+"installer."
+msgstr ""
+"Ein Terminal öffnet sich, lädt Kiri %1 von GitHub herunter, prüft es und "
+"startet das Installationsprogramm."
+
+#. i18n: a button of the popup of the KDE Store version: install the full version now
+#: package/contents/ui/LightInstall.qml:155
+msgid "Install full version"
+msgstr "Vollversion installieren"
+
+#. i18n: a button of the popup of the KDE Store version: close it, it comes back with the next version
+#: package/contents/ui/LightInstall.qml:161
+msgid "Not now"
+msgstr "Nicht jetzt"
+
+#. i18n: a button of the popup of the KDE Store version: never show it again
+#: package/contents/ui/LightInstall.qml:166
+msgid "Don't ask again"
+msgstr "Nicht mehr fragen"
 
 #: package/contents/ui/config.ui
 msgid " units"
@@ -946,24 +1105,73 @@ msgid "#RRGGBBAA, alpha allowed"
 msgstr "#RRGGBBAA, Transparenz erlaubt"
 
 #: package/contents/ui/config.ui
-msgid "A JSON array of rule objects like niri's window-rule, applied together with the simple rules; the last rule that sets a property wins. Match: class, caption (regexes for the whole string), appId, title (niri's regexes, matching anywhere), isFloating, isActive, isFocused, isActiveInColumn, isUrgent, atStartup; exclude: a list of such matches. Properties: tile (false = open-floating), width, height, fullscreen, maximized, maximizedToEdges, focused, workspace, columnDisplay, floatingPosition {x, y, relativeTo}, minWidth, minHeight, maxWidth, maxHeight, opacity, and the looks focusRing, border, shadow, tabIndicator, cornerRadius, clipToGeometry, drawBorderWithBackground (false: the border and focus ring are outlines only; true: a solid rectangle in their colour under the window, which shows through a see-through window; unset: true for a window that has no KWin title bar), babaIsFloat (the window bobs up and down), tiledState (niri's tiled-state: false lets the window keep its own rounded corners and shadow). Example: {\"appId\": \"^steam$\", \"title\": \"Friends List\", \"tile\": false}"
-msgstr "Ein JSON-Array von Regelobjekten wie window-rule von niri, zusammen mit den einfachen Regeln angewendet; die letzte Regel, die eine Eigenschaft festlegt, gewinnt. Bedingungen: class, caption (reguläre Ausdrücke für die ganze Zeichenkette), appId, title (reguläre Ausdrücke von niri, die irgendwo passen), isFloating, isActive, isFocused, isActiveInColumn, isUrgent, atStartup; exclude: eine Liste solcher Bedingungen. Eigenschaften: tile (false = schwebend öffnen), width, height, fullscreen, maximized, maximizedToEdges, focused, workspace, columnDisplay, floatingPosition {x, y, relativeTo}, minWidth, minHeight, maxWidth, maxHeight, opacity sowie die Darstellung focusRing, border, shadow, tabIndicator, cornerRadius, clipToGeometry, drawBorderWithBackground (false: Rahmen und Fokusring sind nur Umrisse; true: ein ausgefülltes Rechteck in ihrer Farbe unter dem Fenster, das durch ein durchsichtiges Fenster scheint; nicht gesetzt: true für ein Fenster ohne KWin-Titelleiste), babaIsFloat (das Fenster wippt auf und ab), tiledState (tiled-state von niri: false lässt dem Fenster seine eigenen runden Ecken und seinen Schatten). Beispiel: {\"appId\": \"^steam$\", \"title\": \"Friends List\", \"tile\": false}"
+msgid ""
+"A JSON array of rule objects like niri's window-rule, applied together with "
+"the simple rules; the last rule that sets a property wins. Match: class, "
+"caption (regexes for the whole string), appId, title (niri's regexes, "
+"matching anywhere), isFloating, isActive, isFocused, isActiveInColumn, "
+"isUrgent, atStartup; exclude: a list of such matches. Properties: tile "
+"(false = open-floating), width, height, fullscreen, maximized, "
+"maximizedToEdges, focused, workspace, columnDisplay, floatingPosition {x, y, "
+"relativeTo}, minWidth, minHeight, maxWidth, maxHeight, opacity, and the "
+"looks focusRing, border, shadow, tabIndicator, cornerRadius, clipToGeometry, "
+"drawBorderWithBackground (false: the border and focus ring are outlines "
+"only; true: a solid rectangle in their colour under the window, which shows "
+"through a see-through window; unset: true for a window that has no KWin "
+"title bar), babaIsFloat (the window bobs up and down), tiledState (niri's "
+"tiled-state: false lets the window keep its own rounded corners and shadow). "
+"Example: {\"appId\": \"^steam$\", \"title\": \"Friends List\", \"tile\": "
+"false}"
+msgstr ""
+"Ein JSON-Array von Regelobjekten wie window-rule von niri, zusammen mit den "
+"einfachen Regeln angewendet; die letzte Regel, die eine Eigenschaft "
+"festlegt, gewinnt. Bedingungen: class, caption (reguläre Ausdrücke für die "
+"ganze Zeichenkette), appId, title (reguläre Ausdrücke von niri, die irgendwo "
+"passen), isFloating, isActive, isFocused, isActiveInColumn, isUrgent, "
+"atStartup; exclude: eine Liste solcher Bedingungen. Eigenschaften: tile "
+"(false = schwebend öffnen), width, height, fullscreen, maximized, "
+"maximizedToEdges, focused, workspace, columnDisplay, floatingPosition {x, y, "
+"relativeTo}, minWidth, minHeight, maxWidth, maxHeight, opacity sowie die "
+"Darstellung focusRing, border, shadow, tabIndicator, cornerRadius, "
+"clipToGeometry, drawBorderWithBackground (false: Rahmen und Fokusring sind "
+"nur Umrisse; true: ein ausgefülltes Rechteck in ihrer Farbe unter dem "
+"Fenster, das durch ein durchsichtiges Fenster scheint; nicht gesetzt: true "
+"für ein Fenster ohne KWin-Titelleiste), babaIsFloat (das Fenster wippt auf "
+"und ab), tiledState (tiled-state von niri: false lässt dem Fenster seine "
+"eigenen runden Ecken und seinen Schatten). Beispiel: {\"appId\": \"^steam$"
+"\", \"title\": \"Friends List\", \"tile\": false}"
 
 #: package/contents/ui/config.ui
-msgid "A lone column fills the width of the screen; it goes back to its own width when another column appears. Columns you resized yourself are left alone"
-msgstr "Eine einzelne Spalte füllt die Breite des Bildschirms; sie kehrt zu ihrer eigenen Breite zurück, wenn eine weitere Spalte erscheint. Spalten, deren Größe Sie selbst geändert haben, bleiben unberührt"
+msgid ""
+"A lone column fills the width of the screen; it goes back to its own width "
+"when another column appears. Columns you resized yourself are left alone"
+msgstr ""
+"Eine einzelne Spalte füllt die Breite des Bildschirms; sie kehrt zu ihrer "
+"eigenen Breite zurück, wenn eine weitere Spalte erscheint. Spalten, deren "
+"Größe Sie selbst geändert haben, bleiben unberührt"
 
 #: package/contents/ui/config.ui
 msgid "A lone column is centered even if the other settings would not"
-msgstr "Eine einzelne Spalte wird zentriert, auch wenn die anderen Einstellungen das nicht täten"
+msgstr ""
+"Eine einzelne Spalte wird zentriert, auch wenn die anderen Einstellungen das "
+"nicht täten"
 
 #: package/contents/ui/config.ui
-msgid "A plain wheel notch over the tab indicator of a tabbed column focuses the next (down, right) or previous (up, left) window of the column, and the window underneath does not scroll. Touchpad scrolling is not used"
-msgstr "Eine einzelne Rasterung des Mausrads über der Reiteranzeige einer Spalte mit Reitern wählt das nächste (nach unten, rechts) oder vorherige (nach oben, links) Fenster der Spalte; das Fenster darunter scrollt nicht. Scrollen mit dem Touchpad wird nicht verwendet"
+msgid ""
+"A plain wheel notch over the tab indicator of a tabbed column focuses the "
+"next (down, right) or previous (up, left) window of the column, and the "
+"window underneath does not scroll. Touchpad scrolling is not used"
+msgstr ""
+"Eine einzelne Rasterung des Mausrads über der Reiteranzeige einer Spalte mit "
+"Reitern wählt das nächste (nach unten, rechts) oder vorherige (nach oben, "
+"links) Fenster der Spalte; das Fenster darunter scrollt nicht. Scrollen mit "
+"dem Touchpad wird nicht verwendet"
 
 #: package/contents/ui/config.ui
 msgid "A shadow under every desktop in the overview (niri's workspace-shadow)"
-msgstr "Ein Schatten unter jeder Arbeitsfläche in der Übersicht (workspace-shadow von niri)"
+msgstr ""
+"Ein Schatten unter jeder Arbeitsfläche in der Übersicht (workspace-shadow "
+"von niri)"
 
 #: package/contents/ui/config.ui
 msgid "A soft shadow under every window, like niri's"
@@ -991,7 +1199,9 @@ msgstr "Alle Animationen"
 
 #: package/contents/ui/config.ui
 msgid "Also draw the shadow under the window itself, for see-through windows"
-msgstr "Den Schatten auch unter dem Fenster selbst zeichnen, für durchsichtige Fenster"
+msgstr ""
+"Den Schatten auch unter dem Fenster selbst zeichnen, für durchsichtige "
+"Fenster"
 
 #: package/contents/ui/config.ui
 msgid "Alt"
@@ -1062,8 +1272,11 @@ msgid "Blur radius of the shadow"
 msgstr "Unschärferadius des Schattens"
 
 #: package/contents/ui/config.ui
-msgid "Blurred wallpaper behind the desktops (instead of the plain backdrop color)"
-msgstr "Unscharfes Hintergrundbild hinter den Arbeitsflächen (statt der einfachen Hintergrundfarbe)"
+msgid ""
+"Blurred wallpaper behind the desktops (instead of the plain backdrop color)"
+msgstr ""
+"Unscharfes Hintergrundbild hinter den Arbeitsflächen (statt der einfachen "
+"Hintergrundfarbe)"
 
 #: package/contents/ui/config.ui
 msgid "Border"
@@ -1139,7 +1352,8 @@ msgstr "Farbe"
 
 #: package/contents/ui/config.ui
 msgid "Color behind the desktops in the overview (niri's backdrop-color)"
-msgstr "Farbe hinter den Arbeitsflächen in der Übersicht (backdrop-color von niri)"
+msgstr ""
+"Farbe hinter den Arbeitsflächen in der Übersicht (backdrop-color von niri)"
 
 #: package/contents/ui/config.ui
 msgid "Color shown around a full-screen window that does not fill the screen"
@@ -1286,8 +1500,13 @@ msgid "Desktops"
 msgstr "Arbeitsflächen"
 
 #: package/contents/ui/config.ui
-msgid "Desktops that always exist, at the top, in this order (niri: workspace \"name\"). A JSON list, e.g. [\"web\", \"chat\"]. The niri import fills it"
-msgstr "Arbeitsflächen, die immer existieren, oben, in dieser Reihenfolge (niri: workspace \"name\"). Eine JSON-Liste, z. B. [\"web\", \"chat\"]. Der niri-Import füllt sie"
+msgid ""
+"Desktops that always exist, at the top, in this order (niri: workspace "
+"\"name\"). A JSON list, e.g. [\"web\", \"chat\"]. The niri import fills it"
+msgstr ""
+"Arbeitsflächen, die immer existieren, oben, in dieser Reihenfolge (niri: "
+"workspace \"name\"). Eine JSON-Liste, z. B. [\"web\", \"chat\"]. Der niri-"
+"Import füllt sie"
 
 #: package/contents/ui/config.ui
 msgid "Display normal"
@@ -1322,8 +1541,12 @@ msgid "Dragging a tiled window takes it out of the grid"
 msgstr "Das Ziehen eines gekachelten Fensters nimmt es aus dem Raster"
 
 #: package/contents/ui/config.ui
-msgid "Dragging a window this close to the left or right screen edge scrolls the columns (niri dnd-edge-view-scroll trigger-width)"
-msgstr "Wird ein Fenster so nah an den linken oder rechten Bildschirmrand gezogen, scrollen die Spalten (dnd-edge-view-scroll trigger-width von niri)"
+msgid ""
+"Dragging a window this close to the left or right screen edge scrolls the "
+"columns (niri dnd-edge-view-scroll trigger-width)"
+msgstr ""
+"Wird ein Fenster so nah an den linken oder rechten Bildschirmrand gezogen, "
+"scrollen die Spalten (dnd-edge-view-scroll trigger-width von niri)"
 
 #: package/contents/ui/config.ui
 msgid "Dragging windows"
@@ -1370,8 +1593,17 @@ msgid "Equalize visible columns"
 msgstr "Sichtbare Spalten angleichen"
 
 #: package/contents/ui/config.ui
-msgid "Every tiled window's shadow is drawn below all tiled windows, so it falls only on the gaps and the wallpaper, not on the neighbouring windows (niri lets the focused window's shadow fall on them). Floating windows still cast onto tiled ones"
-msgstr "Der Schatten jedes gekachelten Fensters wird unter allen gekachelten Fenstern gezeichnet und fällt daher nur auf die Lücken und das Hintergrundbild, nicht auf die Nachbarfenster (bei niri fällt der Schatten des Fensters mit Fokus auf sie). Schwebende Fenster werfen weiterhin Schatten auf gekachelte"
+msgid ""
+"Every tiled window's shadow is drawn below all tiled windows, so it falls "
+"only on the gaps and the wallpaper, not on the neighbouring windows (niri "
+"lets the focused window's shadow fall on them). Floating windows still cast "
+"onto tiled ones"
+msgstr ""
+"Der Schatten jedes gekachelten Fensters wird unter allen gekachelten "
+"Fenstern gezeichnet und fällt daher nur auf die Lücken und das "
+"Hintergrundbild, nicht auf die Nachbarfenster (bei niri fällt der Schatten "
+"des Fensters mit Fokus auf sie). Schwebende Fenster werfen weiterhin "
+"Schatten auf gekachelte"
 
 #: package/contents/ui/config.ui
 msgid "Expand to available space"
@@ -1426,8 +1658,18 @@ msgid "Focus follows mouse"
 msgstr "Fokus folgt der Maus"
 
 #: package/contents/ui/config.ui
-msgid "Focus follows the mouse only while this key is held, so that crossing a window on the way to a screen-edge bar does not change the focus. Needs the compiled effects (not in the store version): without them focus always follows the mouse. Meta alone, pressed and released, also opens Plasma's launcher"
-msgstr "Der Fokus folgt der Maus nur, solange diese Taste gehalten wird, damit das Überqueren eines Fensters auf dem Weg zu einer Leiste am Bildschirmrand den Fokus nicht ändert. Benötigt die kompilierten Effekte (nicht in der Store-Version): ohne sie folgt der Fokus immer der Maus. Meta allein, gedrückt und losgelassen, öffnet auch den Starter von Plasma"
+msgid ""
+"Focus follows the mouse only while this key is held, so that crossing a "
+"window on the way to a screen-edge bar does not change the focus. Needs the "
+"compiled effects (not in the store version): without them focus always "
+"follows the mouse. Meta alone, pressed and released, also opens Plasma's "
+"launcher"
+msgstr ""
+"Der Fokus folgt der Maus nur, solange diese Taste gehalten wird, damit das "
+"Überqueren eines Fensters auf dem Weg zu einer Leiste am Bildschirmrand den "
+"Fokus nicht ändert. Benötigt die kompilierten Effekte (nicht in der Store-"
+"Version): ohne sie folgt der Fokus immer der Maus. Meta allein, gedrückt und "
+"losgelassen, öffnet auch den Starter von Plasma"
 
 #: package/contents/ui/config.ui
 msgid "Focus left"
@@ -1458,8 +1700,13 @@ msgid "Focused column"
 msgstr "Spalte mit Fokus"
 
 #: package/contents/ui/config.ui
-msgid "Four-finger swipe up/down opens and closes the overview. Turn the gestures off to leave them to KWin or to tools such as InputActions"
-msgstr "Wischen mit vier Fingern nach oben oder unten öffnet und schließt die Übersicht. Schalten Sie die Gesten aus, um sie KWin oder Werkzeugen wie InputActions zu überlassen"
+msgid ""
+"Four-finger swipe up/down opens and closes the overview. Turn the gestures "
+"off to leave them to KWin or to tools such as InputActions"
+msgstr ""
+"Wischen mit vier Fingern nach oben oder unten öffnet und schließt die "
+"Übersicht. Schalten Sie die Gesten aus, um sie KWin oder Werkzeugen wie "
+"InputActions zu überlassen"
 
 #: package/contents/ui/config.ui
 msgid "Gap between tabs"
@@ -1542,8 +1789,11 @@ msgid "Heights to set"
 msgstr "Zu setzende Höhen"
 
 #: package/contents/ui/config.ui
-msgid "Heights used when cycling the window height. Comma-separated, units: px and %"
-msgstr "Höhen beim Durchschalten der Fensterhöhe. Durch Kommas getrennt, Einheiten: px und %"
+msgid ""
+"Heights used when cycling the window height. Comma-separated, units: px and %"
+msgstr ""
+"Höhen beim Durchschalten der Fensterhöhe. Durch Kommas getrennt, Einheiten: "
+"px und %"
 
 #: package/contents/ui/config.ui
 msgid "Hide actions without a key in the hotkey overlay"
@@ -1590,12 +1840,23 @@ msgid "Hotkey overlay"
 msgstr "Tastenkürzel-Übersicht"
 
 #: package/contents/ui/config.ui
-msgid "How far a swipe has to travel (or a pinch to scale: 100 units are a pinch to 0.7 times the size or out to 1.4 times) before letting go runs the action (about 100 is a deliberate swipe)"
-msgstr "Wie weit eine Wischgeste gehen muss (oder ein Zusammenziehen: 100 Einheiten sind ein Zusammenziehen auf das 0,7-Fache oder ein Auseinanderziehen auf das 1,4-Fache), damit das Loslassen die Aktion ausführt (etwa 100 ist eine bewusste Geste)"
+msgid ""
+"How far a swipe has to travel (or a pinch to scale: 100 units are a pinch to "
+"0.7 times the size or out to 1.4 times) before letting go runs the action "
+"(about 100 is a deliberate swipe)"
+msgstr ""
+"Wie weit eine Wischgeste gehen muss (oder ein Zusammenziehen: 100 Einheiten "
+"sind ein Zusammenziehen auf das 0,7-Fache oder ein Auseinanderziehen auf das "
+"1,4-Fache), damit das Loslassen die Aktion ausführt (etwa 100 ist eine "
+"bewusste Geste)"
 
 #: package/contents/ui/config.ui
-msgid "How far the overview zooms out: 0.5 shows every desktop at half size (niri's overview zoom, 0 to 1)"
-msgstr "Wie weit die Übersicht herauszoomt: 0,5 zeigt jede Arbeitsfläche in halber Größe (zoom der Übersicht bei niri, 0 bis 1)"
+msgid ""
+"How far the overview zooms out: 0.5 shows every desktop at half size (niri's "
+"overview zoom, 0 to 1)"
+msgstr ""
+"Wie weit die Übersicht herauszoomt: 0,5 zeigt jede Arbeitsfläche in halber "
+"Größe (zoom der Übersicht bei niri, 0 bis 1)"
 
 #: package/contents/ui/config.ui
 msgid "How far the shadow grows past the desktop"
@@ -1607,35 +1868,51 @@ msgstr "Wie weit der Schatten über das Fenster hinauswächst"
 
 #: package/contents/ui/config.ui
 msgid "How long the pointer must rest at the edge before the first step"
-msgstr "Wie lange der Zeiger am Rand ruhen muss, bevor der erste Schritt erfolgt"
+msgstr ""
+"Wie lange der Zeiger am Rand ruhen muss, bevor der erste Schritt erfolgt"
 
 #: package/contents/ui/config.ui
 msgid "How long the pointer must stay in the zone before the columns scroll"
-msgstr "Wie lange der Zeiger in der Zone bleiben muss, bevor die Spalten scrollen"
+msgstr ""
+"Wie lange der Zeiger in der Zone bleiben muss, bevor die Spalten scrollen"
 
 #: package/contents/ui/config.ui
 msgid "How long the pointer must stay in the zone before the desktops scroll"
-msgstr "Wie lange der Zeiger in der Zone bleiben muss, bevor die Arbeitsflächen scrollen"
+msgstr ""
+"Wie lange der Zeiger in der Zone bleiben muss, bevor die Arbeitsflächen "
+"scrollen"
 
 #: package/contents/ui/config.ui
 msgid "How long the view keeps following the fingers' momentum after release"
 msgstr "Wie lange die Ansicht nach dem Loslassen dem Schwung der Finger folgt"
 
 #: package/contents/ui/config.ui
-msgid "How strong the wallpaper blur is, 0 to 64 (about that many pixels at a quarter of the screen size, so 48 is a strong blur)"
-msgstr "Wie stark die Unschärfe des Hintergrundbilds ist, 0 bis 64 (etwa so viele Pixel bei einem Viertel der Bildschirmgröße, 48 ist also stark)"
+msgid ""
+"How strong the wallpaper blur is, 0 to 64 (about that many pixels at a "
+"quarter of the screen size, so 48 is a strong blur)"
+msgstr ""
+"Wie stark die Unschärfe des Hintergrundbilds ist, 0 bis 64 (etwa so viele "
+"Pixel bei einem Viertel der Bildschirmgröße, 48 ist also stark)"
 
 #: package/contents/ui/config.ui
-msgid "If every column fits on screen, center them instead of aligning to the left"
-msgstr "Wenn alle Spalten auf den Bildschirm passen, sie zentrieren statt links auszurichten"
+msgid ""
+"If every column fits on screen, center them instead of aligning to the left"
+msgstr ""
+"Wenn alle Spalten auf den Bildschirm passen, sie zentrieren statt links "
+"auszurichten"
 
 #: package/contents/ui/config.ui
 msgid "Import niri config"
 msgstr "niri-Konfiguration importieren"
 
 #: package/contents/ui/config.ui
-msgid "In the overview, dragging this close to the top or bottom edge scrolls the desktops (niri dnd-edge-workspace-switch trigger-height)"
-msgstr "Wird in der Übersicht so nah an den oberen oder unteren Rand gezogen, scrollen die Arbeitsflächen (dnd-edge-workspace-switch trigger-height von niri)"
+msgid ""
+"In the overview, dragging this close to the top or bottom edge scrolls the "
+"desktops (niri dnd-edge-workspace-switch trigger-height)"
+msgstr ""
+"Wird in der Übersicht so nah an den oberen oder unteren Rand gezogen, "
+"scrollen die Arbeitsflächen (dnd-edge-workspace-switch trigger-height von "
+"niri)"
 
 #: package/contents/ui/config.ui
 msgid "Inactive color"
@@ -1702,16 +1979,25 @@ msgid "Key step"
 msgstr "Tastenschritt"
 
 #: package/contents/ui/config.ui
-msgid "Keys set here override Shortcuts > Kiri in System Settings. An empty row uses the keys System Settings has for it (shown in grey)."
-msgstr "Hier gesetzte Tasten überschreiben „Tastenkürzel > Kiri“ in den Systemeinstellungen. Eine leere Zeile verwendet die Tasten der Systemeinstellungen (grau dargestellt)."
+msgid ""
+"Keys set here override Shortcuts > Kiri in System Settings. An empty row "
+"uses the keys System Settings has for it (shown in grey)."
+msgstr ""
+"Hier gesetzte Tasten überschreiben „Tastenkürzel > Kiri“ in den "
+"Systemeinstellungen. Eine leere Zeile verwendet die Tasten der "
+"Systemeinstellungen (grau dargestellt)."
 
 #: package/contents/ui/config.ui
 msgid "Kiri"
 msgstr "Kiri"
 
 #: package/contents/ui/config.ui
-msgid "Kiri applies the pasted config on top of the other tabs. Hover over the box for what it reads."
-msgstr "Kiri wendet die eingefügte Konfiguration auf die anderen Reiter an. Fahren Sie mit der Maus über das Feld, um zu sehen, was gelesen wird."
+msgid ""
+"Kiri applies the pasted config on top of the other tabs. Hover over the box "
+"for what it reads."
+msgstr ""
+"Kiri wendet die eingefügte Konfiguration auf die anderen Reiter an. Fahren "
+"Sie mit der Maus über das Feld, um zu sehen, was gelesen wird."
 
 #: package/contents/ui/config.ui
 msgid "Last column"
@@ -1770,48 +2056,110 @@ msgid "Like niri's `off` in the animations block: every animation ends at once"
 msgstr "Wie `off` im Block animations von niri: Alle Animationen enden sofort"
 
 #: package/contents/ui/config.ui
-msgid "Like niri's `slowdown`: all animations take this many times as long. Below 1 they are faster. It comes on top of Plasma's animation speed"
-msgstr "Wie `slowdown` von niri: Alle Animationen dauern so viel länger. Unter 1 sind sie schneller. Es kommt zur Animationsgeschwindigkeit von Plasma hinzu"
+msgid ""
+"Like niri's `slowdown`: all animations take this many times as long. Below 1 "
+"they are faster. It comes on top of Plasma's animation speed"
+msgstr ""
+"Wie `slowdown` von niri: Alle Animationen dauern so viel länger. Unter 1 "
+"sind sie schneller. Es kommt zur Animationsgeschwindigkeit von Plasma hinzu"
 
 #: package/contents/ui/config.ui
-msgid "Like niri's hotkey-overlay hide-not-bound: actions without a key are left out of the hotkey overlay instead of showing \"not bound\""
-msgstr "Wie hotkey-overlay hide-not-bound von niri: Aktionen ohne Taste fehlen in der Tastenkürzel-Übersicht, statt „not bound“ zu zeigen"
+msgid ""
+"Like niri's hotkey-overlay hide-not-bound: actions without a key are left "
+"out of the hotkey overlay instead of showing \"not bound\""
+msgstr ""
+"Wie hotkey-overlay hide-not-bound von niri: Aktionen ohne Taste fehlen in "
+"der Tastenkürzel-Übersicht, statt „not bound“ zu zeigen"
 
 #: package/contents/ui/config.ui
-msgid "Like niri's hotkey-overlay skip-at-startup: on, the list of important hotkeys (Meta+Shift+/) shows only once, at Kiri's first start; off, it shows every time Kiri starts. The overlay's \"Show at startup\" box changes this too"
-msgstr "Wie hotkey-overlay skip-at-startup von niri: An, die Liste der wichtigen Tastenkürzel (Meta+Shift+/) erscheint nur einmal, beim ersten Start von Kiri; aus, sie erscheint bei jedem Start von Kiri. Das Kästchen „Beim Start zeigen“ der Übersicht ändert das ebenfalls"
+msgid ""
+"Like niri's hotkey-overlay skip-at-startup: on, the list of important "
+"hotkeys (Meta+Shift+/) shows only once, at Kiri's first start; off, it shows "
+"every time Kiri starts. The overlay's \"Show at startup\" box changes this "
+"too"
+msgstr ""
+"Wie hotkey-overlay skip-at-startup von niri: An, die Liste der wichtigen "
+"Tastenkürzel (Meta+Shift+/) erscheint nur einmal, beim ersten Start von "
+"Kiri; aus, sie erscheint bei jedem Start von Kiri. Das Kästchen „Beim Start "
+"zeigen“ der Übersicht ändert das ebenfalls"
 
 #: package/contents/ui/config.ui
-msgid "Like niri's max-scroll-amount: do not focus a window that needs more scrolling than this to be fully shown, in percent of the screen width"
-msgstr "Wie max-scroll-amount von niri: kein Fokus für ein Fenster, das mehr Scrollen als diesen Wert braucht, um ganz sichtbar zu sein, in Prozent der Bildschirmbreite"
+msgid ""
+"Like niri's max-scroll-amount: do not focus a window that needs more "
+"scrolling than this to be fully shown, in percent of the screen width"
+msgstr ""
+"Wie max-scroll-amount von niri: kein Fokus für ein Fenster, das mehr "
+"Scrollen als diesen Wert braucht, um ganz sichtbar zu sein, in Prozent der "
+"Bildschirmbreite"
 
 #: package/contents/ui/config.ui
-msgid "Like niri's tiled-state: tell windows they are tiled, so apps with their own title bar (GTK, libadwaita) draw square corners and no shadow of their own, and Kiri's corners and ring look the same on every window. Needs the Kiri decorations effect; a window rule can set it per window"
-msgstr "Wie tiled-state von niri: Fenstern mitteilen, dass sie gekachelt sind, damit Anwendungen mit eigener Titelleiste (GTK, libadwaita) eckige Ecken und keinen eigenen Schatten zeichnen und Kiris Ecken und Ring an jedem Fenster gleich aussehen. Benötigt den Effekt Kiri decorations; eine Fensterregel kann es je Fenster festlegen"
+msgid ""
+"Like niri's tiled-state: tell windows they are tiled, so apps with their own "
+"title bar (GTK, libadwaita) draw square corners and no shadow of their own, "
+"and Kiri's corners and ring look the same on every window. Needs the Kiri "
+"decorations effect; a window rule can set it per window"
+msgstr ""
+"Wie tiled-state von niri: Fenstern mitteilen, dass sie gekachelt sind, damit "
+"Anwendungen mit eigener Titelleiste (GTK, libadwaita) eckige Ecken und "
+"keinen eigenen Schatten zeichnen und Kiris Ecken und Ring an jedem Fenster "
+"gleich aussehen. Benötigt den Effekt Kiri decorations; eine Fensterregel "
+"kann es je Fenster festlegen"
 
 #: package/contents/ui/config.ui
-msgid "Like niri's workspaces: there is always one empty desktop at the bottom, and empty desktops are removed when you leave them. Moving a window or column down from the last desktop opens a new one"
-msgstr "Wie workspaces von niri: Unten gibt es immer eine leere Arbeitsfläche, und leere Arbeitsflächen werden entfernt, wenn Sie sie verlassen. Ein Fenster oder eine Spalte von der letzten Arbeitsfläche nach unten zu verschieben öffnet eine neue"
+msgid ""
+"Like niri's workspaces: there is always one empty desktop at the bottom, and "
+"empty desktops are removed when you leave them. Moving a window or column "
+"down from the last desktop opens a new one"
+msgstr ""
+"Wie workspaces von niri: Unten gibt es immer eine leere Arbeitsfläche, und "
+"leere Arbeitsflächen werden entfernt, wenn Sie sie verlassen. Ein Fenster "
+"oder eine Spalte von der letzten Arbeitsfläche nach unten zu verschieben "
+"öffnet eine neue"
 
 #: package/contents/ui/config.ui
-msgid "Like niri, Mod+middle button and dragging scrolls the view (horizontally) or switches the workspace (vertically). Turn off to give Mod+middle click back to Plasma's window actions"
-msgstr "Wie bei niri scrollt Mod+mittlere Taste und Ziehen die Ansicht (horizontal) oder wechselt die Arbeitsfläche (vertikal). Ausschalten, um Mod+Mittelklick den Fensteraktionen von Plasma zurückzugeben"
+msgid ""
+"Like niri, Mod+middle button and dragging scrolls the view (horizontally) or "
+"switches the workspace (vertically). Turn off to give Mod+middle click back "
+"to Plasma's window actions"
+msgstr ""
+"Wie bei niri scrollt Mod+mittlere Taste und Ziehen die Ansicht (horizontal) "
+"oder wechselt die Arbeitsfläche (vertikal). Ausschalten, um Mod+Mittelklick "
+"den Fensteraktionen von Plasma zurückzugeben"
 
 #: package/contents/ui/config.ui
-msgid "Like niri: a window dragged out of the grid goes back in at the gap closest to the cursor when you let go"
-msgstr "Wie bei niri: Ein aus dem Raster gezogenes Fenster kehrt beim Loslassen in die dem Zeiger nächste Lücke zurück"
+msgid ""
+"Like niri: a window dragged out of the grid goes back in at the gap closest "
+"to the cursor when you let go"
+msgstr ""
+"Wie bei niri: Ein aus dem Raster gezogenes Fenster kehrt beim Loslassen in "
+"die dem Zeiger nächste Lücke zurück"
 
 #: package/contents/ui/config.ui
-msgid "Like niri: pushing the pointer into a hot corner of the screen toggles the overview. Off turns every corner off"
-msgstr "Wie bei niri: Das Schieben des Zeigers in eine aktive Ecke des Bildschirms schaltet die Übersicht um. Aus schaltet alle Ecken aus"
+msgid ""
+"Like niri: pushing the pointer into a hot corner of the screen toggles the "
+"overview. Off turns every corner off"
+msgstr ""
+"Wie bei niri: Das Schieben des Zeigers in eine aktive Ecke des Bildschirms "
+"schaltet die Übersicht um. Aus schaltet alle Ecken aus"
 
 #: package/contents/ui/config.ui
-msgid "Like niri: the window under the mouse gets the focus, except while a Plasma popup such as the launcher is open. Kiri sets KWin's focus policy to \"Click to focus\" when installing"
-msgstr "Wie bei niri: Das Fenster unter der Maus bekommt den Fokus, außer solange ein Plasma-Popup wie der Starter offen ist. Kiri setzt beim Installieren die Fokusrichtlinie von KWin auf „Fokus per Klick“"
+msgid ""
+"Like niri: the window under the mouse gets the focus, except while a Plasma "
+"popup such as the launcher is open. Kiri sets KWin's focus policy to \"Click "
+"to focus\" when installing"
+msgstr ""
+"Wie bei niri: Das Fenster unter der Maus bekommt den Fokus, außer solange "
+"ein Plasma-Popup wie der Starter offen ist. Kiri setzt beim Installieren die "
+"Fokusrichtlinie von KWin auf „Fokus per Klick“"
 
 #: package/contents/ui/config.ui
-msgid "Like niri: tiled windows lose their title bar and frame (the focus ring is the outline). They get them back when they float or Kiri stops"
-msgstr "Wie bei niri: Gekachelte Fenster verlieren Titelleiste und Rahmen (der Fokusring ist der Umriss). Sie bekommen sie zurück, wenn sie schweben oder Kiri endet"
+msgid ""
+"Like niri: tiled windows lose their title bar and frame (the focus ring is "
+"the outline). They get them back when they float or Kiri stops"
+msgstr ""
+"Wie bei niri: Gekachelte Fenster verlieren Titelleiste und Rahmen (der "
+"Fokusring ist der Umriss). Sie bekommen sie zurück, wenn sie schweben oder "
+"Kiri endet"
 
 #: package/contents/ui/config.ui
 msgid "Make a single column full width"
@@ -1930,12 +2278,18 @@ msgid "Move the current desktop to position {}"
 msgstr "Arbeitsfläche: aktuelle an Position {} verschieben"
 
 #: package/contents/ui/config.ui
-msgid "Move the mouse cursor to a window focused from the keyboard (niri: warp-mouse-to-focus)"
-msgstr "Den Mauszeiger zu einem per Tastatur fokussierten Fenster bewegen (niri: warp-mouse-to-focus)"
+msgid ""
+"Move the mouse cursor to a window focused from the keyboard (niri: warp-"
+"mouse-to-focus)"
+msgstr ""
+"Den Mauszeiger zu einem per Tastatur fokussierten Fenster bewegen (niri: "
+"warp-mouse-to-focus)"
 
 #: package/contents/ui/config.ui
 msgid "Move the view just enough to show the focused column (niri: never)"
-msgstr "Die Ansicht nur so weit bewegen, dass die Spalte mit Fokus sichtbar ist (niri: never)"
+msgstr ""
+"Die Ansicht nur so weit bewegen, dass die Spalte mit Fokus sichtbar ist "
+"(niri: never)"
 
 #: package/contents/ui/config.ui
 msgid "Move this and later columns to next"
@@ -2075,7 +2429,8 @@ msgstr "Neue Spalten mit Reitern"
 
 #: package/contents/ui/config.ui
 msgid "New columns start in tabbed display (only the active window is visible)"
-msgstr "Neue Spalten beginnen mit Reitern (nur das aktive Fenster ist sichtbar)"
+msgstr ""
+"Neue Spalten beginnen mit Reitern (nur das aktive Fenster ist sichtbar)"
 
 #: package/contents/ui/config.ui
 msgid "Next preset"
@@ -2086,16 +2441,29 @@ msgid "Next window"
 msgstr "Nächstes Fenster"
 
 #: package/contents/ui/config.ui
-msgid "No scrolling while the focused column fits next to its neighbours, otherwise center it (niri: on-overflow)"
-msgstr "Kein Scrollen, solange die Spalte mit Fokus neben ihre Nachbarn passt, sonst zentrieren (niri: on-overflow)"
+msgid ""
+"No scrolling while the focused column fits next to its neighbours, otherwise "
+"center it (niri: on-overflow)"
+msgstr ""
+"Kein Scrollen, solange die Spalte mit Fokus neben ihre Nachbarn passt, sonst "
+"zentrieren (niri: on-overflow)"
 
 #: package/contents/ui/config.ui
 msgid "None"
 msgstr "Keine"
 
 #: package/contents/ui/config.ui
-msgid "Not in niri. Pushing the pointer against the left or right edge of the screen focuses the neighbouring column, so the view scrolls to windows that are off screen. Only at an edge no other monitor continues past, and not while a button is held, in the overview or with a full-screen window focused"
-msgstr "Nicht in niri. Das Schieben des Zeigers an den linken oder rechten Bildschirmrand setzt den Fokus auf die Nachbarspalte, sodass die Ansicht zu Fenstern außerhalb des Bildschirms scrollt. Nur an einem Rand, hinter dem kein anderer Monitor liegt, und nicht bei gehaltener Taste, in der Übersicht oder bei fokussiertem Vollbildfenster"
+msgid ""
+"Not in niri. Pushing the pointer against the left or right edge of the "
+"screen focuses the neighbouring column, so the view scrolls to windows that "
+"are off screen. Only at an edge no other monitor continues past, and not "
+"while a button is held, in the overview or with a full-screen window focused"
+msgstr ""
+"Nicht in niri. Das Schieben des Zeigers an den linken oder rechten "
+"Bildschirmrand setzt den Fokus auf die Nachbarspalte, sodass die Ansicht zu "
+"Fenstern außerhalb des Bildschirms scrollt. Nur an einem Rand, hinter dem "
+"kein anderer Monitor liegt, und nicht bei gehaltener Taste, in der Übersicht "
+"oder bei fokussiertem Vollbildfenster"
 
 #: package/contents/ui/config.ui
 msgid "Off-screen opacity"
@@ -2110,12 +2478,93 @@ msgid "Offset Y"
 msgstr "Versatz Y"
 
 #: package/contents/ui/config.ui
-msgid "One bind per line, like niri's Mod+WheelScrollDown binds: <modifiers>+<trigger>=<Kiri action>[@<cooldown ms>], for example Meta+WheelScrollDown=desktop-next@150. Triggers: WheelScrollUp/Down/Left/Right, MouseLeft/Right/Middle/Back/Forward. A mouse button held while the wheel turns works as a modifier too, for example MouseBack+WheelScrollDown=focus-right (one step per notch); a press of that button without scrolling still clicks. The action is a name from the Shortcuts list. Blank lines are ignored; a semicolon between binds works too"
-msgstr "Eine Belegung pro Zeile, wie die Mod+WheelScrollDown-Belegungen von niri: <Modifikatoren>+<Auslöser>=<Kiri-Aktion>[@<Pause in ms>], zum Beispiel Meta+WheelScrollDown=desktop-next@150. Auslöser: WheelScrollUp/Down/Left/Right, MouseLeft/Right/Middle/Back/Forward. Eine Maustaste, die beim Drehen des Rads gehalten wird, wirkt ebenfalls als Modifikator, zum Beispiel MouseBack+WheelScrollDown=focus-right (ein Schritt pro Rasterung); ein Druck auf diese Taste ohne Scrollen klickt weiterhin. Die Aktion ist ein Name aus der Liste der Tastenkürzel. Leere Zeilen werden ignoriert; ein Semikolon zwischen Belegungen funktioniert ebenfalls"
+msgid ""
+"One bind per line, like niri's Mod+WheelScrollDown binds: "
+"<modifiers>+<trigger>=<Kiri action>[@<cooldown ms>], for example "
+"Meta+WheelScrollDown=desktop-next@150. Triggers: WheelScrollUp/Down/Left/"
+"Right, MouseLeft/Right/Middle/Back/Forward. A mouse button held while the "
+"wheel turns works as a modifier too, for example "
+"MouseBack+WheelScrollDown=focus-right (one step per notch); a press of that "
+"button without scrolling still clicks. The action is a name from the "
+"Shortcuts list. Blank lines are ignored; a semicolon between binds works too"
+msgstr ""
+"Eine Belegung pro Zeile, wie die Mod+WheelScrollDown-Belegungen von niri: "
+"<Modifikatoren>+<Auslöser>=<Kiri-Aktion>[@<Pause in ms>], zum Beispiel "
+"Meta+WheelScrollDown=desktop-next@150. Auslöser: WheelScrollUp/Down/Left/"
+"Right, MouseLeft/Right/Middle/Back/Forward. Eine Maustaste, die beim Drehen "
+"des Rads gehalten wird, wirkt ebenfalls als Modifikator, zum Beispiel "
+"MouseBack+WheelScrollDown=focus-right (ein Schritt pro Rasterung); ein Druck "
+"auf diese Taste ohne Scrollen klickt weiterhin. Die Aktion ist ein Name aus "
+"der Liste der Tastenkürzel. Leere Zeilen werden ignoriert; ein Semikolon "
+"zwischen Belegungen funktioniert ebenfalls"
 
 #: package/contents/ui/config.ui
-msgid "One bind per line: <fingers>+<trigger>=<action>[@<step>], for example 4+SwipeLeft=column-move-left. Fingers 3 to 5. Triggers: SwipeLeft, SwipeRight, SwipeUp, SwipeDown, SwipeHorizontal, SwipeVertical, Swipe (any direction, only for window-drag), PinchIn, PinchOut (two-finger pinch always stays with the apps); a direction beats the axis. The action is a name from the Shortcuts list. It follows your fingers: window-close shrinks and fades the window as you pinch, and letting go past the threshold below (or with a quick flick) does it, letting go earlier springs everything back and nothing happens. With @N the action instead runs at once for every N units of travel (not cancellable). view-scroll on SwipeHorizontal, desktop-switch and overview on SwipeVertical follow the fingers. Modifiers can go in front of any bind (Meta+4+SwipeVertical=overview; a view-scroll, desktop-switch or overview line without modifiers still works whatever you hold): keyboard ones Meta, Ctrl, Alt, Shift (Meta+4+SwipeRight=focus-right), and mouse buttons held while you swipe MouseLeft, MouseRight, MouseMiddle, MouseBack, MouseForward (MouseBack+3+SwipeLeft=focus-left, MouseForward+4+Swipe=window-drag); a mouse button that is only a modifier still clicks normally when no swipe happened. To switch the tabs of a tabbed column add Meta+3+SwipeUp=focus-window-up-or-bottom and Meta+3+SwipeDown=focus-window-down-or-top (3+SwipeVertical=desktop-switch stays as it is without Meta). A finger count or direction without a bind is left to KWin. Blank lines are ignored, bad lines are skipped and named in the KWin log. The three switches below remove their default line. Nothing below is a default. To carry the focused window under your fingers and drop it between columns, or above or below a window of a column (the insert hint shows where), add 4+Swipe=window-drag. To place it step by step add 4+SwipeLeft=window-consume-or-expel-left, 4+SwipeRight=window-consume-or-expel-right, 4+SwipeUp=window-move-up and 4+SwipeDown=window-move-down (column-move-left and column-move-right move the whole column). To close a window with a pinch add 4+PinchIn=window-close"
-msgstr "Eine Belegung pro Zeile: <Finger>+<Auslöser>=<Aktion>[@<Schritt>], zum Beispiel 4+SwipeLeft=column-move-left. Finger 3 bis 5. Auslöser: SwipeLeft, SwipeRight, SwipeUp, SwipeDown, SwipeHorizontal, SwipeVertical, Swipe (jede Richtung, nur für window-drag), PinchIn, PinchOut (das Zusammenziehen mit zwei Fingern bleibt immer bei den Anwendungen); eine Richtung geht vor der Achse. Die Aktion ist ein Name aus der Liste der Tastenkürzel. Sie folgt Ihren Fingern: window-close verkleinert das Fenster und blendet es aus, während Sie zusammenziehen, und das Loslassen nach der Schwelle unten (oder mit einem schnellen Schnippen) führt sie aus; früheres Loslassen federt alles zurück, und nichts passiert. Mit @N läuft die Aktion stattdessen sofort nach jeweils N Einheiten Weg (nicht abbrechbar). view-scroll bei SwipeHorizontal sowie desktop-switch und overview bei SwipeVertical folgen den Fingern. Modifikatoren können vor jeder Belegung stehen (Meta+4+SwipeVertical=overview; eine Zeile view-scroll, desktop-switch oder overview ohne Modifikatoren funktioniert weiterhin, was auch immer Sie halten): Tastaturmodifikatoren Meta, Ctrl, Alt, Shift (Meta+4+SwipeRight=focus-right) und beim Wischen gehaltene Maustasten MouseLeft, MouseRight, MouseMiddle, MouseBack, MouseForward (MouseBack+3+SwipeLeft=focus-left, MouseForward+4+Swipe=window-drag); eine Maustaste, die nur Modifikator ist, klickt normal weiter, wenn nicht gewischt wurde. Um die Reiter einer Spalte mit Reitern zu wechseln, fügen Sie Meta+3+SwipeUp=focus-window-up-or-bottom und Meta+3+SwipeDown=focus-window-down-or-top hinzu (3+SwipeVertical=desktop-switch bleibt ohne Meta unverändert). Eine Fingerzahl oder Richtung ohne Belegung bleibt KWin überlassen. Leere Zeilen werden ignoriert, fehlerhafte Zeilen übersprungen und im KWin-Protokoll genannt. Die drei Schalter unten entfernen ihre Standardzeile. Nichts unten ist ein Standard. Um das Fenster mit Fokus unter den Fingern zu tragen und zwischen Spalten oder über oder unter einem Fenster einer Spalte abzulegen (der Einfügehinweis zeigt, wo), fügen Sie 4+Swipe=window-drag hinzu. Um es schrittweise zu platzieren, fügen Sie 4+SwipeLeft=window-consume-or-expel-left, 4+SwipeRight=window-consume-or-expel-right, 4+SwipeUp=window-move-up und 4+SwipeDown=window-move-down hinzu (column-move-left und column-move-right bewegen die ganze Spalte). Um ein Fenster per Zusammenziehen zu schließen, fügen Sie 4+PinchIn=window-close hinzu"
+msgid ""
+"One bind per line: <fingers>+<trigger>=<action>[@<step>], for example "
+"4+SwipeLeft=column-move-left. Fingers 3 to 5. Triggers: SwipeLeft, "
+"SwipeRight, SwipeUp, SwipeDown, SwipeHorizontal, SwipeVertical, Swipe (any "
+"direction, only for window-drag), PinchIn, PinchOut (two-finger pinch always "
+"stays with the apps); a direction beats the axis. The action is a name from "
+"the Shortcuts list. It follows your fingers: window-close shrinks and fades "
+"the window as you pinch, and letting go past the threshold below (or with a "
+"quick flick) does it, letting go earlier springs everything back and nothing "
+"happens. With @N the action instead runs at once for every N units of travel "
+"(not cancellable). view-scroll on SwipeHorizontal, desktop-switch and "
+"overview on SwipeVertical follow the fingers. Modifiers can go in front of "
+"any bind (Meta+4+SwipeVertical=overview; a view-scroll, desktop-switch or "
+"overview line without modifiers still works whatever you hold): keyboard "
+"ones Meta, Ctrl, Alt, Shift (Meta+4+SwipeRight=focus-right), and mouse "
+"buttons held while you swipe MouseLeft, MouseRight, MouseMiddle, MouseBack, "
+"MouseForward (MouseBack+3+SwipeLeft=focus-left, MouseForward+4+Swipe=window-"
+"drag); a mouse button that is only a modifier still clicks normally when no "
+"swipe happened. To switch the tabs of a tabbed column add "
+"Meta+3+SwipeUp=focus-window-up-or-bottom and Meta+3+SwipeDown=focus-window-"
+"down-or-top (3+SwipeVertical=desktop-switch stays as it is without Meta). A "
+"finger count or direction without a bind is left to KWin. Blank lines are "
+"ignored, bad lines are skipped and named in the KWin log. The three switches "
+"below remove their default line. Nothing below is a default. To carry the "
+"focused window under your fingers and drop it between columns, or above or "
+"below a window of a column (the insert hint shows where), add 4+Swipe=window-"
+"drag. To place it step by step add 4+SwipeLeft=window-consume-or-expel-left, "
+"4+SwipeRight=window-consume-or-expel-right, 4+SwipeUp=window-move-up and "
+"4+SwipeDown=window-move-down (column-move-left and column-move-right move "
+"the whole column). To close a window with a pinch add 4+PinchIn=window-close"
+msgstr ""
+"Eine Belegung pro Zeile: <Finger>+<Auslöser>=<Aktion>[@<Schritt>], zum "
+"Beispiel 4+SwipeLeft=column-move-left. Finger 3 bis 5. Auslöser: SwipeLeft, "
+"SwipeRight, SwipeUp, SwipeDown, SwipeHorizontal, SwipeVertical, Swipe (jede "
+"Richtung, nur für window-drag), PinchIn, PinchOut (das Zusammenziehen mit "
+"zwei Fingern bleibt immer bei den Anwendungen); eine Richtung geht vor der "
+"Achse. Die Aktion ist ein Name aus der Liste der Tastenkürzel. Sie folgt "
+"Ihren Fingern: window-close verkleinert das Fenster und blendet es aus, "
+"während Sie zusammenziehen, und das Loslassen nach der Schwelle unten (oder "
+"mit einem schnellen Schnippen) führt sie aus; früheres Loslassen federt "
+"alles zurück, und nichts passiert. Mit @N läuft die Aktion stattdessen "
+"sofort nach jeweils N Einheiten Weg (nicht abbrechbar). view-scroll bei "
+"SwipeHorizontal sowie desktop-switch und overview bei SwipeVertical folgen "
+"den Fingern. Modifikatoren können vor jeder Belegung stehen "
+"(Meta+4+SwipeVertical=overview; eine Zeile view-scroll, desktop-switch oder "
+"overview ohne Modifikatoren funktioniert weiterhin, was auch immer Sie "
+"halten): Tastaturmodifikatoren Meta, Ctrl, Alt, Shift "
+"(Meta+4+SwipeRight=focus-right) und beim Wischen gehaltene Maustasten "
+"MouseLeft, MouseRight, MouseMiddle, MouseBack, MouseForward "
+"(MouseBack+3+SwipeLeft=focus-left, MouseForward+4+Swipe=window-drag); eine "
+"Maustaste, die nur Modifikator ist, klickt normal weiter, wenn nicht "
+"gewischt wurde. Um die Reiter einer Spalte mit Reitern zu wechseln, fügen "
+"Sie Meta+3+SwipeUp=focus-window-up-or-bottom und Meta+3+SwipeDown=focus-"
+"window-down-or-top hinzu (3+SwipeVertical=desktop-switch bleibt ohne Meta "
+"unverändert). Eine Fingerzahl oder Richtung ohne Belegung bleibt KWin "
+"überlassen. Leere Zeilen werden ignoriert, fehlerhafte Zeilen übersprungen "
+"und im KWin-Protokoll genannt. Die drei Schalter unten entfernen ihre "
+"Standardzeile. Nichts unten ist ein Standard. Um das Fenster mit Fokus unter "
+"den Fingern zu tragen und zwischen Spalten oder über oder unter einem "
+"Fenster einer Spalte abzulegen (der Einfügehinweis zeigt, wo), fügen Sie "
+"4+Swipe=window-drag hinzu. Um es schrittweise zu platzieren, fügen Sie "
+"4+SwipeLeft=window-consume-or-expel-left, 4+SwipeRight=window-consume-or-"
+"expel-right, 4+SwipeUp=window-move-up und 4+SwipeDown=window-move-down hinzu "
+"(column-move-left und column-move-right bewegen die ganze Spalte). Um ein "
+"Fenster per Zusammenziehen zu schließen, fügen Sie 4+PinchIn=window-close "
+"hinzu"
 
 #: package/contents/ui/config.ui
 msgid "One class=width per line, like firefox=66.667%"
@@ -2158,20 +2607,32 @@ msgid "Overlay"
 msgstr "In Liste"
 
 #: package/contents/ui/config.ui
-msgid "Overrides the active color. Format: from=COLOR to=COLOR [angle=DEG] [relative-to=workspace-view] [in=oklch longer hue]"
-msgstr "Überschreibt die aktive Farbe. Format: from=FARBE to=FARBE [angle=GRAD] [relative-to=workspace-view] [in=oklch longer hue]"
+msgid ""
+"Overrides the active color. Format: from=COLOR to=COLOR [angle=DEG] "
+"[relative-to=workspace-view] [in=oklch longer hue]"
+msgstr ""
+"Überschreibt die aktive Farbe. Format: from=FARBE to=FARBE [angle=GRAD] "
+"[relative-to=workspace-view] [in=oklch longer hue]"
 
 #: package/contents/ui/config.ui
 msgid "Overrides the color. Format: from=COLOR to=COLOR [angle=DEG]"
 msgstr "Überschreibt die Farbe. Format: from=FARBE to=FARBE [angle=GRAD]"
 
 #: package/contents/ui/config.ui
-msgid "Overrides the inactive color. Format: from=COLOR to=COLOR [angle=DEG] [relative-to=workspace-view] [in=oklch longer hue]"
-msgstr "Überschreibt die inaktive Farbe. Format: from=FARBE to=FARBE [angle=GRAD] [relative-to=workspace-view] [in=oklch longer hue]"
+msgid ""
+"Overrides the inactive color. Format: from=COLOR to=COLOR [angle=DEG] "
+"[relative-to=workspace-view] [in=oklch longer hue]"
+msgstr ""
+"Überschreibt die inaktive Farbe. Format: from=FARBE to=FARBE [angle=GRAD] "
+"[relative-to=workspace-view] [in=oklch longer hue]"
 
 #: package/contents/ui/config.ui
-msgid "Overrides the urgent color. Format: from=COLOR to=COLOR [angle=DEG] [relative-to=workspace-view] [in=oklch longer hue]"
-msgstr "Überschreibt die dringende Farbe. Format: from=FARBE to=FARBE [angle=GRAD] [relative-to=workspace-view] [in=oklch longer hue]"
+msgid ""
+"Overrides the urgent color. Format: from=COLOR to=COLOR [angle=DEG] "
+"[relative-to=workspace-view] [in=oklch longer hue]"
+msgstr ""
+"Überschreibt die dringende Farbe. Format: from=FARBE to=FARBE [angle=GRAD] "
+"[relative-to=workspace-view] [in=oklch longer hue]"
 
 #: package/contents/ui/config.ui
 msgid "Overview"
@@ -2182,12 +2643,34 @@ msgid "Overview opens and closes"
 msgstr "Übersicht öffnet und schließt"
 
 #: package/contents/ui/config.ui
-msgid "Paints the desktop in one color instead of the wallpaper. Empty keeps the wallpaper"
-msgstr "Malt die Arbeitsfläche in einer Farbe statt mit dem Hintergrundbild. Leer behält das Hintergrundbild"
+msgid ""
+"Paints the desktop in one color instead of the wallpaper. Empty keeps the "
+"wallpaper"
+msgstr ""
+"Malt die Arbeitsfläche in einer Farbe statt mit dem Hintergrundbild. Leer "
+"behält das Hintergrundbild"
 
 #: package/contents/ui/config.ui
-msgid "Paste your niri config.kdl (usually ~/.config/niri/config.kdl). Kiri reads it every time the settings change and applies it on top of the other tabs, so the values it sets win. It sets: key binds (keys typed in the Shortcuts tab still win), gaps and struts, center-focused-column, always-center-single-column, preset widths and heights, default column width and display, focus ring, border, tab indicator, warp-mouse-to-focus, and window rules (every matcher and property of niri's window-rule that KWin can do). Everything else is ignored; lines Kiri can't use are listed in the KWin log."
-msgstr "Fügen Sie Ihre config.kdl von niri ein (meist ~/.config/niri/config.kdl). Kiri liest sie bei jeder Änderung der Einstellungen und wendet sie auf die anderen Reiter an, sodass ihre Werte Vorrang haben. Sie setzt: Tastenbelegungen (im Reiter „Tastenkürzel“ eingegebene Tasten haben weiterhin Vorrang), Abstände und Struts, center-focused-column, always-center-single-column, voreingestellte Breiten und Höhen, Standardbreite und Darstellung der Spalten, Fokusring, Rahmen, Reiteranzeige, warp-mouse-to-focus und Fensterregeln (jede Bedingung und Eigenschaft von window-rule bei niri, die KWin kann). Alles andere wird ignoriert; Zeilen, die Kiri nicht verwenden kann, stehen im KWin-Protokoll."
+msgid ""
+"Paste your niri config.kdl (usually ~/.config/niri/config.kdl). Kiri reads "
+"it every time the settings change and applies it on top of the other tabs, "
+"so the values it sets win. It sets: key binds (keys typed in the Shortcuts "
+"tab still win), gaps and struts, center-focused-column, always-center-single-"
+"column, preset widths and heights, default column width and display, focus "
+"ring, border, tab indicator, warp-mouse-to-focus, and window rules (every "
+"matcher and property of niri's window-rule that KWin can do). Everything "
+"else is ignored; lines Kiri can't use are listed in the KWin log."
+msgstr ""
+"Fügen Sie Ihre config.kdl von niri ein (meist ~/.config/niri/config.kdl). "
+"Kiri liest sie bei jeder Änderung der Einstellungen und wendet sie auf die "
+"anderen Reiter an, sodass ihre Werte Vorrang haben. Sie setzt: "
+"Tastenbelegungen (im Reiter „Tastenkürzel“ eingegebene Tasten haben "
+"weiterhin Vorrang), Abstände und Struts, center-focused-column, always-"
+"center-single-column, voreingestellte Breiten und Höhen, Standardbreite und "
+"Darstellung der Spalten, Fokusring, Rahmen, Reiteranzeige, warp-mouse-to-"
+"focus und Fensterregeln (jede Bedingung und Eigenschaft von window-rule bei "
+"niri, die KWin kann). Alles andere wird ignoriert; Zeilen, die Kiri nicht "
+"verwenden kann, stehen im KWin-Protokoll."
 
 #: package/contents/ui/config.ui
 msgid "Place it inside the column"
@@ -2243,11 +2726,17 @@ msgstr "Zuletzt benutztes Fenster dieses Bildschirms"
 
 #: package/contents/ui/config.ui
 msgid "Re-maximize and re-fullscreen tiled windows when they are focused again"
-msgstr "Gekachelte Fenster beim erneuten Fokussieren wieder maximieren und im Vollbild zeigen"
+msgstr ""
+"Gekachelte Fenster beim erneuten Fokussieren wieder maximieren und im "
+"Vollbild zeigen"
 
 #: package/contents/ui/config.ui
-msgid "Regular expression matched against the virtual desktop names. Only matching desktops are tiled"
-msgstr "Regulärer Ausdruck, der mit den Namen der virtuellen Arbeitsflächen verglichen wird. Nur passende Arbeitsflächen werden gekachelt"
+msgid ""
+"Regular expression matched against the virtual desktop names. Only matching "
+"desktops are tiled"
+msgstr ""
+"Regulärer Ausdruck, der mit den Namen der virtuellen Arbeitsflächen "
+"verglichen wird. Nur passende Arbeitsflächen werden gekachelt"
 
 #: package/contents/ui/config.ui
 msgid "Remove the name of the current desktop"
@@ -2286,8 +2775,12 @@ msgid "Rounding of each tab"
 msgstr "Rundung jedes Reiters"
 
 #: package/contents/ui/config.ui
-msgid "Rounds window corners, needs the Kiri decorations effect (0 = square, like niri's default)"
-msgstr "Rundet Fensterecken, benötigt den Effekt Kiri decorations (0 = eckig, wie bei niri standardmäßig)"
+msgid ""
+"Rounds window corners, needs the Kiri decorations effect (0 = square, like "
+"niri's default)"
+msgstr ""
+"Rundet Fensterecken, benötigt den Effekt Kiri decorations (0 = eckig, wie "
+"bei niri standardmäßig)"
 
 #: package/contents/ui/config.ui
 msgid "Rules"
@@ -2295,7 +2788,8 @@ msgstr "Regeln"
 
 #: package/contents/ui/config.ui
 msgid "Rules like niri's window-rule: what a window matches, and what it gets."
-msgstr "Regeln wie window-rule von niri: was ein Fenster erfasst und was es bekommt."
+msgstr ""
+"Regeln wie window-rule von niri: was ein Fenster erfasst und was es bekommt."
 
 #: package/contents/ui/config.ui
 msgid "Screen"
@@ -2355,7 +2849,9 @@ msgstr "Setzt „Immer im Vordergrund“ für schwebende Fenster"
 
 #: package/contents/ui/config.ui
 msgid "Sets \"Keep Below\" on tiled windows so floating ones stay on top"
-msgstr "Setzt „Immer im Hintergrund“ für gekachelte Fenster, damit schwebende oben bleiben"
+msgstr ""
+"Setzt „Immer im Hintergrund“ für gekachelte Fenster, damit schwebende oben "
+"bleiben"
 
 #: package/contents/ui/config.ui
 msgid "Settings per output"
@@ -2378,12 +2874,18 @@ msgid "Shadows stay under tiled windows"
 msgstr "Schatten bleiben unter gekachelten Fenstern"
 
 #: package/contents/ui/config.ui
-msgid "Share of the screen a column grows or shrinks by with the width keys (niri: set-column-width \"+10%\")"
-msgstr "Anteil des Bildschirms, um den eine Spalte mit den Breitentasten wächst oder schrumpft (niri: set-column-width \"+10%\")"
+msgid ""
+"Share of the screen a column grows or shrinks by with the width keys (niri: "
+"set-column-width \"+10%\")"
+msgstr ""
+"Anteil des Bildschirms, um den eine Spalte mit den Breitentasten wächst oder "
+"schrumpft (niri: set-column-width \"+10%\")"
 
 #: package/contents/ui/config.ui
 msgid "Share of the screen a window grows or shrinks by with the height keys"
-msgstr "Anteil des Bildschirms, um den ein Fenster mit den Höhentasten wächst oder schrumpft"
+msgstr ""
+"Anteil des Bildschirms, um den ein Fenster mit den Höhentasten wächst oder "
+"schrumpft"
 
 #: package/contents/ui/config.ui
 msgid "Shift"
@@ -2422,8 +2924,19 @@ msgid "Show the tab indicator next to tabbed columns"
 msgstr "Die Reiteranzeige neben Spalten mit Reitern zeigen"
 
 #: package/contents/ui/config.ui
-msgid "Shows this screen's wallpaper, blurred and enlarged to fill the screen, behind the desktops. The backdrop color then tints it when it has an alpha (#RRGGBBAA). The wallpaper is blurred once, at a quarter of the screen size, and kept while the overview is open; the cost is one small texture per screen and one blur each time the overview opens"
-msgstr "Zeigt das Hintergrundbild dieses Bildschirms, unscharf und auf Bildschirmgröße vergrößert, hinter den Arbeitsflächen. Die Hintergrundfarbe tönt es dann, wenn sie Transparenz hat (#RRGGBBAA). Das Hintergrundbild wird einmal bei einem Viertel der Bildschirmgröße unscharf gemacht und bleibt erhalten, solange die Übersicht offen ist; die Kosten sind eine kleine Textur pro Bildschirm und eine Unschärfe bei jedem Öffnen der Übersicht"
+msgid ""
+"Shows this screen's wallpaper, blurred and enlarged to fill the screen, "
+"behind the desktops. The backdrop color then tints it when it has an alpha "
+"(#RRGGBBAA). The wallpaper is blurred once, at a quarter of the screen size, "
+"and kept while the overview is open; the cost is one small texture per "
+"screen and one blur each time the overview opens"
+msgstr ""
+"Zeigt das Hintergrundbild dieses Bildschirms, unscharf und auf "
+"Bildschirmgröße vergrößert, hinter den Arbeitsflächen. Die Hintergrundfarbe "
+"tönt es dann, wenn sie Transparenz hat (#RRGGBBAA). Das Hintergrundbild wird "
+"einmal bei einem Viertel der Bildschirmgröße unscharf gemacht und bleibt "
+"erhalten, solange die Übersicht offen ist; die Kosten sind eine kleine "
+"Textur pro Bildschirm und eine Unschärfe bei jedem Öffnen der Übersicht"
 
 #: package/contents/ui/config.ui
 msgid "Shows where a dragged window will land"
@@ -2454,12 +2967,22 @@ msgid "Simple rules"
 msgstr "Einfache Regeln"
 
 #: package/contents/ui/config.ui
-msgid "Sizes for the \"Height: preset N\" keys, like niri's set-window-height: 50% or 400 sets the height, +10% or -100 changes it. Comma-separated"
-msgstr "Größen für die Tasten „Höhe: Vorgabe N“, wie set-window-height von niri: 50% oder 400 setzt die Höhe, +10% oder -100 ändert sie. Durch Kommas getrennt"
+msgid ""
+"Sizes for the \"Height: preset N\" keys, like niri's set-window-height: 50% "
+"or 400 sets the height, +10% or -100 changes it. Comma-separated"
+msgstr ""
+"Größen für die Tasten „Höhe: Vorgabe N“, wie set-window-height von niri: 50% "
+"oder 400 setzt die Höhe, +10% oder -100 ändert sie. Durch Kommas getrennt"
 
 #: package/contents/ui/config.ui
-msgid "Sizes for the \"Width: preset N\" keys, like niri's set-column-width: 50% or 800 sets the width, +10% or -100 changes it. Comma-separated, entry 1 is the first"
-msgstr "Größen für die Tasten „Breite: Vorgabe N“, wie set-column-width von niri: 50% oder 800 setzt die Breite, +10% oder -100 ändert sie. Durch Kommas getrennt, Eintrag 1 ist der erste"
+msgid ""
+"Sizes for the \"Width: preset N\" keys, like niri's set-column-width: 50% or "
+"800 sets the width, +10% or -100 changes it. Comma-separated, entry 1 is the "
+"first"
+msgstr ""
+"Größen für die Tasten „Breite: Vorgabe N“, wie set-column-width von niri: "
+"50% oder 800 setzt die Breite, +10% oder -100 ändert sie. Durch Kommas "
+"getrennt, Eintrag 1 ist der erste"
 
 #: package/contents/ui/config.ui
 msgid "Slow down by"
@@ -2498,8 +3021,11 @@ msgid "Stacking order"
 msgstr "Stapelreihenfolge"
 
 #: package/contents/ui/config.ui
-msgid "Step when making a window taller or shorter with the up/down resize keys"
-msgstr "Schritt beim Vergrößern oder Verkleinern der Fensterhöhe mit den Größentasten nach oben/unten"
+msgid ""
+"Step when making a window taller or shorter with the up/down resize keys"
+msgstr ""
+"Schritt beim Vergrößern oder Verkleinern der Fensterhöhe mit den "
+"Größentasten nach oben/unten"
 
 #: package/contents/ui/config.ui
 msgid "Swap window left"
@@ -2542,8 +3068,12 @@ msgid "Switch desktops with a three-finger vertical swipe"
 msgstr "Arbeitsflächen mit einem vertikalen Wischen mit drei Fingern wechseln"
 
 #: package/contents/ui/config.ui
-msgid "Switching to the desktop you are on goes back to the previous one (niri: workspace-auto-back-and-forth)"
-msgstr "Der Wechsel zur aktuellen Arbeitsfläche führt zur vorherigen zurück (niri: workspace-auto-back-and-forth)"
+msgid ""
+"Switching to the desktop you are on goes back to the previous one (niri: "
+"workspace-auto-back-and-forth)"
+msgstr ""
+"Der Wechsel zur aktuellen Arbeitsfläche führt zur vorherigen zurück (niri: "
+"workspace-auto-back-and-forth)"
 
 #: package/contents/ui/config.ui
 msgid "Tab indicator"
@@ -2551,27 +3081,48 @@ msgstr "Reiteranzeige"
 
 #: package/contents/ui/config.ui
 msgid "Tell tiled windows they are tiled (square corners, no app shadows)"
-msgstr "Gekachelten Fenstern mitteilen, dass sie gekachelt sind (eckige Ecken, keine App-Schatten)"
+msgstr ""
+"Gekachelten Fenstern mitteilen, dass sie gekachelt sind (eckige Ecken, keine "
+"App-Schatten)"
 
 #: package/contents/ui/config.ui
-msgid "The active color follows the accent color chosen in System Settings. A gradient below still wins"
-msgstr "Die aktive Farbe folgt der Akzentfarbe aus den Systemeinstellungen. Ein Verlauf unten hat trotzdem Vorrang"
+msgid ""
+"The active color follows the accent color chosen in System Settings. A "
+"gradient below still wins"
+msgstr ""
+"Die aktive Farbe folgt der Akzentfarbe aus den Systemeinstellungen. Ein "
+"Verlauf unten hat trotzdem Vorrang"
 
 #: package/contents/ui/config.ui
-msgid "The color follows the accent color chosen in System Settings, keeping the transparency set below. A gradient below still wins"
-msgstr "Die Farbe folgt der Akzentfarbe aus den Systemeinstellungen und behält die unten gesetzte Transparenz. Ein Verlauf unten hat trotzdem Vorrang"
+msgid ""
+"The color follows the accent color chosen in System Settings, keeping the "
+"transparency set below. A gradient below still wins"
+msgstr ""
+"Die Farbe folgt der Akzentfarbe aus den Systemeinstellungen und behält die "
+"unten gesetzte Transparenz. Ein Verlauf unten hat trotzdem Vorrang"
 
 #: package/contents/ui/config.ui
-msgid "The names the \"Desktop: focus named N\" shortcuts go to, Nth name for N (a JSON list). The niri import fills it"
-msgstr "Die Namen, zu denen die Tastenkürzel „Arbeitsfläche: zur benannten N wechseln“ führen, der N-te Name für N (eine JSON-Liste). Der niri-Import füllt sie"
+msgid ""
+"The names the \"Desktop: focus named N\" shortcuts go to, Nth name for N (a "
+"JSON list). The niri import fills it"
+msgstr ""
+"Die Namen, zu denen die Tastenkürzel „Arbeitsfläche: zur benannten N "
+"wechseln“ führen, der N-te Name für N (eine JSON-Liste). Der niri-Import "
+"füllt sie"
 
 #: package/contents/ui/config.ui
 msgid "They stay in their column and fill the screen; you can scroll past them"
-msgstr "Sie bleiben in ihrer Spalte und füllen den Bildschirm; man kann an ihnen vorbeiscrollen"
+msgstr ""
+"Sie bleiben in ihrer Spalte und füllen den Bildschirm; man kann an ihnen "
+"vorbeiscrollen"
 
 #: package/contents/ui/config.ui
-msgid "They stay in their column and fill the work area; they stay maximized when focus moves away"
-msgstr "Sie bleiben in ihrer Spalte und füllen den Arbeitsbereich; sie bleiben maximiert, wenn der Fokus woandershin geht"
+msgid ""
+"They stay in their column and fill the work area; they stay maximized when "
+"focus moves away"
+msgstr ""
+"Sie bleiben in ihrer Spalte und füllen den Arbeitsbereich; sie bleiben "
+"maximiert, wenn der Fokus woandershin geht"
 
 #: package/contents/ui/config.ui
 msgid "Thickness"
@@ -2591,7 +3142,9 @@ msgstr "Stärke des Rings"
 
 #: package/contents/ui/config.ui
 msgid "Three-finger swipe up/down changes the virtual desktop"
-msgstr "Wischen mit drei Fingern nach oben oder unten wechselt die virtuelle Arbeitsfläche"
+msgstr ""
+"Wischen mit drei Fingern nach oben oder unten wechselt die virtuelle "
+"Arbeitsfläche"
 
 #: package/contents/ui/config.ui
 msgid "Tile a window where it is dropped"
@@ -2750,36 +3303,50 @@ msgid "View scrolls"
 msgstr "Ansicht scrollt"
 
 #: package/contents/ui/config.ui
-msgid "Wait this long before the other columns close the gap, so the closing animation can finish"
-msgstr "So lange warten, bevor die anderen Spalten die Lücke schließen, damit die Schließanimation enden kann"
+msgid ""
+"Wait this long before the other columns close the gap, so the closing "
+"animation can finish"
+msgstr ""
+"So lange warten, bevor die anderen Spalten die Lücke schließen, damit die "
+"Schließanimation enden kann"
 
 #: package/contents/ui/config.ui
 msgid "Wallpaper blur radius"
 msgstr "Unschärferadius des Hintergrundbilds"
 
 #: package/contents/ui/config.ui
-msgid "When dragging a column's edge, inversely resize the column on the other side"
-msgstr "Beim Ziehen des Spaltenrands die Spalte auf der anderen Seite entgegengesetzt in der Größe ändern"
+msgid ""
+"When dragging a column's edge, inversely resize the column on the other side"
+msgstr ""
+"Beim Ziehen des Spaltenrands die Spalte auf der anderen Seite "
+"entgegengesetzt in der Größe ändern"
 
 #: package/contents/ui/config.ui
 msgid "When off, the pasted text is kept but not used"
-msgstr "Wenn aus, bleibt der eingefügte Text erhalten, wird aber nicht verwendet"
+msgstr ""
+"Wenn aus, bleibt der eingefügte Text erhalten, wird aber nicht verwendet"
 
 #: package/contents/ui/config.ui
 msgid "Width"
 msgstr "Breite"
 
 #: package/contents/ui/config.ui
-msgid "Width of new columns, like 50% or 800px. Empty keeps the window's own width"
-msgstr "Breite neuer Spalten, z. B. 50% oder 800px. Leer behält die eigene Breite des Fensters"
+msgid ""
+"Width of new columns, like 50% or 800px. Empty keeps the window's own width"
+msgstr ""
+"Breite neuer Spalten, z. B. 50% oder 800px. Leer behält die eigene Breite "
+"des Fensters"
 
 #: package/contents/ui/config.ui
 msgid "Widths to set"
 msgstr "Zu setzende Breiten"
 
 #: package/contents/ui/config.ui
-msgid "Widths used when cycling the column width. Comma-separated, units: px and %"
-msgstr "Breiten beim Durchschalten der Spaltenbreite. Durch Kommas getrennt, Einheiten: px und %"
+msgid ""
+"Widths used when cycling the column width. Comma-separated, units: px and %"
+msgstr ""
+"Breiten beim Durchschalten der Spaltenbreite. Durch Kommas getrennt, "
+"Einheiten: px und %"
 
 #: package/contents/ui/config.ui
 msgid "Window"
@@ -2790,16 +3357,29 @@ msgid "Window Rules"
 msgstr "Fensterregeln"
 
 #: package/contents/ui/config.ui
-msgid "Window classes can be regular expressions. To find a window's class, run: qdbus6 org.kde.KWin /KWin org.kde.KWin.queryWindowInfo and click the window"
-msgstr "Fensterklassen können reguläre Ausdrücke sein. Um die Klasse eines Fensters zu finden, führen Sie aus: qdbus6 org.kde.KWin /KWin org.kde.KWin.queryWindowInfo und klicken Sie auf das Fenster"
+msgid ""
+"Window classes can be regular expressions. To find a window's class, run: "
+"qdbus6 org.kde.KWin /KWin org.kde.KWin.queryWindowInfo and click the window"
+msgstr ""
+"Fensterklassen können reguläre Ausdrücke sein. Um die Klasse eines Fensters "
+"zu finden, führen Sie aus: qdbus6 org.kde.KWin /KWin org.kde.KWin."
+"queryWindowInfo und klicken Sie auf das Fenster"
 
 #: package/contents/ui/config.ui
-msgid "Window classes that are always tiled, even if Kiri would float them. One per line"
-msgstr "Fensterklassen, die immer gekachelt werden, auch wenn Kiri sie schweben ließe. Eine pro Zeile"
+msgid ""
+"Window classes that are always tiled, even if Kiri would float them. One per "
+"line"
+msgstr ""
+"Fensterklassen, die immer gekachelt werden, auch wenn Kiri sie schweben "
+"ließe. Eine pro Zeile"
 
 #: package/contents/ui/config.ui
-msgid "Window classes that are never tiled. One per line, regular expressions are allowed"
-msgstr "Fensterklassen, die nie gekachelt werden. Eine pro Zeile, reguläre Ausdrücke sind erlaubt"
+msgid ""
+"Window classes that are never tiled. One per line, regular expressions are "
+"allowed"
+msgstr ""
+"Fensterklassen, die nie gekachelt werden. Eine pro Zeile, reguläre Ausdrücke "
+"sind erlaubt"
 
 #: package/contents/ui/config.ui
 msgid "Window closes"
@@ -2922,8 +3502,12 @@ msgid "Windows resize"
 msgstr "Fenster ändern die Größe"
 
 #: package/contents/ui/config.ui
-msgid "With dynamic desktops: also keep an empty desktop above the first one (niri: empty-workspace-above-first)"
-msgstr "Mit dynamischen Arbeitsflächen: auch über der ersten eine leere Arbeitsfläche behalten (niri: empty-workspace-above-first)"
+msgid ""
+"With dynamic desktops: also keep an empty desktop above the first one (niri: "
+"empty-workspace-above-first)"
+msgstr ""
+"Mit dynamischen Arbeitsflächen: auch über der ersten eine leere "
+"Arbeitsfläche behalten (niri: empty-workspace-above-first)"
 
 #: package/contents/ui/config.ui
 msgid "Zoom"
@@ -2938,16 +3522,30 @@ msgid "focus ring color"
 msgstr "Farbe des Fokusrings"
 
 #: package/contents/ui/config.ui
-msgid "niri's default corner. niri turns it off when other corners are named and top-left is not"
-msgstr "Die Standardecke von niri. niri schaltet sie aus, wenn andere Ecken genannt sind und oben links nicht"
+msgid ""
+"niri's default corner. niri turns it off when other corners are named and "
+"top-left is not"
+msgstr ""
+"Die Standardecke von niri. niri schaltet sie aus, wenn andere Ecken genannt "
+"sind und oben links nicht"
 
 #: package/contents/ui/config.ui
 msgid "niri's focus-workspace \"name\""
 msgstr "focus-workspace \"name\" von niri"
 
 #: package/contents/ui/config.ui
-msgid "niri's horizontal-view-movement (the columns scroll sideways, also where a touchpad swipe settles). Format: off, or spring DAMPING STIFFNESS EPSILON (niri's spring: 1 800 0.0001), or CURVE MS with the curve one of linear, ease-out-quad, ease-out-cubic, ease-out-expo (ease-out-expo 150), or cubic-bezier MS X1 Y1 X2 Y2"
-msgstr "horizontal-view-movement von niri (die Spalten scrollen seitwärts, auch dort, wo eine Touchpad-Wischgeste ausläuft). Format: off, oder spring DÄMPFUNG STEIFIGKEIT EPSILON (spring bei niri: 1 800 0.0001), oder KURVE MS, wobei die Kurve eine von linear, ease-out-quad, ease-out-cubic, ease-out-expo (ease-out-expo 150) ist, oder cubic-bezier MS X1 Y1 X2 Y2"
+msgid ""
+"niri's horizontal-view-movement (the columns scroll sideways, also where a "
+"touchpad swipe settles). Format: off, or spring DAMPING STIFFNESS EPSILON "
+"(niri's spring: 1 800 0.0001), or CURVE MS with the curve one of linear, "
+"ease-out-quad, ease-out-cubic, ease-out-expo (ease-out-expo 150), or cubic-"
+"bezier MS X1 Y1 X2 Y2"
+msgstr ""
+"horizontal-view-movement von niri (die Spalten scrollen seitwärts, auch "
+"dort, wo eine Touchpad-Wischgeste ausläuft). Format: off, oder spring "
+"DÄMPFUNG STEIFIGKEIT EPSILON (spring bei niri: 1 800 0.0001), oder KURVE MS, "
+"wobei die Kurve eine von linear, ease-out-quad, ease-out-cubic, ease-out-"
+"expo (ease-out-expo 150) ist, oder cubic-bezier MS X1 Y1 X2 Y2"
 
 #: package/contents/ui/config.ui
 msgid "niri's move-column-to-workspace \"name\""
@@ -2962,8 +3560,16 @@ msgid "niri's move-workspace-to-index"
 msgstr "move-workspace-to-index von niri"
 
 #: package/contents/ui/config.ui
-msgid "niri's overview-open-close. Format: off, or spring DAMPING STIFFNESS EPSILON (niri's spring: 1 800 0.0001), or CURVE MS with the curve one of linear, ease-out-quad, ease-out-cubic, ease-out-expo (ease-out-expo 150), or cubic-bezier MS X1 Y1 X2 Y2"
-msgstr "overview-open-close von niri. Format: off, oder spring DÄMPFUNG STEIFIGKEIT EPSILON (spring bei niri: 1 800 0.0001), oder KURVE MS, wobei die Kurve eine von linear, ease-out-quad, ease-out-cubic, ease-out-expo (ease-out-expo 150) ist, oder cubic-bezier MS X1 Y1 X2 Y2"
+msgid ""
+"niri's overview-open-close. Format: off, or spring DAMPING STIFFNESS EPSILON "
+"(niri's spring: 1 800 0.0001), or CURVE MS with the curve one of linear, "
+"ease-out-quad, ease-out-cubic, ease-out-expo (ease-out-expo 150), or cubic-"
+"bezier MS X1 Y1 X2 Y2"
+msgstr ""
+"overview-open-close von niri. Format: off, oder spring DÄMPFUNG STEIFIGKEIT "
+"EPSILON (spring bei niri: 1 800 0.0001), oder KURVE MS, wobei die Kurve eine "
+"von linear, ease-out-quad, ease-out-cubic, ease-out-expo (ease-out-expo 150) "
+"ist, oder cubic-bezier MS X1 Y1 X2 Y2"
 
 #: package/contents/ui/config.ui
 msgid "niri's set-workspace-name"
@@ -2974,32 +3580,115 @@ msgid "niri's unset-workspace-name"
 msgstr "unset-workspace-name von niri"
 
 #: package/contents/ui/config.ui
-msgid "niri's window-close (a closing window shrinks and fades out). Format: off, or spring DAMPING STIFFNESS EPSILON (niri's spring: 1 800 0.0001), or CURVE MS with the curve one of linear, ease-out-quad, ease-out-cubic, ease-out-expo (ease-out-expo 150), or cubic-bezier MS X1 Y1 X2 Y2 Off: Kiri does not animate it, so the window open/close effect chosen in System Settings > Animations plays instead."
-msgstr "window-close von niri (ein schließendes Fenster schrumpft und blendet aus). Format: off, oder spring DÄMPFUNG STEIFIGKEIT EPSILON (spring bei niri: 1 800 0.0001), oder KURVE MS, wobei die Kurve eine von linear, ease-out-quad, ease-out-cubic, ease-out-expo (ease-out-expo 150) ist, oder cubic-bezier MS X1 Y1 X2 Y2 Off: Kiri animiert es nicht, daher läuft stattdessen der in den Systemeinstellungen > Animationen gewählte Effekt für das Öffnen und Schließen von Fenstern."
+msgid ""
+"niri's window-close (a closing window shrinks and fades out). Format: off, "
+"or spring DAMPING STIFFNESS EPSILON (niri's spring: 1 800 0.0001), or CURVE "
+"MS with the curve one of linear, ease-out-quad, ease-out-cubic, ease-out-"
+"expo (ease-out-expo 150), or cubic-bezier MS X1 Y1 X2 Y2 Off: Kiri does not "
+"animate it, so the window open/close effect chosen in System Settings > "
+"Animations plays instead."
+msgstr ""
+"window-close von niri (ein schließendes Fenster schrumpft und blendet aus). "
+"Format: off, oder spring DÄMPFUNG STEIFIGKEIT EPSILON (spring bei niri: 1 "
+"800 0.0001), oder KURVE MS, wobei die Kurve eine von linear, ease-out-quad, "
+"ease-out-cubic, ease-out-expo (ease-out-expo 150) ist, oder cubic-bezier MS "
+"X1 Y1 X2 Y2 Off: Kiri animiert es nicht, daher läuft stattdessen der in den "
+"Systemeinstellungen > Animationen gewählte Effekt für das Öffnen und "
+"Schließen von Fenstern."
 
 #: package/contents/ui/config.ui
-msgid "niri's window-movement (windows that move to a new place; a move that only goes sideways uses the view movement below). Format: off, or spring DAMPING STIFFNESS EPSILON (niri's spring: 1 800 0.0001), or CURVE MS with the curve one of linear, ease-out-quad, ease-out-cubic, ease-out-expo (ease-out-expo 150), or cubic-bezier MS X1 Y1 X2 Y2"
-msgstr "window-movement von niri (Fenster, die an einen neuen Platz wechseln; eine Bewegung nur zur Seite nutzt die Ansichtsbewegung unten). Format: off, oder spring DÄMPFUNG STEIFIGKEIT EPSILON (spring bei niri: 1 800 0.0001), oder KURVE MS, wobei die Kurve eine von linear, ease-out-quad, ease-out-cubic, ease-out-expo (ease-out-expo 150) ist, oder cubic-bezier MS X1 Y1 X2 Y2"
+msgid ""
+"niri's window-movement (windows that move to a new place; a move that only "
+"goes sideways uses the view movement below). Format: off, or spring DAMPING "
+"STIFFNESS EPSILON (niri's spring: 1 800 0.0001), or CURVE MS with the curve "
+"one of linear, ease-out-quad, ease-out-cubic, ease-out-expo (ease-out-expo "
+"150), or cubic-bezier MS X1 Y1 X2 Y2"
+msgstr ""
+"window-movement von niri (Fenster, die an einen neuen Platz wechseln; eine "
+"Bewegung nur zur Seite nutzt die Ansichtsbewegung unten). Format: off, oder "
+"spring DÄMPFUNG STEIFIGKEIT EPSILON (spring bei niri: 1 800 0.0001), oder "
+"KURVE MS, wobei die Kurve eine von linear, ease-out-quad, ease-out-cubic, "
+"ease-out-expo (ease-out-expo 150) ist, oder cubic-bezier MS X1 Y1 X2 Y2"
 
 #: package/contents/ui/config.ui
-msgid "niri's window-open (a new window scales up and fades in). Format: off, or spring DAMPING STIFFNESS EPSILON (niri's spring: 1 800 0.0001), or CURVE MS with the curve one of linear, ease-out-quad, ease-out-cubic, ease-out-expo (ease-out-expo 150), or cubic-bezier MS X1 Y1 X2 Y2 Off: Kiri does not animate it, so the window open/close effect chosen in System Settings > Animations plays instead."
-msgstr "window-open von niri (ein neues Fenster wird größer und blendet ein). Format: off, oder spring DÄMPFUNG STEIFIGKEIT EPSILON (spring bei niri: 1 800 0.0001), oder KURVE MS, wobei die Kurve eine von linear, ease-out-quad, ease-out-cubic, ease-out-expo (ease-out-expo 150) ist, oder cubic-bezier MS X1 Y1 X2 Y2 Off: Kiri animiert es nicht, daher läuft stattdessen der in den Systemeinstellungen > Animationen gewählte Effekt für das Öffnen und Schließen von Fenstern."
+msgid ""
+"niri's window-open (a new window scales up and fades in). Format: off, or "
+"spring DAMPING STIFFNESS EPSILON (niri's spring: 1 800 0.0001), or CURVE MS "
+"with the curve one of linear, ease-out-quad, ease-out-cubic, ease-out-expo "
+"(ease-out-expo 150), or cubic-bezier MS X1 Y1 X2 Y2 Off: Kiri does not "
+"animate it, so the window open/close effect chosen in System Settings > "
+"Animations plays instead."
+msgstr ""
+"window-open von niri (ein neues Fenster wird größer und blendet ein). "
+"Format: off, oder spring DÄMPFUNG STEIFIGKEIT EPSILON (spring bei niri: 1 "
+"800 0.0001), oder KURVE MS, wobei die Kurve eine von linear, ease-out-quad, "
+"ease-out-cubic, ease-out-expo (ease-out-expo 150) ist, oder cubic-bezier MS "
+"X1 Y1 X2 Y2 Off: Kiri animiert es nicht, daher läuft stattdessen der in den "
+"Systemeinstellungen > Animationen gewählte Effekt für das Öffnen und "
+"Schließen von Fenstern."
 
 #: package/contents/ui/config.ui
-msgid "niri's window-resize (the old contents cross-fade into the new ones). Format: off, or spring DAMPING STIFFNESS EPSILON (niri's spring: 1 800 0.0001), or CURVE MS with the curve one of linear, ease-out-quad, ease-out-cubic, ease-out-expo (ease-out-expo 150), or cubic-bezier MS X1 Y1 X2 Y2"
-msgstr "window-resize von niri (der alte Inhalt wird in den neuen übergeblendet). Format: off, oder spring DÄMPFUNG STEIFIGKEIT EPSILON (spring bei niri: 1 800 0.0001), oder KURVE MS, wobei die Kurve eine von linear, ease-out-quad, ease-out-cubic, ease-out-expo (ease-out-expo 150) ist, oder cubic-bezier MS X1 Y1 X2 Y2"
+msgid ""
+"niri's window-resize (the old contents cross-fade into the new ones). "
+"Format: off, or spring DAMPING STIFFNESS EPSILON (niri's spring: 1 800 "
+"0.0001), or CURVE MS with the curve one of linear, ease-out-quad, ease-out-"
+"cubic, ease-out-expo (ease-out-expo 150), or cubic-bezier MS X1 Y1 X2 Y2"
+msgstr ""
+"window-resize von niri (der alte Inhalt wird in den neuen übergeblendet). "
+"Format: off, oder spring DÄMPFUNG STEIFIGKEIT EPSILON (spring bei niri: 1 "
+"800 0.0001), oder KURVE MS, wobei die Kurve eine von linear, ease-out-quad, "
+"ease-out-cubic, ease-out-expo (ease-out-expo 150) ist, oder cubic-bezier MS "
+"X1 Y1 X2 Y2"
 
 #: package/contents/ui/config.ui
-msgid "niri's workspace-switch (also where the desktops settle after a swipe or drag). Format: off, or spring DAMPING STIFFNESS EPSILON (niri's spring: 1 800 0.0001), or CURVE MS with the curve one of linear, ease-out-quad, ease-out-cubic, ease-out-expo (ease-out-expo 150), or cubic-bezier MS X1 Y1 X2 Y2"
-msgstr "workspace-switch von niri (auch dort, wo die Arbeitsflächen nach einem Wischen oder Ziehen zur Ruhe kommen). Format: off, oder spring DÄMPFUNG STEIFIGKEIT EPSILON (spring bei niri: 1 800 0.0001), oder KURVE MS, wobei die Kurve eine von linear, ease-out-quad, ease-out-cubic, ease-out-expo (ease-out-expo 150) ist, oder cubic-bezier MS X1 Y1 X2 Y2"
+msgid ""
+"niri's workspace-switch (also where the desktops settle after a swipe or "
+"drag). Format: off, or spring DAMPING STIFFNESS EPSILON (niri's spring: 1 "
+"800 0.0001), or CURVE MS with the curve one of linear, ease-out-quad, ease-"
+"out-cubic, ease-out-expo (ease-out-expo 150), or cubic-bezier MS X1 Y1 X2 Y2"
+msgstr ""
+"workspace-switch von niri (auch dort, wo die Arbeitsflächen nach einem "
+"Wischen oder Ziehen zur Ruhe kommen). Format: off, oder spring DÄMPFUNG "
+"STEIFIGKEIT EPSILON (spring bei niri: 1 800 0.0001), oder KURVE MS, wobei "
+"die Kurve eine von linear, ease-out-quad, ease-out-cubic, ease-out-expo "
+"(ease-out-expo 150) ist, oder cubic-bezier MS X1 Y1 X2 Y2"
 
 #: package/contents/ui/config.ui
-msgid "niri: output \"name\" { layout { } backdrop-color hot-corners }. A JSON object: an output's name (\"DP-1\", or \"Make Model Serial\") -> {\"layout\": {the same settings as above}, \"backdropColor\": \"#101010\" (the overview's), \"hotCorners\": {\"enabled\": true, \"topLeft\": true, \"topRight\": false, \"bottomLeft\": false, \"bottomRight\": false}}. The niri import fills it"
-msgstr "niri: output \"name\" { layout { } backdrop-color hot-corners }. Ein JSON-Objekt: der Name eines Bildschirms (\"DP-1\" oder \"Hersteller Modell Seriennummer\") -> {\"layout\": {dieselben Einstellungen wie oben}, \"backdropColor\": \"#101010\" (die der Übersicht), \"hotCorners\": {\"enabled\": true, \"topLeft\": true, \"topRight\": false, \"bottomLeft\": false, \"bottomRight\": false}}. Der niri-Import füllt es"
+msgid ""
+"niri: output \"name\" { layout { } backdrop-color hot-corners }. A JSON "
+"object: an output's name (\"DP-1\", or \"Make Model Serial\") -> "
+"{\"layout\": {the same settings as above}, \"backdropColor\": "
+"\"#101010\" (the overview's), \"hotCorners\": {\"enabled\": true, "
+"\"topLeft\": true, \"topRight\": false, \"bottomLeft\": false, "
+"\"bottomRight\": false}}. The niri import fills it"
+msgstr ""
+"niri: output \"name\" { layout { } backdrop-color hot-corners }. Ein JSON-"
+"Objekt: der Name eines Bildschirms (\"DP-1\" oder \"Hersteller Modell "
+"Seriennummer\") -> {\"layout\": {dieselben Einstellungen wie oben}, "
+"\"backdropColor\": \"#101010\" (die der Übersicht), \"hotCorners\": "
+"{\"enabled\": true, \"topLeft\": true, \"topRight\": false, \"bottomLeft\": "
+"false, \"bottomRight\": false}}. Der niri-Import füllt es"
 
 #: package/contents/ui/config.ui
-msgid "niri: workspace \"name\" { layout { } }. A JSON object: a desktop's name -> the layout settings it changes (the setting names of this dialog: gapsInnerHorizontal, gapsInnerVertical, gapsOuterTop/Bottom/Left/Right, presetWidths, presetHeights, defaultColumnWidth, scrollingLazy/Centered/OnOverflow, alwaysCenterSingleColumn, maximizeSingleColumn, tabbedColumnsByDefault, tabIndicator*, focusRing*, border*, shadow*, backgroundColor, fullscreenBackdropColor). It wins over the output's layout, which wins over the settings of the tabs. The niri import fills it"
-msgstr "niri: workspace \"name\" { layout { } }. Ein JSON-Objekt: der Name einer Arbeitsfläche -> die Layout-Einstellungen, die sie ändert (die Einstellungsnamen dieses Dialogs: gapsInnerHorizontal, gapsInnerVertical, gapsOuterTop/Bottom/Left/Right, presetWidths, presetHeights, defaultColumnWidth, scrollingLazy/Centered/OnOverflow, alwaysCenterSingleColumn, maximizeSingleColumn, tabbedColumnsByDefault, tabIndicator*, focusRing*, border*, shadow*, backgroundColor, fullscreenBackdropColor). Es hat Vorrang vor dem Layout des Bildschirms, das Vorrang vor den Einstellungen der Reiter hat. Der niri-Import füllt es"
+msgid ""
+"niri: workspace \"name\" { layout { } }. A JSON object: a desktop's name -> "
+"the layout settings it changes (the setting names of this dialog: "
+"gapsInnerHorizontal, gapsInnerVertical, gapsOuterTop/Bottom/Left/Right, "
+"presetWidths, presetHeights, defaultColumnWidth, scrollingLazy/Centered/"
+"OnOverflow, alwaysCenterSingleColumn, maximizeSingleColumn, "
+"tabbedColumnsByDefault, tabIndicator*, focusRing*, border*, shadow*, "
+"backgroundColor, fullscreenBackdropColor). It wins over the output's layout, "
+"which wins over the settings of the tabs. The niri import fills it"
+msgstr ""
+"niri: workspace \"name\" { layout { } }. Ein JSON-Objekt: der Name einer "
+"Arbeitsfläche -> die Layout-Einstellungen, die sie ändert (die "
+"Einstellungsnamen dieses Dialogs: gapsInnerHorizontal, gapsInnerVertical, "
+"gapsOuterTop/Bottom/Left/Right, presetWidths, presetHeights, "
+"defaultColumnWidth, scrollingLazy/Centered/OnOverflow, "
+"alwaysCenterSingleColumn, maximizeSingleColumn, tabbedColumnsByDefault, "
+"tabIndicator*, focusRing*, border*, shadow*, backgroundColor, "
+"fullscreenBackdropColor). Es hat Vorrang vor dem Layout des Bildschirms, das "
+"Vorrang vor den Einstellungen der Reiter hat. Der niri-Import füllt es"
 
 #: package/contents/ui/config.ui
 msgid "same as color"
@@ -3023,18 +3712,26 @@ msgstr "eigene Breite des Fensters"
 
 #. i18n: a notification; the name in the text is the setting of the same name in Kiri's settings, translate it the same way
 #: package/contents/ui/main.qml:1084
-msgid "Your Tiled Desktops regex is malformed, please review your Kiri configuration"
-msgstr "Der reguläre Ausdruck bei „Gekachelte Arbeitsflächen“ ist ungültig. Bitte überprüfen Sie die Kiri-Einstellungen."
+msgid ""
+"Your Tiled Desktops regex is malformed, please review your Kiri configuration"
+msgstr ""
+"Der reguläre Ausdruck bei „Gekachelte Arbeitsflächen“ ist ungültig. Bitte "
+"überprüfen Sie die Kiri-Einstellungen."
 
 #. i18n: a notification; the name in the text is the setting of the same name in Kiri's settings, translate it the same way
 #: package/contents/ui/main.qml:1095
-msgid "Your Window Rules JSON is malformed, please review your Kiri configuration"
-msgstr "Das JSON bei „Fensterregeln“ ist ungültig. Bitte überprüfen Sie die Kiri-Einstellungen."
+msgid ""
+"Your Window Rules JSON is malformed, please review your Kiri configuration"
+msgstr ""
+"Das JSON bei „Fensterregeln“ ist ungültig. Bitte überprüfen Sie die Kiri-"
+"Einstellungen."
 
 #. i18n: a notification; the name in the text is the setting of the same name in Kiri's settings, translate it the same way
 #: package/contents/ui/main.qml:1106
 msgid "Your preset widths are malformed, please review your Kiri configuration"
-msgstr "Die voreingestellten Breiten sind ungültig. Bitte überprüfen Sie die Kiri-Einstellungen."
+msgstr ""
+"Die voreingestellten Breiten sind ungültig. Bitte überprüfen Sie die Kiri-"
+"Einstellungen."
 
 #: src/lib/hotkeyOverlay/hotkeyOverlay.ts:25
 msgid "Show Important Hotkeys"
@@ -3105,7 +3802,9 @@ msgid "Open the Overview"
 msgstr "Übersicht öffnen"
 
 #: src/lib/hotkeyOverlay/hotkeyOverlay.ts:185
-msgctxt "The title of a program's key in the hotkey overlay, like niri's \"Spawn\"; %1 is the name of the program"
+msgctxt ""
+"The title of a program's key in the hotkey overlay, like niri's \"Spawn\"; "
+"%1 is the name of the program"
 msgid "Spawn %1"
 msgstr "%1 starten"
 
@@ -3115,11 +3814,13 @@ msgstr "Fenster: schwebend oder gekachelt"
 
 #: src/lib/keyBindings/definition.ts:13
 msgid "Kiri internal: insert hint of a gesture (consume left, don't bind)"
-msgstr "Kiri intern: Hinweis zu einer Geste (nach links aufnehmen, nicht belegen)"
+msgstr ""
+"Kiri intern: Hinweis zu einer Geste (nach links aufnehmen, nicht belegen)"
 
 #: src/lib/keyBindings/definition.ts:18
 msgid "Kiri internal: insert hint of a gesture (consume right, don't bind)"
-msgstr "Kiri intern: Hinweis zu einer Geste (nach rechts aufnehmen, nicht belegen)"
+msgstr ""
+"Kiri intern: Hinweis zu einer Geste (nach rechts aufnehmen, nicht belegen)"
 
 #: src/lib/keyBindings/definition.ts:23
 msgid "Kiri internal: insert hint of a gesture (move up, don't bind)"
@@ -3243,11 +3944,13 @@ msgstr "Fokus: zuletzt benutztes Fenster derselben Anwendung"
 
 #: src/lib/keyBindings/definition.ts:180
 msgid "Focus: previous-used window of the same app on this desktop"
-msgstr "Fokus: zuletzt benutztes Fenster derselben Anwendung auf dieser Arbeitsfläche"
+msgstr ""
+"Fokus: zuletzt benutztes Fenster derselben Anwendung auf dieser Arbeitsfläche"
 
 #: src/lib/keyBindings/definition.ts:185
 msgid "Focus: previous-used window of the same app on this screen"
-msgstr "Fokus: zuletzt benutztes Fenster derselben Anwendung auf diesem Bildschirm"
+msgstr ""
+"Fokus: zuletzt benutztes Fenster derselben Anwendung auf diesem Bildschirm"
 
 #: src/lib/keyBindings/definition.ts:190
 msgid "Focus: floating windows"
@@ -3687,7 +4390,8 @@ msgstr "Arbeitsfläche: Fenster auf neue darüber, auf dieser bleiben"
 
 #: src/lib/keyBindings/definition.ts:795
 msgid "Remove the name of the current desktop (niri's unset-workspace-name)"
-msgstr "Arbeitsfläche: Namen der aktuellen entfernen (unset-workspace-name in niri)"
+msgstr ""
+"Arbeitsfläche: Namen der aktuellen entfernen (unset-workspace-name in niri)"
 
 #: src/lib/keyBindings/definition.ts:800
 msgid "Window: close"
@@ -3779,11 +4483,16 @@ msgstr "Arbeitsfläche: Fenster auf {}"
 
 #: src/lib/keyBindings/definition.ts:1008
 msgid "Width: preset {} (the \"Widths to set\" list in Kiri's Layout settings)"
-msgstr "Breite: Vorgabe {} (die Liste „Zu setzende Breiten“ in den Layout-Einstellungen von Kiri)"
+msgstr ""
+"Breite: Vorgabe {} (die Liste „Zu setzende Breiten“ in den Layout-"
+"Einstellungen von Kiri)"
 
 #: src/lib/keyBindings/definition.ts:1018
-msgid "Height: preset {} (the \"Heights to set\" list in Kiri's Layout settings)"
-msgstr "Höhe: Vorgabe {} (die Liste „Zu setzende Höhen“ in den Layout-Einstellungen von Kiri)"
+msgid ""
+"Height: preset {} (the \"Heights to set\" list in Kiri's Layout settings)"
+msgstr ""
+"Höhe: Vorgabe {} (die Liste „Zu setzende Höhen“ in den Layout-Einstellungen "
+"von Kiri)"
 
 #: src/lib/keyBindings/definition.ts:1028
 msgid "Move: column to position {}, keep the focus in place"
@@ -3802,27 +4511,39 @@ msgid "Desktop: move this and later columns to {}"
 msgstr "Arbeitsfläche: diese und spätere Spalten auf {}"
 
 #: src/lib/keyBindings/definition.ts:1048
-msgid "Move the current desktop to position {} (niri's move-workspace-to-index)"
-msgstr "Arbeitsfläche: aktuelle an Position {} verschieben (move-workspace-to-index in niri)"
+msgid ""
+"Move the current desktop to position {} (niri's move-workspace-to-index)"
+msgstr ""
+"Arbeitsfläche: aktuelle an Position {} verschieben (move-workspace-to-index "
+"in niri)"
 
 #: src/lib/keyBindings/definition.ts:1053
 msgid "Go to named desktop {} (niri's focus-workspace \"name\")"
-msgstr "Arbeitsfläche: zur benannten {} wechseln (focus-workspace \"name\" in niri)"
+msgstr ""
+"Arbeitsfläche: zur benannten {} wechseln (focus-workspace \"name\" in niri)"
 
 #: src/lib/keyBindings/definition.ts:1063
-msgid "Move column to named desktop {} (niri's move-column-to-workspace \"name\")"
-msgstr "Arbeitsfläche: Spalte auf benannte {} (move-column-to-workspace \"name\" in niri)"
+msgid ""
+"Move column to named desktop {} (niri's move-column-to-workspace \"name\")"
+msgstr ""
+"Arbeitsfläche: Spalte auf benannte {} (move-column-to-workspace \"name\" in "
+"niri)"
 
 #: src/lib/keyBindings/definition.ts:1073
-msgid "Move window to named desktop {} (niri's move-window-to-workspace \"name\")"
-msgstr "Arbeitsfläche: Fenster auf benannte {} (move-window-to-workspace \"name\" in niri)"
+msgid ""
+"Move window to named desktop {} (niri's move-window-to-workspace \"name\")"
+msgstr ""
+"Arbeitsfläche: Fenster auf benannte {} (move-window-to-workspace \"name\" in "
+"niri)"
 
 #: src/lib/keyBindings/definition.ts:1083
 msgid "Name this desktop with name {} (niri's set-workspace-name)"
 msgstr "Arbeitsfläche: dieser den Namen {} geben (set-workspace-name in niri)"
 
 #: src/lib/utils/i18n.ts:42
-msgctxt "The ISO code of the language of this translation, two letters, keep it as it is in English only"
+msgctxt ""
+"The ISO code of the language of this translation, two letters, keep it as it "
+"is in English only"
 msgid "en"
 msgstr "de"
 
@@ -3859,12 +4580,18 @@ msgid "Kiri %1 needs install.sh"
 msgstr "Kiri %1 benötigt install.sh"
 
 #: tools/kiri-update:568
-msgid "Kiri %1 needs packages or a one-time cleanup that takes sudo. Run: cd %2 && ./install.sh"
-msgstr "Kiri %1 benötigt Pakete oder eine einmalige Bereinigung mit sudo. Führen Sie aus: cd %2 && ./install.sh"
+msgid ""
+"Kiri %1 needs packages or a one-time cleanup that takes sudo. Run: cd %2 "
+"&& ./install.sh"
+msgstr ""
+"Kiri %1 benötigt Pakete oder eine einmalige Bereinigung mit sudo. Führen Sie "
+"aus: cd %2 && ./install.sh"
 
 #: tools/kiri-update:575
 msgid "Kiri %1 is installed. Log out and in so KWin loads the new effects."
-msgstr "Kiri %1 ist installiert. Melden Sie sich ab und wieder an, damit KWin die neuen Effekte lädt."
+msgstr ""
+"Kiri %1 ist installiert. Melden Sie sich ab und wieder an, damit KWin die "
+"neuen Effekte lädt."
 
 #: tools/kiri-update:575
 msgid "Kiri updated"
@@ -3892,19 +4619,54 @@ msgstr "Die Effekte von Kiri wurden neu gebaut"
 
 #: tools/kiri-update:607
 msgid "Kiri's effects were rebuilt for KWin %1, log out and in"
-msgstr "Die Effekte von Kiri wurden für KWin %1 neu gebaut. Bitte melden Sie sich ab und wieder an."
+msgstr ""
+"Die Effekte von Kiri wurden für KWin %1 neu gebaut. Bitte melden Sie sich ab "
+"und wieder an."
 
-#: tools/kiri-update:621
+#: tools/kiri-update:622
+msgid ""
+"Its script is gone, so Kiri's effects, commands and updater are being "
+"removed too."
+msgstr ""
+"Das Skript ist weg, darum werden auch die Effekte, Befehle und die "
+"Aktualisierung von Kiri entfernt."
+
+#: tools/kiri-update:622
+msgid "Kiri was removed"
+msgstr "Kiri wurde entfernt"
+
+#: tools/kiri-update:629
+msgid "Kiri could not be removed completely"
+msgstr "Kiri konnte nicht vollständig entfernt werden"
+
+#: tools/kiri-update:629
+msgid "Run the uninstaller yourself. Log: %1"
+msgstr "Starten Sie das Deinstallationsprogramm selbst. Protokoll: %1"
+
+#: tools/kiri-update:633
+msgid "Kiri was removed completely"
+msgstr "Kiri wurde vollständig entfernt"
+
+#: tools/kiri-update:633
+msgid "Log out and in so KWin lets go of Kiri's effects."
+msgstr ""
+"Melden Sie sich ab und wieder an, damit KWin die Effekte von Kiri loslässt."
+
+#: tools/kiri-update:648
 msgid "Kiri %1 is out"
 msgstr "Kiri %1 ist erschienen"
 
-#: tools/kiri-update:621
+#: tools/kiri-update:648
 msgid "You have Kiri %1. Update now?"
 msgstr "Sie haben Kiri %1. Jetzt aktualisieren?"
 
 #: tools/niri2kiri.py:231
-msgid "starts a program: a Plasma command shortcut (tools/niri2kiri.py --apply makes them)"
-msgstr "startet ein Programm: ein Plasma-Befehlskürzel (tools/niri2kiri.py --apply erstellt sie)"
+msgid ""
+"starts a program: a Plasma command shortcut (tools/niri2kiri.py --apply "
+"makes them)"
+msgstr ""
+"startet ein Programm: ein Plasma-Befehlskürzel (tools/niri2kiri.py --apply "
+"erstellt sie)"
 
 #: tools/niri2kiri.py:232 tools/niri2kiri.py:1148
 msgid "screenshots are Spectacle's"
@@ -3931,12 +4693,22 @@ msgid "niri renderer debugging"
 msgstr "Fehlersuche im Renderer von niri"
 
 #: tools/niri2kiri.py:238
-msgid "monitors are numbered by position, not named, and workspaces are not tied to a monitor (the nearest are focus-monitor-*, move-*-to-monitor-* and screen-switch)"
-msgstr "Monitore werden nach Position nummeriert, nicht benannt, und Arbeitsflächen sind nicht an einen Monitor gebunden (am nächsten kommen focus-monitor-*, move-*-to-monitor-* und screen-switch)"
+msgid ""
+"monitors are numbered by position, not named, and workspaces are not tied to "
+"a monitor (the nearest are focus-monitor-*, move-*-to-monitor-* and screen-"
+"switch)"
+msgstr ""
+"Monitore werden nach Position nummeriert, nicht benannt, und Arbeitsflächen "
+"sind nicht an einen Monitor gebunden (am nächsten kommen focus-monitor-*, "
+"move-*-to-monitor-* und screen-switch)"
 
 #: tools/niri2kiri.py:239
-msgid "this workspace reference is not mapped (a name with focus=false, or more than 12 names)"
-msgstr "dieser Verweis auf eine Arbeitsfläche wird nicht abgebildet (ein Name mit focus=false oder mehr als 12 Namen)"
+msgid ""
+"this workspace reference is not mapped (a name with focus=false, or more "
+"than 12 names)"
+msgstr ""
+"dieser Verweis auf eine Arbeitsfläche wird nicht abgebildet (ein Name mit "
+"focus=false oder mehr als 12 Namen)"
 
 #: tools/niri2kiri.py:240
 msgid "IPC and window switcher actions cannot be bound"
@@ -3959,8 +4731,12 @@ msgid "a modifier on its own cannot be bound"
 msgstr "ein Modifikator allein kann nicht belegt werden"
 
 #: tools/niri2kiri.py:257
-msgid "media and hardware keys are Plasma's (tools/niri2kiri.py --apply makes command shortcuts of the spawn ones)"
-msgstr "Multimedia- und Hardwaretasten gehören zu Plasma (für die, die Programme starten, erstellt tools/niri2kiri.py --apply Befehlskürzel)"
+msgid ""
+"media and hardware keys are Plasma's (tools/niri2kiri.py --apply makes "
+"command shortcuts of the spawn ones)"
+msgstr ""
+"Multimedia- und Hardwaretasten gehören zu Plasma (für die, die Programme "
+"starten, erstellt tools/niri2kiri.py --apply Befehlskürzel)"
 
 #: tools/niri2kiri.py:258
 msgid "key or modifier Kiri does not know"
@@ -3968,15 +4744,22 @@ msgstr "Taste oder Modifikator, die Kiri nicht kennt"
 
 #: tools/niri2kiri.py:501
 msgid "release actions cannot be bound (kglobalaccel gets no key release)"
-msgstr "Belegungen beim Loslassen einer Taste sind nicht möglich (kglobalaccel erhält kein Loslassen)"
+msgstr ""
+"Belegungen beim Loslassen einer Taste sind nicht möglich (kglobalaccel "
+"erhält kein Loslassen)"
 
 #: tools/niri2kiri.py:1144
 msgid "KWin scripts cannot read files (tools/niri2kiri.py follows includes)"
-msgstr "KWin-Skripte können keine Dateien lesen (tools/niri2kiri.py folgt include)"
+msgstr ""
+"KWin-Skripte können keine Dateien lesen (tools/niri2kiri.py folgt include)"
 
 #: tools/niri2kiri.py:1145
-msgid "only its layout, background-color, backdrop-color and hot-corners are mapped; the display setup is Plasma's (Display settings)"
-msgstr "nur layout, background-color, backdrop-color und hot-corners werden abgebildet; die Bildschirmeinrichtung ist Sache von Plasma („Anzeige“)"
+msgid ""
+"only its layout, background-color, backdrop-color and hot-corners are "
+"mapped; the display setup is Plasma's (Display settings)"
+msgstr ""
+"nur layout, background-color, backdrop-color und hot-corners werden "
+"abgebildet; die Bildschirmeinrichtung ist Sache von Plasma („Anzeige“)"
 
 #: tools/niri2kiri.py:1146 tools/niri2kiri.py:1147
 msgid "programs start with Plasma's autostart"
@@ -4020,11 +4803,13 @@ msgstr "KWin-Skripte haben keine Meldung über das Neuladen der Konfiguration"
 
 #: tools/niri2kiri.py:1158
 msgid "Plasma's Keyboard settings (tools/niri2kiri.py --input writes them)"
-msgstr "Tastatureinstellungen von Plasma (tools/niri2kiri.py --input schreibt sie)"
+msgstr ""
+"Tastatureinstellungen von Plasma (tools/niri2kiri.py --input schreibt sie)"
 
 #: tools/niri2kiri.py:1159
 msgid "Plasma's Touchpad settings (tools/niri2kiri.py --input writes them)"
-msgstr "Touchpad-Einstellungen von Plasma (tools/niri2kiri.py --input schreibt sie)"
+msgstr ""
+"Touchpad-Einstellungen von Plasma (tools/niri2kiri.py --input schreibt sie)"
 
 #: tools/niri2kiri.py:1160 tools/niri2kiri.py:1161 tools/niri2kiri.py:1162
 msgid "Plasma's Mouse settings"
@@ -4048,7 +4833,9 @@ msgstr "noch nicht einstellbar"
 
 #: tools/niri2kiri.py:1169
 msgid "KWin scripts have no config reload notice to animate"
-msgstr "KWin-Skripte haben keine Meldung über das Neuladen der Konfiguration, die animiert werden könnte"
+msgstr ""
+"KWin-Skripte haben keine Meldung über das Neuladen der Konfiguration, die "
+"animiert werden könnte"
 
 #: tools/niri2kiri.py:1170
 msgid "Kiri has no exit confirmation dialog"
@@ -4072,11 +4859,13 @@ msgstr "KWin kann ein Fenster nicht vor Bildschirmübertragungen verbergen"
 
 #: tools/niri2kiri.py:1176
 msgid "adaptive sync is set per output in Plasma's Display settings"
-msgstr "Adaptive Sync wird je Ausgabe in den Anzeigeeinstellungen von Plasma gesetzt"
+msgstr ""
+"Adaptive Sync wird je Ausgabe in den Anzeigeeinstellungen von Plasma gesetzt"
 
 #: tools/niri2kiri.py:1177
 msgid "Plasma's input settings; KWin has no per-window scroll scaling"
-msgstr "Eingabeeinstellungen von Plasma; KWin hat keine Scroll-Skalierung je Fenster"
+msgstr ""
+"Eingabeeinstellungen von Plasma; KWin hat keine Scroll-Skalierung je Fenster"
 
 #: tools/niri2kiri.py:1178
 msgid "Plasma's input settings"
@@ -4099,13 +4888,19 @@ msgid "not supported by Kiri"
 msgstr "von Kiri nicht unterstützt"
 
 #: tools/niri2kiri.py:1298
-msgid "layout/struts: ignored without gaps (Kiri's gaps default is 16, niri's too, so add 'gaps 16' to use them)"
-msgstr "layout/struts: ohne Abstände ignoriert (Kiris Standard für Abstände ist 16, niris auch, fügen Sie also „gaps 16“ hinzu, um sie zu nutzen)"
+msgid ""
+"layout/struts: ignored without gaps (Kiri's gaps default is 16, niri's too, "
+"so add 'gaps 16' to use them)"
+msgstr ""
+"layout/struts: ohne Abstände ignoriert (Kiris Standard für Abstände ist 16, "
+"niris auch, fügen Sie also „gaps 16“ hinzu, um sie zu nutzen)"
 
 #: tools/niri2kiri.py:1378
 msgid "workspace blocks: open-on-output is not mapped (the names are)"
-msgstr "workspace blocks: open-on-output wird nicht abgebildet (die Namen schon)"
+msgstr ""
+"workspace blocks: open-on-output wird nicht abgebildet (die Namen schon)"
 
 #: tools/niri2kiri.py:1500
 msgid "could not read Kiri's default windowRules, yours replace them"
-msgstr "Kiris Standard-windowRules konnten nicht gelesen werden, Ihre ersetzen sie"
+msgstr ""
+"Kiris Standard-windowRules konnten nicht gelesen werden, Ihre ersetzen sie"

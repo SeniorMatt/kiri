@@ -902,24 +902,54 @@ msgid "Each card is a rule like niri's window-rule: what it matches and what it 
 msgstr ""
 
 #. i18n: the title of the list of the most important keyboard shortcuts (niri's "Important Hotkeys")
-#: package/contents/ui/HotkeyOverlay.qml:250
+#: package/contents/ui/HotkeyOverlay.qml:252
 msgid "Important Hotkeys"
 msgstr ""
 
 #. i18n: below the list when it is cut off; %1 is the number of shortcuts that are not shown
-#: package/contents/ui/HotkeyOverlay.qml:336
+#: package/contents/ui/HotkeyOverlay.qml:338
 msgid "%1 more, type to narrow down"
 msgid_plural "%1 more, type to narrow down"
 msgstr[0] ""
 msgstr[1] ""
 
 #. i18n: shown in the list of keyboard shortcuts when nothing is found / when there are none
-#: package/contents/ui/HotkeyOverlay.qml:344
+#: package/contents/ui/HotkeyOverlay.qml:346
 msgid "No hotkey matches"
 msgstr ""
 
-#: package/contents/ui/HotkeyOverlay.qml:344
+#: package/contents/ui/HotkeyOverlay.qml:346
 msgid "No hotkeys"
+msgstr ""
+
+#. i18n: the title of the popup in the KDE Store version of Kiri
+#: package/contents/ui/LightInstall.qml:129
+msgid "This is the light version of Kiri"
+msgstr ""
+
+#. i18n: the popup of the KDE Store version; the full version has these effects, built for the user's KWin
+#: package/contents/ui/LightInstall.qml:138
+msgid "It has no overview, no touchpad gestures and no window decorations (focus ring, borders, rounded corners). The full version adds them."
+msgstr ""
+
+#. i18n: the popup of the KDE Store version; %1 is a version number such as 1.3. A terminal opens, so the user sees every step
+#: package/contents/ui/LightInstall.qml:146
+msgid "A terminal opens that downloads Kiri %1 from GitHub, checks it and runs its installer."
+msgstr ""
+
+#. i18n: a button of the popup of the KDE Store version: install the full version now
+#: package/contents/ui/LightInstall.qml:155
+msgid "Install full version"
+msgstr ""
+
+#. i18n: a button of the popup of the KDE Store version: close it, it comes back with the next version
+#: package/contents/ui/LightInstall.qml:161
+msgid "Not now"
+msgstr ""
+
+#. i18n: a button of the popup of the KDE Store version: never show it again
+#: package/contents/ui/LightInstall.qml:166
+msgid "Don't ask again"
 msgstr ""
 
 #: package/contents/ui/config.ui
@@ -3879,11 +3909,35 @@ msgstr ""
 msgid "Kiri's effects were rebuilt for KWin %1, log out and in"
 msgstr ""
 
-#: tools/kiri-update:621
+#: tools/kiri-update:622
+msgid "Its script is gone, so Kiri's effects, commands and updater are being removed too."
+msgstr ""
+
+#: tools/kiri-update:622
+msgid "Kiri was removed"
+msgstr ""
+
+#: tools/kiri-update:629
+msgid "Kiri could not be removed completely"
+msgstr ""
+
+#: tools/kiri-update:629
+msgid "Run the uninstaller yourself. Log: %1"
+msgstr ""
+
+#: tools/kiri-update:633
+msgid "Kiri was removed completely"
+msgstr ""
+
+#: tools/kiri-update:633
+msgid "Log out and in so KWin lets go of Kiri's effects."
+msgstr ""
+
+#: tools/kiri-update:648
 msgid "Kiri %1 is out"
 msgstr ""
 
-#: tools/kiri-update:621
+#: tools/kiri-update:648
 msgid "You have Kiri %1. Update now?"
 msgstr ""
 

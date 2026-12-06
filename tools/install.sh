@@ -701,7 +701,7 @@ src_file() { if [ -e "$here/$1" ]; then echo "$here/$1"; else echo "$root/tools/
 install -m 755 "$(src_file kiri-update)" "$bin/kiri-update"
 sysd=${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user
 mkdir -p "$sysd"
-for u in kiri-update.service kiri-update.timer kiri-update-kwin.service kiri-update-login.service; do
+for u in kiri-update.service kiri-update.timer kiri-update-kwin.service kiri-update-login.service kiri-update-gone.service; do
     install -m 644 "$(src_file systemd/$u)" "$sysd/$u"
 done
 # the path unit watches the KWin binary and its plugin folder, wherever this distro keeps them
@@ -717,6 +717,19 @@ Description=Rebuild Kiri's effects after a KWin update
 
 [Path]
 ${watch}Unit=kiri-update-kwin.service
+
+[Install]
+WantedBy=default.target
+UNIT
+# System Settings > KWin Scripts and the KDE Store's "Get New" page remove only the script folder: this unit notices when
+# it is gone and runs uninstall.sh for the rest (kiri-update gone). It does not depend on the automatic updates being on.
+cat >"$sysd/kiri-update-gone.path" <<UNIT
+[Unit]
+Description=Remove the rest of Kiri when its script is deleted
+
+[Path]
+PathChanged=$data/kwin/scripts
+Unit=kiri-update-gone.service
 
 [Install]
 WantedBy=default.target
@@ -744,7 +757,7 @@ if [ "$root" != "$rel" ] && [ "$here" != "$rel" ]; then
     rm -rf "$rel.new/effect-cpp/build"
     cp -r "$(src_file man)" "$rel.new/man" 2>/dev/null || true
     for f in install.sh uninstall.sh kiri-mode niri2kiri.py kiri-update; do cp "$(src_file "$f")" "$rel.new/$f"; done
-    cp "$sysd"/kiri-update.service "$sysd"/kiri-update.timer "$sysd"/kiri-update-kwin.service "$sysd"/kiri-update-login.service "$rel.new/systemd/"
+    cp "$sysd"/kiri-update.service "$sysd"/kiri-update.timer "$sysd"/kiri-update-kwin.service "$sysd"/kiri-update-login.service "$sysd"/kiri-update-gone.service "$rel.new/systemd/"
     rm -rf "$rel"
     mv "$rel.new" "$rel"
 fi
@@ -754,6 +767,10 @@ case $updates in
     off) "$bin/kiri-update" off >/dev/null 2>&1 || true ;;
     *) if [ ! -e "$statedir/updates-off" ]; then "$bin/kiri-update" on >/dev/null 2>&1 || true; fi ;;
 esac
+if command -v systemctl >/dev/null 2>&1 && systemctl --user list-units >/dev/null 2>&1; then
+    systemctl --user daemon-reload >/dev/null 2>&1 || true
+    systemctl --user enable --now kiri-update-gone.path >/dev/null 2>&1 || true
+fi
 fi
 
 # ---- start in Kiri mode (settings and effects switch at runtime where KWin allows it) ----------------------------
