@@ -82,6 +82,21 @@ tests.register("A floating window hidden from the task bar keeps its place (Yaku
     Assert.equalRects(yakuake.getActualFrameGeometry(), frame);
 });
 
+tests.register("A window that never takes the keyboard focus floats instead of hiding in a column (xeyes)", 3, () => {
+    const { workspaceMock, world } = init(getDefaultConfig());
+    const eyes = createClassClient("XEyes");
+    (eyes as any).wantsInput = false;
+    workspaceMock.createWindows(eyes);
+    world.do((clientManager, desktopManager) => {
+        Assert.notTiledClient(clientManager, eyes);
+    });
+    const term = createClassClient("XTerm");
+    workspaceMock.createWindows(term);
+    world.do((clientManager, desktopManager) => {
+        Assert.tiledClient(clientManager, term);
+    });
+});
+
 tests.register("default-window-height for a tiled window", 3, () => {
     const config = getDefaultConfig();
     config.windowRules = '[{ "class": "short", "height": "50%" }]';

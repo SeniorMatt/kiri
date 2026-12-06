@@ -291,6 +291,7 @@ class WindowRuleEnforcer {
             !kwinClient.transient &&
             !kwinClient.modal &&
             kwinClient.managed &&
+            kwinClient.wantsInput !== false &&
             kwinClient.pid > -1 &&
             (!kwinClient.fullScreen || this.tileFullScreen) &&
             !this.preferFloatingOf(resolved) &&
@@ -326,6 +327,9 @@ class WindowRuleEnforcer {
         }
         if (!kwinClient.managed) {
             reasons.push("not managed");
+        }
+        if (kwinClient.wantsInput === false) {
+            reasons.push("never takes the keyboard focus (xeyes, xclock)");
         }
         if (kwinClient.pid <= -1) {
             reasons.push("no pid");

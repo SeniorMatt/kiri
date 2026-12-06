@@ -51,6 +51,7 @@ class MockKwinClient {
     public activities: string[] = [];
     public skipSwitcher = false;
     public skipTaskbar = false;
+    public wantsInput = true;
     public keepAbove = false;
     public keepBelow = false;
     private _minimized = false;
