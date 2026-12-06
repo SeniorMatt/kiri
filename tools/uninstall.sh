@@ -150,13 +150,17 @@ d Plugins kiriEnabled
 q org.kde.KWin /KWin org.kde.KWin.reconfigure
 # the updater: timers and path/login units first, then its command and state
 if command -v systemctl >/dev/null 2>&1; then
-    systemctl --user disable --now kiri-update.timer kiri-update-kwin.path kiri-update-login.service >/dev/null 2>&1 || true
+    systemctl --user disable --now kiri-update.timer kiri-update-kwin.path kiri-update-gone.path kiri-update-login.service >/dev/null 2>&1 || true
 fi
 sysd=$config_dir/systemd/user
-rm -f "$sysd"/kiri-update.service "$sysd"/kiri-update.timer "$sysd"/kiri-update-kwin.service "$sysd"/kiri-update-kwin.path "$sysd"/kiri-update-login.service
-rm -f "$sysd"/default.target.wants/kiri-update-login.service "$sysd"/default.target.wants/kiri-update-kwin.path "$sysd"/timers.target.wants/kiri-update.timer
+rm -f "$sysd"/kiri-update.service "$sysd"/kiri-update.timer "$sysd"/kiri-update-kwin.service "$sysd"/kiri-update-kwin.path "$sysd"/kiri-update-login.service "$sysd"/kiri-update-gone.service "$sysd"/kiri-update-gone.path
+rm -f "$sysd"/default.target.wants/kiri-update-login.service "$sysd"/default.target.wants/kiri-update-kwin.path "$sysd"/default.target.wants/kiri-update-gone.path "$sysd"/timers.target.wants/kiri-update.timer
 command -v systemctl >/dev/null 2>&1 && systemctl --user daemon-reload >/dev/null 2>&1 || true
-rm -f "$data"/locale/*/LC_MESSAGES/kiri.mo
+for mo in "$data"/locale/*/LC_MESSAGES/kiri.mo; do
+    [ -f "$mo" ] || continue
+    rm -f "$mo"
+    rmdir "$(dirname "$mo")" "$(dirname "$(dirname "$mo")")" 2>/dev/null || true
+done
 rm -rf "$data/kiri" "${XDG_CACHE_HOME:-$HOME/.cache}/kiri-update"
 rm -f "$HOME/.local/bin/kiri-update"
 rm -f "$HOME/.local/bin/niri2kiri" "$HOME/.local/bin/kiri-mode" "$data/applications/kiri-mode.desktop"
@@ -166,6 +170,7 @@ for t in kiri-mode kiri-update niri2kiri; do
 done
 rmdir "$data/man/man1" "$data/man" "$data/bash-completion/completions" "$data/bash-completion" "$data/zsh/site-functions" "$data/zsh" "$config_dir/fish/completions" "$config_dir/fish" 2>/dev/null || true
 $purge && delete_group "$config/kglobalshortcutsrc" "services][kiri-mode.desktop"
+$purge && delete_group "${XDG_STATE_HOME:-$HOME/.local/state}/kglobalshortcutsstaterc" "services][kiri-mode.desktop"
 command -v kbuildsycoca6 >/dev/null 2>&1 && kbuildsycoca6 --noincremental >/dev/null 2>&1 || true
 
 # ---- files -----------------------------------------------------------------------------------------------
@@ -207,6 +212,9 @@ fi
 for icon in "$data/icons/hicolor/scalable/apps/kiri.svg" "$data/icons/hicolor/48x48/apps/kiri.png"; do
     [ -L "$icon" ] && rm -f "$icon"
 done
+rmdir "$data/icons/hicolor/scalable/apps" "$data/icons/hicolor/scalable" "$data/icons/hicolor/48x48/apps" "$data/icons/hicolor/48x48" 2>/dev/null || true
+# the layout the script saves between sessions (a cache; it only restores the columns after a restart)
+rm -f "${XDG_CACHE_HOME:-$HOME/.cache}/kiri-state.conf"
 
 # ---- the command shortcuts niri2kiri.py made from niri's spawn binds --------------------------------------
 removed_binds=false
@@ -216,6 +224,7 @@ for f in "$data"/applications/kiri-bind-*.desktop; do
     removed_binds=true
     # the key the user may have changed in System Settings is stored under [services]
     $purge && delete_group "$config/kglobalshortcutsrc" "services][$(basename "$f")"
+    $purge && delete_group "${XDG_STATE_HOME:-$HOME/.local/state}/kglobalshortcutsstaterc" "services][$(basename "$f")"
 done
 if $removed_binds; then
     command -v kbuildsycoca6 >/dev/null 2>&1 && kbuildsycoca6 --noincremental >/dev/null 2>&1 || true
@@ -227,9 +236,11 @@ if $purge; then
     # kglobalaccel forgets shortcuts of a component that is no longer running
     q org.kde.kglobalaccel /component/kiri org.kde.kglobalaccel.Component.cleanUp
     delete_group "$config/kglobalshortcutsrc" kiri
+    delete_group "${XDG_STATE_HOME:-$HOME/.local/state}/kglobalshortcutsstaterc" kiri
+    delete_group "$config/kwinrc" Kiri-install
     delete_group "$config/kwinrc" Script-kiri
     d Plugins kiriEnabled
-    rm -f "$config/kiri-settings-backup"
+    rm -f "$config/kiri-settings-backup" "$config/kirirc"
     q org.kde.KWin /KWin org.kde.KWin.reconfigure
     echo "Deleted Kiri's settings and shortcuts."
 else
