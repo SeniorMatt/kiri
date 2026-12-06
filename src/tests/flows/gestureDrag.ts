@@ -212,3 +212,26 @@ tests.register("Gesture drag: the carried window closes mid-drag", 4, () => {
     Assert.assert(from.x > 0);
     Assert.assert(a.getActualFrameGeometry().x < b.getActualFrameGeometry().x);
 });
+
+// the effect that carries the window goes away while the fingers are down: the drag ends, the insert hint goes
+tests.register("Gesture drag: the swipe effect going away mid-drag ends the drag", 4, () => {
+    const { world } = dragSetup();
+    world.do((clientManager) => clientManager.gestureDragUpdate(1, -400, 0));
+    Assert.assert((world as any).clientManager.gestureDragState !== null, { message: "carrying" });
+    world.gestureRawLost();
+    Assert.assert((world as any).clientManager.gestureDragState === null, { message: "the drag ended" });
+});
+
+// a shortcut sends the carried window to another desktop while the fingers are down: the drop works on the grid it is in now
+tests.register("Gesture drag: the carried window is sent to another desktop mid-drag", 4, () => {
+    const { world, workspaceMock, qtMock, c } = dragSetup();
+    world.do((clientManager) => clientManager.gestureDragUpdate(1, -400, 0));
+    qtMock.fireShortcut("window-move-to-desktop-2");
+    world.do((clientManager) => clientManager.gestureDragUpdate(1, -200, 0));
+    world.do((clientManager) => {
+        clientManager.gestureDragFinish(false);
+        clientManager.gestureDragEnded();
+    });
+    Assert.assert(c.desktops.length === 1, { message: "still on one desktop" });
+    Assert.assert(workspaceMock.desktops.length > 1);
+});
