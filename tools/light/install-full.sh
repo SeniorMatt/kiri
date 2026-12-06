@@ -18,7 +18,9 @@ page=https://github.com/$repo/releases
 
 full_installed() {
     [ -e "$data/kiri/release/install.sh" ] && return 0
-    [ -n "$(find "$HOME/.local/lib/qt6/plugins/kwin" -name 'kiri_*.so' 2>/dev/null | head -1)" ]
+    # the installer's place, then the system's (a distro or AUR package, Nix profiles)
+    [ -n "$(find "$HOME/.local/lib/qt6/plugins/kwin" /usr/lib/qt6/plugins/kwin /usr/lib64/qt6/plugins/kwin /usr/lib/*/qt6/plugins/kwin \
+        "$HOME/.nix-profile/lib/qt-6/plugins/kwin" /run/current-system/sw/lib/qt-6/plugins/kwin -name 'kiri_*.so' 2>/dev/null | head -1)" ]
 }
 
 case ${1:-} in
