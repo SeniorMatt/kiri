@@ -19,7 +19,8 @@ FocusScope {
 
     readonly property QtObject effect: KWinComponents.SceneView.effect
     readonly property QtObject targetScreen: KWinComponents.SceneView.screen
-    property QtObject currentDesktop: KWinComponents.SceneView.currentDesktop
+    // SceneView.currentDesktop is KWin 6.7 (per-screen desktops); 6.6 has the one current desktop
+    property QtObject currentDesktop: KWinComponents.SceneView.currentDesktop ?? KWinComponents.Workspace.currentDesktop
     readonly property string outName: targetScreen ? targetScreen.name : ""
     // this screen's own position among the desktops (each screen has one when the desktops are per screen)
     readonly property real wsIndex: { effect.wsIndex; return effect.wsIndexOf(outName); }
@@ -1033,7 +1034,7 @@ FocusScope {
         model: root.mine ? desktopModel : null
         delegate: Item {
             id: ws
-            required property KWinComponents.VirtualDesktop desktop
+            required property var desktop // KWin 6.6 has no KWinComponents.VirtualDesktop type (the model gives the desktop object)
             required property int index
             x: root.x0
             y: root.wsY(index)

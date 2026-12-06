@@ -10,6 +10,7 @@
 */
 #pragma once
 
+#include "KwinCompat.h"
 #include "AnimConfig.h"
 #include "BlurMatch.h"
 #include "NiriSwipe.h"
@@ -164,10 +165,10 @@ public:
     bool seatDrag() const { return m_seatDrag; }
     QVariantMap drag() const { return m_drag; }
 
-    void prePaintScreen(ScreenPrePaintData &data) override;
+    void prePaintScreen(ScreenPrePaintData &data KIRI_PT_DECL) override;
     void reconfigure(ReconfigureFlags) override { loadHotCorner(); }
     void postPaintScreen() override;
-    void prePaintWindow(RenderView *view, EffectWindow *w, WindowPrePaintData &data) override;
+    void prePaintWindow(RenderView *view, EffectWindow *w, WindowPrePaintData &data KIRI_PT_DECL) override;
     int requestedEffectChainPosition() const override { return 70; }
 
 

@@ -599,7 +599,7 @@ cmd_kwin() {
         err "rebuilding the effects for KWin $cur failed, see $logfile"
         return 1
     elif [ "$(cat "$state/kwin-version" 2>/dev/null)" != "$cur" ]; then
-        # nothing to build for this KWin (older than 6.7)
+        # nothing to build for this KWin (older than 6.6)
         echo "$cur" >"$state/kwin-failed"
         return 0
     fi

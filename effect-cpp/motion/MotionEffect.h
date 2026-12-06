@@ -79,8 +79,8 @@ public:
     static bool supported();
 
     void reconfigure(ReconfigureFlags flags) override;
-    void prePaintScreen(KWin::ScreenPrePaintData &data) override;
-    void prePaintWindow(KWin::RenderView *view, KWin::EffectWindow *w, KWin::WindowPrePaintData &data) override;
+    void prePaintScreen(KWin::ScreenPrePaintData &data KIRI_PT_DECL) override;
+    void prePaintWindow(KWin::RenderView *view, KWin::EffectWindow *w, KWin::WindowPrePaintData &data KIRI_PT_DECL) override;
     KIRI_PAINT_RET paintWindow(const KWin::RenderTarget &renderTarget, const KWin::RenderViewport &viewport, KWin::EffectWindow *w, int mask, const KWin::Region &deviceRegion, KWin::WindowPaintData &data) override;
     void postPaintScreen() override;
 

@@ -224,14 +224,14 @@ dep_hint() {
         *" suse "*|*" opensuse "*|*" opensuse-tumbleweed "*)
             echo "sudo zypper install cmake gcc-c++ make kf6-extra-cmake-modules kwin6-devel kdecoration6-devel kf6-kconfig-devel kf6-kconfigwidgets-devel kf6-kcmutils-devel kf6-kcoreaddons-devel kf6-kglobalaccel-devel kf6-ki18n-devel kf6-kxmlgui-devel libepoxy-devel libdrm-devel vulkan-headers qt6-base-devel qt6-uitools-devel qt6-declarative-devel kf6-kwindowsystem-devel qt6-tools-qdbus kf6-kpackage kwin6" ;;
         *" debian "*|*" ubuntu "*|*" neon "*)
-            echo "sudo apt install build-essential cmake extra-cmake-modules kwin-dev libkdecorations3-dev libkf6config-dev libkf6configwidgets-dev libkf6kcmutils-dev libkf6coreaddons-dev libkf6globalaccel-dev libkf6i18n-dev libkf6xmlgui-dev libepoxy-dev libdrm-dev libvulkan-dev pkgconf qt6-base-dev qt6-tools-dev kpackagetool6 qdbus-qt6" ;;
+            echo "sudo apt install build-essential cmake extra-cmake-modules kwin-dev libkdecorations3-dev libkf6config-dev libkf6configwidgets-dev libkf6kcmutils-dev libkf6coreaddons-dev libkf6globalaccel-dev libkf6i18n-dev libkf6xmlgui-dev libepoxy-dev libdrm-dev libvulkan-dev libxcb-shape0-dev pkgconf qt6-base-dev qt6-tools-dev kpackagetool6 qdbus-qt6" ;;
         *" nixos "*)
             echo "use nix develop or nix-shell in the repo (flake.nix / shell.nix provided)" ;;
         *) echo "install cmake, a C++ compiler, extra-cmake-modules, the KWin and KDecoration development packages, KF6 Config, ConfigWidgets, KCMUtils and CoreAddons, libepoxy, the Vulkan headers and Qt6 base and UiTools development files" ;;
     esac
 }
 
-# the effects build against KWin 6.7 and 6.8 (the paint hooks differ, effect-cpp/common/KwinCompat.h); an older KWin keeps the script and the script effect
+# the effects build against KWin 6.6, 6.7 and 6.8 (the paint hooks differ, effect-cpp/common/KwinCompat.h); an older KWin keeps the script and the script effect
 kwinver=
 # in a nix shell the KWin development files are in one of the (NIXPKGS_)CMAKE_PREFIX_PATH folders
 nixkwin=
@@ -249,8 +249,8 @@ done
 if [ -z "$kwinver" ] && $atomic; then
     kwinver=$({ kwin_wayland --version 2>/dev/null || /usr/bin/kwin_wayland --version 2>/dev/null; } | sed -n 's/^kwin[a-z_]* \([0-9][0-9.]*\).*/\1/p' | head -1)
 fi
-if [ -n "$kwinver" ] && [ "$(printf '%s\n6.7.0\n' "$kwinver" | sort -V | head -1)" != 6.7.0 ]; then
-    echo "KWin $kwinver is older than 6.7 (Plasma 6.7): skipping the compiled effects; Kiri draws its rings itself." >&2
+if [ -n "$kwinver" ] && [ "$(printf '%s\n6.6.0\n' "$kwinver" | sort -V | head -1)" != 6.6.0 ]; then
+    echo "KWin $kwinver is older than 6.6 (Plasma 6.6): skipping the compiled effects; Kiri draws its rings itself." >&2
     build=false
 fi
 

@@ -103,7 +103,7 @@ Item {
             return;
         }
         const call = JSON.parse(swipeCall);
-        DBus.SessionBus.asyncCall(
+        qmlBase.dbusCall(
             {
                 service: "org.kde.KWin",
                 path: "/KiriSwipe",
@@ -121,11 +121,40 @@ Item {
             (error) => { if (call.m === "begin") { qmlBase.swipeVisual = false; } },
         );
     }
+    // KWin before 6.7 (Kubuntu 26.04): the DBus module of plasma-workspace 6.6 crashes KWin when KWin itself answers a call with a
+    // string or a number, so calls to KWin (the effects, its own interfaces) go through KWin's DBusCall there. The reply is
+    // handed over like the module's: an object whose value is the first return value.
+    readonly property bool kwinOldDBus: {
+        const v = String(Qt.application.version).split(".");
+        return v.length >= 2 && (Number(v[0]) < 6 || (Number(v[0]) === 6 && Number(v[1]) < 7));
+    }
+    function dbusCall(spec, resolve, reject) {
+        if (!kwinOldDBus || spec.service !== "org.kde.KWin") {
+            DBus.SessionBus.asyncCall(spec, resolve, reject);
+            return;
+        }
+        const call = Qt.createQmlObject("import QtQuick; import org.kde.kwin 3.0; DBusCall {}", qmlBase, "kiriDBusCall");
+        call.service = spec.service;
+        call.path = spec.path;
+        call.dbusInterface = spec.iface;
+        call.method = spec.member;
+        call.arguments = (spec.arguments || []).map((a) => a !== null && typeof a === "object" && "value" in a ? a.value : a);
+        call.finished.connect((values) => {
+            call.destroy();
+            if (resolve) { resolve({ value: values.length > 0 ? values[0] : undefined }); }
+        });
+        call.failed.connect(() => {
+            call.destroy();
+            if (reject) { reject({ error: { message: "the D-Bus call failed" } }); }
+        });
+        call.call();
+    }
+
     // The effects keep what the script told them in the instance of the effect, and the effect can be unloaded and loaded
     // again between two checks (a mode switch): isEffectLoaded says true both times. generation() tells the instances
     // apart; callback(generation) is called with -1 when the effect does not answer (an older build, or not there).
     function effectGeneration(path, iface, callback) {
-        DBus.SessionBus.asyncCall(
+        qmlBase.dbusCall(
             {
                 service: "org.kde.KWin",
                 path: path,
@@ -142,7 +171,7 @@ Item {
         );
     }
     function checkSwipeEffect() {
-        DBus.SessionBus.asyncCall(
+        qmlBase.dbusCall(
             {
                 service: "org.kde.KWin",
                 path: "/Effects",
@@ -159,7 +188,7 @@ Item {
         );
     }
     function checkOverviewEffect() {
-        DBus.SessionBus.asyncCall(
+        qmlBase.dbusCall(
             {
                 service: "org.kde.KWin",
                 path: "/Effects",
@@ -202,7 +231,7 @@ Item {
             return;
         }
         const call = JSON.parse(overviewCall);
-        DBus.SessionBus.asyncCall(
+        qmlBase.dbusCall(
             {
                 service: "org.kde.KWin",
                 path: "/KiriOverview",
@@ -222,7 +251,7 @@ Item {
         }
         overviewPollPending = true;
         overviewPollSince = Date.now();
-        DBus.SessionBus.asyncCall(
+        qmlBase.dbusCall(
             {
                 service: "org.kde.KWin",
                 path: "/KiriOverview",
@@ -257,7 +286,7 @@ Item {
                 return; // plasmashell has not answered the last question
             }
             qmlBase.editModePending = true;
-            DBus.SessionBus.asyncCall(
+            qmlBase.dbusCall(
             {
                 service: "org.kde.plasmashell",
                 path: "/PlasmaShell",
@@ -279,7 +308,7 @@ Item {
         }
     }
     function queryShowingDesktop(callback) {
-        DBus.SessionBus.asyncCall(
+        qmlBase.dbusCall(
             {
                 service: "org.kde.KWin",
                 path: "/KWin",
@@ -318,7 +347,7 @@ Item {
             callback(false);
             return;
         }
-        DBus.SessionBus.asyncCall(
+        qmlBase.dbusCall(
             {
                 service: "org.kde.KWin",
                 path: "/KiriSwipe",
@@ -339,7 +368,7 @@ Item {
             return;
         }
         swipePollPending = true;
-        DBus.SessionBus.asyncCall(
+        qmlBase.dbusCall(
             {
                 service: "org.kde.KWin",
                 path: "/KiriSwipe",
@@ -391,7 +420,7 @@ Item {
     }
 
     function checkDecorationsEffect(counted) {
-        DBus.SessionBus.asyncCall(
+        qmlBase.dbusCall(
             {
                 service: "org.kde.KWin",
                 path: "/Effects",
@@ -419,7 +448,7 @@ Item {
     }
 
     function sendTabGroups() {
-        DBus.SessionBus.asyncCall(
+        qmlBase.dbusCall(
             {
                 service: "org.kde.KWin",
                 path: "/KiriDecorations",
@@ -435,7 +464,7 @@ Item {
 
     // the compiled effect reads the ring, border and corner settings from kwinrc too
     function reloadDecorationsSettings() {
-        DBus.SessionBus.asyncCall(
+        qmlBase.dbusCall(
             {
                 service: "org.kde.KWin",
                 path: "/KiriDecorations",
@@ -450,7 +479,7 @@ Item {
     }
 
     function sendToDecorations(member, json) {
-        DBus.SessionBus.asyncCall(
+        qmlBase.dbusCall(
             {
                 service: "org.kde.KWin",
                 path: "/KiriDecorations",
@@ -465,7 +494,7 @@ Item {
     }
 
     function sendInsertHint() {
-        DBus.SessionBus.asyncCall(
+        qmlBase.dbusCall(
             {
                 service: "org.kde.KWin",
                 path: "/KiriDecorations",
@@ -486,7 +515,7 @@ Item {
         if (!decorationsEffect) {
             return;
         }
-        DBus.SessionBus.asyncCall(
+        qmlBase.dbusCall(
             {
                 service: "org.kde.KWin",
                 path: "/KiriDecorations",
@@ -505,7 +534,7 @@ Item {
             callback(false);
             return;
         }
-        DBus.SessionBus.asyncCall(
+        qmlBase.dbusCall(
             {
                 service: "org.kde.KWin",
                 path: "/KiriDecorations",
@@ -529,7 +558,7 @@ Item {
             callback(0, -1);
             return;
         }
-        DBus.SessionBus.asyncCall(
+        qmlBase.dbusCall(
             {
                 service: "org.kde.KWin",
                 path: "/KiriDecorations",
@@ -559,7 +588,7 @@ Item {
             moveCursorToFocus.call();
             return;
         }
-        DBus.SessionBus.asyncCall(
+        qmlBase.dbusCall(
             {
                 service: "org.kde.KWin",
                 path: "/KiriDecorations",
@@ -584,7 +613,7 @@ Item {
             const open = Workspace.windows.filter(w => /^(org\.kde\.)?kcm_kiri$/.test(w.resourceClass));
             if (open.length > 0) {
                 Workspace.activeWindow = open[0];
-                DBus.SessionBus.asyncCall(
+                qmlBase.dbusCall(
                     {
                         service: "org.kde.kiri.Settings",
                         path: "/Settings",
@@ -599,7 +628,7 @@ Item {
                 return;
             }
         }
-        DBus.SessionBus.asyncCall(
+        qmlBase.dbusCall(
             {
                 service: "org.kde.KWin",
                 path: "/KiriDecorations",
@@ -618,7 +647,7 @@ Item {
         if (!decorationsEffect) {
             return;
         }
-        DBus.SessionBus.asyncCall(
+        qmlBase.dbusCall(
             {
                 service: "org.kde.KWin",
                 path: "/KiriDecorations",
@@ -633,7 +662,7 @@ Item {
     }
 
     function sendVisualPositions() {
-        DBus.SessionBus.asyncCall(
+        qmlBase.dbusCall(
             {
                 service: "org.kde.KWin",
                 path: "/KiriDecorations",
@@ -648,7 +677,7 @@ Item {
     }
 
     function sendParkedPositions() {
-        DBus.SessionBus.asyncCall(
+        qmlBase.dbusCall(
             {
                 service: "org.kde.KWin",
                 path: "/KiriDecorations",
@@ -663,7 +692,7 @@ Item {
     }
 
     function sendWindowOutputs() {
-        DBus.SessionBus.asyncCall(
+        qmlBase.dbusCall(
             {
                 service: "org.kde.KWin",
                 path: "/KiriDecorations",
@@ -678,7 +707,7 @@ Item {
     }
 
     function sendWindowOpacities() {
-        DBus.SessionBus.asyncCall(
+        qmlBase.dbusCall(
             {
                 service: "org.kde.KWin",
                 path: "/KiriDecorations",
@@ -788,7 +817,7 @@ Item {
     readonly property var kiriEffects: ["kiri_decorations", "kiri_desktop_switch", "kiri_motion", "kiri_swipe", "kiri_mirror", "kiri_overview"]
 
     function effectCall(member, name, callback) {
-        DBus.SessionBus.asyncCall(
+        qmlBase.dbusCall(
             {
                 service: "org.kde.KWin",
                 path: "/Effects",
@@ -918,23 +947,23 @@ Item {
         if (typeof Options === "undefined" || Options === null) {
             return;
         }
-        const bool = (v) => v === "true" ? true : v === "false" ? false : undefined;
-        const int = (v) => /^[0-9]+$/.test(v) ? Number(v) : undefined;
+        const asBool = (v) => v === "true" ? true : v === "false" ? false : undefined;
+        const asInt = (v) => /^[0-9]+$/.test(v) ? Number(v) : undefined;
         const focusPolicies = { ClickToFocus: 0, FocusFollowsMouse: 1, FocusUnderMouse: 2, FocusStrictlyUnderMouse: 3 };
         // [key, property, parse, KWin's default]; the focus policy first: click to focus switches auto raise and the focus delay off
         const keys = [
             ["FocusPolicy", "focusPolicy", (v) => focusPolicies[v], 0],
-            ["NextFocusPrefersMouse", "nextFocusPrefersMouse", bool, false],
-            ["RollOverDesktops", "rollOverDesktops", bool, false],
-            ["BorderSnapZone", "borderSnapZone", int, 10],
-            ["WindowSnapZone", "windowSnapZone", int, 10],
-            ["CenterSnapZone", "centerSnapZone", int, 0],
-            ["ElectricBorderMaximize", "electricBorderMaximize", bool, true],
-            ["ElectricBorderTiling", "electricBorderTiling", bool, true],
+            ["NextFocusPrefersMouse", "nextFocusPrefersMouse", asBool, false],
+            ["RollOverDesktops", "rollOverDesktops", asBool, false],
+            ["BorderSnapZone", "borderSnapZone", asInt, 10],
+            ["WindowSnapZone", "windowSnapZone", asInt, 10],
+            ["CenterSnapZone", "centerSnapZone", asInt, 0],
+            ["ElectricBorderMaximize", "electricBorderMaximize", asBool, true],
+            ["ElectricBorderTiling", "electricBorderTiling", asBool, true],
         ];
         if (stopping) {
-            keys.push(["AutoRaise", "autoRaise", bool, false], ["AutoRaiseInterval", "autoRaiseInterval", int, 750],
-                ["DelayFocusInterval", "delayFocusInterval", int, 300], ["ClickRaise", "clickRaise", bool, true]);
+            keys.push(["AutoRaise", "autoRaise", asBool, false], ["AutoRaiseInterval", "autoRaiseInterval", asInt, 750],
+                ["DelayFocusInterval", "delayFocusInterval", asInt, 300], ["ClickRaise", "clickRaise", asBool, true]);
         }
         try {
             kwinrcWindows.sync();
@@ -1060,7 +1089,7 @@ Item {
     }
 
     function onConfigFileChanged() {
-        DBus.SessionBus.asyncCall(
+        qmlBase.dbusCall(
             {
                 service: "org.kde.KWin",
                 path: "/Scripting",

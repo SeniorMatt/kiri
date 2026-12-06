@@ -86,9 +86,16 @@ public:
             return false;
         }
 #ifdef KIRI_SURFACE_BLUR
+#ifdef KIRI_KWIN_66
+        // 6.6: the surface has a blur object while the client asks for blur (an empty region means all of it)
+        if (const auto *surface = w->surface(); surface && surface->blur()) {
+            return true;
+        }
+#else
         if (const auto *surface = w->surface(); surface && !surface->blurRegion().isEmpty()) {
             return true;
         }
+#endif
 #endif
         if (!better || !w->window()) {
             return false;

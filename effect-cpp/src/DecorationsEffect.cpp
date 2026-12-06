@@ -432,7 +432,7 @@ double Effect::tabProgress(const TabGroup &group) const
     return std::max(0.0, 1.0 - NiriAnim::moveSpring().value(t));
 }
 
-void Effect::prePaintScreen(KWin::ScreenPrePaintData &data)
+void Effect::prePaintScreen(KWin::ScreenPrePaintData &data KIRI_PT_DECL)
 {
     // A screencast paints the scene again with a view of its own, on its own timer: the animations belong to the output's
     // frames, the screencast shows the time of the last of them
@@ -440,7 +440,7 @@ void Effect::prePaintScreen(KWin::ScreenPrePaintData &data)
     if (!m_screencastPass) {
         m_frameTime = clock();
     }
-    KWin::OffscreenEffect::prePaintScreen(data);
+    KWin::OffscreenEffect::prePaintScreen(data KIRI_PT_ARG);
 }
 
 // the first draw with a shader makes the driver compile it, which costs 10-30 ms: done once a few seconds after load into a throwaway texture
@@ -760,11 +760,11 @@ private:
 Effect::Effect()
 {
     m_cornerShader = KWin::ShaderManager::instance()->generateShaderFromFile(
-        KWin::ShaderTrait::MapTexture | KWin::ShaderTrait::RoundedCorners, QString(), shaderPath(QStringLiteral("kiri_corners_core.frag")));
+        KWin::ShaderTrait::MapTexture | KWin::ShaderTrait::RoundedCorners, QString(), shaderPath(KIRI_SHADER_FILE("kiri_corners", "frag")));
     m_ringShader = KWin::ShaderManager::instance()->generateShaderFromFile(
-        KWin::ShaderTraits(), shaderPath(QStringLiteral("kiri_ring_core.vert")), shaderPath(QStringLiteral("kiri_ring_core.frag")));
+        KWin::ShaderTraits(), shaderPath(KIRI_SHADER_FILE("kiri_ring", "vert")), shaderPath(KIRI_SHADER_FILE("kiri_ring", "frag")));
     m_shadowShader = KWin::ShaderManager::instance()->generateShaderFromFile(
-        KWin::ShaderTraits(), shaderPath(QStringLiteral("kiri_ring_core.vert")), shaderPath(QStringLiteral("kiri_shadow_core.frag")));
+        KWin::ShaderTraits(), shaderPath(KIRI_SHADER_FILE("kiri_ring", "vert")), shaderPath(KIRI_SHADER_FILE("kiri_shadow", "frag")));
     if (!m_cornerShader || !m_ringShader || !m_shadowShader) {
         qCCritical(KIRI_DECO) << "Kiri decorations: shaders not found or not valid, the effect does nothing";
     }
@@ -2233,7 +2233,7 @@ void Effect::repaintAround(KWin::EffectWindow *w)
     repaintPainted(w);
 }
 
-void Effect::prePaintWindow(KWin::RenderView *view, KWin::EffectWindow *w, KWin::WindowPrePaintData &data)
+void Effect::prePaintWindow(KWin::RenderView *view, KWin::EffectWindow *w, KWin::WindowPrePaintData &data KIRI_PT_DECL)
 {
     if (radiusFor(w) > 0 || (decorated(w) && lookOf(w).shadow.on)) {
         data.setTranslucent();
@@ -2301,7 +2301,7 @@ void Effect::prePaintWindow(KWin::RenderView *view, KWin::EffectWindow *w, KWin:
             QMetaObject::invokeMethod(this, "handleWindowDamaged", Qt::DirectConnection, Q_ARG(KWin::EffectWindow *, w));
         }
     }
-    OffscreenEffect::prePaintWindow(view, w, data);
+    OffscreenEffect::prePaintWindow(view, w, data KIRI_PT_ARG);
 }
 
 // The offsets are applied here, not in drawWindow, so that blur effects (which blur in drawWindow) see where the window is painted
@@ -2395,9 +2395,9 @@ KIRI_PAINT_RET Effect::drawWindow(const KWin::RenderTarget &renderTarget, const 
             // the part of the frame the client declared opaque (one rectangle, the usual case): its alpha is not shown
             QVector4D opaque(0, 0, 0, 0);
             if (const KWin::WindowItem *item = w->windowItem(); item && item->surfaceItem()) {
-                const KWin::RegionF region = item->surfaceItem()->opaque();
+                const auto region = item->surfaceItem()->opaque(); // a Region on 6.6, a RegionF from 6.7
                 if (region.rects().size() == 1) {
-                    const KWin::RectF r = region.rects().front().translated(w->bufferGeometry().topLeft() - w->frameGeometry().topLeft());
+                    const KWin::RectF r = KWin::RectF(region.rects().front()).translated(w->bufferGeometry().topLeft() - w->frameGeometry().topLeft());
                     opaque = QVector4D(r.x() * scale, r.y() * scale, r.width() * scale, r.height() * scale);
                 }
             }

@@ -15,8 +15,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && "
-"n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
+"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
 
 #: JsonEditCommon.h:433 JsonEditCommon.h:616
 #: effect-cpp/config/JsonEditCommon.h:401
@@ -97,8 +96,7 @@ msgstr "Пружність"
 
 #: effect-cpp/config/AnimationEditor.h:507
 msgid "The damping ratio: 1 is no bounce at all, lower values bounce more"
-msgstr ""
-"Коефіцієнт згасання: 1 — без відскоку, чим менше, тим сильніший відскок"
+msgstr "Коефіцієнт згасання: 1 — без відскоку, чим менше, тим сильніший відскок"
 
 #: effect-cpp/config/AnimationEditor.h:508
 msgid "Stiffness"
@@ -113,14 +111,8 @@ msgid "Duration"
 msgstr "Тривалість"
 
 #: effect-cpp/config/AnimationEditor.h:539
-msgid ""
-"This is not an animation in niri's format, so the default is used. Edit it "
-"here (off, spring 1 800 0.0001, ease-out-expo 150, cubic-bezier 200 0.25 0.1 "
-"0.25 1) or use Reset."
-msgstr ""
-"Це не анімація у форматі niri, тому використовується типове значення. "
-"Змініть її тут (off, spring 1 800 0.0001, ease-out-expo 150, cubic-bezier "
-"200 0.25 0.1 0.25 1) або натисніть «Скинути»."
+msgid "This is not an animation in niri's format, so the default is used. Edit it here (off, spring 1 800 0.0001, ease-out-expo 150, cubic-bezier 200 0.25 0.1 0.25 1) or use Reset."
+msgstr "Це не анімація у форматі niri, тому використовується типове значення. Змініть її тут (off, spring 1 800 0.0001, ease-out-expo 150, cubic-bezier 200 0.25 0.1 0.25 1) або натисніть «Скинути»."
 
 #: effect-cpp/config/GestureEditor.h:31
 msgid "Swipe down"
@@ -167,18 +159,12 @@ msgid "Each row binds a touchpad gesture to an action."
 msgstr "Кожен рядок пов’язує жест на тачпаді з дією."
 
 #: effect-cpp/config/GestureEditor.h:321
-msgid ""
-"Same fingers, gesture and modifiers as a bind above: only the first one "
-"works."
+msgid "Same fingers, gesture and modifiers as a bind above: only the first one works."
 msgstr "Ті самі пальці, жест і модифікатори, що й вище: спрацює лише перший."
 
 #: effect-cpp/config/GestureEditor.h:338
-msgid ""
-"This line is not a valid gesture bind, so it does nothing. Edit it here or "
-"remove it; it is kept as it is."
-msgstr ""
-"Цей рядок не є жестом, тому нічого не робить. Виправте його або вилучіть; "
-"він зберігається як є."
+msgid "This line is not a valid gesture bind, so it does nothing. Edit it here or remove it; it is kept as it is."
+msgstr "Цей рядок не є жестом, тому нічого не робить. Виправте його або вилучіть; він зберігається як є."
 
 #: effect-cpp/config/GestureEditor.h:377
 msgid "%1 fingers"
@@ -217,14 +203,8 @@ msgid "The action follows your fingers; letting go early cancels it"
 msgstr "Дія слідує за пальцями; якщо відпустити раніше, її скасовано"
 
 #: effect-cpp/config/GestureEditor.h:511
-msgid ""
-"On release: the action runs when you let go past the threshold. At the "
-"threshold: it runs as soon as the travel passes it. Every: it runs again for "
-"every this many units of travel."
-msgstr ""
-"Після відпускання: дія виконується, коли ви відпускаєте пальці за порогом. "
-"За порогом: виконується, щойно хід минає поріг. Кожні: виконується знову "
-"через кожні стільки одиниць ходу."
+msgid "On release: the action runs when you let go past the threshold. At the threshold: it runs as soon as the travel passes it. Every: it runs again for every this many units of travel."
+msgstr "Після відпускання: дія виконується, коли ви відпускаєте пальці за порогом. За порогом: виконується, щойно хід минає поріг. Кожні: виконується знову через кожні стільки одиниць ходу."
 
 #: effect-cpp/config/JsonEditCommon.h:370
 msgid "(everything is set)"
@@ -263,12 +243,8 @@ msgid "Duplicate"
 msgstr "Дублювати"
 
 #: effect-cpp/config/JsonEditCommon.h:689
-msgid ""
-"The saved text is not valid here, so it cannot be shown as cards. It is kept "
-"as it is, shown below. Starting over clears it."
-msgstr ""
-"Збережений текст тут недійсний, тому його не можна показати картками. Він "
-"зберігається як є й показаний нижче. «Почати заново» очистить його."
+msgid "The saved text is not valid here, so it cannot be shown as cards. It is kept as it is, shown below. Starting over clears it."
+msgstr "Збережений текст тут недійсний, тому його не можна показати картками. Він зберігається як є й показаний нижче. «Почати заново» очистить його."
 
 #: effect-cpp/config/JsonEditCommon.h:697
 msgid "Start over (clears it)"
@@ -286,16 +262,13 @@ msgstr "Не вдалося знайти пакунок Kiri"
 msgid ""
 "Could not read %1\n"
 "\n"
-"This happens when Kiri is installed from the source code instead of a "
-"release.\n"
-"Install kiri_<version>.tar.gz from https://github.com/SeniorMatt/kiri/"
-"releases with ./install.sh."
+"This happens when Kiri is installed from the source code instead of a release.\n"
+"Install kiri_<version>.tar.gz from https://github.com/SeniorMatt/kiri/releases with ./install.sh."
 msgstr ""
 "Не вдалося прочитати %1\n"
 "\n"
 "Так буває, коли Kiri встановлено з початкового коду, а не з випуску.\n"
-"Встановіть kiri_<версія>.tar.gz з https://github.com/SeniorMatt/kiri/"
-"releases за допомогою ./install.sh."
+"Встановіть kiri_<версія>.tar.gz з https://github.com/SeniorMatt/kiri/releases за допомогою ./install.sh."
 
 #: effect-cpp/config/KiriConfig.cpp:911
 msgid "No shortcut matches"
@@ -306,13 +279,8 @@ msgid "%1 more matches, type more to narrow them down"
 msgstr "Ще збігів: %1, уточніть запит"
 
 #: effect-cpp/config/KiriConfig.cpp:1096
-msgid ""
-"Programs with a shortcut in System Settings. The hotkey overlay lists the "
-"ones with a Meta key as \"Spawn <name>\"; tick or untick one to change that."
-msgstr ""
-"Програми зі скороченням у системних параметрах. У списку гарячих клавіш ті з "
-"них, що мають Meta, показано як «Запустити <назва>»; позначте або зніміть "
-"позначку, щоб це змінити."
+msgid "Programs with a shortcut in System Settings. The hotkey overlay lists the ones with a Meta key as \"Spawn <name>\"; tick or untick one to change that."
+msgstr "Програми зі скороченням у системних параметрах. У списку гарячих клавіш ті з них, що мають Meta, показано як «Запустити <назва>»; позначте або зніміть позначку, щоб це змінити."
 
 #: effect-cpp/config/KiriConfig.cpp:1101
 msgid "Program"
@@ -335,41 +303,24 @@ msgid "Desktops that always exist, at the top, in this order."
 msgstr "Стільниці, що існують завжди, угорі, у цьому порядку."
 
 #: effect-cpp/config/KiriConfig.cpp:1206
-msgid ""
-"The first name is what \"Desktop: focus named 1\" goes to, the second is for "
-"2, and so on."
-msgstr ""
-"Перша назва — та, на яку переходить «Стільниця: перейти на іменовану 1», "
-"друга — для 2 і так далі."
+msgid "The first name is what \"Desktop: focus named 1\" goes to, the second is for 2, and so on."
+msgstr "Перша назва — та, на яку переходить «Стільниця: перейти на іменовану 1», друга — для 2 і так далі."
 
 #: effect-cpp/config/KiriConfig.cpp:1282
 msgid "Import niri config..."
 msgstr "Імпорт конфігурації niri…"
 
 #: effect-cpp/config/KiriConfig.cpp:1283
-msgid ""
-"Convert a niri config.kdl into this dialog's settings, shortcuts and window "
-"rules, once. Nothing is saved until you press Apply. Things Kiri has no use "
-"for are listed afterwards."
-msgstr ""
-"Один раз перетворює config.kdl з niri на налаштування, скорочення та правила "
-"вікон цього вікна. Нічого не зберігається, доки ви не натиснете "
-"«Застосувати». Усе, що Kiri не використовує, буде перелічено після."
+msgid "Convert a niri config.kdl into this dialog's settings, shortcuts and window rules, once. Nothing is saved until you press Apply. Things Kiri has no use for are listed afterwards."
+msgstr "Один раз перетворює config.kdl з niri на налаштування, скорочення та правила вікон цього вікна. Нічого не зберігається, доки ви не натиснете «Застосувати». Усе, що Kiri не використовує, буде перелічено після."
 
 #: effect-cpp/config/KiriConfig.cpp:1318
-msgid ""
-"The converter niri2kiri was not found. It is installed by Kiri's install.sh "
-"(as ~/.local/bin/niri2kiri); run ./install.sh again from the release, or "
-"copy tools/niri2kiri.py to ~/.local/bin/niri2kiri."
-msgstr ""
-"Перетворювач niri2kiri не знайдено. Його встановлює install.sh з Kiri (як ~/."
-"local/bin/niri2kiri); запустіть ./install.sh з випуску ще раз або скопіюйте "
-"tools/niri2kiri.py до ~/.local/bin/niri2kiri."
+msgid "The converter niri2kiri was not found. It is installed by Kiri's install.sh (as ~/.local/bin/niri2kiri); run ./install.sh again from the release, or copy tools/niri2kiri.py to ~/.local/bin/niri2kiri."
+msgstr "Перетворювач niri2kiri не знайдено. Його встановлює install.sh з Kiri (як ~/.local/bin/niri2kiri); запустіть ./install.sh з випуску ще раз або скопіюйте tools/niri2kiri.py до ~/.local/bin/niri2kiri."
 
 #: effect-cpp/config/KiriConfig.cpp:1326
 msgid "Import the config pasted in the box below (Yes), or choose a file (No)?"
-msgstr ""
-"Імпортувати конфігурацію, вставлену в поле нижче (Так), чи вибрати файл (Ні)?"
+msgstr "Імпортувати конфігурацію, вставлену в поле нижче (Так), чи вибрати файл (Ні)?"
 
 #: effect-cpp/config/KiriConfig.cpp:1335
 msgid "Choose a niri config"
@@ -392,24 +343,18 @@ msgid "niri2kiri printed something unexpected (%1)."
 msgstr "niri2kiri повернув щось несподіване (%1)."
 
 #: effect-cpp/config/KiriConfig.cpp:1427
-msgid ""
-"Filled in %1 settings and %2 shortcut keys in this dialog (%3 of them "
-"already had that value). Press Apply to save them."
-msgstr ""
-"У цьому вікні заповнено налаштувань: %1, клавіш скорочень: %2 (з них уже "
-"мали це значення: %3). Натисніть «Застосувати», щоб зберегти."
+msgid "Filled in %1 settings and %2 shortcut keys in this dialog (%3 of them already had that value). Press Apply to save them."
+msgstr "У цьому вікні заповнено налаштувань: %1, клавіш скорочень: %2 (з них уже мали це значення: %3). Натисніть «Застосувати», щоб зберегти."
 
 #: effect-cpp/config/KiriConfig.cpp:1430
 msgid ""
 "\n"
 "\n"
-"%1 binds that start programs were not imported. To turn them into Plasma "
-"shortcuts, run: niri2kiri --apply <your config.kdl>"
+"%1 binds that start programs were not imported. To turn them into Plasma shortcuts, run: niri2kiri --apply <your config.kdl>"
 msgstr ""
 "\n"
 "\n"
-"Програми, що запускаються прив’язками (%1), не імпортовано. Щоб зробити з "
-"них скорочення Plasma, виконайте: niri2kiri --apply <ваш config.kdl>"
+"Програми, що запускаються прив’язками (%1), не імпортовано. Щоб зробити з них скорочення Plasma, виконайте: niri2kiri --apply <ваш config.kdl>"
 
 #: effect-cpp/config/KiriConfig.cpp:1432
 msgid ""
@@ -425,13 +370,11 @@ msgstr ""
 msgid ""
 "\n"
 "\n"
-"\"Use this niri config\" was switched off, so the pasted text no longer "
-"overrides your settings."
+"\"Use this niri config\" was switched off, so the pasted text no longer overrides your settings."
 msgstr ""
 "\n"
 "\n"
-"Параметр «Використовувати цю конфігурацію niri» було вимкнено, тому "
-"вставлений текст більше не перевизначає ваші налаштування."
+"Параметр «Використовувати цю конфігурацію niri» було вимкнено, тому вставлений текст більше не перевизначає ваші налаштування."
 
 #: effect-cpp/config/KiriConfig.cpp:1437
 msgid "%1: no setting on this page"
@@ -454,12 +397,8 @@ msgid "%1 is also %2"
 msgstr "%1 також використовується для «%2»"
 
 #: effect-cpp/config/KiriConfig.cpp:1721
-msgid ""
-"Both actions use this key; only one of them gets it. Change one of them in "
-"System Settings > Shortcuts."
-msgstr ""
-"Цю клавішу використовують обидві дії; вона дістанеться лише одній. Змініть "
-"одну з них у «Системні параметри» > «Скорочення»."
+msgid "Both actions use this key; only one of them gets it. Change one of them in System Settings > Shortcuts."
+msgstr "Цю клавішу використовують обидві дії; вона дістанеться лише одній. Змініть одну з них у «Системні параметри» > «Скорочення»."
 
 #: effect-cpp/config/KiriConfig.cpp:1813
 msgid "Reset page"
@@ -514,12 +453,8 @@ msgid "Edit as text"
 msgstr "Редагувати як текст"
 
 #: effect-cpp/config/ListEditorCommon.h:253
-msgid ""
-"The setting as plain text. A line the editor does not understand is kept and "
-"shown with a warning."
-msgstr ""
-"Налаштування у вигляді звичайного тексту. Рядок, якого редактор не розуміє, "
-"зберігається і показується з попередженням."
+msgid "The setting as plain text. A line the editor does not understand is kept and shown with a warning."
+msgstr "Налаштування у вигляді звичайного тексту. Рядок, якого редактор не розуміє, зберігається і показується з попередженням."
 
 #: effect-cpp/config/ListEditorCommon.h:327
 msgid "Edit as text..."
@@ -527,9 +462,7 @@ msgstr "Редагувати як текст…"
 
 #: effect-cpp/config/ListEditorCommon.h:329
 msgid "Show this setting as plain text: to read it, or to paste a whole list"
-msgstr ""
-"Показати це налаштування у вигляді звичайного тексту: щоб прочитати його або "
-"вставити весь список"
+msgstr "Показати це налаштування у вигляді звичайного тексту: щоб прочитати його або вставити весь список"
 
 #: effect-cpp/config/ListEditorCommon.h:508
 msgid "No entries"
@@ -616,20 +549,12 @@ msgid "Add setting"
 msgstr "Додати налаштування"
 
 #: effect-cpp/config/OverridesEditor.h:128
-msgid ""
-"Each card changes the layout, the overview backdrop color or the hot corners "
-"of one output."
-msgstr ""
-"Кожна картка змінює розкладку, колір тла огляду або активні кути одного "
-"екрана."
+msgid "Each card changes the layout, the overview backdrop color or the hot corners of one output."
+msgstr "Кожна картка змінює розкладку, колір тла огляду або активні кути одного екрана."
 
 #: effect-cpp/config/OverridesEditor.h:129
-msgid ""
-"Each card changes layout settings on the virtual desktop of that name. It "
-"wins over the output's layout."
-msgstr ""
-"Кожна картка змінює налаштування розкладки на віртуальній стільниці з цією "
-"назвою. Вони важливіші за розкладку екрана."
+msgid "Each card changes layout settings on the virtual desktop of that name. It wins over the output's layout."
+msgstr "Кожна картка змінює налаштування розкладки на віртуальній стільниці з цією назвою. Вони важливіші за розкладку екрана."
 
 #: effect-cpp/config/OverridesEditor.h:130
 msgid "Add desktop"
@@ -676,12 +601,8 @@ msgid "Middle button"
 msgstr "Середня кнопка"
 
 #: effect-cpp/config/PointerBindEditor.h:296
-msgid ""
-"Each row binds the mouse wheel or a mouse button, with the keys held, to an "
-"action."
-msgstr ""
-"Кожен рядок пов’язує коліщатко або кнопку миші з утримуваними клавішами та "
-"дію."
+msgid "Each row binds the mouse wheel or a mouse button, with the keys held, to an action."
+msgstr "Кожен рядок пов’язує коліщатко або кнопку миші з утримуваними клавішами та дію."
 
 #: effect-cpp/config/PointerBindEditor.h:297
 msgid "Add bind"
@@ -689,35 +610,23 @@ msgstr "Додати прив’язку"
 
 #: effect-cpp/config/PointerBindEditor.h:364
 msgid "Same modifiers and trigger as a bind above: both would run."
-msgstr ""
-"Ті самі модифікатори й тригер, що й у прив’язки вище: спрацюють обидві."
+msgstr "Ті самі модифікатори й тригер, що й у прив’язки вище: спрацюють обидві."
 
 #: effect-cpp/config/PointerBindEditor.h:377
-msgid ""
-"This line is not a valid mouse bind, so it does nothing. Edit it here or "
-"remove it; it is kept as it is."
-msgstr ""
-"Цей рядок не є прив’язкою миші, тому нічого не робить. Виправте його або "
-"вилучіть; він зберігається як є."
+msgid "This line is not a valid mouse bind, so it does nothing. Edit it here or remove it; it is kept as it is."
+msgstr "Цей рядок не є прив’язкою миші, тому нічого не робить. Виправте його або вилучіть; він зберігається як є."
 
 #: effect-cpp/config/PointerBindEditor.h:386
-msgid ""
-"Keys or mouse buttons that must be held (a held mouse button works with the "
-"wheel)"
-msgstr ""
-"Клавіші або кнопки миші, які потрібно утримувати (утримувана кнопка миші "
-"працює з коліщатком)"
+msgid "Keys or mouse buttons that must be held (a held mouse button works with the wheel)"
+msgstr "Клавіші або кнопки миші, які потрібно утримувати (утримувана кнопка миші працює з коліщатком)"
 
 #: effect-cpp/config/PointerBindEditor.h:396
 msgid "No cooldown"
 msgstr "Без паузи"
 
 #: effect-cpp/config/PointerBindEditor.h:397
-msgid ""
-"The bind runs at most once in this time (a wheel notch gives many events)"
-msgstr ""
-"Прив’язка спрацьовує не частіше одного разу за цей час (один клац коліщатка "
-"дає багато подій)"
+msgid "The bind runs at most once in this time (a wheel notch gives many events)"
+msgstr "Прив’язка спрацьовує не частіше одного разу за цей час (один клац коліщатка дає багато подій)"
 
 #: effect-cpp/config/PointerBindEditor.h:398
 msgid "Remove this bind"
@@ -744,12 +653,8 @@ msgid "This class has a rule above already."
 msgstr "Для цього класу вже є правило вище."
 
 #: effect-cpp/config/SimpleRuleEditors.h:249
-msgid ""
-"This line is not a rule of the form class=width with a width in % or px, so "
-"it does nothing. Edit it here or remove it; it is kept as it is."
-msgstr ""
-"Цей рядок не є правилом виду клас=ширина зі шириною у % або px, тому нічого "
-"не робить. Виправте його або вилучіть; він зберігається як є."
+msgid "This line is not a rule of the form class=width with a width in % or px, so it does nothing. Edit it here or remove it; it is kept as it is."
+msgstr "Цей рядок не є правилом виду клас=ширина зі шириною у % або px, тому нічого не робить. Виправте його або вилучіть; він зберігається як є."
 
 #: effect-cpp/config/SimpleRuleEditors.h:260
 msgid "Remove this rule"
@@ -948,12 +853,8 @@ msgid "Draw the border with a background"
 msgstr "Малювати межу з тлом"
 
 #: effect-cpp/config/WindowRulesEditor.h:130
-msgid ""
-"false: the border and focus ring are outlines only; true: a solid rectangle "
-"under the window"
-msgstr ""
-"false: межа й рамка фокуса — лише контури; true: суцільний прямокутник під "
-"вікном"
+msgid "false: the border and focus ring are outlines only; true: a solid rectangle under the window"
+msgstr "false: межа й рамка фокуса — лише контури; true: суцільний прямокутник під вікном"
 
 #: effect-cpp/config/WindowRulesEditor.h:131
 msgid "Bob up and down (baba is float)"
@@ -1012,12 +913,8 @@ msgid "every window"
 msgstr "будь-яке вікно"
 
 #: effect-cpp/config/WindowRulesEditor.h:330
-msgid ""
-"Each card is a rule like niri's window-rule: what it matches and what it "
-"sets. The last rule that sets a property wins."
-msgstr ""
-"Кожна картка — правило на кшталт window-rule з niri: які вікна воно вибирає "
-"і що задає. Перемагає останнє правило, що задає властивість."
+msgid "Each card is a rule like niri's window-rule: what it matches and what it sets. The last rule that sets a property wins."
+msgstr "Кожна картка — правило на кшталт window-rule з niri: які вікна воно вибирає і що задає. Перемагає останнє правило, що задає властивість."
 
 #. i18n: the title of the list of the most important keyboard shortcuts (niri's "Important Hotkeys")
 #: package/contents/ui/HotkeyOverlay.qml:252
@@ -1048,21 +945,13 @@ msgstr "Це полегшена версія Kiri"
 
 #. i18n: the popup of the KDE Store version; the full version has these effects, built for the user's KWin
 #: package/contents/ui/LightInstall.qml:138
-msgid ""
-"It has no overview, no touchpad gestures and no window decorations (focus "
-"ring, borders, rounded corners). The full version adds them."
-msgstr ""
-"У ній немає огляду, жестів тачпада та оформлення вікон (кільце фокуса, "
-"рамки, заокруглені кути). Повна версія їх додає."
+msgid "It has no overview, no touchpad gestures and no window decorations (focus ring, borders, rounded corners). The full version adds them."
+msgstr "У ній немає огляду, жестів тачпада та оформлення вікон (кільце фокуса, рамки, заокруглені кути). Повна версія їх додає."
 
 #. i18n: the popup of the KDE Store version; %1 is a version number such as 1.3. A terminal opens, so the user sees every step
 #: package/contents/ui/LightInstall.qml:146
-msgid ""
-"A terminal opens that downloads Kiri %1 from GitHub, checks it and runs its "
-"installer."
-msgstr ""
-"Відкриється термінал: він завантажить Kiri %1 з GitHub, перевірить "
-"завантаження і запустить встановлювач."
+msgid "A terminal opens that downloads Kiri %1 from GitHub, checks it and runs its installer."
+msgstr "Відкриється термінал: він завантажить Kiri %1 з GitHub, перевірить завантаження і запустить встановлювач."
 
 #. i18n: a button of the popup of the KDE Store version: install the full version now
 #: package/contents/ui/LightInstall.qml:155
@@ -1088,65 +977,20 @@ msgid "#RRGGBBAA, alpha allowed"
 msgstr "#RRGGBBAA, дозволено прозорість"
 
 #: package/contents/ui/config.ui
-msgid ""
-"A JSON array of rule objects like niri's window-rule, applied together with "
-"the simple rules; the last rule that sets a property wins. Match: class, "
-"caption (regexes for the whole string), appId, title (niri's regexes, "
-"matching anywhere), isFloating, isActive, isFocused, isActiveInColumn, "
-"isUrgent, atStartup; exclude: a list of such matches. Properties: tile "
-"(false = open-floating), width, height, fullscreen, maximized, "
-"maximizedToEdges, focused, workspace, columnDisplay, floatingPosition {x, y, "
-"relativeTo}, minWidth, minHeight, maxWidth, maxHeight, opacity, and the "
-"looks focusRing, border, shadow, tabIndicator, cornerRadius, clipToGeometry, "
-"drawBorderWithBackground (false: the border and focus ring are outlines "
-"only; true: a solid rectangle in their colour under the window, which shows "
-"through a see-through window; unset: true for a window that has no KWin "
-"title bar), babaIsFloat (the window bobs up and down), tiledState (niri's "
-"tiled-state: false lets the window keep its own rounded corners and shadow). "
-"Example: {\"appId\": \"^steam$\", \"title\": \"Friends List\", \"tile\": "
-"false}"
-msgstr ""
-"JSON-масив об’єктів правил, подібних до window-rule з niri; застосовується "
-"разом із простими правилами, перемагає останнє правило, що задає "
-"властивість. Умови: class, caption (регулярні вирази для всього рядка), "
-"appId, title (регулярні вирази niri, збіг у будь-якому місці), isFloating, "
-"isActive, isFocused, isActiveInColumn, isUrgent, atStartup; exclude: список "
-"таких умов. Властивості: tile (false = відкривати рухомим), width, height, "
-"fullscreen, maximized, maximizedToEdges, focused, workspace, columnDisplay, "
-"floatingPosition {x, y, relativeTo}, minWidth, minHeight, maxWidth, "
-"maxHeight, opacity, а також вигляд focusRing, border, shadow, tabIndicator, "
-"cornerRadius, clipToGeometry, drawBorderWithBackground (false: межа й рамка "
-"фокуса — лише контури; true: суцільний прямокутник їхнього кольору під "
-"вікном, що видно крізь прозоре вікно; не задано: true для вікна без "
-"заголовка KWin), babaIsFloat (вікно погойдується вгору й вниз), tiledState "
-"(tiled-state з niri: false — вікно зберігає власні заокруглені кути й тінь). "
-"Приклад: {\"appId\": \"^steam$\", \"title\": \"Friends List\", \"tile\": "
-"false}"
+msgid "A JSON array of rule objects like niri's window-rule, applied together with the simple rules; the last rule that sets a property wins. Match: class, caption (regexes for the whole string), appId, title (niri's regexes, matching anywhere), isFloating, isActive, isFocused, isActiveInColumn, isUrgent, atStartup; exclude: a list of such matches. Properties: tile (false = open-floating), width, height, fullscreen, maximized, maximizedToEdges, focused, workspace, columnDisplay, floatingPosition {x, y, relativeTo}, minWidth, minHeight, maxWidth, maxHeight, opacity, and the looks focusRing, border, shadow, tabIndicator, cornerRadius, clipToGeometry, drawBorderWithBackground (false: the border and focus ring are outlines only; true: a solid rectangle in their colour under the window, which shows through a see-through window; unset: true for a window that has no KWin title bar), babaIsFloat (the window bobs up and down), tiledState (niri's tiled-state: false lets the window keep its own rounded corners and shadow). Example: {\"appId\": \"^steam$\", \"title\": \"Friends List\", \"tile\": false}"
+msgstr "JSON-масив об’єктів правил, подібних до window-rule з niri; застосовується разом із простими правилами, перемагає останнє правило, що задає властивість. Умови: class, caption (регулярні вирази для всього рядка), appId, title (регулярні вирази niri, збіг у будь-якому місці), isFloating, isActive, isFocused, isActiveInColumn, isUrgent, atStartup; exclude: список таких умов. Властивості: tile (false = відкривати рухомим), width, height, fullscreen, maximized, maximizedToEdges, focused, workspace, columnDisplay, floatingPosition {x, y, relativeTo}, minWidth, minHeight, maxWidth, maxHeight, opacity, а також вигляд focusRing, border, shadow, tabIndicator, cornerRadius, clipToGeometry, drawBorderWithBackground (false: межа й рамка фокуса — лише контури; true: суцільний прямокутник їхнього кольору під вікном, що видно крізь прозоре вікно; не задано: true для вікна без заголовка KWin), babaIsFloat (вікно погойдується вгору й вниз), tiledState (tiled-state з niri: false — вікно зберігає власні заокруглені кути й тінь). Приклад: {\"appId\": \"^steam$\", \"title\": \"Friends List\", \"tile\": false}"
 
 #: package/contents/ui/config.ui
-msgid ""
-"A lone column fills the width of the screen; it goes back to its own width "
-"when another column appears. Columns you resized yourself are left alone"
-msgstr ""
-"Єдиний стовпець займає всю ширину екрана; коли з’являється інший стовпець, "
-"він повертається до своєї ширини. Стовпці, розмір яких ви змінили самі, не "
-"чіпаються"
+msgid "A lone column fills the width of the screen; it goes back to its own width when another column appears. Columns you resized yourself are left alone"
+msgstr "Єдиний стовпець займає всю ширину екрана; коли з’являється інший стовпець, він повертається до своєї ширини. Стовпці, розмір яких ви змінили самі, не чіпаються"
 
 #: package/contents/ui/config.ui
 msgid "A lone column is centered even if the other settings would not"
-msgstr ""
-"Єдиний стовпець центрується, навіть якщо інші налаштування цього не вимагають"
+msgstr "Єдиний стовпець центрується, навіть якщо інші налаштування цього не вимагають"
 
 #: package/contents/ui/config.ui
-msgid ""
-"A plain wheel notch over the tab indicator of a tabbed column focuses the "
-"next (down, right) or previous (up, left) window of the column, and the "
-"window underneath does not scroll. Touchpad scrolling is not used"
-msgstr ""
-"Один клац коліщатка над індикатором вкладок стовпця з вкладками переходить "
-"до наступного (вниз, праворуч) або попереднього (вгору, ліворуч) вікна "
-"стовпця, а вікно під ним не прокручується. Прокручування тачпадом не "
-"використовується"
+msgid "A plain wheel notch over the tab indicator of a tabbed column focuses the next (down, right) or previous (up, left) window of the column, and the window underneath does not scroll. Touchpad scrolling is not used"
+msgstr "Один клац коліщатка над індикатором вкладок стовпця з вкладками переходить до наступного (вниз, праворуч) або попереднього (вгору, ліворуч) вікна стовпця, а вікно під ним не прокручується. Прокручування тачпадом не використовується"
 
 #: package/contents/ui/config.ui
 msgid "A shadow under every desktop in the overview (niri's workspace-shadow)"
@@ -1249,8 +1093,7 @@ msgid "Blur radius of the shadow"
 msgstr "Радіус розмиття тіні"
 
 #: package/contents/ui/config.ui
-msgid ""
-"Blurred wallpaper behind the desktops (instead of the plain backdrop color)"
+msgid "Blurred wallpaper behind the desktops (instead of the plain backdrop color)"
 msgstr "Розмиті шпалери за стільницями (замість звичайного кольору тла)"
 
 #: package/contents/ui/config.ui
@@ -1474,13 +1317,8 @@ msgid "Desktops"
 msgstr "Стільниці"
 
 #: package/contents/ui/config.ui
-msgid ""
-"Desktops that always exist, at the top, in this order (niri: workspace "
-"\"name\"). A JSON list, e.g. [\"web\", \"chat\"]. The niri import fills it"
-msgstr ""
-"Стільниці, що існують завжди, угорі, у цьому порядку (niri: workspace "
-"\"name\"). JSON-список, наприклад [\"web\", \"chat\"]. Заповнюється під час "
-"імпорту з niri"
+msgid "Desktops that always exist, at the top, in this order (niri: workspace \"name\"). A JSON list, e.g. [\"web\", \"chat\"]. The niri import fills it"
+msgstr "Стільниці, що існують завжди, угорі, у цьому порядку (niri: workspace \"name\"). JSON-список, наприклад [\"web\", \"chat\"]. Заповнюється під час імпорту з niri"
 
 #: package/contents/ui/config.ui
 msgid "Display normal"
@@ -1515,12 +1353,8 @@ msgid "Dragging a tiled window takes it out of the grid"
 msgstr "Перетягування вікна з плиток виводить його із сітки"
 
 #: package/contents/ui/config.ui
-msgid ""
-"Dragging a window this close to the left or right screen edge scrolls the "
-"columns (niri dnd-edge-view-scroll trigger-width)"
-msgstr ""
-"Якщо перетягнути вікно так близько до лівого чи правого краю екрана, стовпці "
-"прокручуються (dnd-edge-view-scroll trigger-width у niri)"
+msgid "Dragging a window this close to the left or right screen edge scrolls the columns (niri dnd-edge-view-scroll trigger-width)"
+msgstr "Якщо перетягнути вікно так близько до лівого чи правого краю екрана, стовпці прокручуються (dnd-edge-view-scroll trigger-width у niri)"
 
 #: package/contents/ui/config.ui
 msgid "Dragging windows"
@@ -1567,16 +1401,8 @@ msgid "Equalize visible columns"
 msgstr "Зрівняти видимі стовпці"
 
 #: package/contents/ui/config.ui
-msgid ""
-"Every tiled window's shadow is drawn below all tiled windows, so it falls "
-"only on the gaps and the wallpaper, not on the neighbouring windows (niri "
-"lets the focused window's shadow fall on them). Floating windows still cast "
-"onto tiled ones"
-msgstr ""
-"Тінь кожного вікна в плитках малюється під усіма вікнами в плитках, тому "
-"падає лише на проміжки та шпалери, а не на сусідні вікна (у niri тінь вікна "
-"у фокусі падає на них). Рухомі вікна, як і раніше, відкидають тінь на вікна "
-"в плитках"
+msgid "Every tiled window's shadow is drawn below all tiled windows, so it falls only on the gaps and the wallpaper, not on the neighbouring windows (niri lets the focused window's shadow fall on them). Floating windows still cast onto tiled ones"
+msgstr "Тінь кожного вікна в плитках малюється під усіма вікнами в плитках, тому падає лише на проміжки та шпалери, а не на сусідні вікна (у niri тінь вікна у фокусі падає на них). Рухомі вікна, як і раніше, відкидають тінь на вікна в плитках"
 
 #: package/contents/ui/config.ui
 msgid "Expand to available space"
@@ -1631,18 +1457,8 @@ msgid "Focus follows mouse"
 msgstr "Фокус слідує за мишею"
 
 #: package/contents/ui/config.ui
-msgid ""
-"Focus follows the mouse only while this key is held, so that crossing a "
-"window on the way to a screen-edge bar does not change the focus. Needs the "
-"compiled effects (not in the store version): without them focus always "
-"follows the mouse. Meta alone, pressed and released, also opens Plasma's "
-"launcher"
-msgstr ""
-"Фокус слідує за мишею, лише доки утримується ця клавіша, щоб перетин вікна "
-"на шляху до панелі біля краю екрана не змінював фокус. Потрібні "
-"скомпільовані ефекти (їх немає у версії з крамниці): без них фокус завжди "
-"слідує за мишею. Одноразове натискання Meta також відкриває меню запуску "
-"Plasma"
+msgid "Focus follows the mouse only while this key is held, so that crossing a window on the way to a screen-edge bar does not change the focus. Needs the compiled effects (not in the store version): without them focus always follows the mouse. Meta alone, pressed and released, also opens Plasma's launcher"
+msgstr "Фокус слідує за мишею, лише доки утримується ця клавіша, щоб перетин вікна на шляху до панелі біля краю екрана не змінював фокус. Потрібні скомпільовані ефекти (їх немає у версії з крамниці): без них фокус завжди слідує за мишею. Одноразове натискання Meta також відкриває меню запуску Plasma"
 
 #: package/contents/ui/config.ui
 msgid "Focus left"
@@ -1673,12 +1489,8 @@ msgid "Focused column"
 msgstr "Стовпець у фокусі"
 
 #: package/contents/ui/config.ui
-msgid ""
-"Four-finger swipe up/down opens and closes the overview. Turn the gestures "
-"off to leave them to KWin or to tools such as InputActions"
-msgstr ""
-"Змах чотирма пальцями вгору чи вниз відкриває і закриває огляд. Вимкніть "
-"жести, щоб залишити їх KWin або таким програмам, як InputActions"
+msgid "Four-finger swipe up/down opens and closes the overview. Turn the gestures off to leave them to KWin or to tools such as InputActions"
+msgstr "Змах чотирма пальцями вгору чи вниз відкриває і закриває огляд. Вимкніть жести, щоб залишити їх KWin або таким програмам, як InputActions"
 
 #: package/contents/ui/config.ui
 msgid "Gap between tabs"
@@ -1761,8 +1573,7 @@ msgid "Heights to set"
 msgstr "Висоти для встановлення"
 
 #: package/contents/ui/config.ui
-msgid ""
-"Heights used when cycling the window height. Comma-separated, units: px and %"
+msgid "Heights used when cycling the window height. Comma-separated, units: px and %"
 msgstr "Висоти для циклічної зміни висоти вікна. Через кому, одиниці: px та %"
 
 #: package/contents/ui/config.ui
@@ -1810,22 +1621,12 @@ msgid "Hotkey overlay"
 msgstr "Список гарячих клавіш"
 
 #: package/contents/ui/config.ui
-msgid ""
-"How far a swipe has to travel (or a pinch to scale: 100 units are a pinch to "
-"0.7 times the size or out to 1.4 times) before letting go runs the action "
-"(about 100 is a deliberate swipe)"
-msgstr ""
-"Наскільки потрібно провести пальцями (або стиснути чи розвести їх: 100 "
-"одиниць — стиснення до 0,7 розміру або розведення до 1,4), щоб після "
-"відпускання виконалася дія (близько 100 — навмисний змах)"
+msgid "How far a swipe has to travel (or a pinch to scale: 100 units are a pinch to 0.7 times the size or out to 1.4 times) before letting go runs the action (about 100 is a deliberate swipe)"
+msgstr "Наскільки потрібно провести пальцями (або стиснути чи розвести їх: 100 одиниць — стиснення до 0,7 розміру або розведення до 1,4), щоб після відпускання виконалася дія (близько 100 — навмисний змах)"
 
 #: package/contents/ui/config.ui
-msgid ""
-"How far the overview zooms out: 0.5 shows every desktop at half size (niri's "
-"overview zoom, 0 to 1)"
-msgstr ""
-"Наскільки зменшується масштаб огляду: 0,5 показує кожну стільницю наполовину "
-"(zoom огляду в niri, від 0 до 1)"
+msgid "How far the overview zooms out: 0.5 shows every desktop at half size (niri's overview zoom, 0 to 1)"
+msgstr "Наскільки зменшується масштаб огляду: 0,5 показує кожну стільницю наполовину (zoom огляду в niri, від 0 до 1)"
 
 #: package/contents/ui/config.ui
 msgid "How far the shadow grows past the desktop"
@@ -1849,35 +1650,23 @@ msgstr "Як довго вказівник має бути в зоні, перш
 
 #: package/contents/ui/config.ui
 msgid "How long the view keeps following the fingers' momentum after release"
-msgstr ""
-"Як довго вигляд продовжує рухатися за інерцією пальців після відпускання"
+msgstr "Як довго вигляд продовжує рухатися за інерцією пальців після відпускання"
 
 #: package/contents/ui/config.ui
-msgid ""
-"How strong the wallpaper blur is, 0 to 64 (about that many pixels at a "
-"quarter of the screen size, so 48 is a strong blur)"
-msgstr ""
-"Сила розмиття шпалер, від 0 до 64 (приблизно стільки пікселів за чверті "
-"розміру екрана, тож 48 — сильне розмиття)"
+msgid "How strong the wallpaper blur is, 0 to 64 (about that many pixels at a quarter of the screen size, so 48 is a strong blur)"
+msgstr "Сила розмиття шпалер, від 0 до 64 (приблизно стільки пікселів за чверті розміру екрана, тож 48 — сильне розмиття)"
 
 #: package/contents/ui/config.ui
-msgid ""
-"If every column fits on screen, center them instead of aligning to the left"
-msgstr ""
-"Якщо всі стовпці вміщуються на екрані, центрувати їх, а не притискати до "
-"лівого краю"
+msgid "If every column fits on screen, center them instead of aligning to the left"
+msgstr "Якщо всі стовпці вміщуються на екрані, центрувати їх, а не притискати до лівого краю"
 
 #: package/contents/ui/config.ui
 msgid "Import niri config"
 msgstr "Імпорт конфігурації niri"
 
 #: package/contents/ui/config.ui
-msgid ""
-"In the overview, dragging this close to the top or bottom edge scrolls the "
-"desktops (niri dnd-edge-workspace-switch trigger-height)"
-msgstr ""
-"В огляді перетягування так близько до верхнього чи нижнього краю прокручує "
-"стільниці (dnd-edge-workspace-switch trigger-height у niri)"
+msgid "In the overview, dragging this close to the top or bottom edge scrolls the desktops (niri dnd-edge-workspace-switch trigger-height)"
+msgstr "В огляді перетягування так близько до верхнього чи нижнього краю прокручує стільниці (dnd-edge-workspace-switch trigger-height у niri)"
 
 #: package/contents/ui/config.ui
 msgid "Inactive color"
@@ -1944,25 +1733,16 @@ msgid "Key step"
 msgstr "Крок клавіш"
 
 #: package/contents/ui/config.ui
-msgid ""
-"Keys set here override Shortcuts > Kiri in System Settings. An empty row "
-"uses the keys System Settings has for it (shown in grey)."
-msgstr ""
-"Клавіші, задані тут, перевизначають «Скорочення» > Kiri у системних "
-"параметрах. Порожній рядок використовує клавіші з системних параметрів "
-"(показано сірим)."
+msgid "Keys set here override Shortcuts > Kiri in System Settings. An empty row uses the keys System Settings has for it (shown in grey)."
+msgstr "Клавіші, задані тут, перевизначають «Скорочення» > Kiri у системних параметрах. Порожній рядок використовує клавіші з системних параметрів (показано сірим)."
 
 #: package/contents/ui/config.ui
 msgid "Kiri"
 msgstr "Kiri"
 
 #: package/contents/ui/config.ui
-msgid ""
-"Kiri applies the pasted config on top of the other tabs. Hover over the box "
-"for what it reads."
-msgstr ""
-"Kiri застосовує вставлену конфігурацію поверх інших вкладок. Наведіть "
-"вказівник на поле, щоб дізнатися, що вона читає."
+msgid "Kiri applies the pasted config on top of the other tabs. Hover over the box for what it reads."
+msgstr "Kiri застосовує вставлену конфігурацію поверх інших вкладок. Наведіть вказівник на поле, щоб дізнатися, що вона читає."
 
 #: package/contents/ui/config.ui
 msgid "Last column"
@@ -2021,107 +1801,48 @@ msgid "Like niri's `off` in the animations block: every animation ends at once"
 msgstr "Як `off` у блоці animations у niri: усі анімації завершуються одразу"
 
 #: package/contents/ui/config.ui
-msgid ""
-"Like niri's `slowdown`: all animations take this many times as long. Below 1 "
-"they are faster. It comes on top of Plasma's animation speed"
-msgstr ""
-"Як `slowdown` у niri: усі анімації тривають у стільки разів довше. Менше за "
-"1 — швидше. Накладається на швидкість анімацій Plasma"
+msgid "Like niri's `slowdown`: all animations take this many times as long. Below 1 they are faster. It comes on top of Plasma's animation speed"
+msgstr "Як `slowdown` у niri: усі анімації тривають у стільки разів довше. Менше за 1 — швидше. Накладається на швидкість анімацій Plasma"
 
 #: package/contents/ui/config.ui
-msgid ""
-"Like niri's hotkey-overlay hide-not-bound: actions without a key are left "
-"out of the hotkey overlay instead of showing \"not bound\""
-msgstr ""
-"Як hotkey-overlay hide-not-bound у niri: дії без клавіші не потрапляють у "
-"список гарячих клавіш замість напису «not bound»"
+msgid "Like niri's hotkey-overlay hide-not-bound: actions without a key are left out of the hotkey overlay instead of showing \"not bound\""
+msgstr "Як hotkey-overlay hide-not-bound у niri: дії без клавіші не потрапляють у список гарячих клавіш замість напису «not bound»"
 
 #: package/contents/ui/config.ui
-msgid ""
-"Like niri's hotkey-overlay skip-at-startup: on, the list of important "
-"hotkeys (Meta+Shift+/) shows only once, at Kiri's first start; off, it shows "
-"every time Kiri starts. The overlay's \"Show at startup\" box changes this "
-"too"
-msgstr ""
-"Як hotkey-overlay skip-at-startup у niri: увімкнено — список важливих "
-"гарячих клавіш (Meta+Shift+/) показується лише раз, під час першого запуску "
-"Kiri; вимкнено — під час кожного запуску Kiri. Прапорець «Показувати під час "
-"запуску» в самому списку теж це змінює"
+msgid "Like niri's hotkey-overlay skip-at-startup: on, the list of important hotkeys (Meta+Shift+/) shows only once, at Kiri's first start; off, it shows every time Kiri starts. The overlay's \"Show at startup\" box changes this too"
+msgstr "Як hotkey-overlay skip-at-startup у niri: увімкнено — список важливих гарячих клавіш (Meta+Shift+/) показується лише раз, під час першого запуску Kiri; вимкнено — під час кожного запуску Kiri. Прапорець «Показувати під час запуску» в самому списку теж це змінює"
 
 #: package/contents/ui/config.ui
-msgid ""
-"Like niri's max-scroll-amount: do not focus a window that needs more "
-"scrolling than this to be fully shown, in percent of the screen width"
-msgstr ""
-"Як max-scroll-amount у niri: не давати фокус вікну, для повного показу якого "
-"потрібне прокручування більше за це, у відсотках ширини екрана"
+msgid "Like niri's max-scroll-amount: do not focus a window that needs more scrolling than this to be fully shown, in percent of the screen width"
+msgstr "Як max-scroll-amount у niri: не давати фокус вікну, для повного показу якого потрібне прокручування більше за це, у відсотках ширини екрана"
 
 #: package/contents/ui/config.ui
-msgid ""
-"Like niri's tiled-state: tell windows they are tiled, so apps with their own "
-"title bar (GTK, libadwaita) draw square corners and no shadow of their own, "
-"and Kiri's corners and ring look the same on every window. Needs the Kiri "
-"decorations effect; a window rule can set it per window"
-msgstr ""
-"Як tiled-state у niri: повідомляти вікнам, що вони в плитках, щоб програми з "
-"власним заголовком (GTK, libadwaita) мали прямі кути без власної тіні, а "
-"кути й кільце Kiri виглядали однаково на всіх вікнах. Потрібен ефект Kiri "
-"decorations; правило вікна може задати це для окремого вікна"
+msgid "Like niri's tiled-state: tell windows they are tiled, so apps with their own title bar (GTK, libadwaita) draw square corners and no shadow of their own, and Kiri's corners and ring look the same on every window. Needs the Kiri decorations effect; a window rule can set it per window"
+msgstr "Як tiled-state у niri: повідомляти вікнам, що вони в плитках, щоб програми з власним заголовком (GTK, libadwaita) мали прямі кути без власної тіні, а кути й кільце Kiri виглядали однаково на всіх вікнах. Потрібен ефект Kiri decorations; правило вікна може задати це для окремого вікна"
 
 #: package/contents/ui/config.ui
-msgid ""
-"Like niri's workspaces: there is always one empty desktop at the bottom, and "
-"empty desktops are removed when you leave them. Moving a window or column "
-"down from the last desktop opens a new one"
-msgstr ""
-"Як workspaces у niri: унизу завжди є одна порожня стільниця, а порожні "
-"стільниці вилучаються, коли ви їх залишаєте. Переміщення вікна чи стовпця "
-"вниз з останньої стільниці відкриває нову"
+msgid "Like niri's workspaces: there is always one empty desktop at the bottom, and empty desktops are removed when you leave them. Moving a window or column down from the last desktop opens a new one"
+msgstr "Як workspaces у niri: унизу завжди є одна порожня стільниця, а порожні стільниці вилучаються, коли ви їх залишаєте. Переміщення вікна чи стовпця вниз з останньої стільниці відкриває нову"
 
 #: package/contents/ui/config.ui
-msgid ""
-"Like niri, Mod+middle button and dragging scrolls the view (horizontally) or "
-"switches the workspace (vertically). Turn off to give Mod+middle click back "
-"to Plasma's window actions"
-msgstr ""
-"Як у niri, Mod+середня кнопка з перетягуванням прокручує вигляд (по "
-"горизонталі) або перемикає стільницю (по вертикалі). Вимкніть, щоб повернути "
-"Mod+клац середньою кнопкою діям вікон Plasma"
+msgid "Like niri, Mod+middle button and dragging scrolls the view (horizontally) or switches the workspace (vertically). Turn off to give Mod+middle click back to Plasma's window actions"
+msgstr "Як у niri, Mod+середня кнопка з перетягуванням прокручує вигляд (по горизонталі) або перемикає стільницю (по вертикалі). Вимкніть, щоб повернути Mod+клац середньою кнопкою діям вікон Plasma"
 
 #: package/contents/ui/config.ui
-msgid ""
-"Like niri: a window dragged out of the grid goes back in at the gap closest "
-"to the cursor when you let go"
-msgstr ""
-"Як у niri: вікно, витягнуте із сітки, під час відпускання повертається в "
-"найближчий до курсора проміжок"
+msgid "Like niri: a window dragged out of the grid goes back in at the gap closest to the cursor when you let go"
+msgstr "Як у niri: вікно, витягнуте із сітки, під час відпускання повертається в найближчий до курсора проміжок"
 
 #: package/contents/ui/config.ui
-msgid ""
-"Like niri: pushing the pointer into a hot corner of the screen toggles the "
-"overview. Off turns every corner off"
-msgstr ""
-"Як у niri: переміщення вказівника в активний кут екрана вмикає й вимикає "
-"огляд. Якщо вимкнено, усі кути вимкнені"
+msgid "Like niri: pushing the pointer into a hot corner of the screen toggles the overview. Off turns every corner off"
+msgstr "Як у niri: переміщення вказівника в активний кут екрана вмикає й вимикає огляд. Якщо вимкнено, усі кути вимкнені"
 
 #: package/contents/ui/config.ui
-msgid ""
-"Like niri: the window under the mouse gets the focus, except while a Plasma "
-"popup such as the launcher is open. Kiri sets KWin's focus policy to \"Click "
-"to focus\" when installing"
-msgstr ""
-"Як у niri: вікно під мишею отримує фокус, окрім випадків, коли відкрито "
-"спливне вікно Plasma, наприклад меню запуску. Під час встановлення Kiri "
-"задає в KWin політику фокуса «Фокус за клацанням»"
+msgid "Like niri: the window under the mouse gets the focus, except while a Plasma popup such as the launcher is open. Kiri sets KWin's focus policy to \"Click to focus\" when installing"
+msgstr "Як у niri: вікно під мишею отримує фокус, окрім випадків, коли відкрито спливне вікно Plasma, наприклад меню запуску. Під час встановлення Kiri задає в KWin політику фокуса «Фокус за клацанням»"
 
 #: package/contents/ui/config.ui
-msgid ""
-"Like niri: tiled windows lose their title bar and frame (the focus ring is "
-"the outline). They get them back when they float or Kiri stops"
-msgstr ""
-"Як у niri: вікна в плитках втрачають заголовок і рамку (контуром слугує "
-"рамка фокуса). Вони повертаються, коли вікно стає рухомим або Kiri "
-"зупиняється"
+msgid "Like niri: tiled windows lose their title bar and frame (the focus ring is the outline). They get them back when they float or Kiri stops"
+msgstr "Як у niri: вікна в плитках втрачають заголовок і рамку (контуром слугує рамка фокуса). Вони повертаються, коли вікно стає рухомим або Kiri зупиняється"
 
 #: package/contents/ui/config.ui
 msgid "Make a single column full width"
@@ -2240,17 +1961,12 @@ msgid "Move the current desktop to position {}"
 msgstr "Стільниця: перемістити поточну на позицію {}"
 
 #: package/contents/ui/config.ui
-msgid ""
-"Move the mouse cursor to a window focused from the keyboard (niri: warp-"
-"mouse-to-focus)"
-msgstr ""
-"Переміщувати вказівник миші до вікна, що отримало фокус з клавіатури (niri: "
-"warp-mouse-to-focus)"
+msgid "Move the mouse cursor to a window focused from the keyboard (niri: warp-mouse-to-focus)"
+msgstr "Переміщувати вказівник миші до вікна, що отримало фокус з клавіатури (niri: warp-mouse-to-focus)"
 
 #: package/contents/ui/config.ui
 msgid "Move the view just enough to show the focused column (niri: never)"
-msgstr ""
-"Зсувати вигляд рівно настільки, щоб показати стовпець у фокусі (niri: never)"
+msgstr "Зсувати вигляд рівно настільки, щоб показати стовпець у фокусі (niri: never)"
 
 #: package/contents/ui/config.ui
 msgid "Move this and later columns to next"
@@ -2401,28 +2117,16 @@ msgid "Next window"
 msgstr "Наступне вікно"
 
 #: package/contents/ui/config.ui
-msgid ""
-"No scrolling while the focused column fits next to its neighbours, otherwise "
-"center it (niri: on-overflow)"
-msgstr ""
-"Без прокручування, доки стовпець у фокусі вміщується поряд із сусідніми, "
-"інакше по центру (niri: on-overflow)"
+msgid "No scrolling while the focused column fits next to its neighbours, otherwise center it (niri: on-overflow)"
+msgstr "Без прокручування, доки стовпець у фокусі вміщується поряд із сусідніми, інакше по центру (niri: on-overflow)"
 
 #: package/contents/ui/config.ui
 msgid "None"
 msgstr "Немає"
 
 #: package/contents/ui/config.ui
-msgid ""
-"Not in niri. Pushing the pointer against the left or right edge of the "
-"screen focuses the neighbouring column, so the view scrolls to windows that "
-"are off screen. Only at an edge no other monitor continues past, and not "
-"while a button is held, in the overview or with a full-screen window focused"
-msgstr ""
-"Немає в niri. Притискання вказівника до лівого чи правого краю екрана "
-"переводить фокус на сусідній стовпець, тож вигляд прокручується до вікон "
-"поза екраном. Лише біля краю, за яким немає іншого монітора, і не під час "
-"утримуваної кнопки, не в огляді та не за повноекранного вікна у фокусі"
+msgid "Not in niri. Pushing the pointer against the left or right edge of the screen focuses the neighbouring column, so the view scrolls to windows that are off screen. Only at an edge no other monitor continues past, and not while a button is held, in the overview or with a full-screen window focused"
+msgstr "Немає в niri. Притискання вказівника до лівого чи правого краю екрана переводить фокус на сусідній стовпець, тож вигляд прокручується до вікон поза екраном. Лише біля краю, за яким немає іншого монітора, і не під час утримуваної кнопки, не в огляді та не за повноекранного вікна у фокусі"
 
 #: package/contents/ui/config.ui
 msgid "Off-screen opacity"
@@ -2437,89 +2141,12 @@ msgid "Offset Y"
 msgstr "Зсув Y"
 
 #: package/contents/ui/config.ui
-msgid ""
-"One bind per line, like niri's Mod+WheelScrollDown binds: "
-"<modifiers>+<trigger>=<Kiri action>[@<cooldown ms>], for example "
-"Meta+WheelScrollDown=desktop-next@150. Triggers: WheelScrollUp/Down/Left/"
-"Right, MouseLeft/Right/Middle/Back/Forward. A mouse button held while the "
-"wheel turns works as a modifier too, for example "
-"MouseBack+WheelScrollDown=focus-right (one step per notch); a press of that "
-"button without scrolling still clicks. The action is a name from the "
-"Shortcuts list. Blank lines are ignored; a semicolon between binds works too"
-msgstr ""
-"Одна прив’язка на рядок, як прив’язки Mod+WheelScrollDown у niri: "
-"<модифікатори>+<тригер>=<дія Kiri>[@<пауза в мс>], наприклад "
-"Meta+WheelScrollDown=desktop-next@150. Тригери: WheelScrollUp/Down/Left/"
-"Right, MouseLeft/Right/Middle/Back/Forward. Кнопка миші, утримувана під час "
-"обертання коліщатка, теж працює як модифікатор, наприклад "
-"MouseBack+WheelScrollDown=focus-right (один крок на клац); натискання цієї "
-"кнопки без прокручування, як і раніше, клацає. Дія — назва зі списку "
-"скорочень. Порожні рядки ігноруються; крапка з комою між прив’язками теж "
-"працює"
+msgid "One bind per line, like niri's Mod+WheelScrollDown binds: <modifiers>+<trigger>=<Kiri action>[@<cooldown ms>], for example Meta+WheelScrollDown=desktop-next@150. Triggers: WheelScrollUp/Down/Left/Right, MouseLeft/Right/Middle/Back/Forward. A mouse button held while the wheel turns works as a modifier too, for example MouseBack+WheelScrollDown=focus-right (one step per notch); a press of that button without scrolling still clicks. The action is a name from the Shortcuts list. Blank lines are ignored; a semicolon between binds works too"
+msgstr "Одна прив’язка на рядок, як прив’язки Mod+WheelScrollDown у niri: <модифікатори>+<тригер>=<дія Kiri>[@<пауза в мс>], наприклад Meta+WheelScrollDown=desktop-next@150. Тригери: WheelScrollUp/Down/Left/Right, MouseLeft/Right/Middle/Back/Forward. Кнопка миші, утримувана під час обертання коліщатка, теж працює як модифікатор, наприклад MouseBack+WheelScrollDown=focus-right (один крок на клац); натискання цієї кнопки без прокручування, як і раніше, клацає. Дія — назва зі списку скорочень. Порожні рядки ігноруються; крапка з комою між прив’язками теж працює"
 
 #: package/contents/ui/config.ui
-msgid ""
-"One bind per line: <fingers>+<trigger>=<action>[@<step>], for example "
-"4+SwipeLeft=column-move-left. Fingers 3 to 5. Triggers: SwipeLeft, "
-"SwipeRight, SwipeUp, SwipeDown, SwipeHorizontal, SwipeVertical, Swipe (any "
-"direction, only for window-drag), PinchIn, PinchOut (two-finger pinch always "
-"stays with the apps); a direction beats the axis. The action is a name from "
-"the Shortcuts list. It follows your fingers: window-close shrinks and fades "
-"the window as you pinch, and letting go past the threshold below (or with a "
-"quick flick) does it, letting go earlier springs everything back and nothing "
-"happens. With @N the action instead runs at once for every N units of travel "
-"(not cancellable). view-scroll on SwipeHorizontal, desktop-switch and "
-"overview on SwipeVertical follow the fingers. Modifiers can go in front of "
-"any bind (Meta+4+SwipeVertical=overview; a view-scroll, desktop-switch or "
-"overview line without modifiers still works whatever you hold): keyboard "
-"ones Meta, Ctrl, Alt, Shift (Meta+4+SwipeRight=focus-right), and mouse "
-"buttons held while you swipe MouseLeft, MouseRight, MouseMiddle, MouseBack, "
-"MouseForward (MouseBack+3+SwipeLeft=focus-left, MouseForward+4+Swipe=window-"
-"drag); a mouse button that is only a modifier still clicks normally when no "
-"swipe happened. To switch the tabs of a tabbed column add "
-"Meta+3+SwipeUp=focus-window-up-or-bottom and Meta+3+SwipeDown=focus-window-"
-"down-or-top (3+SwipeVertical=desktop-switch stays as it is without Meta). A "
-"finger count or direction without a bind is left to KWin. Blank lines are "
-"ignored, bad lines are skipped and named in the KWin log. The three switches "
-"below remove their default line. Nothing below is a default. To carry the "
-"focused window under your fingers and drop it between columns, or above or "
-"below a window of a column (the insert hint shows where), add 4+Swipe=window-"
-"drag. To place it step by step add 4+SwipeLeft=window-consume-or-expel-left, "
-"4+SwipeRight=window-consume-or-expel-right, 4+SwipeUp=window-move-up and "
-"4+SwipeDown=window-move-down (column-move-left and column-move-right move "
-"the whole column). To close a window with a pinch add 4+PinchIn=window-close"
-msgstr ""
-"Одна прив’язка на рядок: <пальці>+<тригер>=<дія>[@<крок>], наприклад "
-"4+SwipeLeft=column-move-left. Пальців від 3 до 5. Тригери: SwipeLeft, "
-"SwipeRight, SwipeUp, SwipeDown, SwipeHorizontal, SwipeVertical, Swipe (будь-"
-"який напрям, лише для window-drag), PinchIn, PinchOut (стиснення двома "
-"пальцями завжди лишається програмам); напрям важливіший за вісь. Дія — назва "
-"зі списку скорочень. Вона слідує за пальцями: window-close зменшує й гасить "
-"вікно в міру стиснення, а відпускання за порогом нижче (або швидкий помах) "
-"виконує її, раніше відпускання повертає все пружиною назад, і нічого не "
-"відбувається. З @N дія натомість виконується одразу через кожні N одиниць "
-"ходу (скасувати не можна). view-scroll на SwipeHorizontal, desktop-switch та "
-"overview на SwipeVertical слідують за пальцями. Модифікатори можна ставити "
-"перед будь-якою прив’язкою (Meta+4+SwipeVertical=overview; рядок view-"
-"scroll, desktop-switch чи overview без модифікаторів усе одно працює, що б "
-"ви не утримували): клавіатурні Meta, Ctrl, Alt, Shift "
-"(Meta+4+SwipeRight=focus-right) і кнопки миші, утримувані під час змаху, "
-"MouseLeft, MouseRight, MouseMiddle, MouseBack, MouseForward "
-"(MouseBack+3+SwipeLeft=focus-left, MouseForward+4+Swipe=window-drag); кнопка "
-"миші, що слугує лише модифікатором, як і раніше звичайно клацає, якщо змаху "
-"не було. Щоб перемикати вкладки стовпця з вкладками, додайте "
-"Meta+3+SwipeUp=focus-window-up-or-bottom та Meta+3+SwipeDown=focus-window-"
-"down-or-top (3+SwipeVertical=desktop-switch без Meta лишається як є). "
-"Кількість пальців або напрям без прив’язки лишається за KWin. Порожні рядки "
-"ігноруються, хибні рядки пропускаються й зазначаються в журналі KWin. Три "
-"перемикачі нижче вилучають свій типовий рядок. Нічого нижче не є типовим. "
-"Щоб нести вікно у фокусі під пальцями й опустити його між стовпцями чи над "
-"або під вікном стовпця (місце показує підказка вставлення), додайте "
-"4+Swipe=window-drag. Щоб розміщувати його покроково, додайте "
-"4+SwipeLeft=window-consume-or-expel-left, 4+SwipeRight=window-consume-or-"
-"expel-right, 4+SwipeUp=window-move-up та 4+SwipeDown=window-move-down "
-"(column-move-left і column-move-right рухають увесь стовпець). Щоб закривати "
-"вікно стисненням, додайте 4+PinchIn=window-close"
+msgid "One bind per line: <fingers>+<trigger>=<action>[@<step>], for example 4+SwipeLeft=column-move-left. Fingers 3 to 5. Triggers: SwipeLeft, SwipeRight, SwipeUp, SwipeDown, SwipeHorizontal, SwipeVertical, Swipe (any direction, only for window-drag), PinchIn, PinchOut (two-finger pinch always stays with the apps); a direction beats the axis. The action is a name from the Shortcuts list. It follows your fingers: window-close shrinks and fades the window as you pinch, and letting go past the threshold below (or with a quick flick) does it, letting go earlier springs everything back and nothing happens. With @N the action instead runs at once for every N units of travel (not cancellable). view-scroll on SwipeHorizontal, desktop-switch and overview on SwipeVertical follow the fingers. Modifiers can go in front of any bind (Meta+4+SwipeVertical=overview; a view-scroll, desktop-switch or overview line without modifiers still works whatever you hold): keyboard ones Meta, Ctrl, Alt, Shift (Meta+4+SwipeRight=focus-right), and mouse buttons held while you swipe MouseLeft, MouseRight, MouseMiddle, MouseBack, MouseForward (MouseBack+3+SwipeLeft=focus-left, MouseForward+4+Swipe=window-drag); a mouse button that is only a modifier still clicks normally when no swipe happened. To switch the tabs of a tabbed column add Meta+3+SwipeUp=focus-window-up-or-bottom and Meta+3+SwipeDown=focus-window-down-or-top (3+SwipeVertical=desktop-switch stays as it is without Meta). A finger count or direction without a bind is left to KWin. Blank lines are ignored, bad lines are skipped and named in the KWin log. The three switches below remove their default line. Nothing below is a default. To carry the focused window under your fingers and drop it between columns, or above or below a window of a column (the insert hint shows where), add 4+Swipe=window-drag. To place it step by step add 4+SwipeLeft=window-consume-or-expel-left, 4+SwipeRight=window-consume-or-expel-right, 4+SwipeUp=window-move-up and 4+SwipeDown=window-move-down (column-move-left and column-move-right move the whole column). To close a window with a pinch add 4+PinchIn=window-close"
+msgstr "Одна прив’язка на рядок: <пальці>+<тригер>=<дія>[@<крок>], наприклад 4+SwipeLeft=column-move-left. Пальців від 3 до 5. Тригери: SwipeLeft, SwipeRight, SwipeUp, SwipeDown, SwipeHorizontal, SwipeVertical, Swipe (будь-який напрям, лише для window-drag), PinchIn, PinchOut (стиснення двома пальцями завжди лишається програмам); напрям важливіший за вісь. Дія — назва зі списку скорочень. Вона слідує за пальцями: window-close зменшує й гасить вікно в міру стиснення, а відпускання за порогом нижче (або швидкий помах) виконує її, раніше відпускання повертає все пружиною назад, і нічого не відбувається. З @N дія натомість виконується одразу через кожні N одиниць ходу (скасувати не можна). view-scroll на SwipeHorizontal, desktop-switch та overview на SwipeVertical слідують за пальцями. Модифікатори можна ставити перед будь-якою прив’язкою (Meta+4+SwipeVertical=overview; рядок view-scroll, desktop-switch чи overview без модифікаторів усе одно працює, що б ви не утримували): клавіатурні Meta, Ctrl, Alt, Shift (Meta+4+SwipeRight=focus-right) і кнопки миші, утримувані під час змаху, MouseLeft, MouseRight, MouseMiddle, MouseBack, MouseForward (MouseBack+3+SwipeLeft=focus-left, MouseForward+4+Swipe=window-drag); кнопка миші, що слугує лише модифікатором, як і раніше звичайно клацає, якщо змаху не було. Щоб перемикати вкладки стовпця з вкладками, додайте Meta+3+SwipeUp=focus-window-up-or-bottom та Meta+3+SwipeDown=focus-window-down-or-top (3+SwipeVertical=desktop-switch без Meta лишається як є). Кількість пальців або напрям без прив’язки лишається за KWin. Порожні рядки ігноруються, хибні рядки пропускаються й зазначаються в журналі KWin. Три перемикачі нижче вилучають свій типовий рядок. Нічого нижче не є типовим. Щоб нести вікно у фокусі під пальцями й опустити його між стовпцями чи над або під вікном стовпця (місце показує підказка вставлення), додайте 4+Swipe=window-drag. Щоб розміщувати його покроково, додайте 4+SwipeLeft=window-consume-or-expel-left, 4+SwipeRight=window-consume-or-expel-right, 4+SwipeUp=window-move-up та 4+SwipeDown=window-move-down (column-move-left і column-move-right рухають увесь стовпець). Щоб закривати вікно стисненням, додайте 4+PinchIn=window-close"
 
 #: package/contents/ui/config.ui
 msgid "One class=width per line, like firefox=66.667%"
@@ -2562,32 +2189,20 @@ msgid "Overlay"
 msgstr "У списку"
 
 #: package/contents/ui/config.ui
-msgid ""
-"Overrides the active color. Format: from=COLOR to=COLOR [angle=DEG] "
-"[relative-to=workspace-view] [in=oklch longer hue]"
-msgstr ""
-"Перевизначає колір активного. Формат: from=КОЛІР to=КОЛІР [angle=ГРАДУСИ] "
-"[relative-to=workspace-view] [in=oklch longer hue]"
+msgid "Overrides the active color. Format: from=COLOR to=COLOR [angle=DEG] [relative-to=workspace-view] [in=oklch longer hue]"
+msgstr "Перевизначає колір активного. Формат: from=КОЛІР to=КОЛІР [angle=ГРАДУСИ] [relative-to=workspace-view] [in=oklch longer hue]"
 
 #: package/contents/ui/config.ui
 msgid "Overrides the color. Format: from=COLOR to=COLOR [angle=DEG]"
 msgstr "Перевизначає колір. Формат: from=КОЛІР to=КОЛІР [angle=ГРАДУСИ]"
 
 #: package/contents/ui/config.ui
-msgid ""
-"Overrides the inactive color. Format: from=COLOR to=COLOR [angle=DEG] "
-"[relative-to=workspace-view] [in=oklch longer hue]"
-msgstr ""
-"Перевизначає колір неактивного. Формат: from=КОЛІР to=КОЛІР [angle=ГРАДУСИ] "
-"[relative-to=workspace-view] [in=oklch longer hue]"
+msgid "Overrides the inactive color. Format: from=COLOR to=COLOR [angle=DEG] [relative-to=workspace-view] [in=oklch longer hue]"
+msgstr "Перевизначає колір неактивного. Формат: from=КОЛІР to=КОЛІР [angle=ГРАДУСИ] [relative-to=workspace-view] [in=oklch longer hue]"
 
 #: package/contents/ui/config.ui
-msgid ""
-"Overrides the urgent color. Format: from=COLOR to=COLOR [angle=DEG] "
-"[relative-to=workspace-view] [in=oklch longer hue]"
-msgstr ""
-"Перевизначає колір термінового. Формат: from=КОЛІР to=КОЛІР [angle=ГРАДУСИ] "
-"[relative-to=workspace-view] [in=oklch longer hue]"
+msgid "Overrides the urgent color. Format: from=COLOR to=COLOR [angle=DEG] [relative-to=workspace-view] [in=oklch longer hue]"
+msgstr "Перевизначає колір термінового. Формат: from=КОЛІР to=КОЛІР [angle=ГРАДУСИ] [relative-to=workspace-view] [in=oklch longer hue]"
 
 #: package/contents/ui/config.ui
 msgid "Overview"
@@ -2598,33 +2213,12 @@ msgid "Overview opens and closes"
 msgstr "Відкриття і закриття огляду"
 
 #: package/contents/ui/config.ui
-msgid ""
-"Paints the desktop in one color instead of the wallpaper. Empty keeps the "
-"wallpaper"
-msgstr ""
-"Заливає стільницю одним кольором замість шпалер. Якщо порожньо, лишаються "
-"шпалери"
+msgid "Paints the desktop in one color instead of the wallpaper. Empty keeps the wallpaper"
+msgstr "Заливає стільницю одним кольором замість шпалер. Якщо порожньо, лишаються шпалери"
 
 #: package/contents/ui/config.ui
-msgid ""
-"Paste your niri config.kdl (usually ~/.config/niri/config.kdl). Kiri reads "
-"it every time the settings change and applies it on top of the other tabs, "
-"so the values it sets win. It sets: key binds (keys typed in the Shortcuts "
-"tab still win), gaps and struts, center-focused-column, always-center-single-"
-"column, preset widths and heights, default column width and display, focus "
-"ring, border, tab indicator, warp-mouse-to-focus, and window rules (every "
-"matcher and property of niri's window-rule that KWin can do). Everything "
-"else is ignored; lines Kiri can't use are listed in the KWin log."
-msgstr ""
-"Вставте свій config.kdl з niri (зазвичай ~/.config/niri/config.kdl). Kiri "
-"читає його під час кожної зміни налаштувань і застосовує поверх інших "
-"вкладок, тож задані в ньому значення важливіші. Він задає: прив’язки клавіш "
-"(клавіші, введені на вкладці «Скорочення», як і раніше важливіші), проміжки "
-"та відступи (struts), center-focused-column, always-center-single-column, "
-"наперед задані ширини й висоти, типову ширину і вигляд стовпця, рамку "
-"фокуса, межу, індикатор вкладок, warp-mouse-to-focus та правила вікон (усі "
-"умови й властивості window-rule з niri, доступні KWin). Решта ігнорується; "
-"рядки, які Kiri не може використати, перелічено в журналі KWin."
+msgid "Paste your niri config.kdl (usually ~/.config/niri/config.kdl). Kiri reads it every time the settings change and applies it on top of the other tabs, so the values it sets win. It sets: key binds (keys typed in the Shortcuts tab still win), gaps and struts, center-focused-column, always-center-single-column, preset widths and heights, default column width and display, focus ring, border, tab indicator, warp-mouse-to-focus, and window rules (every matcher and property of niri's window-rule that KWin can do). Everything else is ignored; lines Kiri can't use are listed in the KWin log."
+msgstr "Вставте свій config.kdl з niri (зазвичай ~/.config/niri/config.kdl). Kiri читає його під час кожної зміни налаштувань і застосовує поверх інших вкладок, тож задані в ньому значення важливіші. Він задає: прив’язки клавіш (клавіші, введені на вкладці «Скорочення», як і раніше важливіші), проміжки та відступи (struts), center-focused-column, always-center-single-column, наперед задані ширини й висоти, типову ширину і вигляд стовпця, рамку фокуса, межу, індикатор вкладок, warp-mouse-to-focus та правила вікон (усі умови й властивості window-rule з niri, доступні KWin). Решта ігнорується; рядки, які Kiri не може використати, перелічено в журналі KWin."
 
 #: package/contents/ui/config.ui
 msgid "Place it inside the column"
@@ -2680,17 +2274,11 @@ msgstr "Нещодавнє вікно на цьому екрані"
 
 #: package/contents/ui/config.ui
 msgid "Re-maximize and re-fullscreen tiled windows when they are focused again"
-msgstr ""
-"Знову розгортати й розгортати на весь екран вікна в плитках, коли вони знову "
-"отримують фокус"
+msgstr "Знову розгортати й розгортати на весь екран вікна в плитках, коли вони знову отримують фокус"
 
 #: package/contents/ui/config.ui
-msgid ""
-"Regular expression matched against the virtual desktop names. Only matching "
-"desktops are tiled"
-msgstr ""
-"Регулярний вираз, що зіставляється з назвами віртуальних стільниць. У "
-"плитках розміщуються лише відповідні стільниці"
+msgid "Regular expression matched against the virtual desktop names. Only matching desktops are tiled"
+msgstr "Регулярний вираз, що зіставляється з назвами віртуальних стільниць. У плитках розміщуються лише відповідні стільниці"
 
 #: package/contents/ui/config.ui
 msgid "Remove the name of the current desktop"
@@ -2729,12 +2317,8 @@ msgid "Rounding of each tab"
 msgstr "Заокруглення кожної вкладки"
 
 #: package/contents/ui/config.ui
-msgid ""
-"Rounds window corners, needs the Kiri decorations effect (0 = square, like "
-"niri's default)"
-msgstr ""
-"Заокруглює кути вікон, потрібен ефект Kiri decorations (0 = прямі, як у niri "
-"за замовчуванням)"
+msgid "Rounds window corners, needs the Kiri decorations effect (0 = square, like niri's default)"
+msgstr "Заокруглює кути вікон, потрібен ефект Kiri decorations (0 = прямі, як у niri за замовчуванням)"
 
 #: package/contents/ui/config.ui
 msgid "Rules"
@@ -2742,9 +2326,7 @@ msgstr "Правила"
 
 #: package/contents/ui/config.ui
 msgid "Rules like niri's window-rule: what a window matches, and what it gets."
-msgstr ""
-"Правила на кшталт window-rule з niri: які вікна вони вибирають і що ті "
-"отримують."
+msgstr "Правила на кшталт window-rule з niri: які вікна вони вибирають і що ті отримують."
 
 #: package/contents/ui/config.ui
 msgid "Screen"
@@ -2827,17 +2409,12 @@ msgid "Shadows stay under tiled windows"
 msgstr "Тіні лишаються під вікнами в плитках"
 
 #: package/contents/ui/config.ui
-msgid ""
-"Share of the screen a column grows or shrinks by with the width keys (niri: "
-"set-column-width \"+10%\")"
-msgstr ""
-"Частка екрана, на яку стовпець збільшується чи зменшується клавішами ширини "
-"(niri: set-column-width \"+10%\")"
+msgid "Share of the screen a column grows or shrinks by with the width keys (niri: set-column-width \"+10%\")"
+msgstr "Частка екрана, на яку стовпець збільшується чи зменшується клавішами ширини (niri: set-column-width \"+10%\")"
 
 #: package/contents/ui/config.ui
 msgid "Share of the screen a window grows or shrinks by with the height keys"
-msgstr ""
-"Частка екрана, на яку вікно збільшується чи зменшується клавішами висоти"
+msgstr "Частка екрана, на яку вікно збільшується чи зменшується клавішами висоти"
 
 #: package/contents/ui/config.ui
 msgid "Shift"
@@ -2876,18 +2453,8 @@ msgid "Show the tab indicator next to tabbed columns"
 msgstr "Показувати індикатор вкладок поруч зі стовпцями з вкладками"
 
 #: package/contents/ui/config.ui
-msgid ""
-"Shows this screen's wallpaper, blurred and enlarged to fill the screen, "
-"behind the desktops. The backdrop color then tints it when it has an alpha "
-"(#RRGGBBAA). The wallpaper is blurred once, at a quarter of the screen size, "
-"and kept while the overview is open; the cost is one small texture per "
-"screen and one blur each time the overview opens"
-msgstr ""
-"Показує шпалери цього екрана, розмиті й збільшені на весь екран, за "
-"стільницями. Колір тла тонує їх, якщо має прозорість (#RRGGBBAA). Шпалери "
-"розмиваються один раз за чверті розміру екрана й зберігаються, доки відкрито "
-"огляд; ціна — одна невелика текстура на екран і одне розмиття під час "
-"кожного відкриття огляду"
+msgid "Shows this screen's wallpaper, blurred and enlarged to fill the screen, behind the desktops. The backdrop color then tints it when it has an alpha (#RRGGBBAA). The wallpaper is blurred once, at a quarter of the screen size, and kept while the overview is open; the cost is one small texture per screen and one blur each time the overview opens"
+msgstr "Показує шпалери цього екрана, розмиті й збільшені на весь екран, за стільницями. Колір тла тонує їх, якщо має прозорість (#RRGGBBAA). Шпалери розмиваються один раз за чверті розміру екрана й зберігаються, доки відкрито огляд; ціна — одна невелика текстура на екран і одне розмиття під час кожного відкриття огляду"
 
 #: package/contents/ui/config.ui
 msgid "Shows where a dragged window will land"
@@ -2918,21 +2485,12 @@ msgid "Simple rules"
 msgstr "Прості правила"
 
 #: package/contents/ui/config.ui
-msgid ""
-"Sizes for the \"Height: preset N\" keys, like niri's set-window-height: 50% "
-"or 400 sets the height, +10% or -100 changes it. Comma-separated"
-msgstr ""
-"Розміри для клавіш «Висота: варіант N», як set-window-height у niri: 50% або "
-"400 задає висоту, +10% або -100 змінює її. Через кому"
+msgid "Sizes for the \"Height: preset N\" keys, like niri's set-window-height: 50% or 400 sets the height, +10% or -100 changes it. Comma-separated"
+msgstr "Розміри для клавіш «Висота: варіант N», як set-window-height у niri: 50% або 400 задає висоту, +10% або -100 змінює її. Через кому"
 
 #: package/contents/ui/config.ui
-msgid ""
-"Sizes for the \"Width: preset N\" keys, like niri's set-column-width: 50% or "
-"800 sets the width, +10% or -100 changes it. Comma-separated, entry 1 is the "
-"first"
-msgstr ""
-"Розміри для клавіш «Ширина: варіант N», як set-column-width у niri: 50% або "
-"800 задає ширину, +10% або -100 змінює її. Через кому, запис 1 — перший"
+msgid "Sizes for the \"Width: preset N\" keys, like niri's set-column-width: 50% or 800 sets the width, +10% or -100 changes it. Comma-separated, entry 1 is the first"
+msgstr "Розміри для клавіш «Ширина: варіант N», як set-column-width у niri: 50% або 800 задає ширину, +10% або -100 змінює її. Через кому, запис 1 — перший"
 
 #: package/contents/ui/config.ui
 msgid "Slow down by"
@@ -2971,11 +2529,8 @@ msgid "Stacking order"
 msgstr "Порядок вікон"
 
 #: package/contents/ui/config.ui
-msgid ""
-"Step when making a window taller or shorter with the up/down resize keys"
-msgstr ""
-"Крок під час збільшення чи зменшення висоти вікна клавішами зміни розміру "
-"вгору/вниз"
+msgid "Step when making a window taller or shorter with the up/down resize keys"
+msgstr "Крок під час збільшення чи зменшення висоти вікна клавішами зміни розміру вгору/вниз"
 
 #: package/contents/ui/config.ui
 msgid "Swap window left"
@@ -3018,12 +2573,8 @@ msgid "Switch desktops with a three-finger vertical swipe"
 msgstr "Перемикати стільниці змахом трьома пальцями по вертикалі"
 
 #: package/contents/ui/config.ui
-msgid ""
-"Switching to the desktop you are on goes back to the previous one (niri: "
-"workspace-auto-back-and-forth)"
-msgstr ""
-"Перемикання на поточну стільницю повертає на попередню (niri: workspace-auto-"
-"back-and-forth)"
+msgid "Switching to the desktop you are on goes back to the previous one (niri: workspace-auto-back-and-forth)"
+msgstr "Перемикання на поточну стільницю повертає на попередню (niri: workspace-auto-back-and-forth)"
 
 #: package/contents/ui/config.ui
 msgid "Tab indicator"
@@ -3031,46 +2582,27 @@ msgstr "Індикатор вкладок"
 
 #: package/contents/ui/config.ui
 msgid "Tell tiled windows they are tiled (square corners, no app shadows)"
-msgstr ""
-"Повідомляти вікнам у плитках, що вони в плитках (прямі кути, без власних "
-"тіней програм)"
+msgstr "Повідомляти вікнам у плитках, що вони в плитках (прямі кути, без власних тіней програм)"
 
 #: package/contents/ui/config.ui
-msgid ""
-"The active color follows the accent color chosen in System Settings. A "
-"gradient below still wins"
-msgstr ""
-"Колір активного слідує за акцентним кольором із системних параметрів. "
-"Градієнт нижче все одно важливіший"
+msgid "The active color follows the accent color chosen in System Settings. A gradient below still wins"
+msgstr "Колір активного слідує за акцентним кольором із системних параметрів. Градієнт нижче все одно важливіший"
 
 #: package/contents/ui/config.ui
-msgid ""
-"The color follows the accent color chosen in System Settings, keeping the "
-"transparency set below. A gradient below still wins"
-msgstr ""
-"Колір слідує за акцентним кольором із системних параметрів, зберігаючи "
-"прозорість, задану нижче. Градієнт нижче все одно важливіший"
+msgid "The color follows the accent color chosen in System Settings, keeping the transparency set below. A gradient below still wins"
+msgstr "Колір слідує за акцентним кольором із системних параметрів, зберігаючи прозорість, задану нижче. Градієнт нижче все одно важливіший"
 
 #: package/contents/ui/config.ui
-msgid ""
-"The names the \"Desktop: focus named N\" shortcuts go to, Nth name for N (a "
-"JSON list). The niri import fills it"
-msgstr ""
-"Назви, на які ведуть скорочення «Стільниця: перейти на іменовану N», N-та "
-"назва для N (JSON-список). Заповнюється під час імпорту з niri"
+msgid "The names the \"Desktop: focus named N\" shortcuts go to, Nth name for N (a JSON list). The niri import fills it"
+msgstr "Назви, на які ведуть скорочення «Стільниця: перейти на іменовану N», N-та назва для N (JSON-список). Заповнюється під час імпорту з niri"
 
 #: package/contents/ui/config.ui
 msgid "They stay in their column and fill the screen; you can scroll past them"
-msgstr ""
-"Вони лишаються у своєму стовпці й займають весь екран; їх можна прокрутити"
+msgstr "Вони лишаються у своєму стовпці й займають весь екран; їх можна прокрутити"
 
 #: package/contents/ui/config.ui
-msgid ""
-"They stay in their column and fill the work area; they stay maximized when "
-"focus moves away"
-msgstr ""
-"Вони лишаються у своєму стовпці й займають робочу область; лишаються "
-"розгорнутими, коли фокус іде"
+msgid "They stay in their column and fill the work area; they stay maximized when focus moves away"
+msgstr "Вони лишаються у своєму стовпці й займають робочу область; лишаються розгорнутими, коли фокус іде"
 
 #: package/contents/ui/config.ui
 msgid "Thickness"
@@ -3249,23 +2781,16 @@ msgid "View scrolls"
 msgstr "Вигляд прокручується"
 
 #: package/contents/ui/config.ui
-msgid ""
-"Wait this long before the other columns close the gap, so the closing "
-"animation can finish"
-msgstr ""
-"Стільки чекати, перш ніж інші стовпці закриють проміжок, щоб анімація "
-"закриття встигла завершитися"
+msgid "Wait this long before the other columns close the gap, so the closing animation can finish"
+msgstr "Стільки чекати, перш ніж інші стовпці закриють проміжок, щоб анімація закриття встигла завершитися"
 
 #: package/contents/ui/config.ui
 msgid "Wallpaper blur radius"
 msgstr "Радіус розмиття шпалер"
 
 #: package/contents/ui/config.ui
-msgid ""
-"When dragging a column's edge, inversely resize the column on the other side"
-msgstr ""
-"Під час перетягування краю стовпця навпаки змінювати розмір стовпця з іншого "
-"боку"
+msgid "When dragging a column's edge, inversely resize the column on the other side"
+msgstr "Під час перетягування краю стовпця навпаки змінювати розмір стовпця з іншого боку"
 
 #: package/contents/ui/config.ui
 msgid "When off, the pasted text is kept but not used"
@@ -3276,21 +2801,16 @@ msgid "Width"
 msgstr "Ширина"
 
 #: package/contents/ui/config.ui
-msgid ""
-"Width of new columns, like 50% or 800px. Empty keeps the window's own width"
-msgstr ""
-"Ширина нових стовпців, наприклад 50% або 800px. Якщо порожньо, лишається "
-"власна ширина вікна"
+msgid "Width of new columns, like 50% or 800px. Empty keeps the window's own width"
+msgstr "Ширина нових стовпців, наприклад 50% або 800px. Якщо порожньо, лишається власна ширина вікна"
 
 #: package/contents/ui/config.ui
 msgid "Widths to set"
 msgstr "Ширини для встановлення"
 
 #: package/contents/ui/config.ui
-msgid ""
-"Widths used when cycling the column width. Comma-separated, units: px and %"
-msgstr ""
-"Ширини для циклічної зміни ширини стовпця. Через кому, одиниці: px та %"
+msgid "Widths used when cycling the column width. Comma-separated, units: px and %"
+msgstr "Ширини для циклічної зміни ширини стовпця. Через кому, одиниці: px та %"
 
 #: package/contents/ui/config.ui
 msgid "Window"
@@ -3301,29 +2821,16 @@ msgid "Window Rules"
 msgstr "Правила вікон"
 
 #: package/contents/ui/config.ui
-msgid ""
-"Window classes can be regular expressions. To find a window's class, run: "
-"qdbus6 org.kde.KWin /KWin org.kde.KWin.queryWindowInfo and click the window"
-msgstr ""
-"Класи вікон можуть бути регулярними виразами. Щоб дізнатися клас вікна, "
-"виконайте: qdbus6 org.kde.KWin /KWin org.kde.KWin.queryWindowInfo і клацніть "
-"вікно"
+msgid "Window classes can be regular expressions. To find a window's class, run: qdbus6 org.kde.KWin /KWin org.kde.KWin.queryWindowInfo and click the window"
+msgstr "Класи вікон можуть бути регулярними виразами. Щоб дізнатися клас вікна, виконайте: qdbus6 org.kde.KWin /KWin org.kde.KWin.queryWindowInfo і клацніть вікно"
 
 #: package/contents/ui/config.ui
-msgid ""
-"Window classes that are always tiled, even if Kiri would float them. One per "
-"line"
-msgstr ""
-"Класи вікон, які завжди розміщуються в плитках, навіть якщо Kiri зробив би "
-"їх рухомими. По одному в рядку"
+msgid "Window classes that are always tiled, even if Kiri would float them. One per line"
+msgstr "Класи вікон, які завжди розміщуються в плитках, навіть якщо Kiri зробив би їх рухомими. По одному в рядку"
 
 #: package/contents/ui/config.ui
-msgid ""
-"Window classes that are never tiled. One per line, regular expressions are "
-"allowed"
-msgstr ""
-"Класи вікон, які ніколи не розміщуються в плитках. По одному в рядку, "
-"дозволено регулярні вирази"
+msgid "Window classes that are never tiled. One per line, regular expressions are allowed"
+msgstr "Класи вікон, які ніколи не розміщуються в плитках. По одному в рядку, дозволено регулярні вирази"
 
 #: package/contents/ui/config.ui
 msgid "Window closes"
@@ -3446,12 +2953,8 @@ msgid "Windows resize"
 msgstr "Вікна змінюють розмір"
 
 #: package/contents/ui/config.ui
-msgid ""
-"With dynamic desktops: also keep an empty desktop above the first one (niri: "
-"empty-workspace-above-first)"
-msgstr ""
-"З динамічними стільницями: тримати порожню стільницю і над першою (niri: "
-"empty-workspace-above-first)"
+msgid "With dynamic desktops: also keep an empty desktop above the first one (niri: empty-workspace-above-first)"
+msgstr "З динамічними стільницями: тримати порожню стільницю і над першою (niri: empty-workspace-above-first)"
 
 #: package/contents/ui/config.ui
 msgid "Zoom"
@@ -3466,30 +2969,16 @@ msgid "focus ring color"
 msgstr "колір рамки фокуса"
 
 #: package/contents/ui/config.ui
-msgid ""
-"niri's default corner. niri turns it off when other corners are named and "
-"top-left is not"
-msgstr ""
-"Кут niri за замовчуванням. niri вимикає його, коли названо інші кути, а "
-"лівий верхній — ні"
+msgid "niri's default corner. niri turns it off when other corners are named and top-left is not"
+msgstr "Кут niri за замовчуванням. niri вимикає його, коли названо інші кути, а лівий верхній — ні"
 
 #: package/contents/ui/config.ui
 msgid "niri's focus-workspace \"name\""
 msgstr "focus-workspace \"name\" з niri"
 
 #: package/contents/ui/config.ui
-msgid ""
-"niri's horizontal-view-movement (the columns scroll sideways, also where a "
-"touchpad swipe settles). Format: off, or spring DAMPING STIFFNESS EPSILON "
-"(niri's spring: 1 800 0.0001), or CURVE MS with the curve one of linear, "
-"ease-out-quad, ease-out-cubic, ease-out-expo (ease-out-expo 150), or cubic-"
-"bezier MS X1 Y1 X2 Y2"
-msgstr ""
-"horizontal-view-movement з niri (стовпці прокручуються вбік, зокрема там, де "
-"зупиняється змах тачпада). Формат: off, або spring ЗГАСАННЯ ЖОРСТКІСТЬ "
-"ЕПСИЛОН (spring у niri: 1 800 0.0001), або КРИВА МС, де крива — одна з "
-"linear, ease-out-quad, ease-out-cubic, ease-out-expo (ease-out-expo 150), "
-"або cubic-bezier МС X1 Y1 X2 Y2"
+msgid "niri's horizontal-view-movement (the columns scroll sideways, also where a touchpad swipe settles). Format: off, or spring DAMPING STIFFNESS EPSILON (niri's spring: 1 800 0.0001), or CURVE MS with the curve one of linear, ease-out-quad, ease-out-cubic, ease-out-expo (ease-out-expo 150), or cubic-bezier MS X1 Y1 X2 Y2"
+msgstr "horizontal-view-movement з niri (стовпці прокручуються вбік, зокрема там, де зупиняється змах тачпада). Формат: off, або spring ЗГАСАННЯ ЖОРСТКІСТЬ ЕПСИЛОН (spring у niri: 1 800 0.0001), або КРИВА МС, де крива — одна з linear, ease-out-quad, ease-out-cubic, ease-out-expo (ease-out-expo 150), або cubic-bezier МС X1 Y1 X2 Y2"
 
 #: package/contents/ui/config.ui
 msgid "niri's move-column-to-workspace \"name\""
@@ -3504,16 +2993,8 @@ msgid "niri's move-workspace-to-index"
 msgstr "move-workspace-to-index з niri"
 
 #: package/contents/ui/config.ui
-msgid ""
-"niri's overview-open-close. Format: off, or spring DAMPING STIFFNESS EPSILON "
-"(niri's spring: 1 800 0.0001), or CURVE MS with the curve one of linear, "
-"ease-out-quad, ease-out-cubic, ease-out-expo (ease-out-expo 150), or cubic-"
-"bezier MS X1 Y1 X2 Y2"
-msgstr ""
-"overview-open-close з niri. Формат: off, або spring ЗГАСАННЯ ЖОРСТКІСТЬ "
-"ЕПСИЛОН (spring у niri: 1 800 0.0001), або КРИВА МС, де крива — одна з "
-"linear, ease-out-quad, ease-out-cubic, ease-out-expo (ease-out-expo 150), "
-"або cubic-bezier МС X1 Y1 X2 Y2"
+msgid "niri's overview-open-close. Format: off, or spring DAMPING STIFFNESS EPSILON (niri's spring: 1 800 0.0001), or CURVE MS with the curve one of linear, ease-out-quad, ease-out-cubic, ease-out-expo (ease-out-expo 150), or cubic-bezier MS X1 Y1 X2 Y2"
+msgstr "overview-open-close з niri. Формат: off, або spring ЗГАСАННЯ ЖОРСТКІСТЬ ЕПСИЛОН (spring у niri: 1 800 0.0001), або КРИВА МС, де крива — одна з linear, ease-out-quad, ease-out-cubic, ease-out-expo (ease-out-expo 150), або cubic-bezier МС X1 Y1 X2 Y2"
 
 #: package/contents/ui/config.ui
 msgid "niri's set-workspace-name"
@@ -3524,111 +3005,32 @@ msgid "niri's unset-workspace-name"
 msgstr "unset-workspace-name з niri"
 
 #: package/contents/ui/config.ui
-msgid ""
-"niri's window-close (a closing window shrinks and fades out). Format: off, "
-"or spring DAMPING STIFFNESS EPSILON (niri's spring: 1 800 0.0001), or CURVE "
-"MS with the curve one of linear, ease-out-quad, ease-out-cubic, ease-out-"
-"expo (ease-out-expo 150), or cubic-bezier MS X1 Y1 X2 Y2 Off: Kiri does not "
-"animate it, so the window open/close effect chosen in System Settings > "
-"Animations plays instead."
-msgstr ""
-"window-close з niri (вікно, що закривається, зменшується й гасне). Формат: "
-"off, або spring ЗГАСАННЯ ЖОРСТКІСТЬ ЕПСИЛОН (spring у niri: 1 800 0.0001), "
-"або КРИВА МС, де крива — одна з linear, ease-out-quad, ease-out-cubic, ease-"
-"out-expo (ease-out-expo 150), або cubic-bezier МС X1 Y1 X2 Y2 Off: Kiri не "
-"анімує його, тому грає ефект відкриття й закриття вікон, вибраний у "
-"«Системні параметри» > «Анімації»."
+msgid "niri's window-close (a closing window shrinks and fades out). Format: off, or spring DAMPING STIFFNESS EPSILON (niri's spring: 1 800 0.0001), or CURVE MS with the curve one of linear, ease-out-quad, ease-out-cubic, ease-out-expo (ease-out-expo 150), or cubic-bezier MS X1 Y1 X2 Y2 Off: Kiri does not animate it, so the window open/close effect chosen in System Settings > Animations plays instead."
+msgstr "window-close з niri (вікно, що закривається, зменшується й гасне). Формат: off, або spring ЗГАСАННЯ ЖОРСТКІСТЬ ЕПСИЛОН (spring у niri: 1 800 0.0001), або КРИВА МС, де крива — одна з linear, ease-out-quad, ease-out-cubic, ease-out-expo (ease-out-expo 150), або cubic-bezier МС X1 Y1 X2 Y2 Off: Kiri не анімує його, тому грає ефект відкриття й закриття вікон, вибраний у «Системні параметри» > «Анімації»."
 
 #: package/contents/ui/config.ui
-msgid ""
-"niri's window-movement (windows that move to a new place; a move that only "
-"goes sideways uses the view movement below). Format: off, or spring DAMPING "
-"STIFFNESS EPSILON (niri's spring: 1 800 0.0001), or CURVE MS with the curve "
-"one of linear, ease-out-quad, ease-out-cubic, ease-out-expo (ease-out-expo "
-"150), or cubic-bezier MS X1 Y1 X2 Y2"
-msgstr ""
-"window-movement з niri (вікна, що переміщуються на нове місце; переміщення "
-"лише вбік використовує рух вигляду нижче). Формат: off, або spring ЗГАСАННЯ "
-"ЖОРСТКІСТЬ ЕПСИЛОН (spring у niri: 1 800 0.0001), або КРИВА МС, де крива — "
-"одна з linear, ease-out-quad, ease-out-cubic, ease-out-expo (ease-out-expo "
-"150), або cubic-bezier МС X1 Y1 X2 Y2"
+msgid "niri's window-movement (windows that move to a new place; a move that only goes sideways uses the view movement below). Format: off, or spring DAMPING STIFFNESS EPSILON (niri's spring: 1 800 0.0001), or CURVE MS with the curve one of linear, ease-out-quad, ease-out-cubic, ease-out-expo (ease-out-expo 150), or cubic-bezier MS X1 Y1 X2 Y2"
+msgstr "window-movement з niri (вікна, що переміщуються на нове місце; переміщення лише вбік використовує рух вигляду нижче). Формат: off, або spring ЗГАСАННЯ ЖОРСТКІСТЬ ЕПСИЛОН (spring у niri: 1 800 0.0001), або КРИВА МС, де крива — одна з linear, ease-out-quad, ease-out-cubic, ease-out-expo (ease-out-expo 150), або cubic-bezier МС X1 Y1 X2 Y2"
 
 #: package/contents/ui/config.ui
-msgid ""
-"niri's window-open (a new window scales up and fades in). Format: off, or "
-"spring DAMPING STIFFNESS EPSILON (niri's spring: 1 800 0.0001), or CURVE MS "
-"with the curve one of linear, ease-out-quad, ease-out-cubic, ease-out-expo "
-"(ease-out-expo 150), or cubic-bezier MS X1 Y1 X2 Y2 Off: Kiri does not "
-"animate it, so the window open/close effect chosen in System Settings > "
-"Animations plays instead."
-msgstr ""
-"window-open з niri (нове вікно збільшується й проявляється). Формат: off, "
-"або spring ЗГАСАННЯ ЖОРСТКІСТЬ ЕПСИЛОН (spring у niri: 1 800 0.0001), або "
-"КРИВА МС, де крива — одна з linear, ease-out-quad, ease-out-cubic, ease-out-"
-"expo (ease-out-expo 150), або cubic-bezier МС X1 Y1 X2 Y2 Off: Kiri не "
-"анімує його, тому грає ефект відкриття й закриття вікон, вибраний у "
-"«Системні параметри» > «Анімації»."
+msgid "niri's window-open (a new window scales up and fades in). Format: off, or spring DAMPING STIFFNESS EPSILON (niri's spring: 1 800 0.0001), or CURVE MS with the curve one of linear, ease-out-quad, ease-out-cubic, ease-out-expo (ease-out-expo 150), or cubic-bezier MS X1 Y1 X2 Y2 Off: Kiri does not animate it, so the window open/close effect chosen in System Settings > Animations plays instead."
+msgstr "window-open з niri (нове вікно збільшується й проявляється). Формат: off, або spring ЗГАСАННЯ ЖОРСТКІСТЬ ЕПСИЛОН (spring у niri: 1 800 0.0001), або КРИВА МС, де крива — одна з linear, ease-out-quad, ease-out-cubic, ease-out-expo (ease-out-expo 150), або cubic-bezier МС X1 Y1 X2 Y2 Off: Kiri не анімує його, тому грає ефект відкриття й закриття вікон, вибраний у «Системні параметри» > «Анімації»."
 
 #: package/contents/ui/config.ui
-msgid ""
-"niri's window-resize (the old contents cross-fade into the new ones). "
-"Format: off, or spring DAMPING STIFFNESS EPSILON (niri's spring: 1 800 "
-"0.0001), or CURVE MS with the curve one of linear, ease-out-quad, ease-out-"
-"cubic, ease-out-expo (ease-out-expo 150), or cubic-bezier MS X1 Y1 X2 Y2"
-msgstr ""
-"window-resize з niri (старий вміст плавно переходить у новий). Формат: off, "
-"або spring ЗГАСАННЯ ЖОРСТКІСТЬ ЕПСИЛОН (spring у niri: 1 800 0.0001), або "
-"КРИВА МС, де крива — одна з linear, ease-out-quad, ease-out-cubic, ease-out-"
-"expo (ease-out-expo 150), або cubic-bezier МС X1 Y1 X2 Y2"
+msgid "niri's window-resize (the old contents cross-fade into the new ones). Format: off, or spring DAMPING STIFFNESS EPSILON (niri's spring: 1 800 0.0001), or CURVE MS with the curve one of linear, ease-out-quad, ease-out-cubic, ease-out-expo (ease-out-expo 150), or cubic-bezier MS X1 Y1 X2 Y2"
+msgstr "window-resize з niri (старий вміст плавно переходить у новий). Формат: off, або spring ЗГАСАННЯ ЖОРСТКІСТЬ ЕПСИЛОН (spring у niri: 1 800 0.0001), або КРИВА МС, де крива — одна з linear, ease-out-quad, ease-out-cubic, ease-out-expo (ease-out-expo 150), або cubic-bezier МС X1 Y1 X2 Y2"
 
 #: package/contents/ui/config.ui
-msgid ""
-"niri's workspace-switch (also where the desktops settle after a swipe or "
-"drag). Format: off, or spring DAMPING STIFFNESS EPSILON (niri's spring: 1 "
-"800 0.0001), or CURVE MS with the curve one of linear, ease-out-quad, ease-"
-"out-cubic, ease-out-expo (ease-out-expo 150), or cubic-bezier MS X1 Y1 X2 Y2"
-msgstr ""
-"workspace-switch з niri (також там, де стільниці зупиняються після змаху чи "
-"перетягування). Формат: off, або spring ЗГАСАННЯ ЖОРСТКІСТЬ ЕПСИЛОН (spring "
-"у niri: 1 800 0.0001), або КРИВА МС, де крива — одна з linear, ease-out-"
-"quad, ease-out-cubic, ease-out-expo (ease-out-expo 150), або cubic-bezier МС "
-"X1 Y1 X2 Y2"
+msgid "niri's workspace-switch (also where the desktops settle after a swipe or drag). Format: off, or spring DAMPING STIFFNESS EPSILON (niri's spring: 1 800 0.0001), or CURVE MS with the curve one of linear, ease-out-quad, ease-out-cubic, ease-out-expo (ease-out-expo 150), or cubic-bezier MS X1 Y1 X2 Y2"
+msgstr "workspace-switch з niri (також там, де стільниці зупиняються після змаху чи перетягування). Формат: off, або spring ЗГАСАННЯ ЖОРСТКІСТЬ ЕПСИЛОН (spring у niri: 1 800 0.0001), або КРИВА МС, де крива — одна з linear, ease-out-quad, ease-out-cubic, ease-out-expo (ease-out-expo 150), або cubic-bezier МС X1 Y1 X2 Y2"
 
 #: package/contents/ui/config.ui
-msgid ""
-"niri: output \"name\" { layout { } backdrop-color hot-corners }. A JSON "
-"object: an output's name (\"DP-1\", or \"Make Model Serial\") -> "
-"{\"layout\": {the same settings as above}, \"backdropColor\": "
-"\"#101010\" (the overview's), \"hotCorners\": {\"enabled\": true, "
-"\"topLeft\": true, \"topRight\": false, \"bottomLeft\": false, "
-"\"bottomRight\": false}}. The niri import fills it"
-msgstr ""
-"niri: output \"name\" { layout { } backdrop-color hot-corners }. JSON-"
-"об’єкт: назва екрана (\"DP-1\" або \"Виробник Модель Серійний номер\") -> "
-"{\"layout\": {ті самі налаштування, що вище}, \"backdropColor\": "
-"\"#101010\" (для огляду), \"hotCorners\": {\"enabled\": true, \"topLeft\": "
-"true, \"topRight\": false, \"bottomLeft\": false, \"bottomRight\": false}}. "
-"Заповнюється під час імпорту з niri"
+msgid "niri: output \"name\" { layout { } backdrop-color hot-corners }. A JSON object: an output's name (\"DP-1\", or \"Make Model Serial\") -> {\"layout\": {the same settings as above}, \"backdropColor\": \"#101010\" (the overview's), \"hotCorners\": {\"enabled\": true, \"topLeft\": true, \"topRight\": false, \"bottomLeft\": false, \"bottomRight\": false}}. The niri import fills it"
+msgstr "niri: output \"name\" { layout { } backdrop-color hot-corners }. JSON-об’єкт: назва екрана (\"DP-1\" або \"Виробник Модель Серійний номер\") -> {\"layout\": {ті самі налаштування, що вище}, \"backdropColor\": \"#101010\" (для огляду), \"hotCorners\": {\"enabled\": true, \"topLeft\": true, \"topRight\": false, \"bottomLeft\": false, \"bottomRight\": false}}. Заповнюється під час імпорту з niri"
 
 #: package/contents/ui/config.ui
-msgid ""
-"niri: workspace \"name\" { layout { } }. A JSON object: a desktop's name -> "
-"the layout settings it changes (the setting names of this dialog: "
-"gapsInnerHorizontal, gapsInnerVertical, gapsOuterTop/Bottom/Left/Right, "
-"presetWidths, presetHeights, defaultColumnWidth, scrollingLazy/Centered/"
-"OnOverflow, alwaysCenterSingleColumn, maximizeSingleColumn, "
-"tabbedColumnsByDefault, tabIndicator*, focusRing*, border*, shadow*, "
-"backgroundColor, fullscreenBackdropColor). It wins over the output's layout, "
-"which wins over the settings of the tabs. The niri import fills it"
-msgstr ""
-"niri: workspace \"name\" { layout { } }. JSON-об’єкт: назва стільниці -> "
-"налаштування розкладки, які вона змінює (назви налаштувань цього вікна: "
-"gapsInnerHorizontal, gapsInnerVertical, gapsOuterTop/Bottom/Left/Right, "
-"presetWidths, presetHeights, defaultColumnWidth, scrollingLazy/Centered/"
-"OnOverflow, alwaysCenterSingleColumn, maximizeSingleColumn, "
-"tabbedColumnsByDefault, tabIndicator*, focusRing*, border*, shadow*, "
-"backgroundColor, fullscreenBackdropColor). Важливіші за розкладку екрана, "
-"яка важливіша за налаштування вкладок. Заповнюється під час імпорту з niri"
+msgid "niri: workspace \"name\" { layout { } }. A JSON object: a desktop's name -> the layout settings it changes (the setting names of this dialog: gapsInnerHorizontal, gapsInnerVertical, gapsOuterTop/Bottom/Left/Right, presetWidths, presetHeights, defaultColumnWidth, scrollingLazy/Centered/OnOverflow, alwaysCenterSingleColumn, maximizeSingleColumn, tabbedColumnsByDefault, tabIndicator*, focusRing*, border*, shadow*, backgroundColor, fullscreenBackdropColor). It wins over the output's layout, which wins over the settings of the tabs. The niri import fills it"
+msgstr "niri: workspace \"name\" { layout { } }. JSON-об’єкт: назва стільниці -> налаштування розкладки, які вона змінює (назви налаштувань цього вікна: gapsInnerHorizontal, gapsInnerVertical, gapsOuterTop/Bottom/Left/Right, presetWidths, presetHeights, defaultColumnWidth, scrollingLazy/Centered/OnOverflow, alwaysCenterSingleColumn, maximizeSingleColumn, tabbedColumnsByDefault, tabIndicator*, focusRing*, border*, shadow*, backgroundColor, fullscreenBackdropColor). Важливіші за розкладку екрана, яка важливіша за налаштування вкладок. Заповнюється під час імпорту з niri"
 
 #: package/contents/ui/config.ui
 msgid "same as color"
@@ -3651,22 +3053,17 @@ msgid "window's own width"
 msgstr "власна ширина вікна"
 
 #. i18n: a notification; the name in the text is the setting of the same name in Kiri's settings, translate it the same way
-#: package/contents/ui/main.qml:1084
-msgid ""
-"Your Tiled Desktops regex is malformed, please review your Kiri configuration"
-msgstr ""
-"Регулярний вираз у параметрі «Плиткові стільниці» некоректний. Перевірте "
-"налаштування Kiri."
+#: package/contents/ui/main.qml:1113
+msgid "Your Tiled Desktops regex is malformed, please review your Kiri configuration"
+msgstr "Регулярний вираз у параметрі «Плиткові стільниці» некоректний. Перевірте налаштування Kiri."
 
 #. i18n: a notification; the name in the text is the setting of the same name in Kiri's settings, translate it the same way
-#: package/contents/ui/main.qml:1095
-msgid ""
-"Your Window Rules JSON is malformed, please review your Kiri configuration"
-msgstr ""
-"JSON у параметрі «Правила вікон» некоректний. Перевірте налаштування Kiri."
+#: package/contents/ui/main.qml:1124
+msgid "Your Window Rules JSON is malformed, please review your Kiri configuration"
+msgstr "JSON у параметрі «Правила вікон» некоректний. Перевірте налаштування Kiri."
 
 #. i18n: a notification; the name in the text is the setting of the same name in Kiri's settings, translate it the same way
-#: package/contents/ui/main.qml:1106
+#: package/contents/ui/main.qml:1135
 msgid "Your preset widths are malformed, please review your Kiri configuration"
 msgstr "Задані ширини стовпців некоректні. Перевірте налаштування Kiri."
 
@@ -3739,9 +3136,7 @@ msgid "Open the Overview"
 msgstr "Відкрити огляд"
 
 #: src/lib/hotkeyOverlay/hotkeyOverlay.ts:185
-msgctxt ""
-"The title of a program's key in the hotkey overlay, like niri's \"Spawn\"; "
-"%1 is the name of the program"
+msgctxt "The title of a program's key in the hotkey overlay, like niri's \"Spawn\"; %1 is the name of the program"
 msgid "Spawn %1"
 msgstr "Запустити %1"
 
@@ -3751,13 +3146,11 @@ msgstr "Вікно: рухоме чи плиткове"
 
 #: src/lib/keyBindings/definition.ts:13
 msgid "Kiri internal: insert hint of a gesture (consume left, don't bind)"
-msgstr ""
-"Kiri (службове): підказка жесту (втягнути ліворуч, не призначати клавіші)"
+msgstr "Kiri (службове): підказка жесту (втягнути ліворуч, не призначати клавіші)"
 
 #: src/lib/keyBindings/definition.ts:18
 msgid "Kiri internal: insert hint of a gesture (consume right, don't bind)"
-msgstr ""
-"Kiri (службове): підказка жесту (втягнути праворуч, не призначати клавіші)"
+msgstr "Kiri (службове): підказка жесту (втягнути праворуч, не призначати клавіші)"
 
 #: src/lib/keyBindings/definition.ts:23
 msgid "Kiri internal: insert hint of a gesture (move up, don't bind)"
@@ -3773,13 +3166,11 @@ msgstr "Kiri (службове): підказка жесту (прибрати, 
 
 #: src/lib/keyBindings/definition.ts:38
 msgid "Kiri internal: toggle floating while dragging (don't bind)"
-msgstr ""
-"Kiri (службове): рухомий режим під час перетягування (не призначати клавіші)"
+msgstr "Kiri (службове): рухомий режим під час перетягування (не призначати клавіші)"
 
 #: src/lib/keyBindings/definition.ts:43
 msgid "Kiri internal: pointer drag of the view (don't bind)"
-msgstr ""
-"Kiri (службове): прокручування вигляду вказівником (не призначати клавіші)"
+msgstr "Kiri (службове): прокручування вигляду вказівником (не призначати клавіші)"
 
 #: src/lib/keyBindings/definition.ts:48
 msgid "Focus: switch between floating and tiled"
@@ -4419,16 +3810,11 @@ msgstr "Стільниця: вікно на {}"
 
 #: src/lib/keyBindings/definition.ts:1008
 msgid "Width: preset {} (the \"Widths to set\" list in Kiri's Layout settings)"
-msgstr ""
-"Ширина: варіант {} (список «Ширини для встановлення» в налаштуваннях "
-"розкладки Kiri)"
+msgstr "Ширина: варіант {} (список «Ширини для встановлення» в налаштуваннях розкладки Kiri)"
 
 #: src/lib/keyBindings/definition.ts:1018
-msgid ""
-"Height: preset {} (the \"Heights to set\" list in Kiri's Layout settings)"
-msgstr ""
-"Висота: варіант {} (список «Висоти для встановлення» в налаштуваннях "
-"розкладки Kiri)"
+msgid "Height: preset {} (the \"Heights to set\" list in Kiri's Layout settings)"
+msgstr "Висота: варіант {} (список «Висоти для встановлення» в налаштуваннях розкладки Kiri)"
 
 #: src/lib/keyBindings/definition.ts:1028
 msgid "Move: column to position {}, keep the focus in place"
@@ -4447,36 +3833,27 @@ msgid "Desktop: move this and later columns to {}"
 msgstr "Стільниця: цей і наступні стовпці на {}"
 
 #: src/lib/keyBindings/definition.ts:1048
-msgid ""
-"Move the current desktop to position {} (niri's move-workspace-to-index)"
-msgstr ""
-"Стільниця: перемістити поточну на позицію {} (move-workspace-to-index у niri)"
+msgid "Move the current desktop to position {} (niri's move-workspace-to-index)"
+msgstr "Стільниця: перемістити поточну на позицію {} (move-workspace-to-index у niri)"
 
 #: src/lib/keyBindings/definition.ts:1053
 msgid "Go to named desktop {} (niri's focus-workspace \"name\")"
 msgstr "Стільниця: перейти на іменовану {} (focus-workspace \"name\" у niri)"
 
 #: src/lib/keyBindings/definition.ts:1063
-msgid ""
-"Move column to named desktop {} (niri's move-column-to-workspace \"name\")"
-msgstr ""
-"Стільниця: стовпець на іменовану {} (move-column-to-workspace \"name\" у "
-"niri)"
+msgid "Move column to named desktop {} (niri's move-column-to-workspace \"name\")"
+msgstr "Стільниця: стовпець на іменовану {} (move-column-to-workspace \"name\" у niri)"
 
 #: src/lib/keyBindings/definition.ts:1073
-msgid ""
-"Move window to named desktop {} (niri's move-window-to-workspace \"name\")"
-msgstr ""
-"Стільниця: вікно на іменовану {} (move-window-to-workspace \"name\" у niri)"
+msgid "Move window to named desktop {} (niri's move-window-to-workspace \"name\")"
+msgstr "Стільниця: вікно на іменовану {} (move-window-to-workspace \"name\" у niri)"
 
 #: src/lib/keyBindings/definition.ts:1083
 msgid "Name this desktop with name {} (niri's set-workspace-name)"
 msgstr "Стільниця: дати цій назву {} (set-workspace-name у niri)"
 
 #: src/lib/utils/i18n.ts:42
-msgctxt ""
-"The ISO code of the language of this translation, two letters, keep it as it "
-"is in English only"
+msgctxt "The ISO code of the language of this translation, two letters, keep it as it is in English only"
 msgid "en"
 msgstr "uk"
 
@@ -4513,18 +3890,12 @@ msgid "Kiri %1 needs install.sh"
 msgstr "Для Kiri %1 потрібен install.sh"
 
 #: tools/kiri-update:568
-msgid ""
-"Kiri %1 needs packages or a one-time cleanup that takes sudo. Run: cd %2 "
-"&& ./install.sh"
-msgstr ""
-"Для Kiri %1 потрібні пакунки або одноразове очищення з правами sudo. "
-"Виконайте: cd %2 && ./install.sh"
+msgid "Kiri %1 needs packages or a one-time cleanup that takes sudo. Run: cd %2 && ./install.sh"
+msgstr "Для Kiri %1 потрібні пакунки або одноразове очищення з правами sudo. Виконайте: cd %2 && ./install.sh"
 
 #: tools/kiri-update:575
 msgid "Kiri %1 is installed. Log out and in so KWin loads the new effects."
-msgstr ""
-"Kiri %1 встановлено. Вийдіть із сеансу й увійдіть знову, щоб KWin завантажив "
-"нові ефекти."
+msgstr "Kiri %1 встановлено. Вийдіть із сеансу й увійдіть знову, щоб KWin завантажив нові ефекти."
 
 #: tools/kiri-update:575
 msgid "Kiri updated"
@@ -4552,16 +3923,11 @@ msgstr "Ефекти Kiri перезібрано"
 
 #: tools/kiri-update:607
 msgid "Kiri's effects were rebuilt for KWin %1, log out and in"
-msgstr ""
-"Ефекти Kiri перезібрано під KWin %1. Вийдіть із сеансу й увійдіть знову."
+msgstr "Ефекти Kiri перезібрано під KWin %1. Вийдіть із сеансу й увійдіть знову."
 
 #: tools/kiri-update:622
-msgid ""
-"Its script is gone, so Kiri's effects, commands and updater are being "
-"removed too."
-msgstr ""
-"Його скрипта більше немає, тому ефекти, команди та засіб оновлення Kiri теж "
-"видаляються."
+msgid "Its script is gone, so Kiri's effects, commands and updater are being removed too."
+msgstr "Його скрипта більше немає, тому ефекти, команди та засіб оновлення Kiri теж видаляються."
 
 #: tools/kiri-update:622
 msgid "Kiri was removed"
@@ -4592,12 +3958,8 @@ msgid "You have Kiri %1. Update now?"
 msgstr "У вас Kiri %1. Оновити зараз?"
 
 #: tools/niri2kiri.py:231
-msgid ""
-"starts a program: a Plasma command shortcut (tools/niri2kiri.py --apply "
-"makes them)"
-msgstr ""
-"запускає програму: команда-скорочення Plasma (їх створює tools/niri2kiri.py "
-"--apply)"
+msgid "starts a program: a Plasma command shortcut (tools/niri2kiri.py --apply makes them)"
+msgstr "запускає програму: команда-скорочення Plasma (їх створює tools/niri2kiri.py --apply)"
 
 #: tools/niri2kiri.py:232 tools/niri2kiri.py:1148
 msgid "screenshots are Spectacle's"
@@ -4624,22 +3986,12 @@ msgid "niri renderer debugging"
 msgstr "налагодження малювання niri"
 
 #: tools/niri2kiri.py:238
-msgid ""
-"monitors are numbered by position, not named, and workspaces are not tied to "
-"a monitor (the nearest are focus-monitor-*, move-*-to-monitor-* and screen-"
-"switch)"
-msgstr ""
-"монітори нумеруються за положенням, а не за назвою, і стільниці не "
-"прив’язані до монітора (найближчі — focus-monitor-*, move-*-to-monitor-* та "
-"screen-switch)"
+msgid "monitors are numbered by position, not named, and workspaces are not tied to a monitor (the nearest are focus-monitor-*, move-*-to-monitor-* and screen-switch)"
+msgstr "монітори нумеруються за положенням, а не за назвою, і стільниці не прив’язані до монітора (найближчі — focus-monitor-*, move-*-to-monitor-* та screen-switch)"
 
 #: tools/niri2kiri.py:239
-msgid ""
-"this workspace reference is not mapped (a name with focus=false, or more "
-"than 12 names)"
-msgstr ""
-"це посилання на стільницю не відображається (назва з focus=false або понад "
-"12 назв)"
+msgid "this workspace reference is not mapped (a name with focus=false, or more than 12 names)"
+msgstr "це посилання на стільницю не відображається (назва з focus=false або понад 12 назв)"
 
 #: tools/niri2kiri.py:240
 msgid "IPC and window switcher actions cannot be bound"
@@ -4662,12 +4014,8 @@ msgid "a modifier on its own cannot be bound"
 msgstr "модифікатор сам по собі прив’язати не можна"
 
 #: tools/niri2kiri.py:257
-msgid ""
-"media and hardware keys are Plasma's (tools/niri2kiri.py --apply makes "
-"command shortcuts of the spawn ones)"
-msgstr ""
-"мультимедійні й апаратні клавіші належать Plasma (для тих, що запускають "
-"програми, tools/niri2kiri.py --apply створює команди-скорочення)"
+msgid "media and hardware keys are Plasma's (tools/niri2kiri.py --apply makes command shortcuts of the spawn ones)"
+msgstr "мультимедійні й апаратні клавіші належать Plasma (для тих, що запускають програми, tools/niri2kiri.py --apply створює команди-скорочення)"
 
 #: tools/niri2kiri.py:258
 msgid "key or modifier Kiri does not know"
@@ -4675,22 +4023,15 @@ msgstr "клавіша або модифікатор, яких Kiri не зна�
 
 #: tools/niri2kiri.py:501
 msgid "release actions cannot be bound (kglobalaccel gets no key release)"
-msgstr ""
-"прив’язки на відпускання клавіші неможливі (kglobalaccel не отримує "
-"відпускання клавіші)"
+msgstr "прив’язки на відпускання клавіші неможливі (kglobalaccel не отримує відпускання клавіші)"
 
 #: tools/niri2kiri.py:1144
 msgid "KWin scripts cannot read files (tools/niri2kiri.py follows includes)"
-msgstr ""
-"скрипти KWin не можуть читати файли (tools/niri2kiri.py обробляє include)"
+msgstr "скрипти KWin не можуть читати файли (tools/niri2kiri.py обробляє include)"
 
 #: tools/niri2kiri.py:1145
-msgid ""
-"only its layout, background-color, backdrop-color and hot-corners are "
-"mapped; the display setup is Plasma's (Display settings)"
-msgstr ""
-"відображаються лише layout, background-color, backdrop-color та hot-corners; "
-"налаштування екранів — справа Plasma («Параметри екрана»)"
+msgid "only its layout, background-color, backdrop-color and hot-corners are mapped; the display setup is Plasma's (Display settings)"
+msgstr "відображаються лише layout, background-color, backdrop-color та hot-corners; налаштування екранів — справа Plasma («Параметри екрана»)"
 
 #: tools/niri2kiri.py:1146 tools/niri2kiri.py:1147
 msgid "programs start with Plasma's autostart"
@@ -4762,9 +4103,7 @@ msgstr "поки не налаштовується"
 
 #: tools/niri2kiri.py:1169
 msgid "KWin scripts have no config reload notice to animate"
-msgstr ""
-"у скриптів KWin немає сповіщення про перезавантаження конфігурації, яке "
-"можна було б анімувати"
+msgstr "у скриптів KWin немає сповіщення про перезавантаження конфігурації, яке можна було б анімувати"
 
 #: tools/niri2kiri.py:1170
 msgid "Kiri has no exit confirmation dialog"
@@ -4788,15 +4127,11 @@ msgstr "KWin не вміє ховати вікно від трансляцій �
 
 #: tools/niri2kiri.py:1176
 msgid "adaptive sync is set per output in Plasma's Display settings"
-msgstr ""
-"адаптивна синхронізація налаштовується для кожного екрана в параметрах "
-"екрана Plasma"
+msgstr "адаптивна синхронізація налаштовується для кожного екрана в параметрах екрана Plasma"
 
 #: tools/niri2kiri.py:1177
 msgid "Plasma's input settings; KWin has no per-window scroll scaling"
-msgstr ""
-"вхідні параметри Plasma; у KWin немає масштабування прокручування для "
-"окремих вікон"
+msgstr "вхідні параметри Plasma; у KWin немає масштабування прокручування для окремих вікон"
 
 #: tools/niri2kiri.py:1178
 msgid "Plasma's input settings"
@@ -4819,17 +4154,12 @@ msgid "not supported by Kiri"
 msgstr "не підтримується Kiri"
 
 #: tools/niri2kiri.py:1298
-msgid ""
-"layout/struts: ignored without gaps (Kiri's gaps default is 16, niri's too, "
-"so add 'gaps 16' to use them)"
-msgstr ""
-"layout/struts: ігнорується без проміжків (типово в Kiri проміжки 16, як і в "
-"niri, тож додайте «gaps 16», щоб їх використати)"
+msgid "layout/struts: ignored without gaps (Kiri's gaps default is 16, niri's too, so add 'gaps 16' to use them)"
+msgstr "layout/struts: ігнорується без проміжків (типово в Kiri проміжки 16, як і в niri, тож додайте «gaps 16», щоб їх використати)"
 
 #: tools/niri2kiri.py:1378
 msgid "workspace blocks: open-on-output is not mapped (the names are)"
-msgstr ""
-"workspace blocks: open-on-output не відображається (назви відображаються)"
+msgstr "workspace blocks: open-on-output не відображається (назви відображаються)"
 
 #: tools/niri2kiri.py:1500
 msgid "could not read Kiri's default windowRules, yours replace them"

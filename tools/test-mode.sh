@@ -427,7 +427,10 @@ kiri-mode toggle --no-osd; sleep 1
 check "toggle from Plasma goes to Kiri mode" rc_is 0 kiri-mode -q status
 echo "-- with windows open: every way back from Plasma mode really tiles them and the Kiri shortcuts work"
 # Kiri tiles only windows on exactly one activity, so the activity manager has to run; the windows are real Wayland clients
-[ -x /usr/lib/kactivitymanagerd ] && { nice /usr/lib/kactivitymanagerd >"$HOME/kamd.log" 2>&1 & sleep 3; }
+# (the path differs: /usr/lib/kactivitymanagerd on Arch, under libexec on Debian and Ubuntu; the D-Bus service file says where)
+kamd=/usr/lib/kactivitymanagerd
+[ -x "$kamd" ] || kamd=$(sed -n 's/^Exec=//p' /usr/share/dbus-1/services/org.kde.ActivityManager.service 2>/dev/null | cut -d' ' -f1)
+[ -x "$kamd" ] && { nice "$kamd" >"$HOME/kamd.log" 2>&1 & sleep 3; }
 WAYLAND_DISPLAY=$(ls "$XDG_RUNTIME_DIR" | grep -m1 '^wayland-[0-9]*$')
 for _ in 1 2 3; do WAYLAND_DISPLAY=$WAYLAND_DISPLAY QT_QPA_PLATFORM=wayland konsole --separate >/dev/null 2>&1 & sleep 3; done
 sleep 2
@@ -1241,7 +1244,13 @@ check "tile: the live state is clear afterwards" eq "$(qdbus6 org.kde.KWin /Kiri
 w Script-kiri gestureBinds ""
 sed -i '/^gestureBinds=/d' "$HOME/.config/kwinrc"
 reload_swipe
+kwin_is_old() { [ "$(printf '%s\n6.7.0\n' "$(kwin_wayland --version | sed -n 's/^kwin[a-z_]* \([0-9][0-9.]*\).*/\1/p')" | sort -V | head -1)" != 6.7.0 ]; }
 for how in "toggle" "kiri" "kglobalaccel"; do
+    # KWin 6.6 (Kubuntu 26.04) does not make a kglobalaccel component of kiri-mode.desktop in the nested session: skip that way back there
+    if [ $how = kglobalaccel ] && kwin_is_old && ! qdbus6 org.kde.kglobalaccel /component/kiri_mode_desktop >/dev/null 2>&1; then
+        echo "skip windows: back from Plasma mode via kglobalaccel (KWin before 6.7 has no kiri_mode_desktop component here)"
+        continue
+    fi
     kiri-mode plasma --no-osd; sleep 2
     check "windows: back from Plasma mode via $how: not tiled while in Plasma mode" none_tiled
     case $how in

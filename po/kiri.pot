@@ -3037,17 +3037,17 @@ msgid "window's own width"
 msgstr ""
 
 #. i18n: a notification; the name in the text is the setting of the same name in Kiri's settings, translate it the same way
-#: package/contents/ui/main.qml:1084
+#: package/contents/ui/main.qml:1113
 msgid "Your Tiled Desktops regex is malformed, please review your Kiri configuration"
 msgstr ""
 
 #. i18n: a notification; the name in the text is the setting of the same name in Kiri's settings, translate it the same way
-#: package/contents/ui/main.qml:1095
+#: package/contents/ui/main.qml:1124
 msgid "Your Window Rules JSON is malformed, please review your Kiri configuration"
 msgstr ""
 
 #. i18n: a notification; the name in the text is the setting of the same name in Kiri's settings, translate it the same way
-#: package/contents/ui/main.qml:1106
+#: package/contents/ui/main.qml:1135
 msgid "Your preset widths are malformed, please review your Kiri configuration"
 msgstr ""
 

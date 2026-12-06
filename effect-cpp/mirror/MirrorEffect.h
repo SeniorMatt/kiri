@@ -45,7 +45,7 @@ class MirrorEffect : public Effect
 public:
     MirrorEffect();
 
-    void prePaintScreen(ScreenPrePaintData &data) override;
+    void prePaintScreen(ScreenPrePaintData &data KIRI_PT_DECL) override;
     KIRI_PAINT_RET paintScreen(const RenderTarget &renderTarget, const RenderViewport &viewport, int mask, const Region &deviceRegion, LogicalOutput *screen) override;
     void postPaintScreen() override;
     int requestedEffectChainPosition() const override { return 0; }
