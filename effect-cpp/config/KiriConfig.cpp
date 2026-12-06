@@ -53,7 +53,6 @@
 #include <QPlainTextEdit>
 #include <QPushButton>
 #include <QRadioButton>
-#include <QRegularExpression>
 #include <QScrollArea>
 #include <QStyle>
 #include <QSet>
@@ -64,8 +63,14 @@
 #include <QTabBar>
 #include <QTabWidget>
 #include <QToolButton>
+#include <QCollator>
+#include <QMap>
+#include <QRegularExpression>
+#include <QTranslator>
 #include <QUiLoader>
 #include <QVBoxLayout>
+
+#include <KLocalizedString>
 
 #include <cmath>
 #include <functional>
@@ -182,6 +187,57 @@ public:
     }
 };
 
+// Kiri's texts are in English in the source and in config.ui (what the form loader and every tr() of the page's classes
+// ask Qt to translate) and are looked up in Kiri's own catalog, kiri.mo (po/ in the repository), with ki18n. One
+// translator for all of it, so no text has to be wrapped twice. The context of Qt's tr() is not used (the texts are
+// unique); a disambiguation (the "comment" of a text in Designer) becomes the msgctxt. A text without a translation
+// answers with nothing, so Qt's own translations (button boxes, file dialogs) still apply.
+// true once any text found a translation: the page is not in English (the Shortcuts tab then sorts its rows by what they are called now)
+static bool s_pageTranslated = false;
+
+class KiriTranslator : public QTranslator
+{
+public:
+    using QTranslator::QTranslator;
+
+    QString translate(const char *context, const char *source, const char *disambiguation, int n) const override
+    {
+        Q_UNUSED(context)
+        Q_UNUSED(n)
+        if (!source || !*source) {
+            return QString();
+        }
+        const QString text = QString::fromUtf8(source);
+        const QByteArray comment = disambiguation ? QByteArray(disambiguation) : QByteArray();
+        auto lookup = [&comment](const QString &what) {
+            const QByteArray utf8 = what.toUtf8();
+            const KLocalizedString message = comment.isEmpty() ? ki18nd("kiri", utf8.constData()) : ki18ndc("kiri", comment.constData(), utf8.constData());
+            const QString result = message.toString();
+            return result == what ? QString() : result;
+        };
+        QString translated = lookup(text);
+        if (translated.isEmpty()) {
+            // "Column to position 3" is the message "Column to position {}" (the 9 rows of a numbered action share it)
+            static const QRegularExpression number(QStringLiteral("(?<![\\w.%#/])([1-9])(?![\\w.%/])"));
+            const QRegularExpressionMatch match = number.match(text);
+            if (match.hasMatch() && !number.match(text, match.capturedEnd()).hasMatch()) {
+                QString general = text;
+                general.replace(match.capturedStart(1), 1, QStringLiteral("{}"));
+                translated = lookup(general);
+                translated.replace(QStringLiteral("{}"), match.captured(1));
+            }
+        }
+        if (!translated.isEmpty()) {
+            s_pageTranslated = true;
+        }
+        return translated;
+    }
+    bool isEmpty() const override
+    {
+        return false;
+    }
+};
+
 } // namespace
 
 class KiriConfig : public KCModule
@@ -194,6 +250,7 @@ public:
         : KCModule(parent, KPluginMetaData())
         , m_id(pluginId)
     {
+        QCoreApplication::installTranslator(new KiriTranslator(this)); // before any text is made
         widget()->installEventFilter(this); // the Show event starts the work that waits for the window
         createUi();
         QTimer::singleShot(1000, this, &KiriConfig::afterShow); // in case the window is never shown (no Show event)
@@ -548,6 +605,67 @@ private:
         win->setMinimumSize(need + (win->size() - outer->maximumViewportSize()));
     }
 
+    // The rows of a category are in the order of their English names (like System Settings sorts them); in another language
+    // they are sorted again by what they are called there.
+    void sortShortcutRows(QWidget *root)
+    {
+        if (!s_pageTranslated) {
+            return;
+        }
+        QCollator collator;
+        collator.setNumericMode(true);
+        collator.setCaseSensitivity(Qt::CaseInsensitive);
+        const auto grids = root->findChildren<QGridLayout *>(QRegularExpression(QStringLiteral("^grid_shortcuts_")));
+        for (QGridLayout *grid : grids) {
+            struct Cell
+            {
+                QWidget *widget;
+                int row, col, rowSpan, colSpan;
+            };
+            QMap<int, QList<Cell>> rows;
+            bool simple = true;
+            for (int i = 0; i < grid->count(); ++i) {
+                int r, c, rs, cs;
+                grid->getItemPosition(i, &r, &c, &rs, &cs);
+                if (r == 0) {
+                    continue; // the headings
+                }
+                QWidget *w = grid->itemAt(i)->widget();
+                if (!w || rs != 1) {
+                    simple = false;
+                    break;
+                }
+                rows[r].append({w, r, c, rs, cs});
+            }
+            if (!simple || rows.size() < 2) {
+                continue;
+            }
+            auto labelOf = [](const QList<Cell> &row) {
+                for (const Cell &cell : row) {
+                    if (cell.col == 0) {
+                        if (auto *label = qobject_cast<QLabel *>(cell.widget)) {
+                            return label->text();
+                        }
+                    }
+                }
+                return QString();
+            };
+            QList<int> numbers = rows.keys();
+            QList<int> order = numbers;
+            std::stable_sort(order.begin(), order.end(), [&](int a, int b) { return collator.compare(labelOf(rows[a]), labelOf(rows[b])) < 0; });
+            for (const auto &row : std::as_const(rows)) {
+                for (const Cell &cell : row) {
+                    grid->removeWidget(cell.widget);
+                }
+            }
+            for (int k = 0; k < order.size(); ++k) {
+                for (const Cell &cell : rows[order[k]]) {
+                    grid->addWidget(cell.widget, numbers[k], cell.col, cell.rowSpan, cell.colSpan);
+                }
+            }
+        }
+    }
+
     void setupShortcuts(QWidget *root)
     {
         {
@@ -564,7 +682,15 @@ private:
             if (auto *categories = root->findChild<QListWidget *>(QStringLiteral("list_shortcutGroups"))) {
                 categories->setFrameShape(QFrame::NoFrame);
                 categories->viewport()->setBackgroundRole(QPalette::Window);
+                // wide enough for the longest category name of the language, so it never needs a horizontal scroll bar
+                int widest = 0;
+                for (int i = 0; i < categories->count(); ++i) {
+                    widest = std::max(widest, categories->fontMetrics().horizontalAdvance(categories->item(i)->text()));
+                }
+                categories->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+                categories->setMinimumWidth(widest + 28 + categories->style()->pixelMetric(QStyle::PM_ScrollBarExtent, nullptr, categories));
             }
+            sortShortcutRows(root);
             // room for the longest action names on one line
             const auto grids = root->findChildren<QGridLayout *>(QRegularExpression(QStringLiteral("^grid_shortcuts_")));
             for (QGridLayout *grid : grids) {
@@ -1295,7 +1421,7 @@ private:
             if (line.contains(QLatin1String("starts a program"))) {
                 ++spawns;
             } else {
-                skipped << line;
+                skipped << translateSkipped(line);
             }
         }
         QString text = tr("Filled in %1 settings and %2 shortcut keys in this dialog (%3 of them already had that value). Press Apply to save them.")
@@ -1312,6 +1438,39 @@ private:
         }
         done.setDetailedText(detail.join(QLatin1Char('\n')));
         done.exec();
+    }
+
+    // niri2kiri lists, in English, what it could not use: "<what>: <reason>". The reasons are a fixed set (tools/niri2kiri.py,
+    // tr_noop), so a line is shown with its reason translated; the program reads the English lines (it counts the binds that
+    // start programs in them). The niri words in the first part stay as they are.
+    static QString translateSkipped(const QString &line)
+    {
+        auto translated = [](const QString &text) {
+            const QByteArray utf8 = text.toUtf8();
+            const QString result = QCoreApplication::translate("KiriConfig", utf8.constData());
+            return result == text ? QString() : result;
+        };
+        QString whole = translated(line);
+        if (!whole.isEmpty()) {
+            return whole;
+        }
+        static const QRegularExpression slotsRule(QStringLiteral("^(.*: )focus=false only for numbers up to (\\d+)$"));
+        static const QRegularExpression sizes(QStringLiteral("^(.*: )more than (\\d+) different sizes$"));
+        QRegularExpressionMatch match = slotsRule.match(line);
+        if (match.hasMatch()) {
+            return match.captured(1) + tr("focus=false only for numbers up to %1").arg(match.captured(2));
+        }
+        match = sizes.match(line);
+        if (match.hasMatch()) {
+            return match.captured(1) + tr("more than %1 different sizes").arg(match.captured(2));
+        }
+        for (int at = line.indexOf(QLatin1String(": ")); at >= 0; at = line.indexOf(QLatin1String(": "), at + 2)) {
+            const QString reason = translated(line.mid(at + 2));
+            if (!reason.isEmpty()) {
+                return line.left(at + 2) + reason;
+            }
+        }
+        return line;
     }
 
     // Shortcuts tab: an empty field shows the key System Settings has for that action (grey), and a key that another

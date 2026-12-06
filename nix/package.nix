@@ -40,6 +40,7 @@ stdenv.mkDerivation {
     fileset = lib.fileset.difference (lib.fileset.unions [
       ../effect-cpp
       ../package
+      ../po
       ../src
       ../tools/kiri-mode
       ../tools/kiri-update
@@ -58,6 +59,7 @@ stdenv.mkDerivation {
 
   nativeBuildInputs = [
     cmake
+    gettext
     kdePackages.extra-cmake-modules
     makeWrapper
     nodejs
@@ -71,6 +73,7 @@ stdenv.mkDerivation {
     kdePackages.kconfigwidgets
     kdePackages.kcmutils
     kdePackages.kglobalaccel
+    kdePackages.ki18n
     kdePackages.kxmlgui
     kdePackages.kcoreaddons
     kdePackages.kglobalaccel
@@ -116,6 +119,13 @@ stdenv.mkDerivation {
     substituteInPlace "$script/metadata.json" \
       --replace-fail '"kwin/effects/configs/kcm_kiri"' "\"$out/${plugins}/kwin/effects/configs/kcm_kiri\""
 
+    # the translations: kiri.mo of every language, found by ki18n through XDG_DATA_DIRS
+    for po in po/*.po; do
+        lang=$(basename "$po" .po)
+        install -d "$out/share/locale/$lang/LC_MESSAGES"
+        msgfmt -o "$out/share/locale/$lang/LC_MESSAGES/kiri.mo" "$po"
+    done
+
     # kiri-mode loads the effects by name over D-Bus; the tools it runs come after the user's own PATH
     install -Dm755 tools/kiri-mode $out/bin/kiri-mode
     wrapProgram $out/bin/kiri-mode --suffix PATH : ${
@@ -129,6 +139,7 @@ stdenv.mkDerivation {
         coreutils
         util-linux
         libnotify
+        gettext
       ]
     }
     # kiri-update only says to update through the flake here (it never builds into the store)

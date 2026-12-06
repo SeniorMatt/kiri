@@ -28,9 +28,9 @@ inline QString tr(const char *s)
 inline const QList<Named> &triggerTable()
 {
     static const QList<Named> table = {
-        {"WheelScrollUp", "Wheel up"},   {"WheelScrollDown", "Wheel down"},     {"WheelScrollLeft", "Wheel left"},
-        {"WheelScrollRight", "Wheel right"}, {"MouseLeft", "Left button"},      {"MouseRight", "Right button"},
-        {"MouseMiddle", "Middle button"},    {"MouseBack", "Back button"},      {"MouseForward", "Forward button"},
+        {"WheelScrollUp", QT_TR_NOOP("Wheel up")},   {"WheelScrollDown", QT_TR_NOOP("Wheel down")},     {"WheelScrollLeft", QT_TR_NOOP("Wheel left")},
+        {"WheelScrollRight", QT_TR_NOOP("Wheel right")}, {"MouseLeft", QT_TR_NOOP("Left button")},      {"MouseRight", QT_TR_NOOP("Right button")},
+        {"MouseMiddle", QT_TR_NOOP("Middle button")},    {"MouseBack", QT_TR_NOOP("Back button")},      {"MouseForward", QT_TR_NOOP("Forward button")},
     };
     return table;
 }

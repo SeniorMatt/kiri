@@ -70,6 +70,13 @@ Scripts.
 Kiri checks for a new release once a day and asks before installing it. Its effects are built against your KWin, so
 after a KWin update it rebuilds them by itself (then log out and in). `kiri-update off` turns this off; `kiri-update status` shows it.
 
+## Languages
+
+Kiri follows the system language: English, Russian, Ukrainian and German. The texts are in `po/` (`kiri.pot` and one file per
+language); `install.sh` puts the compiled `kiri.mo` into `~/.local/share/locale`. The store version has no translations (the
+store cannot ship them). To add a language, copy `po/kiri.pot` to `po/<lang>.po`, translate it, run `tools/i18n-check.sh`
+and `make package`; `tools/i18n-extract.sh` brings the files up to date after the texts change.
+
 ## Build
 
     make package

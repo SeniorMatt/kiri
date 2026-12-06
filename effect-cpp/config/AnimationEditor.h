@@ -495,7 +495,7 @@ public:
         const QString help = text->toolTip();
         m_type = new QComboBox;
         m_type->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
-        const char *names[] = {"Off", "Spring", "Ease out (quad)", "Ease out (cubic)", "Ease out (expo)", "Linear", "Custom curve"};
+        const char *names[] = {QT_TR_NOOP("Off"), QT_TR_NOOP("Spring"), QT_TR_NOOP("Ease out (quad)"), QT_TR_NOOP("Ease out (cubic)"), QT_TR_NOOP("Ease out (expo)"), QT_TR_NOOP("Linear"), QT_TR_NOOP("Custom curve")};
         for (int i = 0; i < 7; ++i) {
             m_type->addItem(tr(names[i]), i);
         }

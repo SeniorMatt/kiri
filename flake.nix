@@ -63,6 +63,7 @@
               kde.kconfigwidgets
               kde.kcmutils
               kde.kglobalaccel
+              kde.ki18n
               kde.kxmlgui
               kde.kcoreaddons
               kde.kglobalaccel
