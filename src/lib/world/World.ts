@@ -685,12 +685,16 @@ class World {
 
     // niri's touchpad gestures act on the output under the pointer, whichever output has the focus, and work with that
     // output's width
-    private getDesktopUnderPointer() {
+    private getOutputUnderPointer() {
         const cursor = Workspace.cursorPos;
-        const output = Workspace.screens.find(screen => {
+        return Workspace.screens.find(screen => {
             const geometry = Workspace.clientArea(ClientAreaOption.ScreenArea, screen, currentDesktopOn(screen));
             return cursor.x >= geometry.x && cursor.x < geometry.x + geometry.width && cursor.y >= geometry.y && cursor.y < geometry.y + geometry.height;
         });
+    }
+
+    private getDesktopUnderPointer() {
+        const output = this.getOutputUnderPointer();
         if (output === undefined) {
             return this.desktopManager.getCurrentDesktop();
         }
@@ -987,9 +991,11 @@ class World {
         if (natural) {
             offset = -offset;
         }
-        const index = Workspace.desktops.indexOf(this.getFocusedKwinDesktop()) + offset;
+        // the output under the pointer, like the effect's own swipe and niri's: not the one with the focus
+        const output = this.getOutputUnderPointer() ?? this.getFocusedOutput();
+        const index = Workspace.desktops.indexOf(currentDesktopOn(output)) + offset;
         if (index >= 0 && index < Workspace.desktops.length) {
-            gotoDesktop(Workspace.desktops[index], "swipe", this.getFocusedOutput());
+            gotoDesktop(Workspace.desktops[index], "swipe", output);
         }
     }
 
