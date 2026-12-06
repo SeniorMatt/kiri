@@ -351,3 +351,21 @@
         Assert.equal(workspaceMock.currentDesktop, d2);
     });
 }
+
+// the 3-finger desktop swipe of a single row (done by the script) acts on the output under the pointer, like niri's
+// touchpad gestures and the effect's own swipe, not on the output that happens to have the focus
+tests.register("Per-screen desktops: the desktop swipe switches the output under the pointer", 3, () => {
+    const config = getDefaultConfig();
+    config.gestureDesktopSwitch = true;
+    const { workspaceMock, world } = init(config);
+    workspaceMock.setOutputs(["DP-1", screen], ["DP-2", new MockQmlRect(800, 0, 800, 600)]);
+    workspaceMock.setPerScreenDesktops(true);
+    const [left] = workspaceMock.createClientsWithFrames(new MockQmlRect(100, 100, 300, 300));
+    workspaceMock.activeWindow = left;
+    workspaceMock.cursorPos.x = 1200;
+    workspaceMock.cursorPos.y = 300;
+    const [first, second] = workspaceMock.screens.map(output => workspaceMock.currentDesktopForScreen(output));
+    world.gestureSwitchDesktop(1);
+    Assert.equal(workspaceMock.currentDesktopForScreen(workspaceMock.screens[0]), first, { message: "the focused output stays" });
+    Assert.assert(workspaceMock.currentDesktopForScreen(workspaceMock.screens[1]) !== second, { message: "the output under the pointer switches" });
+});
