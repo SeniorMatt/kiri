@@ -493,7 +493,10 @@ notify() {
     return 1
 }
 
-version() { cat "$state/version" 2>/dev/null || sed -n 's/.*"Version": *"\([^"]*\)".*/\1/p' "$data/kwin/scripts/kiri/metadata.json" 2>/dev/null | head -1; }
+# version_full: what is installed, as shown (a build from git is 1.3+git.abc1234); version: the release it is based on (1.3), the
+# one that is compared with the newest release and used in names
+version_full() { cat "$state/version" 2>/dev/null || sed -n 's/.*"Version": *"\([^"]*\)".*/\1/p' "$data/kwin/scripts/kiri/metadata.json" 2>/dev/null | head -1; }
+version() { version_full | sed 's/+.*//'; }
 kwin_version() { kwin_wayland --version 2>/dev/null | sed -n 's/^kwin[a-z_]* \([0-9][0-9.]*\).*/\1/p' | head -1; }
 newer() { [ "$1" != "$2" ] && [ "$(printf '%s\n%s\n' "$1" "$2" | sort -V | tail -1)" = "$1" ]; }
 
@@ -693,7 +696,7 @@ jstr() { # a JSON string or null
 
 cmd_status() {
     if $nix; then nix_hint; return 0; fi
-    cur=$(version)
+    cur=$(version_full)
     latest=$(cat "$state/latest" 2>/dev/null) || latest=
     last=$(cat "$state/last-check" 2>/dev/null) || last=
     rec=$(cat "$state/kwin-version" 2>/dev/null) || rec=

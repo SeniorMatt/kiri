@@ -16,7 +16,7 @@
       # built against your system's KWin and rebuilt with it
       packages = forAllSystems (system:
         let
-          kiri = nixpkgs.legacyPackages.${system}.callPackage ./nix/package.nix { };
+          kiri = nixpkgs.legacyPackages.${system}.callPackage ./nix/package.nix { gitRev = self.shortRev or self.dirtyShortRev or null; };
         in
         {
           inherit kiri;
@@ -24,7 +24,7 @@
         });
 
       overlays.default = final: prev: {
-        kiri = final.callPackage ./nix/package.nix { };
+        kiri = final.callPackage ./nix/package.nix { gitRev = self.shortRev or self.dirtyShortRev or null; };
       };
 
       # programs.kiri.enable = true;

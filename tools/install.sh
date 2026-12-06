@@ -39,6 +39,31 @@ fi
 here=$(cd "$(dirname "$0")" && pwd)
 root=$here
 [ -d "$root/package" ] || root=$(dirname "$here")
+
+# the version this install shows (About page, kiri-update, kiri-mode): the metadata.json one, plus +git.<sha> for a git
+# checkout that is not exactly the release tag (the tracked metadata.json only changes when a release is made, so a commit
+# after 1.3 would say 1.3). The release copy kept for kiri-update has no .git: it keeps what was stamped into it.
+# kiri-update strips the "+..." part wherever it compares versions.
+# git_build_version ROOT: prints the version
+# KIRI-VERSION-BEGIN
+git_build_version() {
+    _gv=$(sed -n 's/.*"Version": *"\([^"]*\)".*/\1/p' "$1/package/metadata.json" 2>/dev/null | head -1)
+    _gb=${_gv%%+*}
+    if [ -n "$_gb" ] && [ -e "$1/.git" ] && command -v git >/dev/null 2>&1; then
+        _gs=$(git -C "$1" rev-parse --short=7 HEAD 2>/dev/null) || _gs=
+        if [ -n "$_gs" ] && ! git -C "$1" tag --points-at HEAD 2>/dev/null | grep -qx "v$_gb"; then
+            _gv=$_gb+git.$_gs
+        fi
+    fi
+    printf '%s\n' "$_gv"
+}
+# KIRI-VERSION-END
+build_version=$(git_build_version "$root")
+# set_script_version FILE: writes build_version into a copy of metadata.json (never into the tracked one)
+set_script_version() {
+    [ -n "$build_version" ] && [ -f "$1" ] && sed -i "s/\"Version\": *\"[^\"]*\"/\"Version\": \"$build_version\"/" "$1"
+    return 0
+}
 [ -d "$root/package" ] || { echo "install.sh: can't find the package/ directory next to this script" >&2; exit 1; }
 # GitHub's "Source code" downloads and git clones don't have the built script, settings or settings page
 for f in contents/code/main.js contents/config/main.xml contents/ui/config.ui; do
@@ -541,12 +566,14 @@ d() { kwriteconfig6 --file kwinrc --group "$1" --key "$2" --delete; }
 step 92 "Installing the Kiri script"
 kpackagetool6 --type=KWin/Script --upgrade "$root/package" >/dev/null 2>&1 || qx kpackagetool6 --type=KWin/Script --install "$root/package"
 # an upgrade that left the old files (System Settings then still shows the old version on the About page): reinstall
-want_version=$(sed -n 's/.*"Version": *"\([^"]*\)".*/\1/p' "$root/package/metadata.json" | head -1)
+want_version=$build_version
 have_version=$(sed -n 's/.*"Version": *"\([^"]*\)".*/\1/p' "$data/kwin/scripts/kiri/metadata.json" 2>/dev/null | head -1)
 if [ -n "$want_version" ] && [ "$want_version" != "$have_version" ]; then
     kpackagetool6 --type=KWin/Script --remove kiri >/dev/null 2>&1 || true
     qx kpackagetool6 --type=KWin/Script --install "$root/package"
 fi
+# a git build shows 1.3+git.abc1234 on the About page; only the installed copy gets it
+set_script_version "$data/kwin/scripts/kiri/metadata.json"
 # the settings page with reset buttons is a compiled plugin; without it KWin's generic page shows the same settings
 if [ -f "$data/kwin/scripts/kiri/metadata.json" ]; then
     if [ ! -f "$plugindir/kwin/effects/configs/kcm_kiri.so" ]; then
@@ -747,7 +774,7 @@ for t in kiri-mode kiri-update niri2kiri; do
     "$bin/$t" $sub fish >"$xdg_conf/fish/completions/$t.fish" 2>/dev/null || rm -f "$xdg_conf/fish/completions/$t.fish"
 done
 # a copy of this release: kiri-update rebuilds the effects from it without downloading anything
-version=$(sed -n 's/.*"Version": *"\([^"]*\)".*/\1/p' "$root/package/metadata.json" | head -1)
+version=$build_version
 rel=$statedir/release
 if [ "$root" != "$rel" ] && [ "$here" != "$rel" ]; then
     rm -rf "$rel.new"
@@ -755,6 +782,7 @@ if [ "$root" != "$rel" ] && [ "$here" != "$rel" ]; then
     cp -r "$root/package" "$root/effect" "$root/effect-cpp" "$rel.new/"
     [ -d "$root/locale" ] && cp -r "$root/locale" "$rel.new/"
     rm -rf "$rel.new/effect-cpp/build"
+    set_script_version "$rel.new/package/metadata.json"
     cp -r "$(src_file man)" "$rel.new/man" 2>/dev/null || true
     for f in install.sh uninstall.sh kiri-mode niri2kiri.py kiri-update; do cp "$(src_file "$f")" "$rel.new/$f"; done
     cp "$sysd"/kiri-update.service "$sysd"/kiri-update.timer "$sysd"/kiri-update-kwin.service "$sysd"/kiri-update-login.service "$sysd"/kiri-update-gone.service "$rel.new/systemd/"

@@ -12,6 +12,7 @@ set -u
 
 here=$(cd "$(dirname "$0")" && pwd)
 version=$(sed -n 's/.*"Version": *"\([^"]*\)".*/\1/p' "$here/../../metadata.json" 2>/dev/null | head -1)
+version=${version%%+*}   # a git build of the script says 1.3+git.abc1234; the release it matches is 1.3
 repo=SeniorMatt/kiri
 data=${XDG_DATA_HOME:-$HOME/.local/share}
 page=https://github.com/$repo/releases

@@ -26,15 +26,19 @@
   coreutils,
   util-linux,
   libnotify,
+  # the commit of a build from git (the flake passes self.shortRev or self.dirtyShortRev): the About page then says
+  # 1.3+git.abc1234 instead of the last release; null keeps the plain version
+  gitRev ? null,
 }:
 
 let
   metadata = builtins.fromJSON (builtins.readFile ../package/metadata.json);
   plugins = kdePackages.qtbase.qtPluginPrefix;
+  version = if gitRev == null then metadata.KPlugin.Version else "${metadata.KPlugin.Version}+git.${gitRev}";
 in
 stdenv.mkDerivation {
   pname = "kiri";
-  version = metadata.KPlugin.Version;
+  inherit version;
 
   src = lib.fileset.toSource {
     root = ../.;
@@ -119,6 +123,11 @@ stdenv.mkDerivation {
     # the settings page by its full path, as install.sh does, so System Settings finds it whatever QT_PLUGIN_PATH is
     substituteInPlace "$script/metadata.json" \
       --replace-fail '"kwin/effects/configs/kcm_kiri"' "\"$out/${plugins}/kwin/effects/configs/kcm_kiri\""
+    ${lib.optionalString (gitRev != null) ''
+      # the version of a git build, on the About page (the tracked metadata.json keeps the last release)
+      substituteInPlace "$script/metadata.json" \
+        --replace-fail '"Version": "${metadata.KPlugin.Version}"' '"Version": "${version}"'
+    ''}
 
     # the translations: kiri.mo of every language, found by ki18n through XDG_DATA_DIRS
     for po in po/*.po; do
