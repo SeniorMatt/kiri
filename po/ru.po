@@ -1,0 +1,921 @@
+# Russian translations for kiri package.
+# Copyright (C) 2026 Kiri
+# This file is distributed under the same license as the kiri package.
+# Translators: texts like "Focus: column left" are "group: what it does"; keep the colon and the space after the group.
+# Texts with {} get a number there. Never translate niri words (focus-workspace, set-workspace-name ...), %1 and the like.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: kiri 1.3\n"
+"Report-Msgid-Bugs-To: https://github.com/SeniorMatt/kiri/issues\n"
+"PO-Revision-Date: 2026-12-05 12:00+0000\n"
+"Last-Translator: Kiri contributors\n"
+"Language-Team: ru\n"
+"Language: ru\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
+
+#. i18n: the title of the list of the most important keyboard shortcuts (niri's "Important Hotkeys")
+#: package/contents/ui/HotkeyOverlay.qml:250
+msgid "Important Hotkeys"
+msgstr "Важные горячие клавиши"
+
+#. i18n: below the list when it is cut off; %1 is the number of shortcuts that are not shown
+#: package/contents/ui/HotkeyOverlay.qml:336
+msgid "%1 more, type to narrow down"
+msgid_plural "%1 more, type to narrow down"
+msgstr[0] "Ещё %1 — введите запрос, чтобы сузить список"
+msgstr[1] "Ещё %1 — введите запрос, чтобы сузить список"
+msgstr[2] "Ещё %1 — введите запрос, чтобы сузить список"
+
+#. i18n: shown in the list of keyboard shortcuts when nothing is found / when there are none
+#: package/contents/ui/HotkeyOverlay.qml:344
+msgid "No hotkey matches"
+msgstr "Нет подходящих клавиш"
+
+#: package/contents/ui/HotkeyOverlay.qml:344
+msgid "No hotkeys"
+msgstr "Нет горячих клавиш"
+
+#. i18n: a notification; the name in the text is the setting of the same name in Kiri's settings, translate it the same way
+#: package/contents/ui/main.qml:1084
+msgid "Your Tiled Desktops regex is malformed, please review your Kiri configuration"
+msgstr "Регулярное выражение в параметре «Рабочие столы с мозаикой» некорректно. Проверьте настройки Kiri."
+
+#. i18n: a notification; the name in the text is the setting of the same name in Kiri's settings, translate it the same way
+#: package/contents/ui/main.qml:1095
+msgid "Your Window Rules JSON is malformed, please review your Kiri configuration"
+msgstr "JSON в параметре «Правила окон» некорректен. Проверьте настройки Kiri."
+
+#. i18n: a notification; the name in the text is the setting of the same name in Kiri's settings, translate it the same way
+#: package/contents/ui/main.qml:1106
+msgid "Your preset widths are malformed, please review your Kiri configuration"
+msgstr "Заданные ширины столбцов некорректны. Проверьте настройки Kiri."
+
+#: src/lib/hotkeyOverlay/hotkeyOverlay.ts:25
+msgid "Show Important Hotkeys"
+msgstr "Показать важные горячие клавиши"
+
+#: src/lib/hotkeyOverlay/hotkeyOverlay.ts:26
+msgid "Close Focused Window"
+msgstr "Закрыть активное окно"
+
+#: src/lib/hotkeyOverlay/hotkeyOverlay.ts:27
+msgid "Focus Column to the Left"
+msgstr "Фокус на столбец слева"
+
+#: src/lib/hotkeyOverlay/hotkeyOverlay.ts:28
+msgid "Focus Column to the Right"
+msgstr "Фокус на столбец справа"
+
+#: src/lib/hotkeyOverlay/hotkeyOverlay.ts:29
+msgid "Move Column Left"
+msgstr "Переместить столбец влево"
+
+#: src/lib/hotkeyOverlay/hotkeyOverlay.ts:30
+msgid "Move Column Right"
+msgstr "Переместить столбец вправо"
+
+#: src/lib/hotkeyOverlay/hotkeyOverlay.ts:31
+msgid "Switch Desktop Down"
+msgstr "Перейти на рабочий стол ниже"
+
+#: src/lib/hotkeyOverlay/hotkeyOverlay.ts:32
+msgid "Switch Desktop Up"
+msgstr "Перейти на рабочий стол выше"
+
+#: src/lib/hotkeyOverlay/hotkeyOverlay.ts:33
+msgid "Move Column to Desktop Down"
+msgstr "Столбец на рабочий стол ниже"
+
+#: src/lib/hotkeyOverlay/hotkeyOverlay.ts:34
+msgid "Move Column to Desktop Up"
+msgstr "Столбец на рабочий стол выше"
+
+#: src/lib/hotkeyOverlay/hotkeyOverlay.ts:35
+msgid "Switch Preset Column Widths"
+msgstr "Сменить ширину столбца по списку"
+
+#: src/lib/hotkeyOverlay/hotkeyOverlay.ts:36
+msgid "Maximize Column"
+msgstr "Распахнуть столбец"
+
+#: src/lib/hotkeyOverlay/hotkeyOverlay.ts:37
+msgid "Consume or Expel Window Left"
+msgstr "Втянуть или вынести окно влево"
+
+#: src/lib/hotkeyOverlay/hotkeyOverlay.ts:38
+msgid "Consume or Expel Window Right"
+msgstr "Втянуть или вынести окно вправо"
+
+#: src/lib/hotkeyOverlay/hotkeyOverlay.ts:39
+msgid "Move Window Between Floating and Tiling"
+msgstr "Окно: плавающее или в мозаике"
+
+#: src/lib/hotkeyOverlay/hotkeyOverlay.ts:40
+msgid "Switch Focus Between Floating and Tiling"
+msgstr "Фокус: плавающие или мозаичные окна"
+
+#: src/lib/hotkeyOverlay/hotkeyOverlay.ts:41
+msgid "Open the Overview"
+msgstr "Открыть обзор"
+
+#: src/lib/hotkeyOverlay/hotkeyOverlay.ts:185
+msgctxt "The title of a program's key in the hotkey overlay, like niri's \"Spawn\"; %1 is the name of the program"
+msgid "Spawn %1"
+msgstr "Запустить %1"
+
+#: src/lib/keyBindings/definition.ts:7
+msgid "Window: toggle floating"
+msgstr "Окно: плавающее или в мозаике"
+
+#: src/lib/keyBindings/definition.ts:13
+msgid "Kiri internal: insert hint of a gesture (consume left, don't bind)"
+msgstr "Kiri (служебное): подсказка жеста (втянуть влево, не назначать клавиши)"
+
+#: src/lib/keyBindings/definition.ts:18
+msgid "Kiri internal: insert hint of a gesture (consume right, don't bind)"
+msgstr "Kiri (служебное): подсказка жеста (втянуть вправо, не назначать клавиши)"
+
+#: src/lib/keyBindings/definition.ts:23
+msgid "Kiri internal: insert hint of a gesture (move up, don't bind)"
+msgstr "Kiri (служебное): подсказка жеста (вверх, не назначать клавиши)"
+
+#: src/lib/keyBindings/definition.ts:28
+msgid "Kiri internal: insert hint of a gesture (move down, don't bind)"
+msgstr "Kiri (служебное): подсказка жеста (вниз, не назначать клавиши)"
+
+#: src/lib/keyBindings/definition.ts:33
+msgid "Kiri internal: insert hint of a gesture (clear, don't bind)"
+msgstr "Kiri (служебное): подсказка жеста (убрать, не назначать клавиши)"
+
+#: src/lib/keyBindings/definition.ts:38
+msgid "Kiri internal: toggle floating while dragging (don't bind)"
+msgstr "Kiri (служебное): плавающий режим при перетаскивании (не назначать клавиши)"
+
+#: src/lib/keyBindings/definition.ts:43
+msgid "Kiri internal: pointer drag of the view (don't bind)"
+msgstr "Kiri (служебное): прокрутка вида указателем (не назначать клавиши)"
+
+#: src/lib/keyBindings/definition.ts:48
+msgid "Focus: switch between floating and tiled"
+msgstr "Фокус: между плавающими и мозаичными"
+
+#: src/lib/keyBindings/definition.ts:54
+msgid "Focus: column left"
+msgstr "Фокус: столбец слева"
+
+#: src/lib/keyBindings/definition.ts:60
+msgid "Focus: column right"
+msgstr "Фокус: столбец справа"
+
+#: src/lib/keyBindings/definition.ts:66
+msgid "Focus: window up"
+msgstr "Фокус: окно выше"
+
+#: src/lib/keyBindings/definition.ts:72
+msgid "Focus: window down"
+msgstr "Фокус: окно ниже"
+
+#: src/lib/keyBindings/definition.ts:78
+msgid "Focus: next window"
+msgstr "Фокус: следующее окно"
+
+#: src/lib/keyBindings/definition.ts:83
+msgid "Focus: previous window"
+msgstr "Фокус: предыдущее окно"
+
+#: src/lib/keyBindings/definition.ts:88
+msgid "Focus: first column"
+msgstr "Фокус: первый столбец"
+
+#: src/lib/keyBindings/definition.ts:94
+msgid "Focus: last column"
+msgstr "Фокус: последний столбец"
+
+#: src/lib/keyBindings/definition.ts:100
+msgid "Focus: column right or first"
+msgstr "Фокус: столбец справа или первый"
+
+#: src/lib/keyBindings/definition.ts:105
+msgid "Focus: column left or last"
+msgstr "Фокус: столбец слева или последний"
+
+#: src/lib/keyBindings/definition.ts:110
+msgid "Focus: window down or column left"
+msgstr "Фокус: окно ниже или столбец слева"
+
+#: src/lib/keyBindings/definition.ts:115
+msgid "Focus: window down or column right"
+msgstr "Фокус: окно ниже или столбец справа"
+
+#: src/lib/keyBindings/definition.ts:120
+msgid "Focus: window up or column left"
+msgstr "Фокус: окно выше или столбец слева"
+
+#: src/lib/keyBindings/definition.ts:125
+msgid "Focus: window up or column right"
+msgstr "Фокус: окно выше или столбец справа"
+
+#: src/lib/keyBindings/definition.ts:130
+msgid "Focus: top window"
+msgstr "Фокус: верхнее окно"
+
+#: src/lib/keyBindings/definition.ts:135
+msgid "Focus: bottom window"
+msgstr "Фокус: нижнее окно"
+
+#: src/lib/keyBindings/definition.ts:140
+msgid "Focus: window down or top"
+msgstr "Фокус: окно ниже или верхнее"
+
+#: src/lib/keyBindings/definition.ts:145
+msgid "Focus: window up or bottom"
+msgstr "Фокус: окно выше или нижнее"
+
+#: src/lib/keyBindings/definition.ts:150
+msgid "Focus: window or desktop down"
+msgstr "Фокус: окно или рабочий стол ниже"
+
+#: src/lib/keyBindings/definition.ts:155
+msgid "Focus: window or desktop up"
+msgstr "Фокус: окно или рабочий стол выше"
+
+#: src/lib/keyBindings/definition.ts:160
+msgid "Focus: previous-used window"
+msgstr "Фокус: недавнее окно"
+
+#: src/lib/keyBindings/definition.ts:165
+msgid "Focus: previous-used window on this desktop"
+msgstr "Фокус: недавнее окно на этом рабочем столе"
+
+#: src/lib/keyBindings/definition.ts:170
+msgid "Focus: previous-used window on this screen"
+msgstr "Фокус: недавнее окно на этом экране"
+
+#: src/lib/keyBindings/definition.ts:175
+msgid "Focus: previous-used window of the same app"
+msgstr "Фокус: недавнее окно этого приложения"
+
+#: src/lib/keyBindings/definition.ts:180
+msgid "Focus: previous-used window of the same app on this desktop"
+msgstr "Фокус: недавнее окно этого приложения на этом рабочем столе"
+
+#: src/lib/keyBindings/definition.ts:185
+msgid "Focus: previous-used window of the same app on this screen"
+msgstr "Фокус: недавнее окно этого приложения на этом экране"
+
+#: src/lib/keyBindings/definition.ts:190
+msgid "Focus: floating windows"
+msgstr "Фокус: плавающие окна"
+
+#: src/lib/keyBindings/definition.ts:195
+msgid "Focus: tiled windows"
+msgstr "Фокус: окна в мозаике"
+
+#: src/lib/keyBindings/definition.ts:200
+msgid "Move: window left"
+msgstr "Перемещение: окно влево"
+
+#: src/lib/keyBindings/definition.ts:205
+msgid "Move: window right"
+msgstr "Перемещение: окно вправо"
+
+#: src/lib/keyBindings/definition.ts:210
+msgid "Move: consume or expel window left"
+msgstr "Перемещение: втянуть или вынести окно влево"
+
+#: src/lib/keyBindings/definition.ts:216
+msgid "Move: consume or expel window right"
+msgstr "Перемещение: втянуть или вынести окно вправо"
+
+#: src/lib/keyBindings/definition.ts:222
+msgid "Move: consume window into column"
+msgstr "Перемещение: втянуть окно в столбец"
+
+#: src/lib/keyBindings/definition.ts:228
+msgid "Move: expel window from column"
+msgstr "Перемещение: вынести окно из столбца"
+
+#: src/lib/keyBindings/definition.ts:234
+msgid "Move: window up"
+msgstr "Перемещение: окно вверх"
+
+#: src/lib/keyBindings/definition.ts:240
+msgid "Move: window down"
+msgstr "Перемещение: окно вниз"
+
+#: src/lib/keyBindings/definition.ts:246
+msgid "Move: window up, keep the focus in place"
+msgstr "Перемещение: окно вверх, фокус остаётся"
+
+#: src/lib/keyBindings/definition.ts:251
+msgid "Move: window down, keep the focus in place"
+msgstr "Перемещение: окно вниз, фокус остаётся"
+
+#: src/lib/keyBindings/definition.ts:256
+msgid "Move: window down or to desktop below"
+msgstr "Перемещение: окно вниз или на рабочий стол ниже"
+
+#: src/lib/keyBindings/definition.ts:261
+msgid "Move: window up or to desktop above"
+msgstr "Перемещение: окно вверх или на рабочий стол выше"
+
+#: src/lib/keyBindings/definition.ts:266
+msgid "Move: swap window left"
+msgstr "Перемещение: поменять окно с левым"
+
+#: src/lib/keyBindings/definition.ts:271
+msgid "Move: swap window right"
+msgstr "Перемещение: поменять окно с правым"
+
+#: src/lib/keyBindings/definition.ts:276
+msgid "Move: swap window left, keep the focus in place"
+msgstr "Перемещение: поменять окно с левым, фокус остаётся"
+
+#: src/lib/keyBindings/definition.ts:281
+msgid "Move: swap window right, keep the focus in place"
+msgstr "Перемещение: поменять окно с правым, фокус остаётся"
+
+#: src/lib/keyBindings/definition.ts:286
+msgid "Window: move to floating layer"
+msgstr "Окно: сделать плавающим"
+
+#: src/lib/keyBindings/definition.ts:291
+msgid "Window: move to tiled layer"
+msgstr "Окно: вернуть в мозаику"
+
+#: src/lib/keyBindings/definition.ts:296
+msgid "Column: display normal"
+msgstr "Столбец: обычный вид"
+
+#: src/lib/keyBindings/definition.ts:301
+msgid "Column: display tabbed"
+msgstr "Столбец: вид вкладками"
+
+#: src/lib/keyBindings/definition.ts:306
+msgid "Scroll: center visible columns"
+msgstr "Прокрутка: по центру видимых столбцов"
+
+#: src/lib/keyBindings/definition.ts:312
+msgid "Height: increase"
+msgstr "Высота: увеличить"
+
+#: src/lib/keyBindings/definition.ts:318
+msgid "Height: decrease"
+msgstr "Высота: уменьшить"
+
+#: src/lib/keyBindings/definition.ts:324
+msgid "Desktop: go to last used"
+msgstr "Рабочий стол: к последнему использованному"
+
+#: src/lib/keyBindings/definition.ts:329
+msgid "Move: window to next position"
+msgstr "Перемещение: окно на следующую позицию"
+
+#: src/lib/keyBindings/definition.ts:334
+msgid "Move: window to previous position"
+msgstr "Перемещение: окно на предыдущую позицию"
+
+#: src/lib/keyBindings/definition.ts:339
+msgid "Move: window to start"
+msgstr "Перемещение: окно в начало"
+
+#: src/lib/keyBindings/definition.ts:344
+msgid "Move: window to end"
+msgstr "Перемещение: окно в конец"
+
+#: src/lib/keyBindings/definition.ts:349
+msgid "Height: increase upwards"
+msgstr "Высота: увеличить вверх"
+
+#: src/lib/keyBindings/definition.ts:354
+msgid "Height: increase downwards"
+msgstr "Высота: увеличить вниз"
+
+#: src/lib/keyBindings/definition.ts:359
+msgid "Column: toggle tabbed"
+msgstr "Столбец: вкладки вкл. и выкл."
+
+#: src/lib/keyBindings/definition.ts:365
+msgid "Move: column left"
+msgstr "Перемещение: столбец влево"
+
+#: src/lib/keyBindings/definition.ts:371
+msgid "Move: column right"
+msgstr "Перемещение: столбец вправо"
+
+#: src/lib/keyBindings/definition.ts:377
+msgid "Move: column to start"
+msgstr "Перемещение: столбец в начало"
+
+#: src/lib/keyBindings/definition.ts:383
+msgid "Move: column to end"
+msgstr "Перемещение: столбец в конец"
+
+#: src/lib/keyBindings/definition.ts:389
+msgid "Move: column left, keep the focus in place"
+msgstr "Перемещение: столбец влево, фокус остаётся"
+
+#: src/lib/keyBindings/definition.ts:394
+msgid "Move: column right, keep the focus in place"
+msgstr "Перемещение: столбец вправо, фокус остаётся"
+
+#: src/lib/keyBindings/definition.ts:399
+msgid "Move: column to start, keep the focus in place"
+msgstr "Перемещение: столбец в начало, фокус остаётся"
+
+#: src/lib/keyBindings/definition.ts:404
+msgid "Move: column to end, keep the focus in place"
+msgstr "Перемещение: столбец в конец, фокус остаётся"
+
+#: src/lib/keyBindings/definition.ts:409
+msgid "Desktop: move column to next"
+msgstr "Рабочий стол: столбец на следующий"
+
+#: src/lib/keyBindings/definition.ts:415
+msgid "Desktop: move column to previous"
+msgstr "Рабочий стол: столбец на предыдущий"
+
+#: src/lib/keyBindings/definition.ts:421
+msgid "Desktop: move column to next, stay on this one"
+msgstr "Рабочий стол: столбец на следующий, остаться на этом"
+
+#: src/lib/keyBindings/definition.ts:426
+msgid "Desktop: move column to previous, stay on this one"
+msgstr "Рабочий стол: столбец на предыдущий, остаться на этом"
+
+#: src/lib/keyBindings/definition.ts:431
+msgid "Desktop: move window to next"
+msgstr "Рабочий стол: окно на следующий"
+
+#: src/lib/keyBindings/definition.ts:437
+msgid "Desktop: move window to previous"
+msgstr "Рабочий стол: окно на предыдущий"
+
+#: src/lib/keyBindings/definition.ts:443
+msgid "Desktop: move window to next, stay on this one"
+msgstr "Рабочий стол: окно на следующий, остаться на этом"
+
+#: src/lib/keyBindings/definition.ts:448
+msgid "Desktop: move window to previous, stay on this one"
+msgstr "Рабочий стол: окно на предыдущий, остаться на этом"
+
+#: src/lib/keyBindings/definition.ts:453
+msgid "Width: increase"
+msgstr "Ширина: увеличить"
+
+#: src/lib/keyBindings/definition.ts:459
+msgid "Width: decrease"
+msgstr "Ширина: уменьшить"
+
+#: src/lib/keyBindings/definition.ts:465
+msgid "Width: increase to fit visible columns"
+msgstr "Ширина: увеличить, чтобы столбцы поместились"
+
+#: src/lib/keyBindings/definition.ts:470
+msgid "Width: decrease to fit visible columns"
+msgstr "Ширина: уменьшить, чтобы столбцы поместились"
+
+#: src/lib/keyBindings/definition.ts:475
+msgid "Width: toggle maximized"
+msgstr "Ширина: распахнуть или вернуть"
+
+#: src/lib/keyBindings/definition.ts:481
+msgid "Window: tile to the left half"
+msgstr "Окно: распахнуть на левую половину"
+
+#: src/lib/keyBindings/definition.ts:486
+msgid "Window: tile to the right half"
+msgstr "Окно: распахнуть на правую половину"
+
+#: src/lib/keyBindings/definition.ts:491
+msgid "Window: tile to the full width"
+msgstr "Окно: распахнуть на всю ширину"
+
+#: src/lib/keyBindings/definition.ts:496
+msgid "Window: untile"
+msgstr "Окно: снять с половины экрана"
+
+#: src/lib/keyBindings/definition.ts:501
+msgid "Window: toggle maximized to edges"
+msgstr "Окно: распахнуть до краёв или вернуть"
+
+#: src/lib/keyBindings/definition.ts:507
+msgid "Width: minimize"
+msgstr "Ширина: минимальная"
+
+#: src/lib/keyBindings/definition.ts:512
+msgid "Width: next preset"
+msgstr "Ширина: следующая из списка"
+
+#: src/lib/keyBindings/definition.ts:518
+msgid "Width: previous preset"
+msgstr "Ширина: предыдущая из списка"
+
+#: src/lib/keyBindings/definition.ts:524
+msgid "Width: expand to available space"
+msgstr "Ширина: занять свободное место"
+
+#: src/lib/keyBindings/definition.ts:530
+msgid "Height: next preset"
+msgstr "Высота: следующая из списка"
+
+#: src/lib/keyBindings/definition.ts:536
+msgid "Height: previous preset"
+msgstr "Высота: предыдущая из списка"
+
+#: src/lib/keyBindings/definition.ts:541
+msgid "Height: reset"
+msgstr "Высота: сбросить"
+
+#: src/lib/keyBindings/definition.ts:547
+msgid "Width: equalize visible columns"
+msgstr "Ширина: выровнять видимые столбцы"
+
+#: src/lib/keyBindings/definition.ts:552
+msgid "Scroll: squeeze left column onto screen"
+msgstr "Прокрутка: уместить левый столбец на экране"
+
+#: src/lib/keyBindings/definition.ts:557
+msgid "Scroll: squeeze right column onto screen"
+msgstr "Прокрутка: уместить правый столбец на экране"
+
+#: src/lib/keyBindings/definition.ts:562
+msgid "Scroll: center focused window"
+msgstr "Прокрутка: по центру активного окна"
+
+#: src/lib/keyBindings/definition.ts:568
+msgid "Scroll: one column left"
+msgstr "Прокрутка: на столбец влево"
+
+#: src/lib/keyBindings/definition.ts:573
+msgid "Scroll: one column right"
+msgstr "Прокрутка: на столбец вправо"
+
+#: src/lib/keyBindings/definition.ts:578
+msgid "Scroll: left"
+msgstr "Прокрутка: влево"
+
+#: src/lib/keyBindings/definition.ts:583
+msgid "Scroll: right"
+msgstr "Прокрутка: вправо"
+
+#: src/lib/keyBindings/definition.ts:588
+msgid "Scroll: to start"
+msgstr "Прокрутка: в начало"
+
+#: src/lib/keyBindings/definition.ts:593
+msgid "Scroll: to end"
+msgstr "Прокрутка: в конец"
+
+#: src/lib/keyBindings/definition.ts:598
+msgid "Screen: gather all columns on this screen"
+msgstr "Экран: собрать все столбцы на этом экране"
+
+#: src/lib/keyBindings/definition.ts:603
+msgid "Screen: focus left"
+msgstr "Экран: фокус на экран слева"
+
+#: src/lib/keyBindings/definition.ts:609
+msgid "Screen: move column left"
+msgstr "Экран: столбец на экран слева"
+
+#: src/lib/keyBindings/definition.ts:615
+msgid "Screen: move window left"
+msgstr "Экран: окно на экран слева"
+
+#: src/lib/keyBindings/definition.ts:623
+msgid "Screen: focus right"
+msgstr "Экран: фокус на экран справа"
+
+#: src/lib/keyBindings/definition.ts:629
+msgid "Screen: move column right"
+msgstr "Экран: столбец на экран справа"
+
+#: src/lib/keyBindings/definition.ts:635
+msgid "Screen: move window right"
+msgstr "Экран: окно на экран справа"
+
+#: src/lib/keyBindings/definition.ts:643
+msgid "Screen: focus up"
+msgstr "Экран: фокус на экран выше"
+
+#: src/lib/keyBindings/definition.ts:649
+msgid "Screen: move column up"
+msgstr "Экран: столбец на экран выше"
+
+#: src/lib/keyBindings/definition.ts:655
+msgid "Screen: move window up"
+msgstr "Экран: окно на экран выше"
+
+#: src/lib/keyBindings/definition.ts:663
+msgid "Screen: focus down"
+msgstr "Экран: фокус на экран ниже"
+
+#: src/lib/keyBindings/definition.ts:669
+msgid "Screen: move column down"
+msgstr "Экран: столбец на экран ниже"
+
+#: src/lib/keyBindings/definition.ts:675
+msgid "Screen: move window down"
+msgstr "Экран: окно на экран ниже"
+
+#: src/lib/keyBindings/definition.ts:683
+msgid "Screen: focus next"
+msgstr "Экран: фокус на следующий экран"
+
+#: src/lib/keyBindings/definition.ts:688
+msgid "Screen: move column next"
+msgstr "Экран: столбец на следующий экран"
+
+#: src/lib/keyBindings/definition.ts:693
+msgid "Screen: move window next"
+msgstr "Экран: окно на следующий экран"
+
+#: src/lib/keyBindings/definition.ts:701
+msgid "Screen: focus previous"
+msgstr "Экран: фокус на предыдущий экран"
+
+#: src/lib/keyBindings/definition.ts:706
+msgid "Screen: move column previous"
+msgstr "Экран: столбец на предыдущий экран"
+
+#: src/lib/keyBindings/definition.ts:711
+msgid "Screen: move window previous"
+msgstr "Экран: окно на предыдущий экран"
+
+#: src/lib/keyBindings/definition.ts:719
+msgid "Desktop: move this and later columns to next"
+msgstr "Рабочий стол: этот и следующие столбцы на следующий"
+
+#: src/lib/keyBindings/definition.ts:724
+msgid "Desktop: move this and later columns to previous"
+msgstr "Рабочий стол: этот и следующие столбцы на предыдущий"
+
+#: src/lib/keyBindings/definition.ts:729
+msgid "Desktop: go to next"
+msgstr "Рабочий стол: следующий"
+
+#: src/lib/keyBindings/definition.ts:735
+msgid "Desktop: go to previous"
+msgstr "Рабочий стол: предыдущий"
+
+#: src/lib/keyBindings/definition.ts:741
+msgid "Desktop: move down"
+msgstr "Рабочий стол: переместить вниз"
+
+#: src/lib/keyBindings/definition.ts:747
+msgid "Desktop: move up"
+msgstr "Рабочий стол: переместить вверх"
+
+#: src/lib/keyBindings/definition.ts:753
+msgid "Move column to a new desktop below this one"
+msgstr "Столбец на новый рабочий стол ниже этого"
+
+#: src/lib/keyBindings/definition.ts:759
+msgid "Move column to a new desktop above this one"
+msgstr "Столбец на новый рабочий стол выше этого"
+
+#: src/lib/keyBindings/definition.ts:765
+msgid "Move window to a new desktop below this one"
+msgstr "Окно на новый рабочий стол ниже этого"
+
+#: src/lib/keyBindings/definition.ts:770
+msgid "Move window to a new desktop above this one"
+msgstr "Окно на новый рабочий стол выше этого"
+
+#: src/lib/keyBindings/definition.ts:775
+msgid "Desktop: move column to new below, stay on this one"
+msgstr "Рабочий стол: столбец на новый ниже, остаться на этом"
+
+#: src/lib/keyBindings/definition.ts:780
+msgid "Desktop: move column to new above, stay on this one"
+msgstr "Рабочий стол: столбец на новый выше, остаться на этом"
+
+#: src/lib/keyBindings/definition.ts:785
+msgid "Desktop: move window to new below, stay on this one"
+msgstr "Рабочий стол: окно на новый ниже, остаться на этом"
+
+#: src/lib/keyBindings/definition.ts:790
+msgid "Desktop: move window to new above, stay on this one"
+msgstr "Рабочий стол: окно на новый выше, остаться на этом"
+
+#: src/lib/keyBindings/definition.ts:795
+msgid "Remove the name of the current desktop (niri's unset-workspace-name)"
+msgstr "Убрать имя текущего рабочего стола (unset-workspace-name в niri)"
+
+#: src/lib/keyBindings/definition.ts:800
+msgid "Window: close"
+msgstr "Окно: закрыть"
+
+#: src/lib/keyBindings/definition.ts:806
+msgid "Window: toggle rule opacity"
+msgstr "Окно: прозрачность по правилу вкл. и выкл."
+
+#: src/lib/keyBindings/definition.ts:815
+msgid "Window: toggle full-screen"
+msgstr "Окно: полноэкранный режим вкл. и выкл."
+
+#: src/lib/keyBindings/definition.ts:835
+msgid "Window: toggle windowed full-screen"
+msgstr "Окно: оконный полноэкранный режим вкл. и выкл."
+
+#: src/lib/keyBindings/definition.ts:841
+msgid "Window: set full-screen"
+msgstr "Окно: включить полноэкранный режим"
+
+#: src/lib/keyBindings/definition.ts:846
+msgid "Window: unset full-screen (also windowed full-screen)"
+msgstr "Окно: выключить полноэкранный режим (и оконный)"
+
+#: src/lib/keyBindings/definition.ts:851
+msgid "Window: set windowed full-screen"
+msgstr "Окно: включить оконный полноэкранный режим"
+
+#: src/lib/keyBindings/definition.ts:856
+msgid "Window: unset windowed full-screen"
+msgstr "Окно: выключить оконный полноэкранный режим"
+
+#: src/lib/keyBindings/definition.ts:861
+msgid "Window: set maximized to edges"
+msgstr "Окно: распахнуть до краёв"
+
+#: src/lib/keyBindings/definition.ts:866
+msgid "Window: unset maximized to edges"
+msgstr "Окно: вернуть из распахнутого до краёв"
+
+#: src/lib/keyBindings/definition.ts:871
+msgid "Overview: toggle"
+msgstr "Обзор: открыть или закрыть"
+
+#: src/lib/keyBindings/definition.ts:877
+msgid "Kiri: Toggle settings"
+msgstr "Kiri: открыть или закрыть настройки"
+
+#: src/lib/keyBindings/definition.ts:883
+msgid "Kiri: Show hotkey overlay"
+msgstr "Kiri: показать список горячих клавиш"
+
+#: src/lib/keyBindings/definition.ts:889
+msgid "Overview: open"
+msgstr "Обзор: открыть"
+
+#: src/lib/keyBindings/definition.ts:894
+msgid "Overview: close"
+msgstr "Обзор: закрыть"
+
+#: src/lib/keyBindings/definition.ts:971
+msgid "Desktop: go to {}"
+msgstr "Рабочий стол: перейти на {}"
+
+#: src/lib/keyBindings/definition.ts:977
+msgid "Focus: column {}"
+msgstr "Фокус: столбец {}"
+
+#: src/lib/keyBindings/definition.ts:982
+msgid "Focus: window {} in column"
+msgstr "Фокус: окно {} в столбце"
+
+#: src/lib/keyBindings/definition.ts:987
+msgid "Move: window to column {}"
+msgstr "Перемещение: окно в столбец {}"
+
+#: src/lib/keyBindings/definition.ts:992
+msgid "Move: column to position {}"
+msgstr "Перемещение: столбец на позицию {}"
+
+#: src/lib/keyBindings/definition.ts:998
+msgid "Desktop: move column to {}"
+msgstr "Рабочий стол: столбец на {}"
+
+#: src/lib/keyBindings/definition.ts:1003
+msgid "Desktop: move window to {}"
+msgstr "Рабочий стол: окно на {}"
+
+#: src/lib/keyBindings/definition.ts:1008
+msgid "Width: preset {} (the \"Widths to set\" list in Kiri's Layout settings)"
+msgstr "Ширина: вариант {} (список «Ширины для установки» в настройках раскладки Kiri)"
+
+#: src/lib/keyBindings/definition.ts:1018
+msgid "Height: preset {} (the \"Heights to set\" list in Kiri's Layout settings)"
+msgstr "Высота: вариант {} (список «Высоты для установки» в настройках раскладки Kiri)"
+
+#: src/lib/keyBindings/definition.ts:1028
+msgid "Move: column to position {}, keep the focus in place"
+msgstr "Перемещение: столбец на позицию {}, фокус остаётся"
+
+#: src/lib/keyBindings/definition.ts:1033
+msgid "Desktop: move column to {}, stay on this one"
+msgstr "Рабочий стол: столбец на {}, остаться на этом"
+
+#: src/lib/keyBindings/definition.ts:1038
+msgid "Desktop: move window to {}, stay on this one"
+msgstr "Рабочий стол: окно на {}, остаться на этом"
+
+#: src/lib/keyBindings/definition.ts:1043
+msgid "Desktop: move this and later columns to {}"
+msgstr "Рабочий стол: этот и следующие столбцы на {}"
+
+#: src/lib/keyBindings/definition.ts:1048
+msgid "Move the current desktop to position {} (niri's move-workspace-to-index)"
+msgstr "Рабочий стол: переместить текущий на позицию {} (move-workspace-to-index в niri)"
+
+#: src/lib/keyBindings/definition.ts:1053
+msgid "Go to named desktop {} (niri's focus-workspace \"name\")"
+msgstr "Рабочий стол: перейти на именованный {} (focus-workspace \"name\" в niri)"
+
+#: src/lib/keyBindings/definition.ts:1063
+msgid "Move column to named desktop {} (niri's move-column-to-workspace \"name\")"
+msgstr "Рабочий стол: столбец на именованный {} (move-column-to-workspace \"name\" в niri)"
+
+#: src/lib/keyBindings/definition.ts:1073
+msgid "Move window to named desktop {} (niri's move-window-to-workspace \"name\")"
+msgstr "Рабочий стол: окно на именованный {} (move-window-to-workspace \"name\" в niri)"
+
+#: src/lib/keyBindings/definition.ts:1083
+msgid "Name this desktop with name {} (niri's set-workspace-name)"
+msgstr "Рабочий стол: дать этому имя {} (set-workspace-name в niri)"
+
+#: src/lib/utils/i18n.ts:42
+msgctxt "The ISO code of the language of this translation, two letters, keep it as it is in English only"
+msgid "en"
+msgstr "ru"
+
+#: tools/kiri-mode:1073
+msgid "Kiri mode"
+msgstr "Режим Kiri"
+
+#: tools/kiri-mode:1109
+msgid "Plasma mode"
+msgstr "Режим Plasma"
+
+#: tools/kiri-update:481
+msgid "Later"
+msgstr "Позже"
+
+#: tools/kiri-update:481
+msgid "Update"
+msgstr "Обновить"
+
+#: tools/kiri-update:483
+msgid "Run: kiri-update install"
+msgstr "Выполните: kiri-update install"
+
+#: tools/kiri-update:539
+msgid "%1. Log: %2"
+msgstr "%1. Журнал: %2"
+
+#: tools/kiri-update:539
+msgid "Kiri update failed"
+msgstr "Не удалось обновить Kiri"
+
+#: tools/kiri-update:563
+msgid "Kiri %1 needs install.sh"
+msgstr "Для Kiri %1 нужен install.sh"
+
+#: tools/kiri-update:563
+msgid "Kiri %1 needs packages or a one-time cleanup that takes sudo. Run: cd %2 && ./install.sh"
+msgstr "Для Kiri %1 нужны пакеты или разовая очистка с правами sudo. Выполните: cd %2 && ./install.sh"
+
+#: tools/kiri-update:570
+msgid "Kiri %1 is installed. Log out and in so KWin loads the new effects."
+msgstr "Kiri %1 установлен. Завершите сеанс и войдите снова, чтобы KWin загрузил новые эффекты."
+
+#: tools/kiri-update:570
+msgid "Kiri updated"
+msgstr "Kiri обновлён"
+
+#: tools/kiri-update:588
+msgid "KWin %1 needs packages that take sudo. Run: %2"
+msgstr "Для KWin %1 нужны пакеты, требующие sudo. Выполните: %2"
+
+#: tools/kiri-update:588
+msgid "Kiri's effects need a rebuild"
+msgstr "Эффекты Kiri нужно пересобрать"
+
+#: tools/kiri-update:593
+msgid "Kiri's effects were not rebuilt"
+msgstr "Не удалось пересобрать эффекты Kiri"
+
+#: tools/kiri-update:593
+msgid "Rebuilding for KWin %1 failed. Log: %2"
+msgstr "Не удалось пересобрать под KWin %1. Журнал: %2"
+
+#: tools/kiri-update:602
+msgid "Kiri's effects were rebuilt"
+msgstr "Эффекты Kiri пересобраны"
+
+#: tools/kiri-update:602
+msgid "Kiri's effects were rebuilt for KWin %1, log out and in"
+msgstr "Эффекты Kiri пересобраны под KWin %1. Завершите сеанс и войдите снова."
+
+#: tools/kiri-update:616
+msgid "Kiri %1 is out"
+msgstr "Вышел Kiri %1"
+
+#: tools/kiri-update:616
+msgid "You have Kiri %1. Update now?"
+msgstr "У вас Kiri %1. Обновить сейчас?"

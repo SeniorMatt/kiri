@@ -6,6 +6,8 @@ build: lint test
 	pnpm exec tsc -p ./src/main --outFile ./package/contents/code/main.js
 	mkdir -p ./package/contents/config
 	./run-ts.sh ./src/generators/config > ./package/contents/config/main.xml
+	./tools/i18n-check.sh
+	./tools/i18n-build.sh ./locale
 
 npm-install:
 	pnpm install --ignore-scripts
@@ -34,7 +36,7 @@ uninstall:
 package: build
 	rm -rf ./kiri-pkg-tmp
 	mkdir -p ./kiri-pkg-tmp/kiri_${subst .,_,${VERSION}}
-	cp -r ./package ./effect ./effect-cpp ./kiri-pkg-tmp/kiri_${subst .,_,${VERSION}}/
+	cp -r ./package ./effect ./effect-cpp ./locale ./po ./kiri-pkg-tmp/kiri_${subst .,_,${VERSION}}/
 	cp ./tools/install.sh ./tools/uninstall.sh ./tools/kiri-mode ./tools/kiri-update ./tools/niri2kiri.py ./LICENSE ./README.md ./kiri-pkg-tmp/kiri_${subst .,_,${VERSION}}/
 	cp -r ./tools/systemd ./tools/man ./kiri-pkg-tmp/kiri_${subst .,_,${VERSION}}/
 	rm -rf ./kiri-pkg-tmp/kiri_${subst .,_,${VERSION}}/effect-cpp/build
@@ -53,6 +55,10 @@ package: build
 # builds and installs everything on this machine, including the compiled effects
 install-all: build
 	./tools/install.sh
+
+# the texts of the translations: po/kiri.pot and the merge into po/*.po (translate the new texts, then make build checks them)
+i18n:
+	./tools/i18n-extract.sh
 
 docs-key-bindings-bbcode:
 	@./run-ts.sh ./src/generators/docs/keyBindingsBbcode

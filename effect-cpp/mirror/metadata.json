@@ -3,9 +3,15 @@
         "Authors": [ { "Name": "Senior Matthew" } ],
         "Category": "Tests",
         "Description": "Gives a whole-output screen recording the frame the screen already shows instead of rendering the scene (and its blur) a second time",
+        "Description[ru]": "Отдаёт записи всего экрана уже показанный кадр вместо повторной отрисовки сцены (и размытия)",
+        "Description[uk]": "Віддає запису всього екрана вже показаний кадр замість повторного малювання сцени (та розмиття)",
+        "Description[de]": "Gibt einer Aufnahme des ganzen Bildschirms das bereits angezeigte Bild, statt die Szene (und ihre Unschärfe) ein zweites Mal zu rendern",
         "EnabledByDefault": false,
         "License": "GPL-3.0",
         "Name": "Kiri screencast mirror",
+        "Name[ru]": "Kiri: зеркало для записи экрана",
+        "Name[uk]": "Kiri: дзеркало для запису екрана",
+        "Name[de]": "Kiri-Bildschirmaufnahme-Spiegel",
         "Version": "1.3",
         "Website": "https://github.com/SeniorMatt/kiri"
     }

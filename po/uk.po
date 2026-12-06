@@ -1,0 +1,921 @@
+# Ukrainian translations for kiri package.
+# Copyright (C) 2026 Kiri
+# This file is distributed under the same license as the kiri package.
+# Translators: texts like "Focus: column left" are "group: what it does"; keep the colon and the space after the group.
+# Texts with {} get a number there. Never translate niri words (focus-workspace, set-workspace-name ...), %1 and the like.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: kiri 1.3\n"
+"Report-Msgid-Bugs-To: https://github.com/SeniorMatt/kiri/issues\n"
+"PO-Revision-Date: 2026-12-05 12:00+0000\n"
+"Last-Translator: Kiri contributors\n"
+"Language-Team: uk\n"
+"Language: uk\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
+
+#. i18n: the title of the list of the most important keyboard shortcuts (niri's "Important Hotkeys")
+#: package/contents/ui/HotkeyOverlay.qml:250
+msgid "Important Hotkeys"
+msgstr "Важливі гарячі клавіші"
+
+#. i18n: below the list when it is cut off; %1 is the number of shortcuts that are not shown
+#: package/contents/ui/HotkeyOverlay.qml:336
+msgid "%1 more, type to narrow down"
+msgid_plural "%1 more, type to narrow down"
+msgstr[0] "Ще %1 — введіть запит, щоб звузити список"
+msgstr[1] "Ще %1 — введіть запит, щоб звузити список"
+msgstr[2] "Ще %1 — введіть запит, щоб звузити список"
+
+#. i18n: shown in the list of keyboard shortcuts when nothing is found / when there are none
+#: package/contents/ui/HotkeyOverlay.qml:344
+msgid "No hotkey matches"
+msgstr "Немає відповідних клавіш"
+
+#: package/contents/ui/HotkeyOverlay.qml:344
+msgid "No hotkeys"
+msgstr "Немає гарячих клавіш"
+
+#. i18n: a notification; the name in the text is the setting of the same name in Kiri's settings, translate it the same way
+#: package/contents/ui/main.qml:1084
+msgid "Your Tiled Desktops regex is malformed, please review your Kiri configuration"
+msgstr "Регулярний вираз у параметрі «Плиткові стільниці» некоректний. Перевірте налаштування Kiri."
+
+#. i18n: a notification; the name in the text is the setting of the same name in Kiri's settings, translate it the same way
+#: package/contents/ui/main.qml:1095
+msgid "Your Window Rules JSON is malformed, please review your Kiri configuration"
+msgstr "JSON у параметрі «Правила вікон» некоректний. Перевірте налаштування Kiri."
+
+#. i18n: a notification; the name in the text is the setting of the same name in Kiri's settings, translate it the same way
+#: package/contents/ui/main.qml:1106
+msgid "Your preset widths are malformed, please review your Kiri configuration"
+msgstr "Задані ширини стовпців некоректні. Перевірте налаштування Kiri."
+
+#: src/lib/hotkeyOverlay/hotkeyOverlay.ts:25
+msgid "Show Important Hotkeys"
+msgstr "Показати важливі гарячі клавіші"
+
+#: src/lib/hotkeyOverlay/hotkeyOverlay.ts:26
+msgid "Close Focused Window"
+msgstr "Закрити активне вікно"
+
+#: src/lib/hotkeyOverlay/hotkeyOverlay.ts:27
+msgid "Focus Column to the Left"
+msgstr "Фокус на стовпець ліворуч"
+
+#: src/lib/hotkeyOverlay/hotkeyOverlay.ts:28
+msgid "Focus Column to the Right"
+msgstr "Фокус на стовпець праворуч"
+
+#: src/lib/hotkeyOverlay/hotkeyOverlay.ts:29
+msgid "Move Column Left"
+msgstr "Перемістити стовпець ліворуч"
+
+#: src/lib/hotkeyOverlay/hotkeyOverlay.ts:30
+msgid "Move Column Right"
+msgstr "Перемістити стовпець праворуч"
+
+#: src/lib/hotkeyOverlay/hotkeyOverlay.ts:31
+msgid "Switch Desktop Down"
+msgstr "Перейти на стільницю нижче"
+
+#: src/lib/hotkeyOverlay/hotkeyOverlay.ts:32
+msgid "Switch Desktop Up"
+msgstr "Перейти на стільницю вище"
+
+#: src/lib/hotkeyOverlay/hotkeyOverlay.ts:33
+msgid "Move Column to Desktop Down"
+msgstr "Стовпець на стільницю нижче"
+
+#: src/lib/hotkeyOverlay/hotkeyOverlay.ts:34
+msgid "Move Column to Desktop Up"
+msgstr "Стовпець на стільницю вище"
+
+#: src/lib/hotkeyOverlay/hotkeyOverlay.ts:35
+msgid "Switch Preset Column Widths"
+msgstr "Змінити ширину стовпця зі списку"
+
+#: src/lib/hotkeyOverlay/hotkeyOverlay.ts:36
+msgid "Maximize Column"
+msgstr "Розгорнути стовпець"
+
+#: src/lib/hotkeyOverlay/hotkeyOverlay.ts:37
+msgid "Consume or Expel Window Left"
+msgstr "Втягнути або винести вікно ліворуч"
+
+#: src/lib/hotkeyOverlay/hotkeyOverlay.ts:38
+msgid "Consume or Expel Window Right"
+msgstr "Втягнути або винести вікно праворуч"
+
+#: src/lib/hotkeyOverlay/hotkeyOverlay.ts:39
+msgid "Move Window Between Floating and Tiling"
+msgstr "Вікно: рухоме чи плиткове"
+
+#: src/lib/hotkeyOverlay/hotkeyOverlay.ts:40
+msgid "Switch Focus Between Floating and Tiling"
+msgstr "Фокус: між рухомими та плитковими"
+
+#: src/lib/hotkeyOverlay/hotkeyOverlay.ts:41
+msgid "Open the Overview"
+msgstr "Відкрити огляд"
+
+#: src/lib/hotkeyOverlay/hotkeyOverlay.ts:185
+msgctxt "The title of a program's key in the hotkey overlay, like niri's \"Spawn\"; %1 is the name of the program"
+msgid "Spawn %1"
+msgstr "Запустити %1"
+
+#: src/lib/keyBindings/definition.ts:7
+msgid "Window: toggle floating"
+msgstr "Вікно: рухоме чи плиткове"
+
+#: src/lib/keyBindings/definition.ts:13
+msgid "Kiri internal: insert hint of a gesture (consume left, don't bind)"
+msgstr "Kiri (службове): підказка жесту (втягнути ліворуч, не призначати клавіші)"
+
+#: src/lib/keyBindings/definition.ts:18
+msgid "Kiri internal: insert hint of a gesture (consume right, don't bind)"
+msgstr "Kiri (службове): підказка жесту (втягнути праворуч, не призначати клавіші)"
+
+#: src/lib/keyBindings/definition.ts:23
+msgid "Kiri internal: insert hint of a gesture (move up, don't bind)"
+msgstr "Kiri (службове): підказка жесту (вгору, не призначати клавіші)"
+
+#: src/lib/keyBindings/definition.ts:28
+msgid "Kiri internal: insert hint of a gesture (move down, don't bind)"
+msgstr "Kiri (службове): підказка жесту (вниз, не призначати клавіші)"
+
+#: src/lib/keyBindings/definition.ts:33
+msgid "Kiri internal: insert hint of a gesture (clear, don't bind)"
+msgstr "Kiri (службове): підказка жесту (прибрати, не призначати клавіші)"
+
+#: src/lib/keyBindings/definition.ts:38
+msgid "Kiri internal: toggle floating while dragging (don't bind)"
+msgstr "Kiri (службове): рухомий режим під час перетягування (не призначати клавіші)"
+
+#: src/lib/keyBindings/definition.ts:43
+msgid "Kiri internal: pointer drag of the view (don't bind)"
+msgstr "Kiri (службове): прокручування вигляду вказівником (не призначати клавіші)"
+
+#: src/lib/keyBindings/definition.ts:48
+msgid "Focus: switch between floating and tiled"
+msgstr "Фокус: між рухомими та плитковими"
+
+#: src/lib/keyBindings/definition.ts:54
+msgid "Focus: column left"
+msgstr "Фокус: стовпець ліворуч"
+
+#: src/lib/keyBindings/definition.ts:60
+msgid "Focus: column right"
+msgstr "Фокус: стовпець праворуч"
+
+#: src/lib/keyBindings/definition.ts:66
+msgid "Focus: window up"
+msgstr "Фокус: вікно вище"
+
+#: src/lib/keyBindings/definition.ts:72
+msgid "Focus: window down"
+msgstr "Фокус: вікно нижче"
+
+#: src/lib/keyBindings/definition.ts:78
+msgid "Focus: next window"
+msgstr "Фокус: наступне вікно"
+
+#: src/lib/keyBindings/definition.ts:83
+msgid "Focus: previous window"
+msgstr "Фокус: попереднє вікно"
+
+#: src/lib/keyBindings/definition.ts:88
+msgid "Focus: first column"
+msgstr "Фокус: перший стовпець"
+
+#: src/lib/keyBindings/definition.ts:94
+msgid "Focus: last column"
+msgstr "Фокус: останній стовпець"
+
+#: src/lib/keyBindings/definition.ts:100
+msgid "Focus: column right or first"
+msgstr "Фокус: стовпець праворуч або перший"
+
+#: src/lib/keyBindings/definition.ts:105
+msgid "Focus: column left or last"
+msgstr "Фокус: стовпець ліворуч або останній"
+
+#: src/lib/keyBindings/definition.ts:110
+msgid "Focus: window down or column left"
+msgstr "Фокус: вікно нижче або стовпець ліворуч"
+
+#: src/lib/keyBindings/definition.ts:115
+msgid "Focus: window down or column right"
+msgstr "Фокус: вікно нижче або стовпець праворуч"
+
+#: src/lib/keyBindings/definition.ts:120
+msgid "Focus: window up or column left"
+msgstr "Фокус: вікно вище або стовпець ліворуч"
+
+#: src/lib/keyBindings/definition.ts:125
+msgid "Focus: window up or column right"
+msgstr "Фокус: вікно вище або стовпець праворуч"
+
+#: src/lib/keyBindings/definition.ts:130
+msgid "Focus: top window"
+msgstr "Фокус: верхнє вікно"
+
+#: src/lib/keyBindings/definition.ts:135
+msgid "Focus: bottom window"
+msgstr "Фокус: нижнє вікно"
+
+#: src/lib/keyBindings/definition.ts:140
+msgid "Focus: window down or top"
+msgstr "Фокус: вікно нижче або верхнє"
+
+#: src/lib/keyBindings/definition.ts:145
+msgid "Focus: window up or bottom"
+msgstr "Фокус: вікно вище або нижнє"
+
+#: src/lib/keyBindings/definition.ts:150
+msgid "Focus: window or desktop down"
+msgstr "Фокус: вікно або стільниця нижче"
+
+#: src/lib/keyBindings/definition.ts:155
+msgid "Focus: window or desktop up"
+msgstr "Фокус: вікно або стільниця вище"
+
+#: src/lib/keyBindings/definition.ts:160
+msgid "Focus: previous-used window"
+msgstr "Фокус: нещодавнє вікно"
+
+#: src/lib/keyBindings/definition.ts:165
+msgid "Focus: previous-used window on this desktop"
+msgstr "Фокус: нещодавнє вікно на цій стільниці"
+
+#: src/lib/keyBindings/definition.ts:170
+msgid "Focus: previous-used window on this screen"
+msgstr "Фокус: нещодавнє вікно на цьому екрані"
+
+#: src/lib/keyBindings/definition.ts:175
+msgid "Focus: previous-used window of the same app"
+msgstr "Фокус: нещодавнє вікно цієї програми"
+
+#: src/lib/keyBindings/definition.ts:180
+msgid "Focus: previous-used window of the same app on this desktop"
+msgstr "Фокус: нещодавнє вікно цієї програми на цій стільниці"
+
+#: src/lib/keyBindings/definition.ts:185
+msgid "Focus: previous-used window of the same app on this screen"
+msgstr "Фокус: нещодавнє вікно цієї програми на цьому екрані"
+
+#: src/lib/keyBindings/definition.ts:190
+msgid "Focus: floating windows"
+msgstr "Фокус: рухомі вікна"
+
+#: src/lib/keyBindings/definition.ts:195
+msgid "Focus: tiled windows"
+msgstr "Фокус: плиткові вікна"
+
+#: src/lib/keyBindings/definition.ts:200
+msgid "Move: window left"
+msgstr "Переміщення: вікно ліворуч"
+
+#: src/lib/keyBindings/definition.ts:205
+msgid "Move: window right"
+msgstr "Переміщення: вікно праворуч"
+
+#: src/lib/keyBindings/definition.ts:210
+msgid "Move: consume or expel window left"
+msgstr "Переміщення: втягнути або винести вікно ліворуч"
+
+#: src/lib/keyBindings/definition.ts:216
+msgid "Move: consume or expel window right"
+msgstr "Переміщення: втягнути або винести вікно праворуч"
+
+#: src/lib/keyBindings/definition.ts:222
+msgid "Move: consume window into column"
+msgstr "Переміщення: втягнути вікно в стовпець"
+
+#: src/lib/keyBindings/definition.ts:228
+msgid "Move: expel window from column"
+msgstr "Переміщення: винести вікно зі стовпця"
+
+#: src/lib/keyBindings/definition.ts:234
+msgid "Move: window up"
+msgstr "Переміщення: вікно вгору"
+
+#: src/lib/keyBindings/definition.ts:240
+msgid "Move: window down"
+msgstr "Переміщення: вікно вниз"
+
+#: src/lib/keyBindings/definition.ts:246
+msgid "Move: window up, keep the focus in place"
+msgstr "Переміщення: вікно вгору, фокус лишається"
+
+#: src/lib/keyBindings/definition.ts:251
+msgid "Move: window down, keep the focus in place"
+msgstr "Переміщення: вікно вниз, фокус лишається"
+
+#: src/lib/keyBindings/definition.ts:256
+msgid "Move: window down or to desktop below"
+msgstr "Переміщення: вікно вниз або на стільницю нижче"
+
+#: src/lib/keyBindings/definition.ts:261
+msgid "Move: window up or to desktop above"
+msgstr "Переміщення: вікно вгору або на стільницю вище"
+
+#: src/lib/keyBindings/definition.ts:266
+msgid "Move: swap window left"
+msgstr "Переміщення: поміняти вікно з лівим"
+
+#: src/lib/keyBindings/definition.ts:271
+msgid "Move: swap window right"
+msgstr "Переміщення: поміняти вікно з правим"
+
+#: src/lib/keyBindings/definition.ts:276
+msgid "Move: swap window left, keep the focus in place"
+msgstr "Переміщення: поміняти вікно з лівим, фокус лишається"
+
+#: src/lib/keyBindings/definition.ts:281
+msgid "Move: swap window right, keep the focus in place"
+msgstr "Переміщення: поміняти вікно з правим, фокус лишається"
+
+#: src/lib/keyBindings/definition.ts:286
+msgid "Window: move to floating layer"
+msgstr "Вікно: зробити рухомим"
+
+#: src/lib/keyBindings/definition.ts:291
+msgid "Window: move to tiled layer"
+msgstr "Вікно: повернути в плитки"
+
+#: src/lib/keyBindings/definition.ts:296
+msgid "Column: display normal"
+msgstr "Стовпець: звичайний вигляд"
+
+#: src/lib/keyBindings/definition.ts:301
+msgid "Column: display tabbed"
+msgstr "Стовпець: вигляд вкладками"
+
+#: src/lib/keyBindings/definition.ts:306
+msgid "Scroll: center visible columns"
+msgstr "Прокручування: по центру видимих стовпців"
+
+#: src/lib/keyBindings/definition.ts:312
+msgid "Height: increase"
+msgstr "Висота: збільшити"
+
+#: src/lib/keyBindings/definition.ts:318
+msgid "Height: decrease"
+msgstr "Висота: зменшити"
+
+#: src/lib/keyBindings/definition.ts:324
+msgid "Desktop: go to last used"
+msgstr "Стільниця: до останньої використаної"
+
+#: src/lib/keyBindings/definition.ts:329
+msgid "Move: window to next position"
+msgstr "Переміщення: вікно на наступну позицію"
+
+#: src/lib/keyBindings/definition.ts:334
+msgid "Move: window to previous position"
+msgstr "Переміщення: вікно на попередню позицію"
+
+#: src/lib/keyBindings/definition.ts:339
+msgid "Move: window to start"
+msgstr "Переміщення: вікно на початок"
+
+#: src/lib/keyBindings/definition.ts:344
+msgid "Move: window to end"
+msgstr "Переміщення: вікно в кінець"
+
+#: src/lib/keyBindings/definition.ts:349
+msgid "Height: increase upwards"
+msgstr "Висота: збільшити вгору"
+
+#: src/lib/keyBindings/definition.ts:354
+msgid "Height: increase downwards"
+msgstr "Висота: збільшити вниз"
+
+#: src/lib/keyBindings/definition.ts:359
+msgid "Column: toggle tabbed"
+msgstr "Стовпець: вкладки ввімк. чи вимк."
+
+#: src/lib/keyBindings/definition.ts:365
+msgid "Move: column left"
+msgstr "Переміщення: стовпець ліворуч"
+
+#: src/lib/keyBindings/definition.ts:371
+msgid "Move: column right"
+msgstr "Переміщення: стовпець праворуч"
+
+#: src/lib/keyBindings/definition.ts:377
+msgid "Move: column to start"
+msgstr "Переміщення: стовпець на початок"
+
+#: src/lib/keyBindings/definition.ts:383
+msgid "Move: column to end"
+msgstr "Переміщення: стовпець у кінець"
+
+#: src/lib/keyBindings/definition.ts:389
+msgid "Move: column left, keep the focus in place"
+msgstr "Переміщення: стовпець ліворуч, фокус лишається"
+
+#: src/lib/keyBindings/definition.ts:394
+msgid "Move: column right, keep the focus in place"
+msgstr "Переміщення: стовпець праворуч, фокус лишається"
+
+#: src/lib/keyBindings/definition.ts:399
+msgid "Move: column to start, keep the focus in place"
+msgstr "Переміщення: стовпець на початок, фокус лишається"
+
+#: src/lib/keyBindings/definition.ts:404
+msgid "Move: column to end, keep the focus in place"
+msgstr "Переміщення: стовпець у кінець, фокус лишається"
+
+#: src/lib/keyBindings/definition.ts:409
+msgid "Desktop: move column to next"
+msgstr "Стільниця: стовпець на наступну"
+
+#: src/lib/keyBindings/definition.ts:415
+msgid "Desktop: move column to previous"
+msgstr "Стільниця: стовпець на попередню"
+
+#: src/lib/keyBindings/definition.ts:421
+msgid "Desktop: move column to next, stay on this one"
+msgstr "Стільниця: стовпець на наступну, лишитися на цій"
+
+#: src/lib/keyBindings/definition.ts:426
+msgid "Desktop: move column to previous, stay on this one"
+msgstr "Стільниця: стовпець на попередню, лишитися на цій"
+
+#: src/lib/keyBindings/definition.ts:431
+msgid "Desktop: move window to next"
+msgstr "Стільниця: вікно на наступну"
+
+#: src/lib/keyBindings/definition.ts:437
+msgid "Desktop: move window to previous"
+msgstr "Стільниця: вікно на попередню"
+
+#: src/lib/keyBindings/definition.ts:443
+msgid "Desktop: move window to next, stay on this one"
+msgstr "Стільниця: вікно на наступну, лишитися на цій"
+
+#: src/lib/keyBindings/definition.ts:448
+msgid "Desktop: move window to previous, stay on this one"
+msgstr "Стільниця: вікно на попередню, лишитися на цій"
+
+#: src/lib/keyBindings/definition.ts:453
+msgid "Width: increase"
+msgstr "Ширина: збільшити"
+
+#: src/lib/keyBindings/definition.ts:459
+msgid "Width: decrease"
+msgstr "Ширина: зменшити"
+
+#: src/lib/keyBindings/definition.ts:465
+msgid "Width: increase to fit visible columns"
+msgstr "Ширина: збільшити, щоб стовпці вмістилися"
+
+#: src/lib/keyBindings/definition.ts:470
+msgid "Width: decrease to fit visible columns"
+msgstr "Ширина: зменшити, щоб стовпці вмістилися"
+
+#: src/lib/keyBindings/definition.ts:475
+msgid "Width: toggle maximized"
+msgstr "Ширина: розгорнути чи повернути"
+
+#: src/lib/keyBindings/definition.ts:481
+msgid "Window: tile to the left half"
+msgstr "Вікно: вкласти на ліву половину"
+
+#: src/lib/keyBindings/definition.ts:486
+msgid "Window: tile to the right half"
+msgstr "Вікно: вкласти на праву половину"
+
+#: src/lib/keyBindings/definition.ts:491
+msgid "Window: tile to the full width"
+msgstr "Вікно: вкласти на всю ширину"
+
+#: src/lib/keyBindings/definition.ts:496
+msgid "Window: untile"
+msgstr "Вікно: зняти з половини екрана"
+
+#: src/lib/keyBindings/definition.ts:501
+msgid "Window: toggle maximized to edges"
+msgstr "Вікно: розгорнути до країв чи повернути"
+
+#: src/lib/keyBindings/definition.ts:507
+msgid "Width: minimize"
+msgstr "Ширина: мінімальна"
+
+#: src/lib/keyBindings/definition.ts:512
+msgid "Width: next preset"
+msgstr "Ширина: наступна зі списку"
+
+#: src/lib/keyBindings/definition.ts:518
+msgid "Width: previous preset"
+msgstr "Ширина: попередня зі списку"
+
+#: src/lib/keyBindings/definition.ts:524
+msgid "Width: expand to available space"
+msgstr "Ширина: зайняти вільне місце"
+
+#: src/lib/keyBindings/definition.ts:530
+msgid "Height: next preset"
+msgstr "Висота: наступна зі списку"
+
+#: src/lib/keyBindings/definition.ts:536
+msgid "Height: previous preset"
+msgstr "Висота: попередня зі списку"
+
+#: src/lib/keyBindings/definition.ts:541
+msgid "Height: reset"
+msgstr "Висота: скинути"
+
+#: src/lib/keyBindings/definition.ts:547
+msgid "Width: equalize visible columns"
+msgstr "Ширина: зрівняти видимі стовпці"
+
+#: src/lib/keyBindings/definition.ts:552
+msgid "Scroll: squeeze left column onto screen"
+msgstr "Прокручування: вмістити лівий стовпець на екрані"
+
+#: src/lib/keyBindings/definition.ts:557
+msgid "Scroll: squeeze right column onto screen"
+msgstr "Прокручування: вмістити правий стовпець на екрані"
+
+#: src/lib/keyBindings/definition.ts:562
+msgid "Scroll: center focused window"
+msgstr "Прокручування: по центру активного вікна"
+
+#: src/lib/keyBindings/definition.ts:568
+msgid "Scroll: one column left"
+msgstr "Прокручування: на стовпець ліворуч"
+
+#: src/lib/keyBindings/definition.ts:573
+msgid "Scroll: one column right"
+msgstr "Прокручування: на стовпець праворуч"
+
+#: src/lib/keyBindings/definition.ts:578
+msgid "Scroll: left"
+msgstr "Прокручування: ліворуч"
+
+#: src/lib/keyBindings/definition.ts:583
+msgid "Scroll: right"
+msgstr "Прокручування: праворуч"
+
+#: src/lib/keyBindings/definition.ts:588
+msgid "Scroll: to start"
+msgstr "Прокручування: на початок"
+
+#: src/lib/keyBindings/definition.ts:593
+msgid "Scroll: to end"
+msgstr "Прокручування: у кінець"
+
+#: src/lib/keyBindings/definition.ts:598
+msgid "Screen: gather all columns on this screen"
+msgstr "Екран: зібрати всі стовпці на цьому екрані"
+
+#: src/lib/keyBindings/definition.ts:603
+msgid "Screen: focus left"
+msgstr "Екран: фокус на екран ліворуч"
+
+#: src/lib/keyBindings/definition.ts:609
+msgid "Screen: move column left"
+msgstr "Екран: стовпець на екран ліворуч"
+
+#: src/lib/keyBindings/definition.ts:615
+msgid "Screen: move window left"
+msgstr "Екран: вікно на екран ліворуч"
+
+#: src/lib/keyBindings/definition.ts:623
+msgid "Screen: focus right"
+msgstr "Екран: фокус на екран праворуч"
+
+#: src/lib/keyBindings/definition.ts:629
+msgid "Screen: move column right"
+msgstr "Екран: стовпець на екран праворуч"
+
+#: src/lib/keyBindings/definition.ts:635
+msgid "Screen: move window right"
+msgstr "Екран: вікно на екран праворуч"
+
+#: src/lib/keyBindings/definition.ts:643
+msgid "Screen: focus up"
+msgstr "Екран: фокус на екран вище"
+
+#: src/lib/keyBindings/definition.ts:649
+msgid "Screen: move column up"
+msgstr "Екран: стовпець на екран вище"
+
+#: src/lib/keyBindings/definition.ts:655
+msgid "Screen: move window up"
+msgstr "Екран: вікно на екран вище"
+
+#: src/lib/keyBindings/definition.ts:663
+msgid "Screen: focus down"
+msgstr "Екран: фокус на екран нижче"
+
+#: src/lib/keyBindings/definition.ts:669
+msgid "Screen: move column down"
+msgstr "Екран: стовпець на екран нижче"
+
+#: src/lib/keyBindings/definition.ts:675
+msgid "Screen: move window down"
+msgstr "Екран: вікно на екран нижче"
+
+#: src/lib/keyBindings/definition.ts:683
+msgid "Screen: focus next"
+msgstr "Екран: фокус на наступний екран"
+
+#: src/lib/keyBindings/definition.ts:688
+msgid "Screen: move column next"
+msgstr "Екран: стовпець на наступний екран"
+
+#: src/lib/keyBindings/definition.ts:693
+msgid "Screen: move window next"
+msgstr "Екран: вікно на наступний екран"
+
+#: src/lib/keyBindings/definition.ts:701
+msgid "Screen: focus previous"
+msgstr "Екран: фокус на попередній екран"
+
+#: src/lib/keyBindings/definition.ts:706
+msgid "Screen: move column previous"
+msgstr "Екран: стовпець на попередній екран"
+
+#: src/lib/keyBindings/definition.ts:711
+msgid "Screen: move window previous"
+msgstr "Екран: вікно на попередній екран"
+
+#: src/lib/keyBindings/definition.ts:719
+msgid "Desktop: move this and later columns to next"
+msgstr "Стільниця: цей і наступні стовпці на наступну"
+
+#: src/lib/keyBindings/definition.ts:724
+msgid "Desktop: move this and later columns to previous"
+msgstr "Стільниця: цей і наступні стовпці на попередню"
+
+#: src/lib/keyBindings/definition.ts:729
+msgid "Desktop: go to next"
+msgstr "Стільниця: наступна"
+
+#: src/lib/keyBindings/definition.ts:735
+msgid "Desktop: go to previous"
+msgstr "Стільниця: попередня"
+
+#: src/lib/keyBindings/definition.ts:741
+msgid "Desktop: move down"
+msgstr "Стільниця: перемістити вниз"
+
+#: src/lib/keyBindings/definition.ts:747
+msgid "Desktop: move up"
+msgstr "Стільниця: перемістити вгору"
+
+#: src/lib/keyBindings/definition.ts:753
+msgid "Move column to a new desktop below this one"
+msgstr "Стовпець на нову стільницю нижче цієї"
+
+#: src/lib/keyBindings/definition.ts:759
+msgid "Move column to a new desktop above this one"
+msgstr "Стовпець на нову стільницю вище цієї"
+
+#: src/lib/keyBindings/definition.ts:765
+msgid "Move window to a new desktop below this one"
+msgstr "Вікно на нову стільницю нижче цієї"
+
+#: src/lib/keyBindings/definition.ts:770
+msgid "Move window to a new desktop above this one"
+msgstr "Вікно на нову стільницю вище цієї"
+
+#: src/lib/keyBindings/definition.ts:775
+msgid "Desktop: move column to new below, stay on this one"
+msgstr "Стільниця: стовпець на нову нижче, лишитися на цій"
+
+#: src/lib/keyBindings/definition.ts:780
+msgid "Desktop: move column to new above, stay on this one"
+msgstr "Стільниця: стовпець на нову вище, лишитися на цій"
+
+#: src/lib/keyBindings/definition.ts:785
+msgid "Desktop: move window to new below, stay on this one"
+msgstr "Стільниця: вікно на нову нижче, лишитися на цій"
+
+#: src/lib/keyBindings/definition.ts:790
+msgid "Desktop: move window to new above, stay on this one"
+msgstr "Стільниця: вікно на нову вище, лишитися на цій"
+
+#: src/lib/keyBindings/definition.ts:795
+msgid "Remove the name of the current desktop (niri's unset-workspace-name)"
+msgstr "Прибрати назву поточної стільниці (unset-workspace-name у niri)"
+
+#: src/lib/keyBindings/definition.ts:800
+msgid "Window: close"
+msgstr "Вікно: закрити"
+
+#: src/lib/keyBindings/definition.ts:806
+msgid "Window: toggle rule opacity"
+msgstr "Вікно: прозорість за правилом ввімк. чи вимк."
+
+#: src/lib/keyBindings/definition.ts:815
+msgid "Window: toggle full-screen"
+msgstr "Вікно: повноекранний режим ввімк. чи вимк."
+
+#: src/lib/keyBindings/definition.ts:835
+msgid "Window: toggle windowed full-screen"
+msgstr "Вікно: віконний повноекранний режим ввімк. чи вимк."
+
+#: src/lib/keyBindings/definition.ts:841
+msgid "Window: set full-screen"
+msgstr "Вікно: увімкнути повноекранний режим"
+
+#: src/lib/keyBindings/definition.ts:846
+msgid "Window: unset full-screen (also windowed full-screen)"
+msgstr "Вікно: вимкнути повноекранний режим (і віконний)"
+
+#: src/lib/keyBindings/definition.ts:851
+msgid "Window: set windowed full-screen"
+msgstr "Вікно: увімкнути віконний повноекранний режим"
+
+#: src/lib/keyBindings/definition.ts:856
+msgid "Window: unset windowed full-screen"
+msgstr "Вікно: вимкнути віконний повноекранний режим"
+
+#: src/lib/keyBindings/definition.ts:861
+msgid "Window: set maximized to edges"
+msgstr "Вікно: розгорнути до країв"
+
+#: src/lib/keyBindings/definition.ts:866
+msgid "Window: unset maximized to edges"
+msgstr "Вікно: повернути з розгорнутого до країв"
+
+#: src/lib/keyBindings/definition.ts:871
+msgid "Overview: toggle"
+msgstr "Огляд: відкрити чи закрити"
+
+#: src/lib/keyBindings/definition.ts:877
+msgid "Kiri: Toggle settings"
+msgstr "Kiri: відкрити чи закрити налаштування"
+
+#: src/lib/keyBindings/definition.ts:883
+msgid "Kiri: Show hotkey overlay"
+msgstr "Kiri: показати список гарячих клавіш"
+
+#: src/lib/keyBindings/definition.ts:889
+msgid "Overview: open"
+msgstr "Огляд: відкрити"
+
+#: src/lib/keyBindings/definition.ts:894
+msgid "Overview: close"
+msgstr "Огляд: закрити"
+
+#: src/lib/keyBindings/definition.ts:971
+msgid "Desktop: go to {}"
+msgstr "Стільниця: перейти на {}"
+
+#: src/lib/keyBindings/definition.ts:977
+msgid "Focus: column {}"
+msgstr "Фокус: стовпець {}"
+
+#: src/lib/keyBindings/definition.ts:982
+msgid "Focus: window {} in column"
+msgstr "Фокус: вікно {} у стовпці"
+
+#: src/lib/keyBindings/definition.ts:987
+msgid "Move: window to column {}"
+msgstr "Переміщення: вікно в стовпець {}"
+
+#: src/lib/keyBindings/definition.ts:992
+msgid "Move: column to position {}"
+msgstr "Переміщення: стовпець на позицію {}"
+
+#: src/lib/keyBindings/definition.ts:998
+msgid "Desktop: move column to {}"
+msgstr "Стільниця: стовпець на {}"
+
+#: src/lib/keyBindings/definition.ts:1003
+msgid "Desktop: move window to {}"
+msgstr "Стільниця: вікно на {}"
+
+#: src/lib/keyBindings/definition.ts:1008
+msgid "Width: preset {} (the \"Widths to set\" list in Kiri's Layout settings)"
+msgstr "Ширина: варіант {} (список «Ширини для встановлення» в налаштуваннях розкладки Kiri)"
+
+#: src/lib/keyBindings/definition.ts:1018
+msgid "Height: preset {} (the \"Heights to set\" list in Kiri's Layout settings)"
+msgstr "Висота: варіант {} (список «Висоти для встановлення» в налаштуваннях розкладки Kiri)"
+
+#: src/lib/keyBindings/definition.ts:1028
+msgid "Move: column to position {}, keep the focus in place"
+msgstr "Переміщення: стовпець на позицію {}, фокус лишається"
+
+#: src/lib/keyBindings/definition.ts:1033
+msgid "Desktop: move column to {}, stay on this one"
+msgstr "Стільниця: стовпець на {}, лишитися на цій"
+
+#: src/lib/keyBindings/definition.ts:1038
+msgid "Desktop: move window to {}, stay on this one"
+msgstr "Стільниця: вікно на {}, лишитися на цій"
+
+#: src/lib/keyBindings/definition.ts:1043
+msgid "Desktop: move this and later columns to {}"
+msgstr "Стільниця: цей і наступні стовпці на {}"
+
+#: src/lib/keyBindings/definition.ts:1048
+msgid "Move the current desktop to position {} (niri's move-workspace-to-index)"
+msgstr "Стільниця: перемістити поточну на позицію {} (move-workspace-to-index у niri)"
+
+#: src/lib/keyBindings/definition.ts:1053
+msgid "Go to named desktop {} (niri's focus-workspace \"name\")"
+msgstr "Стільниця: перейти на іменовану {} (focus-workspace \"name\" у niri)"
+
+#: src/lib/keyBindings/definition.ts:1063
+msgid "Move column to named desktop {} (niri's move-column-to-workspace \"name\")"
+msgstr "Стільниця: стовпець на іменовану {} (move-column-to-workspace \"name\" у niri)"
+
+#: src/lib/keyBindings/definition.ts:1073
+msgid "Move window to named desktop {} (niri's move-window-to-workspace \"name\")"
+msgstr "Стільниця: вікно на іменовану {} (move-window-to-workspace \"name\" у niri)"
+
+#: src/lib/keyBindings/definition.ts:1083
+msgid "Name this desktop with name {} (niri's set-workspace-name)"
+msgstr "Стільниця: дати цій назву {} (set-workspace-name у niri)"
+
+#: src/lib/utils/i18n.ts:42
+msgctxt "The ISO code of the language of this translation, two letters, keep it as it is in English only"
+msgid "en"
+msgstr "uk"
+
+#: tools/kiri-mode:1073
+msgid "Kiri mode"
+msgstr "Режим Kiri"
+
+#: tools/kiri-mode:1109
+msgid "Plasma mode"
+msgstr "Режим Plasma"
+
+#: tools/kiri-update:481
+msgid "Later"
+msgstr "Пізніше"
+
+#: tools/kiri-update:481
+msgid "Update"
+msgstr "Оновити"
+
+#: tools/kiri-update:483
+msgid "Run: kiri-update install"
+msgstr "Виконайте: kiri-update install"
+
+#: tools/kiri-update:539
+msgid "%1. Log: %2"
+msgstr "%1. Журнал: %2"
+
+#: tools/kiri-update:539
+msgid "Kiri update failed"
+msgstr "Не вдалося оновити Kiri"
+
+#: tools/kiri-update:563
+msgid "Kiri %1 needs install.sh"
+msgstr "Для Kiri %1 потрібен install.sh"
+
+#: tools/kiri-update:563
+msgid "Kiri %1 needs packages or a one-time cleanup that takes sudo. Run: cd %2 && ./install.sh"
+msgstr "Для Kiri %1 потрібні пакунки або одноразове очищення з правами sudo. Виконайте: cd %2 && ./install.sh"
+
+#: tools/kiri-update:570
+msgid "Kiri %1 is installed. Log out and in so KWin loads the new effects."
+msgstr "Kiri %1 встановлено. Вийдіть із сеансу й увійдіть знову, щоб KWin завантажив нові ефекти."
+
+#: tools/kiri-update:570
+msgid "Kiri updated"
+msgstr "Kiri оновлено"
+
+#: tools/kiri-update:588
+msgid "KWin %1 needs packages that take sudo. Run: %2"
+msgstr "Для KWin %1 потрібні пакунки, що вимагають sudo. Виконайте: %2"
+
+#: tools/kiri-update:588
+msgid "Kiri's effects need a rebuild"
+msgstr "Ефекти Kiri потрібно перезібрати"
+
+#: tools/kiri-update:593
+msgid "Kiri's effects were not rebuilt"
+msgstr "Не вдалося перезібрати ефекти Kiri"
+
+#: tools/kiri-update:593
+msgid "Rebuilding for KWin %1 failed. Log: %2"
+msgstr "Не вдалося перезібрати під KWin %1. Журнал: %2"
+
+#: tools/kiri-update:602
+msgid "Kiri's effects were rebuilt"
+msgstr "Ефекти Kiri перезібрано"
+
+#: tools/kiri-update:602
+msgid "Kiri's effects were rebuilt for KWin %1, log out and in"
+msgstr "Ефекти Kiri перезібрано під KWin %1. Вийдіть із сеансу й увійдіть знову."
+
+#: tools/kiri-update:616
+msgid "Kiri %1 is out"
+msgstr "Вийшов Kiri %1"
+
+#: tools/kiri-update:616
+msgid "You have Kiri %1. Update now?"
+msgstr "У вас Kiri %1. Оновити зараз?"

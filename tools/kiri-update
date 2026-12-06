@@ -8,6 +8,28 @@
 set -u
 
 PROG=kiri-update
+
+# Texts shown in notifications are translated (po/, the "kiri" domain, installed as kiri.mo by install.sh):
+#   i18n "text"          the translation of text, or text itself when there is none (or no gettext)
+#   i18nf "text %1" ARG   the same with %1, %2 ... filled in (so a translation can put them anywhere)
+# Needs the user's locale to exist (LANGUAGE is only used by gettext then); nothing else changes when it does not.
+i18n() {
+    command -v gettext >/dev/null 2>&1 || { printf '%s' "$1"; return; }
+    _dir=${XDG_DATA_HOME:-$HOME/.local/share}/locale
+    if [ -d "$_dir" ]; then
+        TEXTDOMAINDIR=$_dir TEXTDOMAIN=kiri gettext "$1"
+    else
+        TEXTDOMAIN=kiri gettext "$1"
+    fi
+}
+i18nf() {
+    _t=$(i18n "$1"); shift; _n=1
+    for _a in "$@"; do
+        case $_t in *"%$_n"*) _t=${_t%%"%$_n"*}$_a${_t#*"%$_n"} ;; esac
+        _n=$((_n + 1))
+    done
+    printf '%s' "$_t"
+}
 api=${KIRI_UPDATE_API:-https://api.github.com/repos/SeniorMatt/kiri/releases/latest}
 data=${XDG_DATA_HOME:-$HOME/.local/share}
 state=$data/kiri
@@ -456,9 +478,9 @@ notify() {
     [ -n "$bg" ] && tries=8
     while [ "$tries" -gt 0 ]; do
         if [ -n "$actions" ] && notify-send --help 2>&1 | grep -q -- '--action'; then
-            out=$(timeout 12h notify-send -a Kiri -t 0 --wait -A update=Update -A later=Later "$title" "$body" 2>/dev/null) && { echo "$out"; return 0; }
+            out=$(timeout 12h notify-send -a Kiri -t 0 --wait -A "update=$(i18n "Update")" -A "later=$(i18n "Later")" "$title" "$body" 2>/dev/null) && { echo "$out"; return 0; }
         else
-            notify-send -a Kiri "$title" "$body${actions:+. Run: kiri-update install}" 2>/dev/null && return 0
+            notify-send -a Kiri "$title" "$body${actions:+ $(i18n "Run: kiri-update install")}" 2>/dev/null && return 0
         fi
         tries=$((tries - 1))
         [ "$tries" -gt 0 ] && sleep 15
@@ -514,7 +536,7 @@ do_update() {
     fail() {
         log "update failed: $1"
         err "$1"
-        [ "$nt" = 1 ] && notify "Kiri update failed" "$1. Log: $logfile"
+        [ "$nt" = 1 ] && notify "$(i18n "Kiri update failed")" "$(i18nf "%1. Log: %2" "$1" "$logfile")"
         rm -rf "$work"; return 1
     }
     curl -fsSL --max-time 900 -o "$work/$asset" "$url" || fail "download failed ($url)" || return 1
@@ -538,14 +560,14 @@ do_update() {
         mkdir -p "$cache"; rm -rf "$cache/kiri_$tag"; mv "$dir" "$cache/kiri_$tag"
         msg="Kiri $tag needs packages or a one-time cleanup that takes sudo. Run: cd $cache/kiri_$tag && ./install.sh"
         log "$msg"; err "$msg"
-        [ "$nt" = 1 ] && notify "Kiri $tag needs install.sh" "$msg"
+        [ "$nt" = 1 ] && notify "$(i18nf "Kiri %1 needs install.sh" "$tag")" "$(i18nf "Kiri %1 needs packages or a one-time cleanup that takes sudo. Run: cd %2 && ./install.sh" "$tag" "$cache/kiri_$tag")"
         rm -rf "$work"; return 4
     fi
     [ "$rc" = 0 ] || fail "install.sh failed (exit $rc)" || return 1
     rm -rf "$work"
     log "updated to $tag"
     say "Kiri $tag installed. Log out and in so KWin loads the new effects."
-    [ "$nt" = 1 ] && notify "Kiri updated" "Kiri $tag is installed. Log out and in so KWin loads the new effects."
+    [ "$nt" = 1 ] && notify "$(i18n "Kiri updated")" "$(i18nf "Kiri %1 is installed. Log out and in so KWin loads the new effects." "$tag")"
     return 0
 }
 
@@ -563,12 +585,12 @@ cmd_kwin() {
     rc=$(cat "$state/rc.tmp" 2>/dev/null || echo 1); rm -f "$state/rc.tmp"
     if [ "$rc" = 4 ]; then
         echo "$cur" >"$state/kwin-failed"
-        notify "Kiri's effects need a rebuild" "KWin $cur needs packages that take sudo. Run: $state/release/install.sh"
+        notify "$(i18n "Kiri's effects need a rebuild")" "$(i18nf "KWin %1 needs packages that take sudo. Run: %2" "$cur" "$state/release/install.sh")"
         err "the rebuild for KWin $cur needs sudo: run $state/release/install.sh"
         return 4
     elif [ "$rc" != 0 ]; then
         echo "$cur" >"$state/kwin-failed"
-        notify "Kiri's effects were not rebuilt" "Rebuilding for KWin $cur failed. Log: $logfile"
+        notify "$(i18n "Kiri's effects were not rebuilt")" "$(i18nf "Rebuilding for KWin %1 failed. Log: %2" "$cur" "$logfile")"
         err "rebuilding the effects for KWin $cur failed, see $logfile"
         return 1
     elif [ "$(cat "$state/kwin-version" 2>/dev/null)" != "$cur" ]; then
@@ -577,7 +599,7 @@ cmd_kwin() {
         return 0
     fi
     say "Rebuilt Kiri's effects for KWin $cur. Log out and in."
-    notify "Kiri's effects were rebuilt" "Kiri's effects were rebuilt for KWin $cur, log out and in"
+    notify "$(i18n "Kiri's effects were rebuilt")" "$(i18nf "Kiri's effects were rebuilt for KWin %1, log out and in" "$cur")"
 }
 
 cmd_check() {
@@ -591,7 +613,7 @@ cmd_check() {
             fi
             if [ "$(cat "$state/notified" 2>/dev/null)" != "$tag $today" ]; then
                 echo "$tag $today" >"$state/notified"
-                answer=$(notify "Kiri $tag is out" "You have Kiri $cur. Update now?" actions) || answer=
+                answer=$(notify "$(i18nf "Kiri %1 is out" "$tag")" "$(i18nf "You have Kiri %1. Update now?" "$cur")" actions) || answer=
                 [ "$answer" = update ] && do_update 1
             fi
         fi

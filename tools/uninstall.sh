@@ -156,6 +156,7 @@ sysd=$config_dir/systemd/user
 rm -f "$sysd"/kiri-update.service "$sysd"/kiri-update.timer "$sysd"/kiri-update-kwin.service "$sysd"/kiri-update-kwin.path "$sysd"/kiri-update-login.service
 rm -f "$sysd"/default.target.wants/kiri-update-login.service "$sysd"/default.target.wants/kiri-update-kwin.path "$sysd"/timers.target.wants/kiri-update.timer
 command -v systemctl >/dev/null 2>&1 && systemctl --user daemon-reload >/dev/null 2>&1 || true
+rm -f "$data"/locale/*/LC_MESSAGES/kiri.mo
 rm -rf "$data/kiri" "${XDG_CACHE_HOME:-$HOME/.cache}/kiri-update"
 rm -f "$HOME/.local/bin/kiri-update"
 rm -f "$HOME/.local/bin/niri2kiri" "$HOME/.local/bin/kiri-mode" "$data/applications/kiri-mode.desktop"

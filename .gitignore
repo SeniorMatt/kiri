@@ -7,3 +7,4 @@ run-ts-tmp.js
 /.idea
 *.kwinscript
 __pycache__/
+/locale

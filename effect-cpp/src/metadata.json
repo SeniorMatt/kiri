@@ -5,9 +5,15 @@
         ],
         "Category": "Window Management",
         "Description": "Rounds window corners and draws Kiri's focus ring and borders as part of the window, so they follow its animations",
+        "Description[ru]": "Скругляет углы окон и рисует рамку фокуса и границы Kiri как часть окна, поэтому они следуют за его анимацией",
+        "Description[uk]": "Заокруглює кути вікон і малює рамку фокуса та межі Kiri як частину вікна, тож вони йдуть за його анімацією",
+        "Description[de]": "Rundet Fensterecken ab und zeichnet Kiris Fokusring und Rahmen als Teil des Fensters, damit sie dessen Animationen folgen",
         "EnabledByDefault": false,
         "License": "GPL-3.0",
         "Name": "Kiri decorations",
+        "Name[ru]": "Kiri: оформление окон",
+        "Name[uk]": "Kiri: оформлення вікон",
+        "Name[de]": "Kiri-Fensterdekoration",
         "Version": "1.3",
         "Website": "https://github.com/SeniorMatt/kiri"
     }

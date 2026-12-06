@@ -5,9 +5,15 @@
         ],
         "Category": "Window Management",
         "Description": "niri's window animations for Kiri: movement and resize springs, open and close, cross-faded resizes",
+        "Description[ru]": "Анимации окон как в niri: пружины перемещения и изменения размера, открытие и закрытие, плавная смена размера",
+        "Description[uk]": "Анімації вікон, як у niri: пружини переміщення та зміни розміру, відкриття й закриття, плавна зміна розміру",
+        "Description[de]": "Fensteranimationen wie in niri: Federn für Bewegung und Größenänderung, Öffnen und Schließen, übergeblendete Größenänderungen",
         "EnabledByDefault": false,
         "License": "GPL-3.0",
         "Name": "Kiri motion",
+        "Name[ru]": "Kiri: движение окон",
+        "Name[uk]": "Kiri: рух вікон",
+        "Name[de]": "Kiri-Fensterbewegung",
         "Version": "1.3",
         "Website": "https://github.com/SeniorMatt/kiri"
     }

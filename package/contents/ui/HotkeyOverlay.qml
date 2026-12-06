@@ -246,7 +246,8 @@ Item {
                     id: heading
                     level: 3
                     font.weight: Font.Bold
-                    text: "Important Hotkeys"
+                    // i18n: the title of the list of the most important keyboard shortcuts (niri's "Important Hotkeys")
+                    text: i18nd("kiri", "Important Hotkeys")
                     width: parent.width
                     horizontalAlignment: Text.AlignHCenter
                 }
@@ -331,14 +332,16 @@ Item {
                         visible: overlay.hidden > 0
                         anchors.bottom: parent.bottom
                         anchors.horizontalCenter: parent.horizontalCenter
-                        text: overlay.hidden + " more, type to narrow down"
+                        // i18n: below the list when it is cut off; %1 is the number of shortcuts that are not shown
+                        text: i18ndp("kiri", "%1 more, type to narrow down", "%1 more, type to narrow down", overlay.hidden)
                         opacity: 0.6
                     }
 
                     PlasmaComponents3.Label {
                         visible: overlay.matches.length === 0
                         anchors.centerIn: parent
-                        text: overlay.query !== "" ? "No hotkey matches" : "No hotkeys"
+                        // i18n: shown in the list of keyboard shortcuts when nothing is found / when there are none
+                        text: overlay.query !== "" ? i18nd("kiri", "No hotkey matches") : i18nd("kiri", "No hotkeys")
                         opacity: 0.7
                     }
                 }

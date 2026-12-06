@@ -1,0 +1,920 @@
+# German translations for kiri package.
+# Copyright (C) 2026 Kiri
+# This file is distributed under the same license as the kiri package.
+# Translators: texts like "Focus: column left" are "group: what it does"; keep the colon and the space after the group.
+# Texts with {} get a number there. Never translate niri words (focus-workspace, set-workspace-name ...), %1 and the like.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: kiri 1.3\n"
+"Report-Msgid-Bugs-To: https://github.com/SeniorMatt/kiri/issues\n"
+"PO-Revision-Date: 2026-12-05 12:00+0000\n"
+"Last-Translator: Kiri contributors\n"
+"Language-Team: de\n"
+"Language: de\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#. i18n: the title of the list of the most important keyboard shortcuts (niri's "Important Hotkeys")
+#: package/contents/ui/HotkeyOverlay.qml:250
+msgid "Important Hotkeys"
+msgstr "Wichtige Tastenkürzel"
+
+#. i18n: below the list when it is cut off; %1 is the number of shortcuts that are not shown
+#: package/contents/ui/HotkeyOverlay.qml:336
+msgid "%1 more, type to narrow down"
+msgid_plural "%1 more, type to narrow down"
+msgstr[0] "%1 weitere – tippen zum Eingrenzen"
+msgstr[1] "%1 weitere – tippen zum Eingrenzen"
+
+#. i18n: shown in the list of keyboard shortcuts when nothing is found / when there are none
+#: package/contents/ui/HotkeyOverlay.qml:344
+msgid "No hotkey matches"
+msgstr "Kein passendes Tastenkürzel"
+
+#: package/contents/ui/HotkeyOverlay.qml:344
+msgid "No hotkeys"
+msgstr "Keine Tastenkürzel"
+
+#. i18n: a notification; the name in the text is the setting of the same name in Kiri's settings, translate it the same way
+#: package/contents/ui/main.qml:1084
+msgid "Your Tiled Desktops regex is malformed, please review your Kiri configuration"
+msgstr "Der reguläre Ausdruck bei „Gekachelte Arbeitsflächen“ ist ungültig. Bitte überprüfen Sie die Kiri-Einstellungen."
+
+#. i18n: a notification; the name in the text is the setting of the same name in Kiri's settings, translate it the same way
+#: package/contents/ui/main.qml:1095
+msgid "Your Window Rules JSON is malformed, please review your Kiri configuration"
+msgstr "Das JSON bei „Fensterregeln“ ist ungültig. Bitte überprüfen Sie die Kiri-Einstellungen."
+
+#. i18n: a notification; the name in the text is the setting of the same name in Kiri's settings, translate it the same way
+#: package/contents/ui/main.qml:1106
+msgid "Your preset widths are malformed, please review your Kiri configuration"
+msgstr "Die voreingestellten Breiten sind ungültig. Bitte überprüfen Sie die Kiri-Einstellungen."
+
+#: src/lib/hotkeyOverlay/hotkeyOverlay.ts:25
+msgid "Show Important Hotkeys"
+msgstr "Wichtige Tastenkürzel anzeigen"
+
+#: src/lib/hotkeyOverlay/hotkeyOverlay.ts:26
+msgid "Close Focused Window"
+msgstr "Aktives Fenster schließen"
+
+#: src/lib/hotkeyOverlay/hotkeyOverlay.ts:27
+msgid "Focus Column to the Left"
+msgstr "Fokus auf Spalte links"
+
+#: src/lib/hotkeyOverlay/hotkeyOverlay.ts:28
+msgid "Focus Column to the Right"
+msgstr "Fokus auf Spalte rechts"
+
+#: src/lib/hotkeyOverlay/hotkeyOverlay.ts:29
+msgid "Move Column Left"
+msgstr "Spalte nach links verschieben"
+
+#: src/lib/hotkeyOverlay/hotkeyOverlay.ts:30
+msgid "Move Column Right"
+msgstr "Spalte nach rechts verschieben"
+
+#: src/lib/hotkeyOverlay/hotkeyOverlay.ts:31
+msgid "Switch Desktop Down"
+msgstr "Zur Arbeitsfläche darunter wechseln"
+
+#: src/lib/hotkeyOverlay/hotkeyOverlay.ts:32
+msgid "Switch Desktop Up"
+msgstr "Zur Arbeitsfläche darüber wechseln"
+
+#: src/lib/hotkeyOverlay/hotkeyOverlay.ts:33
+msgid "Move Column to Desktop Down"
+msgstr "Spalte auf Arbeitsfläche darunter"
+
+#: src/lib/hotkeyOverlay/hotkeyOverlay.ts:34
+msgid "Move Column to Desktop Up"
+msgstr "Spalte auf Arbeitsfläche darüber"
+
+#: src/lib/hotkeyOverlay/hotkeyOverlay.ts:35
+msgid "Switch Preset Column Widths"
+msgstr "Spaltenbreite aus Liste wechseln"
+
+#: src/lib/hotkeyOverlay/hotkeyOverlay.ts:36
+msgid "Maximize Column"
+msgstr "Spalte maximieren"
+
+#: src/lib/hotkeyOverlay/hotkeyOverlay.ts:37
+msgid "Consume or Expel Window Left"
+msgstr "Fenster nach links aufnehmen oder auslagern"
+
+#: src/lib/hotkeyOverlay/hotkeyOverlay.ts:38
+msgid "Consume or Expel Window Right"
+msgstr "Fenster nach rechts aufnehmen oder auslagern"
+
+#: src/lib/hotkeyOverlay/hotkeyOverlay.ts:39
+msgid "Move Window Between Floating and Tiling"
+msgstr "Fenster: schwebend oder gekachelt"
+
+#: src/lib/hotkeyOverlay/hotkeyOverlay.ts:40
+msgid "Switch Focus Between Floating and Tiling"
+msgstr "Fokus: zwischen schwebenden und gekachelten"
+
+#: src/lib/hotkeyOverlay/hotkeyOverlay.ts:41
+msgid "Open the Overview"
+msgstr "Übersicht öffnen"
+
+#: src/lib/hotkeyOverlay/hotkeyOverlay.ts:185
+msgctxt "The title of a program's key in the hotkey overlay, like niri's \"Spawn\"; %1 is the name of the program"
+msgid "Spawn %1"
+msgstr "%1 starten"
+
+#: src/lib/keyBindings/definition.ts:7
+msgid "Window: toggle floating"
+msgstr "Fenster: schwebend oder gekachelt"
+
+#: src/lib/keyBindings/definition.ts:13
+msgid "Kiri internal: insert hint of a gesture (consume left, don't bind)"
+msgstr "Kiri intern: Hinweis zu einer Geste (nach links aufnehmen, nicht belegen)"
+
+#: src/lib/keyBindings/definition.ts:18
+msgid "Kiri internal: insert hint of a gesture (consume right, don't bind)"
+msgstr "Kiri intern: Hinweis zu einer Geste (nach rechts aufnehmen, nicht belegen)"
+
+#: src/lib/keyBindings/definition.ts:23
+msgid "Kiri internal: insert hint of a gesture (move up, don't bind)"
+msgstr "Kiri intern: Hinweis zu einer Geste (nach oben, nicht belegen)"
+
+#: src/lib/keyBindings/definition.ts:28
+msgid "Kiri internal: insert hint of a gesture (move down, don't bind)"
+msgstr "Kiri intern: Hinweis zu einer Geste (nach unten, nicht belegen)"
+
+#: src/lib/keyBindings/definition.ts:33
+msgid "Kiri internal: insert hint of a gesture (clear, don't bind)"
+msgstr "Kiri intern: Hinweis zu einer Geste (entfernen, nicht belegen)"
+
+#: src/lib/keyBindings/definition.ts:38
+msgid "Kiri internal: toggle floating while dragging (don't bind)"
+msgstr "Kiri intern: Schweben beim Ziehen umschalten (nicht belegen)"
+
+#: src/lib/keyBindings/definition.ts:43
+msgid "Kiri internal: pointer drag of the view (don't bind)"
+msgstr "Kiri intern: Ansicht mit dem Zeiger ziehen (nicht belegen)"
+
+#: src/lib/keyBindings/definition.ts:48
+msgid "Focus: switch between floating and tiled"
+msgstr "Fokus: zwischen schwebenden und gekachelten"
+
+#: src/lib/keyBindings/definition.ts:54
+msgid "Focus: column left"
+msgstr "Fokus: Spalte links"
+
+#: src/lib/keyBindings/definition.ts:60
+msgid "Focus: column right"
+msgstr "Fokus: Spalte rechts"
+
+#: src/lib/keyBindings/definition.ts:66
+msgid "Focus: window up"
+msgstr "Fokus: Fenster darüber"
+
+#: src/lib/keyBindings/definition.ts:72
+msgid "Focus: window down"
+msgstr "Fokus: Fenster darunter"
+
+#: src/lib/keyBindings/definition.ts:78
+msgid "Focus: next window"
+msgstr "Fokus: nächstes Fenster"
+
+#: src/lib/keyBindings/definition.ts:83
+msgid "Focus: previous window"
+msgstr "Fokus: vorheriges Fenster"
+
+#: src/lib/keyBindings/definition.ts:88
+msgid "Focus: first column"
+msgstr "Fokus: erste Spalte"
+
+#: src/lib/keyBindings/definition.ts:94
+msgid "Focus: last column"
+msgstr "Fokus: letzte Spalte"
+
+#: src/lib/keyBindings/definition.ts:100
+msgid "Focus: column right or first"
+msgstr "Fokus: Spalte rechts oder erste"
+
+#: src/lib/keyBindings/definition.ts:105
+msgid "Focus: column left or last"
+msgstr "Fokus: Spalte links oder letzte"
+
+#: src/lib/keyBindings/definition.ts:110
+msgid "Focus: window down or column left"
+msgstr "Fokus: Fenster darunter oder Spalte links"
+
+#: src/lib/keyBindings/definition.ts:115
+msgid "Focus: window down or column right"
+msgstr "Fokus: Fenster darunter oder Spalte rechts"
+
+#: src/lib/keyBindings/definition.ts:120
+msgid "Focus: window up or column left"
+msgstr "Fokus: Fenster darüber oder Spalte links"
+
+#: src/lib/keyBindings/definition.ts:125
+msgid "Focus: window up or column right"
+msgstr "Fokus: Fenster darüber oder Spalte rechts"
+
+#: src/lib/keyBindings/definition.ts:130
+msgid "Focus: top window"
+msgstr "Fokus: oberstes Fenster"
+
+#: src/lib/keyBindings/definition.ts:135
+msgid "Focus: bottom window"
+msgstr "Fokus: unterstes Fenster"
+
+#: src/lib/keyBindings/definition.ts:140
+msgid "Focus: window down or top"
+msgstr "Fokus: Fenster darunter oder oberstes"
+
+#: src/lib/keyBindings/definition.ts:145
+msgid "Focus: window up or bottom"
+msgstr "Fokus: Fenster darüber oder unterstes"
+
+#: src/lib/keyBindings/definition.ts:150
+msgid "Focus: window or desktop down"
+msgstr "Fokus: Fenster oder Arbeitsfläche darunter"
+
+#: src/lib/keyBindings/definition.ts:155
+msgid "Focus: window or desktop up"
+msgstr "Fokus: Fenster oder Arbeitsfläche darüber"
+
+#: src/lib/keyBindings/definition.ts:160
+msgid "Focus: previous-used window"
+msgstr "Fokus: zuletzt benutztes Fenster"
+
+#: src/lib/keyBindings/definition.ts:165
+msgid "Focus: previous-used window on this desktop"
+msgstr "Fokus: zuletzt benutztes Fenster dieser Arbeitsfläche"
+
+#: src/lib/keyBindings/definition.ts:170
+msgid "Focus: previous-used window on this screen"
+msgstr "Fokus: zuletzt benutztes Fenster dieses Bildschirms"
+
+#: src/lib/keyBindings/definition.ts:175
+msgid "Focus: previous-used window of the same app"
+msgstr "Fokus: zuletzt benutztes Fenster derselben Anwendung"
+
+#: src/lib/keyBindings/definition.ts:180
+msgid "Focus: previous-used window of the same app on this desktop"
+msgstr "Fokus: zuletzt benutztes Fenster derselben Anwendung auf dieser Arbeitsfläche"
+
+#: src/lib/keyBindings/definition.ts:185
+msgid "Focus: previous-used window of the same app on this screen"
+msgstr "Fokus: zuletzt benutztes Fenster derselben Anwendung auf diesem Bildschirm"
+
+#: src/lib/keyBindings/definition.ts:190
+msgid "Focus: floating windows"
+msgstr "Fokus: schwebende Fenster"
+
+#: src/lib/keyBindings/definition.ts:195
+msgid "Focus: tiled windows"
+msgstr "Fokus: gekachelte Fenster"
+
+#: src/lib/keyBindings/definition.ts:200
+msgid "Move: window left"
+msgstr "Verschieben: Fenster nach links"
+
+#: src/lib/keyBindings/definition.ts:205
+msgid "Move: window right"
+msgstr "Verschieben: Fenster nach rechts"
+
+#: src/lib/keyBindings/definition.ts:210
+msgid "Move: consume or expel window left"
+msgstr "Verschieben: Fenster nach links aufnehmen oder auslagern"
+
+#: src/lib/keyBindings/definition.ts:216
+msgid "Move: consume or expel window right"
+msgstr "Verschieben: Fenster nach rechts aufnehmen oder auslagern"
+
+#: src/lib/keyBindings/definition.ts:222
+msgid "Move: consume window into column"
+msgstr "Verschieben: Fenster in Spalte aufnehmen"
+
+#: src/lib/keyBindings/definition.ts:228
+msgid "Move: expel window from column"
+msgstr "Verschieben: Fenster aus Spalte auslagern"
+
+#: src/lib/keyBindings/definition.ts:234
+msgid "Move: window up"
+msgstr "Verschieben: Fenster nach oben"
+
+#: src/lib/keyBindings/definition.ts:240
+msgid "Move: window down"
+msgstr "Verschieben: Fenster nach unten"
+
+#: src/lib/keyBindings/definition.ts:246
+msgid "Move: window up, keep the focus in place"
+msgstr "Verschieben: Fenster nach oben, Fokus bleibt"
+
+#: src/lib/keyBindings/definition.ts:251
+msgid "Move: window down, keep the focus in place"
+msgstr "Verschieben: Fenster nach unten, Fokus bleibt"
+
+#: src/lib/keyBindings/definition.ts:256
+msgid "Move: window down or to desktop below"
+msgstr "Verschieben: Fenster nach unten oder auf Arbeitsfläche darunter"
+
+#: src/lib/keyBindings/definition.ts:261
+msgid "Move: window up or to desktop above"
+msgstr "Verschieben: Fenster nach oben oder auf Arbeitsfläche darüber"
+
+#: src/lib/keyBindings/definition.ts:266
+msgid "Move: swap window left"
+msgstr "Verschieben: Fenster mit linkem tauschen"
+
+#: src/lib/keyBindings/definition.ts:271
+msgid "Move: swap window right"
+msgstr "Verschieben: Fenster mit rechtem tauschen"
+
+#: src/lib/keyBindings/definition.ts:276
+msgid "Move: swap window left, keep the focus in place"
+msgstr "Verschieben: Fenster mit linkem tauschen, Fokus bleibt"
+
+#: src/lib/keyBindings/definition.ts:281
+msgid "Move: swap window right, keep the focus in place"
+msgstr "Verschieben: Fenster mit rechtem tauschen, Fokus bleibt"
+
+#: src/lib/keyBindings/definition.ts:286
+msgid "Window: move to floating layer"
+msgstr "Fenster: schweben lassen"
+
+#: src/lib/keyBindings/definition.ts:291
+msgid "Window: move to tiled layer"
+msgstr "Fenster: zurück ins Kachelraster"
+
+#: src/lib/keyBindings/definition.ts:296
+msgid "Column: display normal"
+msgstr "Spalte: normale Darstellung"
+
+#: src/lib/keyBindings/definition.ts:301
+msgid "Column: display tabbed"
+msgstr "Spalte: Darstellung mit Reitern"
+
+#: src/lib/keyBindings/definition.ts:306
+msgid "Scroll: center visible columns"
+msgstr "Scrollen: sichtbare Spalten zentrieren"
+
+#: src/lib/keyBindings/definition.ts:312
+msgid "Height: increase"
+msgstr "Höhe: vergrößern"
+
+#: src/lib/keyBindings/definition.ts:318
+msgid "Height: decrease"
+msgstr "Höhe: verkleinern"
+
+#: src/lib/keyBindings/definition.ts:324
+msgid "Desktop: go to last used"
+msgstr "Arbeitsfläche: zur zuletzt benutzten"
+
+#: src/lib/keyBindings/definition.ts:329
+msgid "Move: window to next position"
+msgstr "Verschieben: Fenster an nächste Position"
+
+#: src/lib/keyBindings/definition.ts:334
+msgid "Move: window to previous position"
+msgstr "Verschieben: Fenster an vorherige Position"
+
+#: src/lib/keyBindings/definition.ts:339
+msgid "Move: window to start"
+msgstr "Verschieben: Fenster an den Anfang"
+
+#: src/lib/keyBindings/definition.ts:344
+msgid "Move: window to end"
+msgstr "Verschieben: Fenster ans Ende"
+
+#: src/lib/keyBindings/definition.ts:349
+msgid "Height: increase upwards"
+msgstr "Höhe: nach oben vergrößern"
+
+#: src/lib/keyBindings/definition.ts:354
+msgid "Height: increase downwards"
+msgstr "Höhe: nach unten vergrößern"
+
+#: src/lib/keyBindings/definition.ts:359
+msgid "Column: toggle tabbed"
+msgstr "Spalte: Reiter ein- oder ausschalten"
+
+#: src/lib/keyBindings/definition.ts:365
+msgid "Move: column left"
+msgstr "Verschieben: Spalte nach links"
+
+#: src/lib/keyBindings/definition.ts:371
+msgid "Move: column right"
+msgstr "Verschieben: Spalte nach rechts"
+
+#: src/lib/keyBindings/definition.ts:377
+msgid "Move: column to start"
+msgstr "Verschieben: Spalte an den Anfang"
+
+#: src/lib/keyBindings/definition.ts:383
+msgid "Move: column to end"
+msgstr "Verschieben: Spalte ans Ende"
+
+#: src/lib/keyBindings/definition.ts:389
+msgid "Move: column left, keep the focus in place"
+msgstr "Verschieben: Spalte nach links, Fokus bleibt"
+
+#: src/lib/keyBindings/definition.ts:394
+msgid "Move: column right, keep the focus in place"
+msgstr "Verschieben: Spalte nach rechts, Fokus bleibt"
+
+#: src/lib/keyBindings/definition.ts:399
+msgid "Move: column to start, keep the focus in place"
+msgstr "Verschieben: Spalte an den Anfang, Fokus bleibt"
+
+#: src/lib/keyBindings/definition.ts:404
+msgid "Move: column to end, keep the focus in place"
+msgstr "Verschieben: Spalte ans Ende, Fokus bleibt"
+
+#: src/lib/keyBindings/definition.ts:409
+msgid "Desktop: move column to next"
+msgstr "Arbeitsfläche: Spalte auf nächste"
+
+#: src/lib/keyBindings/definition.ts:415
+msgid "Desktop: move column to previous"
+msgstr "Arbeitsfläche: Spalte auf vorherige"
+
+#: src/lib/keyBindings/definition.ts:421
+msgid "Desktop: move column to next, stay on this one"
+msgstr "Arbeitsfläche: Spalte auf nächste, auf dieser bleiben"
+
+#: src/lib/keyBindings/definition.ts:426
+msgid "Desktop: move column to previous, stay on this one"
+msgstr "Arbeitsfläche: Spalte auf vorherige, auf dieser bleiben"
+
+#: src/lib/keyBindings/definition.ts:431
+msgid "Desktop: move window to next"
+msgstr "Arbeitsfläche: Fenster auf nächste"
+
+#: src/lib/keyBindings/definition.ts:437
+msgid "Desktop: move window to previous"
+msgstr "Arbeitsfläche: Fenster auf vorherige"
+
+#: src/lib/keyBindings/definition.ts:443
+msgid "Desktop: move window to next, stay on this one"
+msgstr "Arbeitsfläche: Fenster auf nächste, auf dieser bleiben"
+
+#: src/lib/keyBindings/definition.ts:448
+msgid "Desktop: move window to previous, stay on this one"
+msgstr "Arbeitsfläche: Fenster auf vorherige, auf dieser bleiben"
+
+#: src/lib/keyBindings/definition.ts:453
+msgid "Width: increase"
+msgstr "Breite: vergrößern"
+
+#: src/lib/keyBindings/definition.ts:459
+msgid "Width: decrease"
+msgstr "Breite: verkleinern"
+
+#: src/lib/keyBindings/definition.ts:465
+msgid "Width: increase to fit visible columns"
+msgstr "Breite: vergrößern, bis die Spalten passen"
+
+#: src/lib/keyBindings/definition.ts:470
+msgid "Width: decrease to fit visible columns"
+msgstr "Breite: verkleinern, bis die Spalten passen"
+
+#: src/lib/keyBindings/definition.ts:475
+msgid "Width: toggle maximized"
+msgstr "Breite: maximieren oder zurücksetzen"
+
+#: src/lib/keyBindings/definition.ts:481
+msgid "Window: tile to the left half"
+msgstr "Fenster: linke Hälfte belegen"
+
+#: src/lib/keyBindings/definition.ts:486
+msgid "Window: tile to the right half"
+msgstr "Fenster: rechte Hälfte belegen"
+
+#: src/lib/keyBindings/definition.ts:491
+msgid "Window: tile to the full width"
+msgstr "Fenster: gesamte Breite belegen"
+
+#: src/lib/keyBindings/definition.ts:496
+msgid "Window: untile"
+msgstr "Fenster: aus der Hälfte lösen"
+
+#: src/lib/keyBindings/definition.ts:501
+msgid "Window: toggle maximized to edges"
+msgstr "Fenster: bis an die Ränder maximieren oder zurücksetzen"
+
+#: src/lib/keyBindings/definition.ts:507
+msgid "Width: minimize"
+msgstr "Breite: minimal"
+
+#: src/lib/keyBindings/definition.ts:512
+msgid "Width: next preset"
+msgstr "Breite: nächste aus der Liste"
+
+#: src/lib/keyBindings/definition.ts:518
+msgid "Width: previous preset"
+msgstr "Breite: vorherige aus der Liste"
+
+#: src/lib/keyBindings/definition.ts:524
+msgid "Width: expand to available space"
+msgstr "Breite: freien Platz ausfüllen"
+
+#: src/lib/keyBindings/definition.ts:530
+msgid "Height: next preset"
+msgstr "Höhe: nächste aus der Liste"
+
+#: src/lib/keyBindings/definition.ts:536
+msgid "Height: previous preset"
+msgstr "Höhe: vorherige aus der Liste"
+
+#: src/lib/keyBindings/definition.ts:541
+msgid "Height: reset"
+msgstr "Höhe: zurücksetzen"
+
+#: src/lib/keyBindings/definition.ts:547
+msgid "Width: equalize visible columns"
+msgstr "Breite: sichtbare Spalten angleichen"
+
+#: src/lib/keyBindings/definition.ts:552
+msgid "Scroll: squeeze left column onto screen"
+msgstr "Scrollen: linke Spalte auf den Bildschirm holen"
+
+#: src/lib/keyBindings/definition.ts:557
+msgid "Scroll: squeeze right column onto screen"
+msgstr "Scrollen: rechte Spalte auf den Bildschirm holen"
+
+#: src/lib/keyBindings/definition.ts:562
+msgid "Scroll: center focused window"
+msgstr "Scrollen: aktives Fenster zentrieren"
+
+#: src/lib/keyBindings/definition.ts:568
+msgid "Scroll: one column left"
+msgstr "Scrollen: eine Spalte nach links"
+
+#: src/lib/keyBindings/definition.ts:573
+msgid "Scroll: one column right"
+msgstr "Scrollen: eine Spalte nach rechts"
+
+#: src/lib/keyBindings/definition.ts:578
+msgid "Scroll: left"
+msgstr "Scrollen: nach links"
+
+#: src/lib/keyBindings/definition.ts:583
+msgid "Scroll: right"
+msgstr "Scrollen: nach rechts"
+
+#: src/lib/keyBindings/definition.ts:588
+msgid "Scroll: to start"
+msgstr "Scrollen: zum Anfang"
+
+#: src/lib/keyBindings/definition.ts:593
+msgid "Scroll: to end"
+msgstr "Scrollen: zum Ende"
+
+#: src/lib/keyBindings/definition.ts:598
+msgid "Screen: gather all columns on this screen"
+msgstr "Bildschirm: alle Spalten auf diesem sammeln"
+
+#: src/lib/keyBindings/definition.ts:603
+msgid "Screen: focus left"
+msgstr "Bildschirm: Fokus nach links"
+
+#: src/lib/keyBindings/definition.ts:609
+msgid "Screen: move column left"
+msgstr "Bildschirm: Spalte nach links"
+
+#: src/lib/keyBindings/definition.ts:615
+msgid "Screen: move window left"
+msgstr "Bildschirm: Fenster nach links"
+
+#: src/lib/keyBindings/definition.ts:623
+msgid "Screen: focus right"
+msgstr "Bildschirm: Fokus nach rechts"
+
+#: src/lib/keyBindings/definition.ts:629
+msgid "Screen: move column right"
+msgstr "Bildschirm: Spalte nach rechts"
+
+#: src/lib/keyBindings/definition.ts:635
+msgid "Screen: move window right"
+msgstr "Bildschirm: Fenster nach rechts"
+
+#: src/lib/keyBindings/definition.ts:643
+msgid "Screen: focus up"
+msgstr "Bildschirm: Fokus nach oben"
+
+#: src/lib/keyBindings/definition.ts:649
+msgid "Screen: move column up"
+msgstr "Bildschirm: Spalte nach oben"
+
+#: src/lib/keyBindings/definition.ts:655
+msgid "Screen: move window up"
+msgstr "Bildschirm: Fenster nach oben"
+
+#: src/lib/keyBindings/definition.ts:663
+msgid "Screen: focus down"
+msgstr "Bildschirm: Fokus nach unten"
+
+#: src/lib/keyBindings/definition.ts:669
+msgid "Screen: move column down"
+msgstr "Bildschirm: Spalte nach unten"
+
+#: src/lib/keyBindings/definition.ts:675
+msgid "Screen: move window down"
+msgstr "Bildschirm: Fenster nach unten"
+
+#: src/lib/keyBindings/definition.ts:683
+msgid "Screen: focus next"
+msgstr "Bildschirm: Fokus auf nächsten"
+
+#: src/lib/keyBindings/definition.ts:688
+msgid "Screen: move column next"
+msgstr "Bildschirm: Spalte auf nächsten"
+
+#: src/lib/keyBindings/definition.ts:693
+msgid "Screen: move window next"
+msgstr "Bildschirm: Fenster auf nächsten"
+
+#: src/lib/keyBindings/definition.ts:701
+msgid "Screen: focus previous"
+msgstr "Bildschirm: Fokus auf vorherigen"
+
+#: src/lib/keyBindings/definition.ts:706
+msgid "Screen: move column previous"
+msgstr "Bildschirm: Spalte auf vorherigen"
+
+#: src/lib/keyBindings/definition.ts:711
+msgid "Screen: move window previous"
+msgstr "Bildschirm: Fenster auf vorherigen"
+
+#: src/lib/keyBindings/definition.ts:719
+msgid "Desktop: move this and later columns to next"
+msgstr "Arbeitsfläche: diese und spätere Spalten auf nächste"
+
+#: src/lib/keyBindings/definition.ts:724
+msgid "Desktop: move this and later columns to previous"
+msgstr "Arbeitsfläche: diese und spätere Spalten auf vorherige"
+
+#: src/lib/keyBindings/definition.ts:729
+msgid "Desktop: go to next"
+msgstr "Arbeitsfläche: zur nächsten"
+
+#: src/lib/keyBindings/definition.ts:735
+msgid "Desktop: go to previous"
+msgstr "Arbeitsfläche: zur vorherigen"
+
+#: src/lib/keyBindings/definition.ts:741
+msgid "Desktop: move down"
+msgstr "Arbeitsfläche: nach unten verschieben"
+
+#: src/lib/keyBindings/definition.ts:747
+msgid "Desktop: move up"
+msgstr "Arbeitsfläche: nach oben verschieben"
+
+#: src/lib/keyBindings/definition.ts:753
+msgid "Move column to a new desktop below this one"
+msgstr "Spalte auf neue Arbeitsfläche darunter"
+
+#: src/lib/keyBindings/definition.ts:759
+msgid "Move column to a new desktop above this one"
+msgstr "Spalte auf neue Arbeitsfläche darüber"
+
+#: src/lib/keyBindings/definition.ts:765
+msgid "Move window to a new desktop below this one"
+msgstr "Fenster auf neue Arbeitsfläche darunter"
+
+#: src/lib/keyBindings/definition.ts:770
+msgid "Move window to a new desktop above this one"
+msgstr "Fenster auf neue Arbeitsfläche darüber"
+
+#: src/lib/keyBindings/definition.ts:775
+msgid "Desktop: move column to new below, stay on this one"
+msgstr "Arbeitsfläche: Spalte auf neue darunter, auf dieser bleiben"
+
+#: src/lib/keyBindings/definition.ts:780
+msgid "Desktop: move column to new above, stay on this one"
+msgstr "Arbeitsfläche: Spalte auf neue darüber, auf dieser bleiben"
+
+#: src/lib/keyBindings/definition.ts:785
+msgid "Desktop: move window to new below, stay on this one"
+msgstr "Arbeitsfläche: Fenster auf neue darunter, auf dieser bleiben"
+
+#: src/lib/keyBindings/definition.ts:790
+msgid "Desktop: move window to new above, stay on this one"
+msgstr "Arbeitsfläche: Fenster auf neue darüber, auf dieser bleiben"
+
+#: src/lib/keyBindings/definition.ts:795
+msgid "Remove the name of the current desktop (niri's unset-workspace-name)"
+msgstr "Arbeitsfläche: Namen der aktuellen entfernen (unset-workspace-name in niri)"
+
+#: src/lib/keyBindings/definition.ts:800
+msgid "Window: close"
+msgstr "Fenster: schließen"
+
+#: src/lib/keyBindings/definition.ts:806
+msgid "Window: toggle rule opacity"
+msgstr "Fenster: Regel-Deckkraft ein- oder ausschalten"
+
+#: src/lib/keyBindings/definition.ts:815
+msgid "Window: toggle full-screen"
+msgstr "Fenster: Vollbild ein- oder ausschalten"
+
+#: src/lib/keyBindings/definition.ts:835
+msgid "Window: toggle windowed full-screen"
+msgstr "Fenster: Fenster-Vollbild ein- oder ausschalten"
+
+#: src/lib/keyBindings/definition.ts:841
+msgid "Window: set full-screen"
+msgstr "Fenster: Vollbild einschalten"
+
+#: src/lib/keyBindings/definition.ts:846
+msgid "Window: unset full-screen (also windowed full-screen)"
+msgstr "Fenster: Vollbild ausschalten (auch Fenster-Vollbild)"
+
+#: src/lib/keyBindings/definition.ts:851
+msgid "Window: set windowed full-screen"
+msgstr "Fenster: Fenster-Vollbild einschalten"
+
+#: src/lib/keyBindings/definition.ts:856
+msgid "Window: unset windowed full-screen"
+msgstr "Fenster: Fenster-Vollbild ausschalten"
+
+#: src/lib/keyBindings/definition.ts:861
+msgid "Window: set maximized to edges"
+msgstr "Fenster: bis an die Ränder maximieren"
+
+#: src/lib/keyBindings/definition.ts:866
+msgid "Window: unset maximized to edges"
+msgstr "Fenster: von der Randmaximierung zurücksetzen"
+
+#: src/lib/keyBindings/definition.ts:871
+msgid "Overview: toggle"
+msgstr "Übersicht: öffnen oder schließen"
+
+#: src/lib/keyBindings/definition.ts:877
+msgid "Kiri: Toggle settings"
+msgstr "Kiri: Einstellungen öffnen oder schließen"
+
+#: src/lib/keyBindings/definition.ts:883
+msgid "Kiri: Show hotkey overlay"
+msgstr "Kiri: Tastenkürzel-Übersicht anzeigen"
+
+#: src/lib/keyBindings/definition.ts:889
+msgid "Overview: open"
+msgstr "Übersicht: öffnen"
+
+#: src/lib/keyBindings/definition.ts:894
+msgid "Overview: close"
+msgstr "Übersicht: schließen"
+
+#: src/lib/keyBindings/definition.ts:971
+msgid "Desktop: go to {}"
+msgstr "Arbeitsfläche: zu {} wechseln"
+
+#: src/lib/keyBindings/definition.ts:977
+msgid "Focus: column {}"
+msgstr "Fokus: Spalte {}"
+
+#: src/lib/keyBindings/definition.ts:982
+msgid "Focus: window {} in column"
+msgstr "Fokus: Fenster {} in der Spalte"
+
+#: src/lib/keyBindings/definition.ts:987
+msgid "Move: window to column {}"
+msgstr "Verschieben: Fenster in Spalte {}"
+
+#: src/lib/keyBindings/definition.ts:992
+msgid "Move: column to position {}"
+msgstr "Verschieben: Spalte an Position {}"
+
+#: src/lib/keyBindings/definition.ts:998
+msgid "Desktop: move column to {}"
+msgstr "Arbeitsfläche: Spalte auf {}"
+
+#: src/lib/keyBindings/definition.ts:1003
+msgid "Desktop: move window to {}"
+msgstr "Arbeitsfläche: Fenster auf {}"
+
+#: src/lib/keyBindings/definition.ts:1008
+msgid "Width: preset {} (the \"Widths to set\" list in Kiri's Layout settings)"
+msgstr "Breite: Vorgabe {} (die Liste „Zu setzende Breiten“ in den Layout-Einstellungen von Kiri)"
+
+#: src/lib/keyBindings/definition.ts:1018
+msgid "Height: preset {} (the \"Heights to set\" list in Kiri's Layout settings)"
+msgstr "Höhe: Vorgabe {} (die Liste „Zu setzende Höhen“ in den Layout-Einstellungen von Kiri)"
+
+#: src/lib/keyBindings/definition.ts:1028
+msgid "Move: column to position {}, keep the focus in place"
+msgstr "Verschieben: Spalte an Position {}, Fokus bleibt"
+
+#: src/lib/keyBindings/definition.ts:1033
+msgid "Desktop: move column to {}, stay on this one"
+msgstr "Arbeitsfläche: Spalte auf {}, auf dieser bleiben"
+
+#: src/lib/keyBindings/definition.ts:1038
+msgid "Desktop: move window to {}, stay on this one"
+msgstr "Arbeitsfläche: Fenster auf {}, auf dieser bleiben"
+
+#: src/lib/keyBindings/definition.ts:1043
+msgid "Desktop: move this and later columns to {}"
+msgstr "Arbeitsfläche: diese und spätere Spalten auf {}"
+
+#: src/lib/keyBindings/definition.ts:1048
+msgid "Move the current desktop to position {} (niri's move-workspace-to-index)"
+msgstr "Arbeitsfläche: aktuelle an Position {} verschieben (move-workspace-to-index in niri)"
+
+#: src/lib/keyBindings/definition.ts:1053
+msgid "Go to named desktop {} (niri's focus-workspace \"name\")"
+msgstr "Arbeitsfläche: zur benannten {} wechseln (focus-workspace \"name\" in niri)"
+
+#: src/lib/keyBindings/definition.ts:1063
+msgid "Move column to named desktop {} (niri's move-column-to-workspace \"name\")"
+msgstr "Arbeitsfläche: Spalte auf benannte {} (move-column-to-workspace \"name\" in niri)"
+
+#: src/lib/keyBindings/definition.ts:1073
+msgid "Move window to named desktop {} (niri's move-window-to-workspace \"name\")"
+msgstr "Arbeitsfläche: Fenster auf benannte {} (move-window-to-workspace \"name\" in niri)"
+
+#: src/lib/keyBindings/definition.ts:1083
+msgid "Name this desktop with name {} (niri's set-workspace-name)"
+msgstr "Arbeitsfläche: dieser den Namen {} geben (set-workspace-name in niri)"
+
+#: src/lib/utils/i18n.ts:42
+msgctxt "The ISO code of the language of this translation, two letters, keep it as it is in English only"
+msgid "en"
+msgstr "de"
+
+#: tools/kiri-mode:1073
+msgid "Kiri mode"
+msgstr "Kiri-Modus"
+
+#: tools/kiri-mode:1109
+msgid "Plasma mode"
+msgstr "Plasma-Modus"
+
+#: tools/kiri-update:481
+msgid "Later"
+msgstr "Später"
+
+#: tools/kiri-update:481
+msgid "Update"
+msgstr "Aktualisieren"
+
+#: tools/kiri-update:483
+msgid "Run: kiri-update install"
+msgstr "Führen Sie aus: kiri-update install"
+
+#: tools/kiri-update:539
+msgid "%1. Log: %2"
+msgstr "%1. Protokoll: %2"
+
+#: tools/kiri-update:539
+msgid "Kiri update failed"
+msgstr "Kiri konnte nicht aktualisiert werden"
+
+#: tools/kiri-update:563
+msgid "Kiri %1 needs install.sh"
+msgstr "Kiri %1 benötigt install.sh"
+
+#: tools/kiri-update:563
+msgid "Kiri %1 needs packages or a one-time cleanup that takes sudo. Run: cd %2 && ./install.sh"
+msgstr "Kiri %1 benötigt Pakete oder eine einmalige Bereinigung mit sudo. Führen Sie aus: cd %2 && ./install.sh"
+
+#: tools/kiri-update:570
+msgid "Kiri %1 is installed. Log out and in so KWin loads the new effects."
+msgstr "Kiri %1 ist installiert. Melden Sie sich ab und wieder an, damit KWin die neuen Effekte lädt."
+
+#: tools/kiri-update:570
+msgid "Kiri updated"
+msgstr "Kiri wurde aktualisiert"
+
+#: tools/kiri-update:588
+msgid "KWin %1 needs packages that take sudo. Run: %2"
+msgstr "Für KWin %1 sind Pakete nötig, die sudo erfordern. Führen Sie aus: %2"
+
+#: tools/kiri-update:588
+msgid "Kiri's effects need a rebuild"
+msgstr "Die Effekte von Kiri müssen neu gebaut werden"
+
+#: tools/kiri-update:593
+msgid "Kiri's effects were not rebuilt"
+msgstr "Die Effekte von Kiri konnten nicht neu gebaut werden"
+
+#: tools/kiri-update:593
+msgid "Rebuilding for KWin %1 failed. Log: %2"
+msgstr "Das Neubauen für KWin %1 ist fehlgeschlagen. Protokoll: %2"
+
+#: tools/kiri-update:602
+msgid "Kiri's effects were rebuilt"
+msgstr "Die Effekte von Kiri wurden neu gebaut"
+
+#: tools/kiri-update:602
+msgid "Kiri's effects were rebuilt for KWin %1, log out and in"
+msgstr "Die Effekte von Kiri wurden für KWin %1 neu gebaut. Bitte melden Sie sich ab und wieder an."
+
+#: tools/kiri-update:616
+msgid "Kiri %1 is out"
+msgstr "Kiri %1 ist erschienen"
+
+#: tools/kiri-update:616
+msgid "You have Kiri %1. Update now?"
+msgstr "Sie haben Kiri %1. Jetzt aktualisieren?"

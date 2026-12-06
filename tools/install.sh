@@ -629,6 +629,31 @@ if [ "$(kreadconfig6 --file kwinrc --group Kiri-install --key modeSwitch)" != do
     w Kiri-install modeSwitch done
 fi
 
+# ---- translations -----------------------------------------------------------------------------------------------------
+# kiri.mo of every language goes to the user's locale folder: KWin's ki18n finds it there for the script (i18nd "kiri"), and
+# the effects and settings page that use the same domain. A release has them compiled in locale/; a git checkout (after make
+# package) has them too, else they are compiled from po/ when msgfmt is there.
+if ! $effects_only; then
+    step 97 "Installing the translations"
+    locale_src=$root/locale
+    if [ ! -d "$locale_src" ] && [ -d "$root/po" ] && command -v msgfmt >/dev/null 2>&1; then
+        locale_src=$(mktemp -d)
+        for po in "$root"/po/*.po; do
+            [ -f "$po" ] || continue
+            l=$(basename "$po" .po)
+            mkdir -p "$locale_src/$l/LC_MESSAGES"
+            msgfmt -o "$locale_src/$l/LC_MESSAGES/kiri.mo" "$po" 2>/dev/null || true
+        done
+    fi
+    for mo in "$locale_src"/*/LC_MESSAGES/kiri.mo; do
+        [ -f "$mo" ] || continue
+        l=$(basename "$(dirname "$(dirname "$mo")")")
+        mkdir -p "$data/locale/$l/LC_MESSAGES"
+        install -m 644 "$mo" "$data/locale/$l/LC_MESSAGES/kiri.mo"
+    done
+    if [ "$locale_src" != "$root/locale" ]; then rm -rf "$locale_src"; fi
+fi
+
 # ---- the switch: kiri-mode and its shortcut ------------------------------------------------------------------
 step 98 "Adding the kiri-mode command and its shortcut"
 bin=$HOME/.local/bin
@@ -715,6 +740,7 @@ if [ "$root" != "$rel" ] && [ "$here" != "$rel" ]; then
     rm -rf "$rel.new"
     mkdir -p "$rel.new/systemd"
     cp -r "$root/package" "$root/effect" "$root/effect-cpp" "$rel.new/"
+    [ -d "$root/locale" ] && cp -r "$root/locale" "$rel.new/"
     rm -rf "$rel.new/effect-cpp/build"
     cp -r "$(src_file man)" "$rel.new/man" 2>/dev/null || true
     for f in install.sh uninstall.sh kiri-mode niri2kiri.py kiri-update; do cp "$(src_file "$f")" "$rel.new/$f"; done

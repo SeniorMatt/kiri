@@ -85,7 +85,7 @@ function warpAfter(name: string, action: () => void) {
 function getShortcuts(world: World, actions: Actions): Shortcut[] {
     const shortcuts: Shortcut[] = getKeyBindings(world, actions).map(keyBinding => ({
         name: keyBinding.name,
-        description: keyBinding.description,
+        description: tr(keyBinding.description),
         defaultKeys: keyBinding.defaultKeys ?? [],
         action: warpAfter(keyBinding.name, keyBinding.action),
     }));
@@ -95,7 +95,7 @@ function getShortcuts(world: World, actions: Actions): Shortcut[] {
             const numKey = String(i + 1);
             shortcuts.push({
                 name: applyMacro(numKeyBinding.name, numKey),
-                description: applyMacro(numKeyBinding.description, numKey),
+                description: applyMacro(tr(numKeyBinding.description), numKey),
                 defaultKeys: numKeyBinding.defaultModifiers !== undefined && i < 9 ? [`${numKeyBinding.defaultModifiers}+${numKey}`] : [],
                 action: warpAfter(applyMacro(numKeyBinding.name, numKey), () => numKeyBinding.action(i)),
             });

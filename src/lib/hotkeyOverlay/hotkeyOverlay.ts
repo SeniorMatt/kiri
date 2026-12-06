@@ -22,23 +22,23 @@ namespace HotkeyOverlay {
     // niri's default list (src/ui/hotkey_overlay.rs) in its order and words, for Kiri's actions; niri's Quit and
     // Screenshot have no Kiri action
     const DEFAULTS: [string, string][] = [
-        ["show-hotkey-overlay", "Show Important Hotkeys"],
-        ["window-close", "Close Focused Window"],
-        ["focus-left", "Focus Column to the Left"],
-        ["focus-right", "Focus Column to the Right"],
-        ["column-move-left", "Move Column Left"],
-        ["column-move-right", "Move Column Right"],
-        ["desktop-next", "Switch Desktop Down"],
-        ["desktop-previous", "Switch Desktop Up"],
-        ["column-move-to-next-desktop", "Move Column to Desktop Down"],
-        ["column-move-to-previous-desktop", "Move Column to Desktop Up"],
-        ["cycle-preset-widths", "Switch Preset Column Widths"],
-        ["column-width-maximize", "Maximize Column"],
-        ["window-consume-or-expel-left", "Consume or Expel Window Left"],
-        ["window-consume-or-expel-right", "Consume or Expel Window Right"],
-        ["window-toggle-floating", "Move Window Between Floating and Tiling"],
-        ["window-switch-focus-floating-tiling", "Switch Focus Between Floating and Tiling"],
-        ["overview", "Open the Overview"],
+        ["show-hotkey-overlay", trNoop("Show Important Hotkeys")],
+        ["window-close", trNoop("Close Focused Window")],
+        ["focus-left", trNoop("Focus Column to the Left")],
+        ["focus-right", trNoop("Focus Column to the Right")],
+        ["column-move-left", trNoop("Move Column Left")],
+        ["column-move-right", trNoop("Move Column Right")],
+        ["desktop-next", trNoop("Switch Desktop Down")],
+        ["desktop-previous", trNoop("Switch Desktop Up")],
+        ["column-move-to-next-desktop", trNoop("Move Column to Desktop Down")],
+        ["column-move-to-previous-desktop", trNoop("Move Column to Desktop Up")],
+        ["cycle-preset-widths", trNoop("Switch Preset Column Widths")],
+        ["column-width-maximize", trNoop("Maximize Column")],
+        ["window-consume-or-expel-left", trNoop("Consume or Expel Window Left")],
+        ["window-consume-or-expel-right", trNoop("Consume or Expel Window Right")],
+        ["window-toggle-floating", trNoop("Move Window Between Floating and Tiling")],
+        ["window-switch-focus-floating-tiling", trNoop("Switch Focus Between Floating and Tiling")],
+        ["overview", trNoop("Open the Overview")],
     ];
 
     const MODIFIERS: [number, string][] = [
@@ -154,7 +154,7 @@ namespace HotkeyOverlay {
         };
         for (const [id, title] of DEFAULTS) {
             if (custom.get(id) !== null) {
-                add(...kiriRow(id, title));
+                add(...kiriRow(id, tr(title)));
             }
         }
         for (const [id, value] of custom) {
@@ -163,7 +163,7 @@ namespace HotkeyOverlay {
                 const description = String(info[1]);
                 const colon = description.indexOf(": ");
                 const own = colon < 0 ? description : description.substring(colon + 2);
-                add(...kiriRow(id, own.substring(0, 1).toUpperCase() + own.substring(1)));
+                add(...kiriRow(id, trLanguage() === "en" ? own.substring(0, 1).toUpperCase() + own.substring(1) : own));
             }
         }
         // programs: kglobalaccel's "_launch" of an application with a key that has Meta in it
@@ -182,7 +182,7 @@ namespace HotkeyOverlay {
                     continue;
                 }
                 const name = String(info[3]) || component;
-                programs.push({ id: id, title: typeof wanted === "string" && wanted !== "" ? wanted : "Spawn " + name, keys: keys[0], kiri: false, component: component });
+                programs.push({ id: id, title: typeof wanted === "string" && wanted !== "" ? wanted : trc("The title of a program's key in the hotkey overlay, like niri's \"Spawn\"; %1 is the name of the program", "Spawn %1", name), keys: keys[0], kiri: false, component: component });
             }
         }
         programs.sort((a, b) => a.title.localeCompare(b.title));
@@ -190,11 +190,20 @@ namespace HotkeyOverlay {
         return rows;
     }
 
-    // "Move: consume window into column (niri's x)" -> "Consume Window into Column": the style of niri's list
+    // the actions that only the effects trigger, not meant to be bound (their description starts with "Kiri internal")
+    function isInternal(id: string, description: string) {
+        return id.startsWith("gesture-hint-") || id === "window-drag-toggle-floating" || id === "view-scroll-pointer" || description.startsWith("Kiri internal");
+    }
+
+    // "Move: consume window into column (niri's x)" -> "Consume Window into Column": the style of niri's list; the
+    // English style only (other languages have their own rules for capitals)
     const SMALL_WORDS = new Set(["a", "an", "and", "as", "for", "from", "in", "into", "of", "on", "or", "the", "to", "with"]);
     export function overlayTitle(description: string): string {
         const colon = description.indexOf(": ");
         const text = (colon < 0 ? description : description.substring(colon + 2)).replace(/\s*\([^)]*\)/g, "");
+        if (trLanguage() !== "en") {
+            return text.substring(0, 1).toUpperCase() + text.substring(1);
+        }
         return text.split(" ").filter(word => word !== "")
             .map((word, i) => i > 0 && SMALL_WORDS.has(word) ? word : word.substring(0, 1).toUpperCase() + word.substring(1))
             .join(" ");
@@ -209,7 +218,7 @@ namespace HotkeyOverlay {
         for (const info of kiri) {
             const id = String(info[0]);
             const description = String(info[1]);
-            if (description.startsWith("Kiri internal") || all.some(row => row.id === id)) {
+            if (isInternal(id, description) || all.some(row => row.id === id)) {
                 continue;
             }
             const keys = displayKeys(infoKeys(info));

@@ -1013,7 +1013,17 @@ Item {
         onTriggered: qmlBase.saveState()
     }
 
+    // the texts of the script (src/lib/utils/i18n.ts) are looked up here: i18nd is KWin's ki18n, "kiri" the domain of Kiri's
+    // own messages (kiri.mo, installed by install.sh under the user's or the system's locale folder)
+    function translate(context, text, plural, count) {
+        if (plural !== "") {
+            return context !== "" ? i18ndcp("kiri", context, text, plural, count) : i18ndp("kiri", text, plural, count);
+        }
+        return context !== "" ? i18ndc("kiri", context, text) : i18nd("kiri", text);
+    }
+
     Component.onCompleted: {
+        Karousel.setTranslator(qmlBase.translate);
         if (qmlBase.kiriModeWanted()) {
             qmlBase.applyWindowSettings(false);
         }
@@ -1070,7 +1080,8 @@ Item {
         componentName: "plasma_workspace"
         eventId: "notification"
         title: "Kiri"
-        text: "Your Tiled Desktops regex is malformed, please review your Kiri configuration"
+        // i18n: a notification; the name in the text is the setting of the same name in Kiri's settings, translate it the same way
+        text: i18nd("kiri", "Your Tiled Desktops regex is malformed, please review your Kiri configuration")
         flags: Notification.Persistent
         urgency: Notification.HighUrgency
     }
@@ -1080,7 +1091,8 @@ Item {
         componentName: "plasma_workspace"
         eventId: "notification"
         title: "Kiri"
-        text: "Your Window Rules JSON is malformed, please review your Kiri configuration"
+        // i18n: a notification; the name in the text is the setting of the same name in Kiri's settings, translate it the same way
+        text: i18nd("kiri", "Your Window Rules JSON is malformed, please review your Kiri configuration")
         flags: Notification.Persistent
         urgency: Notification.HighUrgency
     }
@@ -1090,7 +1102,8 @@ Item {
         componentName: "plasma_workspace"
         eventId: "notification"
         title: "Kiri"
-        text: "Your preset widths are malformed, please review your Kiri configuration"
+        // i18n: a notification; the name in the text is the setting of the same name in Kiri's settings, translate it the same way
+        text: i18nd("kiri", "Your preset widths are malformed, please review your Kiri configuration")
         flags: Notification.Persistent
         urgency: Notification.HighUrgency
     }

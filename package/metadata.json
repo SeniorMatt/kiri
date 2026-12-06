@@ -3,6 +3,9 @@
     "KPlugin": {
         "Name": "Kiri",
         "Description": "Scrollable tiling like niri, a fork of Karousel",
+        "Description[ru]": "Прокручиваемая мозаика окон, как в niri (форк Karousel)",
+        "Description[uk]": "Прокручувані плитки вікон, як у niri (відгалуження Karousel)",
+        "Description[de]": "Scrollbares Kacheln wie in niri, ein Fork von Karousel",
         "Icon": "preferences-system-windows",
         "Authors": [{
             "Email": "peter.fajdiga@gmail.com",
