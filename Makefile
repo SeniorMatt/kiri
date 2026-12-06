@@ -49,6 +49,11 @@ package: build
 	sed -i 's#kwin/effects/configs/kcm_kiri#kwin/effects/configs/kcm_kwin4_genericscripted#' ./kiri-pkg-tmp/metadata.json
 	# it has no effects either: the settings page shows only what works without them, and says where the rest is
 	node ./tools/store-config-ui.mjs ./package/contents/ui/config.ui ./kiri-pkg-tmp/contents/ui/config.ui
+	# and it knows it is the light version: Edition.qml says so, and the popup that offers the full install comes with its launcher
+	sed -i 's#readonly property bool light: false#readonly property bool light: true#' ./kiri-pkg-tmp/contents/ui/Edition.qml
+	grep -q 'bool light: true' ./kiri-pkg-tmp/contents/ui/Edition.qml
+	mkdir -p ./kiri-pkg-tmp/contents/tools
+	cp ./tools/light/install-full.sh ./kiri-pkg-tmp/contents/tools/install-full.sh
 	cd ./kiri-pkg-tmp && zip -qr ../kiri_${subst .,_,${VERSION}}.kwinscript .
 	rm -rf ./kiri-pkg-tmp
 

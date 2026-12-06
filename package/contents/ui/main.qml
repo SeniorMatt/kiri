@@ -1186,6 +1186,37 @@ Item {
         }
     }
 
+    // The KDE Store build (Edition.qml says light) has no compiled effects: once, a popup offers the full install
+    Edition {
+        id: edition
+    }
+    Loader {
+        id: lightInstall
+        source: edition.light ? "LightInstall.qml" : ""
+        onLoaded: item.launcher = decodeURIComponent(Qt.resolvedUrl("../tools/install-full.sh").toString().replace(/^file:\/\//, ""))
+        onStatusChanged: {
+            if (status === Loader.Error) {
+                console.log("Kiri: the install offer could not be loaded");
+            }
+        }
+    }
+    // after the heal ticks: no Kiri effect has loaded by now, so none is installed
+    // (and not on top of the hotkey overlay, which opens by itself on a first start: it asks again 20 s later)
+    Timer {
+        interval: 20000
+        repeat: true
+        running: edition.light
+        onTriggered: {
+            if (hotkeyOverlay.item !== null && hotkeyOverlay.item.opened) {
+                return;
+            }
+            running = false;
+            if (lightInstall.item !== null && Object.keys(qmlBase.effectEverLoaded).length === 0) {
+                lightInstall.item.offerIfWanted();
+            }
+        }
+    }
+
     DBusCall {
         id: moveCursorToFocus
 

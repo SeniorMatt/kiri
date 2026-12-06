@@ -61,6 +61,12 @@ Scripts.
 > The store version is a lite version: only the KWin script. The overview, touchpad gestures, Kiri's own animations,
 > the rounded focus rings, `kiri-mode` and `niri2kiri` are missing, because the store can only ship the script. For
 > the full Kiri, use the AUR package or `install.sh` above.
+>
+> The store version offers the full install once, in a small popup: "Install full version" opens a terminal that
+> downloads the matching release from GitHub, checks its sha256 and runs `install.sh` (nothing runs before you press
+> the button). The full install replaces the store copy. If you remove the script from KWin Scripts later, the rest of
+> a full install (effects, `kiri-update`, its timers) removes itself a few minutes afterwards; `./uninstall.sh`
+> does it at once and keeps your settings unless you add `--purge`.
 
 ### After installing
 

@@ -78,6 +78,8 @@ Item {
         property bool shown: false
     }
     property bool skipSetting: true
+    // true while the window is up (the Store build's install offer waits for it to close)
+    readonly property bool opened: dialog.visible
 
     function showAtStartupIfWanted(skip) {
         skipSetting = skip;
