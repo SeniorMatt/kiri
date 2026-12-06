@@ -56,7 +56,11 @@ sed -i '/^"POT-Creation-Date:/d' "$out"
 sed -i '/^#, c-format$/d' "$out"
 
 if $check; then
-    cmp -s "$out" po/kiri.pot || { echo "i18n-extract: po/kiri.pot is out of date, run tools/i18n-extract.sh" >&2; exit 1; }
+    # only the texts count: gettext versions differ in flags, comments and line numbers (Nix has a newer one)
+    texts() { msgcat --no-location --no-wrap --sort-output "$1" | grep -E '^(msgctxt|msgid|msgid_plural) '; }
+    texts "$out" >"$tmp/new.txt"
+    texts po/kiri.pot >"$tmp/old.txt"
+    cmp -s "$tmp/new.txt" "$tmp/old.txt" || { echo "i18n-extract: po/kiri.pot is out of date, run tools/i18n-extract.sh" >&2; exit 1; }
     exit 0
 fi
 for po in po/*.po; do
