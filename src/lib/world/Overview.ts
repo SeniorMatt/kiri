@@ -15,6 +15,8 @@ class Overview {
     // end got lost never blocks the next one)
     private gestureCut: number | undefined = undefined;
     private lastGestureValue = -1;
+    // where the effect last said its progress is while it ran; a swipe that lands on a settling overview starts there (niri)
+    private polledProgress: number | null = null;
     private openedAt = 0;
     // the window being dragged out of a column: the layout keeps showing it in its place
     private dragged: { id: string, desktop: Desktop, col: number, index: number, win: any } | null = null;
@@ -163,6 +165,7 @@ class Overview {
         for (const event of Array.isArray(answer.events) ? answer.events : []) {
             changed = this.apply(event) || changed;
         }
+        this.polledProgress = answer.run === true && typeof answer.p === "number" ? answer.p : null;
         const wasOpen = this.open;
         if (this.gesture === null) {
             this.open = answer.open;
@@ -324,7 +327,8 @@ class Overview {
             if (plasmaEditMode() && !this.open) {
                 return;
             }
-            this.gesture = { id: id, start: this.open ? 1 : 0, pos: 0, history: [] };
+            const start = this.polledProgress !== null ? Math.max(0, Math.min(1, this.polledProgress)) : (this.open ? 1 : 0);
+            this.gesture = { id: id, start: start, pos: 0, history: [] };
             this.lastGestureValue = -1;
             this.lastLayout = this.buildLayout();
             overviewCall("gesture", JSON.stringify({ layout: JSON.parse(this.lastLayout) }));

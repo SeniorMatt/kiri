@@ -666,3 +666,19 @@ tests.register("Overview: a shortcut during an overview swipe ends that swipe", 
     const first = overviewCalls.find(c => c.member === "gesture");
     Assert.assert(first !== undefined);
 });
+
+tests.register("Overview: a swipe that lands on a settling overview starts from where it is (no jump)", 1, () => {
+    const config = getDefaultConfig();
+    const { qtMock, workspaceMock, world } = init(config);
+    workspaceMock.createClientsWithWidths(300, 300);
+    const swipe = (end: boolean, ev: number[][], id: number) => world.gestureRaw(JSON.stringify({ id: id, phase: "v", end: end, ev: ev, a: "o" }));
+
+    // an open swipe let go: the overview settles towards open, the effect is at 0.4 when the next swipe lands
+    swipe(false, [[1000, -30], [1010, -30], [1020, -30]], 1);
+    swipe(true, [[1030, 0]], 1);
+    world.overviewPoll(JSON.stringify({ open: true, run: true, p: 0.4, events: [] }));
+    overviewCalls.length = 0;
+    swipe(false, [[2000, 3]], 2);
+    const value = JSON.parse(overviewCalls.filter(c => c.member === "gesture").map(c => c.arg).filter(a => a.includes("\"p\""))[0]).p;
+    Assert.assert(Math.abs(value - 0.4) < 0.1, { message: "the swipe continues from the settling progress 0.4, not from fully open: " + value });
+});
