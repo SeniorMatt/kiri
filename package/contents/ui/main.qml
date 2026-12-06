@@ -1229,18 +1229,19 @@ Item {
             }
         }
     }
-    // after the heal ticks: no Kiri effect has loaded by now, so none is installed
-    // (and not on top of the hotkey overlay, which opens by itself on a first start: it asks again 20 s later)
+    // right after the start: install-full.sh status looks at the disk for the effects, there is no need to wait for them to load
+    // (and not on top of the hotkey overlay, which opens by itself on a first start: it asks again once that is closed)
     Timer {
-        interval: 20000
+        interval: 1500
         repeat: true
         running: edition.light
         onTriggered: {
             if (hotkeyOverlay.item !== null && hotkeyOverlay.item.opened) {
+                interval = 500;
                 return;
             }
             running = false;
-            if (lightInstall.item !== null && Object.keys(qmlBase.effectEverLoaded).length === 0) {
+            if (lightInstall.item !== null) {
                 lightInstall.item.offerIfWanted();
             }
         }
