@@ -1178,14 +1178,14 @@ void SwipeEffect::releaseDrag(bool cancelled)
     m_drag.releaseOffset = dragOffset(m_drag.window);
     m_drag.state = DragVis::State::Release;
     m_drag.since = nowSeconds();
-    // the window keeps the fingers' velocity into the settle: the offset shrinks by (v . o) / |o|^2 per second at the start
+    // the window keeps the fingers' velocity into the settle: the offset (a multiplier going 1 to 0) changes by (v . o) / |o|^2 per second at the start: it keeps growing while the fingers flew away from the place
     double velocity = 0.0;
     const double len2 = m_drag.releaseOffset.x() * m_drag.releaseOffset.x() + m_drag.releaseOffset.y() * m_drag.releaseOffset.y();
     if (len2 > 1.0 && m_drag.trail.size() >= 2 && std::abs(m_drag.trail.last().first - m_drag.trail.first().first) > 0.005
         && nowSeconds() - m_drag.trail.last().first < 0.06) {
         const double dt = m_drag.trail.last().first - m_drag.trail.first().first;
         const QPointF v = (m_drag.trail.last().second - m_drag.trail.first().second) / dt;
-        velocity = -std::clamp((v.x() * m_drag.releaseOffset.x() + v.y() * m_drag.releaseOffset.y()) / len2, -30.0, 30.0);
+        velocity = std::clamp((v.x() * m_drag.releaseOffset.x() + v.y() * m_drag.releaseOffset.y()) / len2, -30.0, 30.0);
     }
     m_drag.spring = NiriAnim::gestureSpring(NiriAnim::config().windowMovement, 1.0, 0.0, velocity);
     effects->addRepaintFull();
