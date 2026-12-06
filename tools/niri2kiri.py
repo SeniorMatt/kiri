@@ -22,6 +22,12 @@ from pathlib import Path
 PROG = "niri2kiri"
 
 
+def tr_noop(text):
+    """Marks a text for translation (tools/i18n-extract.sh) and returns it as it is: the lines are English here, the settings
+    page translates the reasons it shows (the text after the last ": " of a line), so a program that reads them still can."""
+    return text
+
+
 def die(message, code=1):
     """A runtime failure: one line on stderr, exit status 1."""
     print(f"{PROG}: {message}", file=sys.stderr)
@@ -222,34 +228,34 @@ def convert_pointer_key(niri_key, mod="Meta"):
 
 # why a niri action has no Kiri action (a regex on the name, the reason that is told)
 UNMAPPED = [
-    (r"^(spawn|spawn-sh)$", "starts a program: a Plasma command shortcut (tools/niri2kiri.py --apply makes them)"),
-    (r"^screenshot", "screenshots are Spectacle's"),
-    (r"^(quit|suspend|power-off-monitors|power-on-monitors|change-vt|toggle-touchpad|do-screen-transition)$", "session and hardware actions are Plasma's"),
-    (r"^switch-layout$", "keyboard layouts are Plasma's"),
-    (r"^toggle-keyboard-shortcuts-inhibit$", "KWin has its own shortcut inhibit key"),
-    (r"^(set-dynamic-cast|clear-dynamic-cast|stop-cast)", "screencast targets are Plasma's"),
-    (r"^(toggle-debug-tint|debug-toggle)", "niri renderer debugging"),
-    (r"monitor", "monitors are numbered by position, not named, and workspaces are not tied to a monitor (the nearest are focus-monitor-*, move-*-to-monitor-* and screen-switch)"),
-    (r"^(focus-workspace|move-(window|column)-to-workspace)$", "this workspace reference is not mapped (a name with focus=false, or more than 12 names)"),
-    (r"-by-id$|^focus-window$|^load-config-file$|^mru-", "IPC and window switcher actions cannot be bound"),
+    (r"^(spawn|spawn-sh)$", tr_noop("starts a program: a Plasma command shortcut (tools/niri2kiri.py --apply makes them)")),
+    (r"^screenshot", tr_noop("screenshots are Spectacle's")),
+    (r"^(quit|suspend|power-off-monitors|power-on-monitors|change-vt|toggle-touchpad|do-screen-transition)$", tr_noop("session and hardware actions are Plasma's")),
+    (r"^switch-layout$", tr_noop("keyboard layouts are Plasma's")),
+    (r"^toggle-keyboard-shortcuts-inhibit$", tr_noop("KWin has its own shortcut inhibit key")),
+    (r"^(set-dynamic-cast|clear-dynamic-cast|stop-cast)", tr_noop("screencast targets are Plasma's")),
+    (r"^(toggle-debug-tint|debug-toggle)", tr_noop("niri renderer debugging")),
+    (r"monitor", tr_noop("monitors are numbered by position, not named, and workspaces are not tied to a monitor (the nearest are focus-monitor-*, move-*-to-monitor-* and screen-switch)")),
+    (r"^(focus-workspace|move-(window|column)-to-workspace)$", tr_noop("this workspace reference is not mapped (a name with focus=false, or more than 12 names)")),
+    (r"-by-id$|^focus-window$|^load-config-file$|^mru-", tr_noop("IPC and window switcher actions cannot be bound")),
 ]
 
 
 def unmapped_reason(name, args):
-    return next((reason for regex, reason in UNMAPPED if re.search(regex, name)), "Kiri has no such action")
+    return next((reason for regex, reason in UNMAPPED if re.search(regex, name)), tr_noop("Kiri has no such action"))
 
 
 def key_reason(niri_key):
     trigger = niri_key.split("+")[-1]
     if re.match(r"TouchpadScroll", trigger):
-        return "touchpad scrolling gives KWin no ticks to bind"
+        return tr_noop("touchpad scrolling gives KWin no ticks to bind")
     if re.match(r"TabletStylusButton", trigger):
-        return "stylus buttons have no KWin hook"
+        return tr_noop("stylus buttons have no KWin hook")
     if re.fullmatch(r"Mod|Super|Ctrl|Control|Shift|Alt|Win", trigger, re.I):
-        return "a modifier on its own cannot be bound"
+        return tr_noop("a modifier on its own cannot be bound")
     if re.match(r"XF86", trigger, re.I):
-        return "media and hardware keys are Plasma's (tools/niri2kiri.py --apply makes command shortcuts of the spawn ones)"
-    return "key or modifier Kiri does not know"
+        return tr_noop("media and hardware keys are Plasma's (tools/niri2kiri.py --apply makes command shortcuts of the spawn ones)")
+    return tr_noop("key or modifier Kiri does not know")
 
 
 # ---- KDL parsing: a node is (name, args, props, children) ----
@@ -492,7 +498,7 @@ def read_binds(path, mod="Meta", nodes=None):
                 kiri_key = convert_key(key, mod)
                 pointer_key = convert_pointer_key(key, mod) if kiri_key is None else None
                 if name == "release":
-                    skipped.append(f"bind {key} release: release actions cannot be bound (kglobalaccel gets no key release)")
+                    skipped.append(f"bind {key} release: " + tr_noop("release actions cannot be bound (kglobalaccel gets no key release)"))
                 elif action is None:
                     skipped.append(f"{description}: {reason or unmapped_reason(name, args)}")
                 elif kiri_key is not None:
@@ -1135,44 +1141,44 @@ MAPPED_OPTIONS = {
 }
 LOOKED_INTO = ["layout", "input", "gestures", "window-rule", "overview", "animations", "hotkey-overlay", "debug"]
 SKIPPED_OPTIONS = {
-    "include": "KWin scripts cannot read files (tools/niri2kiri.py follows includes)",
-    "output": "only its layout, background-color, backdrop-color and hot-corners are mapped; the display setup is Plasma's (Display settings)",
-    "spawn-at-startup": "programs start with Plasma's autostart",
-    "spawn-sh-at-startup": "programs start with Plasma's autostart",
-    "screenshot-path": "screenshots are Spectacle's",
-    "layer-rule": "layer-shell surfaces (panels, wallpapers) are Plasma's",
-    "debug": "niri debug options",
-    "environment": "environment variables belong to Plasma (~/.config/plasma-workspace/env)",
-    "cursor": "the cursor theme is Plasma's",
-    "clipboard": "the clipboard is Klipper's",
-    "xwayland-satellite": "KWin runs XWayland itself",
-    "switch-events": "KWin scripts get no switch events",
-    "recent-windows": "Alt+Tab is KWin's Task Switcher",
-    "config-notification": "KWin scripts have no config reload notice",
-    "input/keyboard": "Plasma's Keyboard settings (tools/niri2kiri.py --input writes them)",
-    "input/touchpad": "Plasma's Touchpad settings (tools/niri2kiri.py --input writes them)",
-    "input/mouse": "Plasma's Mouse settings",
-    "input/trackpoint": "Plasma's Mouse settings",
-    "input/trackball": "Plasma's Mouse settings",
-    "input/touch": "Plasma's Touchscreen settings",
-    "input/tablet": "Plasma's Drawing Tablet settings",
-    "input/mod-key-nested": "only used when niri runs inside another window",
-    "overview/zoom": "not configurable yet",
-    "overview/backdrop-color": "not configurable yet",
-    "overview/workspace-shadow": "not configurable yet",
-    "animations/config-notification-open-close": "KWin scripts have no config reload notice to animate",
-    "animations/exit-confirmation-open-close": "Kiri has no exit confirmation dialog",
-    "animations/screenshot-ui-open": "the screenshot UI is Spectacle's",
-    "animations/recent-windows-close": "Alt+Tab is KWin's Task Switcher",
-    "window-rule/open-on-output": "Kiri has one layout for all screens",
-    "window-rule/on-xdg-activate": "KWin's focus stealing prevention decides",
-    "window-rule/block-out-from": "KWin cannot hide a window from screen casts",
-    "window-rule/variable-refresh-rate": "adaptive sync is set per output in Plasma's Display settings",
-    "window-rule/scroll-factor": "Plasma's input settings; KWin has no per-window scroll scaling",
-    "window-rule/pinch-sensitivity": "Plasma's input settings",
-    "window-rule/tiled-state": "KWin gives scripts no xdg tiled state",
-    "window-rule/background-effect": "the blur effect has no per-window script setting",
-    "window-rule/popups": "KWin draws popups itself",
+    "include": tr_noop("KWin scripts cannot read files (tools/niri2kiri.py follows includes)"),
+    "output": tr_noop("only its layout, background-color, backdrop-color and hot-corners are mapped; the display setup is Plasma's (Display settings)"),
+    "spawn-at-startup": tr_noop("programs start with Plasma's autostart"),
+    "spawn-sh-at-startup": tr_noop("programs start with Plasma's autostart"),
+    "screenshot-path": tr_noop("screenshots are Spectacle's"),
+    "layer-rule": tr_noop("layer-shell surfaces (panels, wallpapers) are Plasma's"),
+    "debug": tr_noop("niri debug options"),
+    "environment": tr_noop("environment variables belong to Plasma (~/.config/plasma-workspace/env)"),
+    "cursor": tr_noop("the cursor theme is Plasma's"),
+    "clipboard": tr_noop("the clipboard is Klipper's"),
+    "xwayland-satellite": tr_noop("KWin runs XWayland itself"),
+    "switch-events": tr_noop("KWin scripts get no switch events"),
+    "recent-windows": tr_noop("Alt+Tab is KWin's Task Switcher"),
+    "config-notification": tr_noop("KWin scripts have no config reload notice"),
+    "input/keyboard": tr_noop("Plasma's Keyboard settings (tools/niri2kiri.py --input writes them)"),
+    "input/touchpad": tr_noop("Plasma's Touchpad settings (tools/niri2kiri.py --input writes them)"),
+    "input/mouse": tr_noop("Plasma's Mouse settings"),
+    "input/trackpoint": tr_noop("Plasma's Mouse settings"),
+    "input/trackball": tr_noop("Plasma's Mouse settings"),
+    "input/touch": tr_noop("Plasma's Touchscreen settings"),
+    "input/tablet": tr_noop("Plasma's Drawing Tablet settings"),
+    "input/mod-key-nested": tr_noop("only used when niri runs inside another window"),
+    "overview/zoom": tr_noop("not configurable yet"),
+    "overview/backdrop-color": tr_noop("not configurable yet"),
+    "overview/workspace-shadow": tr_noop("not configurable yet"),
+    "animations/config-notification-open-close": tr_noop("KWin scripts have no config reload notice to animate"),
+    "animations/exit-confirmation-open-close": tr_noop("Kiri has no exit confirmation dialog"),
+    "animations/screenshot-ui-open": tr_noop("the screenshot UI is Spectacle's"),
+    "animations/recent-windows-close": tr_noop("Alt+Tab is KWin's Task Switcher"),
+    "window-rule/open-on-output": tr_noop("Kiri has one layout for all screens"),
+    "window-rule/on-xdg-activate": tr_noop("KWin's focus stealing prevention decides"),
+    "window-rule/block-out-from": tr_noop("KWin cannot hide a window from screen casts"),
+    "window-rule/variable-refresh-rate": tr_noop("adaptive sync is set per output in Plasma's Display settings"),
+    "window-rule/scroll-factor": tr_noop("Plasma's input settings; KWin has no per-window scroll scaling"),
+    "window-rule/pinch-sensitivity": tr_noop("Plasma's input settings"),
+    "window-rule/tiled-state": tr_noop("KWin gives scripts no xdg tiled state"),
+    "window-rule/background-effect": tr_noop("the blur effect has no per-window script setting"),
+    "window-rule/popups": tr_noop("KWin draws popups itself"),
 }
 
 
@@ -1182,7 +1188,8 @@ def report_unmapped(nodes, warn):
     def visit(path):
         if path not in seen and path not in MAPPED_OPTIONS:
             seen.add(path)
-            warn(f"{path}: {SKIPPED_OPTIONS.get(path, 'not supported by Kiri')}")
+            reason = SKIPPED_OPTIONS.get(path, tr_noop("not supported by Kiri"))
+            warn(f"{path}: {reason}")
     for node in nodes:
         if node[0] in LOOKED_INTO and node[0] not in SKIPPED_OPTIONS:
             for c in node[3]:
@@ -1288,7 +1295,7 @@ def layout_settings(blocks, out, warn, base=None, where="layout"):
             s = child(struts_node, side)
             out["gapsOuter" + side.title()] = gap + (number(s[1]) or 0 if s else 0)
     elif struts_node:
-        warn("layout/struts: ignored without gaps (Kiri's gaps default is 16, niri's too, so add 'gaps 16' to use them)")
+        warn(tr_noop("layout/struts: ignored without gaps (Kiri's gaps default is 16, niri's too, so add 'gaps 16' to use them)"))
     if L("center-focused-column"):
         mode = (L("center-focused-column")[1] or ["never"])[0]
         modes = {"never": "scrollingLazy", "always": "scrollingCentered", "on-overflow": "scrollingOnOverflow"}
@@ -1368,7 +1375,7 @@ def read_settings_inner(nodes, warn):
     if declared:
         out["namedDesktops"] = json.dumps(declared, separators=(",", ":"))
         if any(child(node, "open-on-output") for node in find(nodes, "workspace")):
-            warn("workspace blocks: open-on-output is not mapped (the names are)")
+            warn(tr_noop("workspace blocks: open-on-output is not mapped (the names are)"))
     # niri: the layout {} of a workspace and of an output are merged over the global one (output first, workspace last)
     global_gaps = (number(L("gaps")[1]) if L("gaps") else None)
     global_gaps = (16 if global_gaps is None else global_gaps, L("struts"))
@@ -1490,7 +1497,7 @@ def read_settings_inner(nodes, warn):
     if rules:
         base = default_rules()
         if base is None:
-            warn("could not read Kiri's default windowRules, yours replace them")
+            warn(tr_noop("could not read Kiri's default windowRules, yours replace them"))
         out["windowRules"] = json.dumps(rules + (base or []), separators=(",", ":"))
     return out
 

@@ -28,9 +28,9 @@ using KiriListEditor::modifierTable;
 inline const QList<Named> &triggerTable()
 {
     static const QList<Named> table = {
-        {"Left", "Swipe left"}, {"Right", "Swipe right"}, {"Up", "Swipe up"}, {"Down", "Swipe down"},
-        {"Horizontal", "Swipe left or right"}, {"Vertical", "Swipe up or down"}, {"Any", "Swipe any direction"},
-        {"PinchIn", "Pinch in"}, {"PinchOut", "Pinch out"},
+        {"Left", QT_TR_NOOP("Swipe left")}, {"Right", QT_TR_NOOP("Swipe right")}, {"Up", QT_TR_NOOP("Swipe up")}, {"Down", QT_TR_NOOP("Swipe down")},
+        {"Horizontal", QT_TR_NOOP("Swipe left or right")}, {"Vertical", QT_TR_NOOP("Swipe up or down")}, {"Any", QT_TR_NOOP("Swipe any direction")},
+        {"PinchIn", QT_TR_NOOP("Pinch in")}, {"PinchOut", QT_TR_NOOP("Pinch out")},
     };
     return table;
 }

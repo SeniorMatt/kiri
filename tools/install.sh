@@ -218,13 +218,13 @@ dep_hint() {
     $nixos && { echo "nix develop (or nix-shell) in a git checkout of Kiri, then KIRI_SKIP_SYSTEM_CHECKS=1 ./install.sh"; return; }
     case " $distro " in
         *" arch "*|*" cachyos "*|*" manjaro "*|*" endeavouros "*)
-            echo "sudo pacman -S --needed base-devel cmake extra-cmake-modules kwin libepoxy qt6-base qt6-tools kconfig kconfigwidgets kcmutils kcoreaddons kglobalaccel kxmlgui kwindowsystem qt6-declarative wayland libdrm vulkan-headers" ;;
+            echo "sudo pacman -S --needed base-devel cmake extra-cmake-modules kwin libepoxy qt6-base qt6-tools kconfig kconfigwidgets kcmutils kcoreaddons kglobalaccel ki18n kxmlgui kwindowsystem qt6-declarative wayland libdrm vulkan-headers" ;;
         *" fedora "*|*" rhel "*)
-            echo "sudo dnf install cmake gcc-c++ make extra-cmake-modules kwin-devel kdecoration-devel kf6-kconfig-devel kf6-kconfigwidgets-devel kf6-kcmutils-devel kf6-kcoreaddons-devel kf6-kglobalaccel-devel kf6-kxmlgui-devel libepoxy-devel libdrm-devel vulkan-headers qt6-qtbase-devel qt6-qttools-devel kf6-kpackage" ;;
+            echo "sudo dnf install cmake gcc-c++ make extra-cmake-modules kwin-devel kdecoration-devel kf6-kconfig-devel kf6-kconfigwidgets-devel kf6-kcmutils-devel kf6-kcoreaddons-devel kf6-kglobalaccel-devel kf6-ki18n-devel kf6-kxmlgui-devel libepoxy-devel libdrm-devel vulkan-headers qt6-qtbase-devel qt6-qttools-devel kf6-kpackage" ;;
         *" suse "*|*" opensuse "*|*" opensuse-tumbleweed "*)
-            echo "sudo zypper install cmake gcc-c++ make kf6-extra-cmake-modules kwin6-devel kdecoration6-devel kf6-kconfig-devel kf6-kconfigwidgets-devel kf6-kcmutils-devel kf6-kcoreaddons-devel kf6-kglobalaccel-devel kf6-kxmlgui-devel libepoxy-devel libdrm-devel vulkan-headers qt6-base-devel qt6-uitools-devel qt6-declarative-devel kf6-kwindowsystem-devel qt6-tools-qdbus kf6-kpackage kwin6" ;;
+            echo "sudo zypper install cmake gcc-c++ make kf6-extra-cmake-modules kwin6-devel kdecoration6-devel kf6-kconfig-devel kf6-kconfigwidgets-devel kf6-kcmutils-devel kf6-kcoreaddons-devel kf6-kglobalaccel-devel kf6-ki18n-devel kf6-kxmlgui-devel libepoxy-devel libdrm-devel vulkan-headers qt6-base-devel qt6-uitools-devel qt6-declarative-devel kf6-kwindowsystem-devel qt6-tools-qdbus kf6-kpackage kwin6" ;;
         *" debian "*|*" ubuntu "*|*" neon "*)
-            echo "sudo apt install build-essential cmake extra-cmake-modules kwin-dev libkdecorations3-dev libkf6config-dev libkf6configwidgets-dev libkf6kcmutils-dev libkf6coreaddons-dev libkf6globalaccel-dev libkf6xmlgui-dev libepoxy-dev libdrm-dev libvulkan-dev pkgconf qt6-base-dev qt6-tools-dev kpackagetool6 qdbus-qt6" ;;
+            echo "sudo apt install build-essential cmake extra-cmake-modules kwin-dev libkdecorations3-dev libkf6config-dev libkf6configwidgets-dev libkf6kcmutils-dev libkf6coreaddons-dev libkf6globalaccel-dev libkf6i18n-dev libkf6xmlgui-dev libepoxy-dev libdrm-dev libvulkan-dev pkgconf qt6-base-dev qt6-tools-dev kpackagetool6 qdbus-qt6" ;;
         *" nixos "*)
             echo "use nix develop or nix-shell in the repo (flake.nix / shell.nix provided)" ;;
         *) echo "install cmake, a C++ compiler, extra-cmake-modules, the KWin and KDecoration development packages, KF6 Config, ConfigWidgets, KCMUtils and CoreAddons, libepoxy, the Vulkan headers and Qt6 base and UiTools development files" ;;
@@ -373,7 +373,7 @@ if $build && [ -d "$cpp" ]; then
         if command -v pacman >/dev/null 2>&1; then
             bar_clear
             echo "Installing build tools and KWin headers (sudo pacman -S --needed) ..."
-            $SUDO pacman -S --needed --noconfirm base-devel cmake extra-cmake-modules kwin libepoxy qt6-base qt6-tools kconfig kconfigwidgets kcmutils kcoreaddons kglobalaccel kxmlgui kwindowsystem qt6-declarative wayland libdrm vulkan-headers
+            $SUDO pacman -S --needed --noconfirm base-devel cmake extra-cmake-modules kwin libepoxy qt6-base qt6-tools kconfig kconfigwidgets kcmutils kcoreaddons kglobalaccel ki18n kxmlgui kwindowsystem qt6-declarative wayland libdrm vulkan-headers
         else
             bar_clear
             echo "Missing:$missing. Skipping the compiled effects; to build them, run" >&2
@@ -421,7 +421,7 @@ S=sudo
 echo KIRI-PHASE deps
 case $family in
     fedora)
-        pkgs="cmake gcc-c++ make extra-cmake-modules kdecoration-devel kf6-kconfig-devel kf6-kconfigwidgets-devel kf6-kcmutils-devel kf6-kcoreaddons-devel kf6-kglobalaccel-devel kf6-kxmlgui-devel libepoxy-devel libdrm-devel qt6-qtbase-devel qt6-qttools-devel kf6-kpackage"
+        pkgs="cmake gcc-c++ make extra-cmake-modules kdecoration-devel kf6-kconfig-devel kf6-kconfigwidgets-devel kf6-kcmutils-devel kf6-kcoreaddons-devel kf6-kglobalaccel-devel kf6-ki18n-devel kf6-kxmlgui-devel libepoxy-devel libdrm-devel qt6-qtbase-devel qt6-qttools-devel kf6-kpackage"
         if ! $S dnf install -y --setopt=install_weak_deps=False $pkgs "kwin-devel-$want"; then
             $S dnf install -y --setopt=install_weak_deps=False $pkgs kwin-devel
             # the repos only keep the newest KWin, so a host a week behind (atomic stable images) gets its exact build
@@ -440,11 +440,11 @@ case $family in
             fi
         fi ;;
     suse)
-        pkgs="cmake gcc-c++ make kf6-extra-cmake-modules kdecoration6-devel kf6-kconfig-devel kf6-kconfigwidgets-devel kf6-kcmutils-devel kf6-kcoreaddons-devel kf6-kglobalaccel-devel kf6-kxmlgui-devel libepoxy-devel libdrm-devel qt6-base-devel qt6-uitools-devel qt6-declarative-devel kf6-kwindowsystem-devel qt6-tools-qdbus kf6-kpackage"
+        pkgs="cmake gcc-c++ make kf6-extra-cmake-modules kdecoration6-devel kf6-kconfig-devel kf6-kconfigwidgets-devel kf6-kcmutils-devel kf6-kcoreaddons-devel kf6-kglobalaccel-devel kf6-ki18n-devel kf6-kxmlgui-devel libepoxy-devel libdrm-devel qt6-base-devel qt6-uitools-devel qt6-declarative-devel kf6-kwindowsystem-devel qt6-tools-qdbus kf6-kpackage"
         $S zypper --non-interactive install --no-recommends $pkgs "kwin6-devel=$want" ||
             $S zypper --non-interactive install --no-recommends $pkgs kwin6-devel ;;
     arch)
-        $S pacman -Syu --needed --noconfirm base-devel cmake extra-cmake-modules kwin libepoxy qt6-base qt6-tools kconfig kconfigwidgets kcmutils kcoreaddons kglobalaccel kxmlgui kwindowsystem qt6-declarative wayland libdrm vulkan-headers ;;
+        $S pacman -Syu --needed --noconfirm base-devel cmake extra-cmake-modules kwin libepoxy qt6-base qt6-tools kconfig kconfigwidgets kcmutils kcoreaddons kglobalaccel ki18n kxmlgui kwindowsystem qt6-declarative wayland libdrm vulkan-headers ;;
 esac
 have=
 for c in /usr/lib*/cmake/KWin/KWinConfigVersion.cmake /usr/lib/*/cmake/KWin/KWinConfigVersion.cmake; do

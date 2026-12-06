@@ -29,11 +29,26 @@ inline Schema matchSchema()
     };
 }
 
+// "Active color", "Inactive gradient" ...: whole texts, so that a translation can put the words in its own order
+inline QString stateLabel(const QString &state, bool gradient)
+{
+    if (state == QLatin1String("active")) {
+        return gradient ? tr("Active gradient") : tr("Active color");
+    }
+    if (state == QLatin1String("inactive")) {
+        return gradient ? tr("Inactive gradient") : tr("Inactive color");
+    }
+    if (state == QLatin1String("urgent")) {
+        return gradient ? tr("Urgent gradient") : tr("Urgent color");
+    }
+    return state.left(1).toUpper() + state.mid(1) + (gradient ? QStringLiteral(" gradient") : QStringLiteral(" color"));
+}
+
 inline Schema colorsOf(const QStringList &names)
 {
     Schema s;
     for (const QString &n : names) {
-        s << colorField(n + QStringLiteral("Color"), n.left(1).toUpper() + n.mid(1) + tr(" color"));
+        s << colorField(n + QStringLiteral("Color"), stateLabel(n, false));
     }
     return s;
 }
@@ -42,7 +57,7 @@ inline Schema gradientsOf(const QStringList &names)
 {
     Schema s;
     for (const QString &n : names) {
-        s << textField(n + QStringLiteral("Gradient"), n.left(1).toUpper() + n.mid(1) + tr(" gradient"),
+        s << textField(n + QStringLiteral("Gradient"), stateLabel(n, true),
                        tr("A gradient as in the Appearance tab"));
     }
     return s;

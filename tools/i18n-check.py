@@ -6,21 +6,24 @@ from collections import Counter
 
 # words of niri's configuration and Kiri's settings that stay as they are, besides every lowercase-hyphenated word
 KEYWORDS = [
-    "spring", "ease-out-expo", "ease-out-cubic", "cubic-bezier", "window-rule", "app-id", "title", "regex",
+    "ease-out-expo", "ease-out-cubic", "cubic-bezier", "window-rule", "app-id", "title", "regex",
     "Meta", "Ctrl", "Alt", "Shift", "Mod", "WheelScrollDown", "WheelScrollUp", "WheelScrollLeft", "WheelScrollRight",
     "MouseBack", "MouseForward", "JSON", "KDL", "sudo", "install.sh", "kiri-update", "kiri-mode", "qdbus6", "kwinrc",
 ]
 PRODUCTS = ["Kiri", "niri", "KWin", "KDE", "Plasma", "Karousel"]
 # hyphenated English words that are prose, not niri words
-PROSE = {"previous-used", "full-screen", "one-time", "log-out", "re-read"}
+PROSE = {"previous-used", "full-screen", "one-time", "log-out", "re-read", "see-through", "three-finger", "four-finger", "two-finger",
+         "edge-to-edge", "screen-edge", "re-fullscreen", "top-left", "cross-fade", "open-floating", "set-up", "built-in", "per-window"}
 # texts that are not texts (the language code of the translation)
 SKIP = {"en"}
+# a translation may show the key names the way KDE shows them in that language (the key itself is stored in English)
+KEY_LABELS = {"de": {"Ctrl": "Strg", "Shift": "Umschalt"}}
 # translatable although they are on KEYWORDS (a word of the sentence, not a value of the configuration)
 TRANSLATABLE_KEYWORDS = {"regex", "title"}
 
-PLACEHOLDER = re.compile(r"%\d+|\{\}|</?[a-zA-Z][^>]*>|\\n")
+PLACEHOLDER = re.compile(r"%\d+|\{\}|</?(?:b|i|u|br|p|a|code|tt|html|span|font|table|tr|td)\b[^>]*>|\\n")
 HYPHENATED = re.compile(r"(?<![\w-])[a-z]+(?:-[a-z0-9]+)+(?![\w-])")
-MODKEY = re.compile(r"\b(?:Mod|Meta|Ctrl|Alt|Shift|Super)\+[A-Za-z0-9_]+")
+MODKEY = re.compile(r"\b(?:Mod|Meta|Ctrl|Alt|Shift|Super)\+(?:[A-Z][A-Za-z0-9_]*|\d|F\d+|[/?!])")
 
 
 def unquote(parts):
@@ -67,6 +70,8 @@ def tokens(source):
             continue
         if re.search(r"(?<![\w-])" + re.escape(k) + r"(?![\w-])", source):
             found.append(k)
+    if re.search(r"\bspring(?= [A-Z0-9])", source):  # the keyword of niri's animation format, not the physical spring
+        found.append("spring ")
     for p in PRODUCTS:
         if re.search(r"\b" + p + r"\b", source):
             found.append(p)
@@ -75,9 +80,15 @@ def tokens(source):
 
 def main(path):
     bad = 0
+    lang = path.rsplit("/", 1)[-1].split(".")[0]
     for e in parse(path):
         mid = e.get("msgid", "")
         if mid == "" or mid in SKIP:
+            continue
+        if mid in KEY_LABELS.get(lang, {}):
+            if e.get("msgstr") != KEY_LABELS[lang][mid]:
+                bad += 1
+                print("FAIL %s: %r should be %r" % (path, mid, KEY_LABELS[lang][mid]))
             continue
         sources = [mid] + ([e["msgid_plural"]] if "msgid_plural" in e else [])
         strs = [v for k, v in e.items() if k.startswith("msgstr")]
@@ -92,9 +103,11 @@ def main(path):
             for t in tokens(mid):
                 if t not in s:
                     problems.append("lost %r" % t)
+            if re.search(r"(?<!&)&(?!&)", s.replace("&&", "")) and not re.search(r"(?<!&)&(?!&)", mid.replace("&&", "")):
+                problems.append("a single & would become a keyboard mnemonic (write && for an ampersand)")
             if ": " in mid and ": " not in s:
                 problems.append('lost ": "')
-            if s.strip() != s or "  " in s:
+            if s[:1].isspace() != mid[:1].isspace() or s[-1:].isspace() != mid[-1:].isspace() or ("  " in s and "  " not in mid):
                 problems.append("stray spaces")
             if problems:
                 bad += 1
