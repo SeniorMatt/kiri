@@ -2,7 +2,7 @@
 """Real-application survey, run INSIDE the container by `start.sh` (DRIVER=apps.py, XWL=1): starts each app next to
 two ordinary tiled windows, waits, prints the window list (STINV) and the number of geometry changes (STGEO) so a
 resize loop or a wrongly tiled / floated window shows up.   start.sh apps.py name [name...]   (no names: all)"""
-import subprocess, os, re, sys, time, json
+import subprocess, os, re, sys, time, json, shlex
 
 ST = os.environ.get('ST', '/st')
 XR = '/tmp/xdgst'
@@ -27,11 +27,25 @@ APPS = {
     'xterm': ('xterm', xenv), 'xeyes': ('xeyes', xenv), 'glxgears': ('glxgears', xenv),
     'xterm-fs': ('xterm -fullscreen', xenv),
     'mpv-fs': ('mpv --fs --force-window=yes --idle=yes --vo=gpu --gpu-context=wayland', env),
+    'mpv-wl': ('mpv --force-window=yes --idle=yes', env),
     'mpv': ('mpv --force-window=yes --idle=yes --vo=x11 --no-config', xenv),
     'zenity': ('zenity --info --text=hello', env),
     'zenity-file': ('zenity --file-selection', env),
     'kdialog': ('kdialog --msgbox hello', env),
     'kdialog-file': ('kdialog --getopenfilename /', env),
+    'q-minw': ('qml6 /st/winmode.qml minw', env),
+    'q-big': ('qml6 /st/winmode.qml big', env),
+    'q-fixed': ('qml6 /st/winmode.qml fixed', env),
+    'q-splash': ('qml6 /st/winmode.qml splash', env),
+    'q-tool': ('qml6 /st/winmode.qml tool', env),
+    'q-tiny': ('qml6 /st/winmode.qml tiny', env),
+    'q-tall': ('qml6 /st/winmode.qml tall', env),
+    'q-selfresize': ('qml6 /st/winmode.qml selfresize', env),
+    'q-retitle': ('qml6 /st/winmode.qml retitle', env),
+    'q-grow': ('qml6 /st/winmode.qml grow', env),
+    'q-child': ('qml6 /st/winmode.qml child', env),
+    'q-modalchild': ('qml6 /st/winmode.qml modalchild', env),
+    'q-bigchild': ('qml6 /st/winmode.qml bigchild', env),
     'weston-term': ('weston-terminal', env),
 }
 
@@ -67,10 +81,11 @@ def show(inv, geos, t0=None):
 def survey(name):
     c, e = APPS[name]
     print('=== %s: %s' % (name, c), flush=True)
+    cmd('console.log("ACT cur=" + workspace.currentActivity + " all=" + JSON.stringify(workspace.activities) + " desks=" + workspace.desktops.length + " curd=" + workspace.currentDesktop.x11DesktopNumber + " wins=" + workspace.windows.map(w => w.caption + ":" + JSON.stringify(w.activities) + ":" + w.desktops.length).join("|"));')
     base = [subprocess.Popen(['qml6', ST + '/win.qml', '#44aa44', 'base%d' % i], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) for i in (1, 2)]
     time.sleep(4)
     pos = os.path.getsize(LOG)
-    p = subprocess.Popen(c.split(), env=e, stdout=open('/tmp/stwork/%s.out' % name, 'w'), stderr=subprocess.STDOUT)
+    p = subprocess.Popen(shlex.split(c), env=e, stdout=open('/tmp/stwork/%s.out' % name, 'w'), stderr=subprocess.STDOUT)
     for s in (3, 6, 10):
         time.sleep(s if s == 3 else s - (3 if s == 6 else 6))
         lines, np = log_lines(pos)

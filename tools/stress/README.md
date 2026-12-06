@@ -21,3 +21,8 @@ circle of its own colour), and after every scenario:
 `/st/panel` (a layer-shell dock) and `/st/qtplug` (the built plugins). The host side needs `pnpm exec tsc -p src/main` and
 the config generator first (see the Makefile) so that `package/` is complete. Don't kill processes of other test runs.
 `niri_fuzz.py` and `src/tests/units/niri/NiriImportOdd.ts` fuzz the niri config importers.
+
+`apps.py` + `winmode.qml` survey real applications (needs an image with them installed, e.g. chromium, firefox, kate, mpv,
+xterm, gnome-calculator) next to two ordinary tiled windows: `XWL=1 DRIVER=apps.py ./start.sh kcalc xterm chromium ...`
+prints every window's geometry after 3, 6 and 10 s, then full-screen on/off and minimize/restore. Start from a clean
+container (no stale kwin_wayland of an earlier run: they share the wayland socket) and remove /tmp/.X11-unix/X* first.
