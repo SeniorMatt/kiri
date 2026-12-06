@@ -7,6 +7,7 @@
   stdenv,
   cmake,
   makeWrapper,
+  gettext,
   nodejs,
   typescript,
   # the TypeScript the repo's pnpm-lock.yaml pins (5.9); nixpkgs' `typescript` is 7 now
