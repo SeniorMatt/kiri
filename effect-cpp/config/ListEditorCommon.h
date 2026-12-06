@@ -244,8 +244,11 @@ inline void setSourceText(QWidget *source, const QString &text)
 
 // the small dialog behind "Edit as text...": the raw value of the setting (to paste into, say), with the format
 // described under it. OK writes it back to the hidden text, which makes the visual editor show it again.
-inline void editAsText(QWidget *parent, QWidget *source, const QString &help)
+inline void editAsText(QWidget *parent, QWidget *source, const QString &help, const std::function<void()> &beforeOpen = {})
 {
+    if (beforeOpen) {
+        beforeOpen(); // the text must show every row of the visual editor
+    }
     QDialog dialog(parent);
     dialog.setWindowTitle(tr("Edit as text"));
     dialog.resize(600, 400);
@@ -319,7 +322,7 @@ inline void editAsText(QWidget *parent, QWidget *source, const QString &help)
 }
 
 // the low-key button of a footer; `help` is the description of the format (the setting's tooltip)
-inline QToolButton *makeEditAsTextButton(QWidget *source, const QString &help, bool iconOnly = false)
+inline QToolButton *makeEditAsTextButton(QWidget *source, const QString &help, bool iconOnly = false, const std::function<void()> &beforeOpen = {})
 {
     auto *button = new QToolButton;
     button->setAutoRaise(true);
@@ -327,7 +330,7 @@ inline QToolButton *makeEditAsTextButton(QWidget *source, const QString &help, b
     button->setText(tr("Edit as text..."));
     button->setToolButtonStyle(iconOnly ? Qt::ToolButtonIconOnly : Qt::ToolButtonTextBesideIcon);
     button->setToolTip(tr("Show this setting as plain text: to read it, or to paste a whole list"));
-    QObject::connect(button, &QToolButton::clicked, button, [button, source, help] { editAsText(button->window(), source, help); });
+    QObject::connect(button, &QToolButton::clicked, button, [button, source, help, beforeOpen] { editAsText(button->window(), source, help, beforeOpen); });
     return button;
 }
 
@@ -523,7 +526,7 @@ public:
             connect(m_reset, &QPushButton::clicked, this, [this] { setSourceText(defaultText()); });
         }
         buttons->addStretch();
-        buttons->addWidget(makeEditAsTextButton(text, help));
+        buttons->addWidget(makeEditAsTextButton(text, help, false, [this] { beforeEditAsText(); }));
         outer->addLayout(buttons);
 
         connect(m_add, &QPushButton::clicked, this, [this] { addEntry(); });
@@ -547,6 +550,25 @@ protected:
     virtual QString defaultText() const { return QString(); }
     virtual void refreshWarnings() {}     // duplicates and the like
     virtual bool lineValid(const QString &) const { return false; } // does an edited warning row parse now?
+    virtual void beforeEditAsText() {}    // "Edit as text..." is about to read the hidden text
+
+    // Makes the hidden text say what the rows say, when the two differ by more than separators and blank lines (a row
+    // that never reached the text would be missing from "Edit as text..." and from the saved setting).
+    void syncLines()
+    {
+        auto lines = [](const QString &text) {
+            QStringList out;
+            for (const QString &raw : text.split(QRegularExpression(QStringLiteral("[;\r\n]")))) {
+                if (!raw.trimmed().isEmpty()) {
+                    out << raw.trimmed();
+                }
+            }
+            return out;
+        };
+        if (lines(compose()) != lines(sourceText())) {
+            write();
+        }
+    }
 
     QString sourceText() const
     {

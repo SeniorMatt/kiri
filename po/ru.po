@@ -22,11 +22,15 @@ msgstr ""
 msgid "Remove"
 msgstr "Удалить"
 
-#: KiriConfig.cpp:417 effect-cpp/config/KiriConfig.cpp:383
+#: KiriConfig.cpp:429 effect-cpp/config/KiriConfig.cpp:395
 msgid "Error loading the settings page: %1"
 msgstr "Не удалось загрузить страницу настроек: %1"
 
-#: PointerBindEditor.h:395 effect-cpp/config/AnimationEditor.h:518
+#: PointerBindEditor.h:368 effect-cpp/config/GestureEditor.h:325
+msgid "This row could not be written as a valid line (%1), so Kiri ignores it."
+msgstr "Эту строку не удалось записать как правильную строку (%1), поэтому Kiri её пропускает."
+
+#: PointerBindEditor.h:400 effect-cpp/config/AnimationEditor.h:518
 msgid " ms"
 msgstr " мс"
 
@@ -158,51 +162,51 @@ msgstr "Добавить жест"
 msgid "Each row binds a touchpad gesture to an action."
 msgstr "Каждая строка связывает жест на тачпаде с действием."
 
-#: effect-cpp/config/GestureEditor.h:321
+#: effect-cpp/config/GestureEditor.h:326
 msgid "Same fingers, gesture and modifiers as a bind above: only the first one works."
 msgstr "Те же пальцы, жест и модификаторы, что и выше: сработает только первый."
 
-#: effect-cpp/config/GestureEditor.h:338
+#: effect-cpp/config/GestureEditor.h:343
 msgid "This line is not a valid gesture bind, so it does nothing. Edit it here or remove it; it is kept as it is."
 msgstr "Эта строка не является жестом, поэтому ничего не делает. Исправьте её или удалите; она сохраняется как есть."
 
-#: effect-cpp/config/GestureEditor.h:377
+#: effect-cpp/config/GestureEditor.h:382
 msgid "%1 fingers"
 msgstr "Пальцев: %1"
 
-#: effect-cpp/config/GestureEditor.h:380
+#: effect-cpp/config/GestureEditor.h:385
 msgid "Keys or mouse buttons that must be held while you swipe"
 msgstr "Клавиши или кнопки мыши, которые нужно удерживать при свайпе"
 
-#: effect-cpp/config/GestureEditor.h:393
+#: effect-cpp/config/GestureEditor.h:398
 msgid "The action runs again for every this many units of travel"
 msgstr "Действие повторяется через каждые столько единиц хода"
 
-#: effect-cpp/config/GestureEditor.h:395
+#: effect-cpp/config/GestureEditor.h:400
 msgid "Remove this gesture"
 msgstr "Удалить этот жест"
 
-#: effect-cpp/config/GestureEditor.h:497
+#: effect-cpp/config/GestureEditor.h:502
 msgid "Follows fingers"
 msgstr "За пальцами"
 
-#: effect-cpp/config/GestureEditor.h:500
+#: effect-cpp/config/GestureEditor.h:505
 msgid "On release"
 msgstr "При отпускании"
 
-#: effect-cpp/config/GestureEditor.h:501
+#: effect-cpp/config/GestureEditor.h:506
 msgid "At threshold"
 msgstr "По порогу"
 
-#: effect-cpp/config/GestureEditor.h:502
+#: effect-cpp/config/GestureEditor.h:507
 msgid "Every..."
 msgstr "Каждые…"
 
-#: effect-cpp/config/GestureEditor.h:510
+#: effect-cpp/config/GestureEditor.h:515
 msgid "The action follows your fingers; letting go early cancels it"
 msgstr "Действие следует за пальцами; если отпустить раньше, оно отменяется"
 
-#: effect-cpp/config/GestureEditor.h:511
+#: effect-cpp/config/GestureEditor.h:516
 msgid "On release: the action runs when you let go past the threshold. At the threshold: it runs as soon as the travel passes it. Every: it runs again for every this many units of travel."
 msgstr "При отпускании: действие выполняется, когда вы отпускаете палец за порогом. По порогу: выполняется, как только ход пройдёт порог. Каждые: выполняется снова через каждые столько единиц хода."
 
@@ -254,11 +258,11 @@ msgstr "Начать заново (очистит)"
 msgid "kept: "
 msgstr "сохранено: "
 
-#: effect-cpp/config/KiriConfig.cpp:359
+#: effect-cpp/config/KiriConfig.cpp:371
 msgid "Could not locate the Kiri package"
 msgstr "Не удалось найти пакет Kiri"
 
-#: effect-cpp/config/KiriConfig.cpp:366
+#: effect-cpp/config/KiriConfig.cpp:378
 msgid ""
 "Could not read %1\n"
 "\n"
@@ -270,67 +274,67 @@ msgstr ""
 "Так бывает, когда Kiri установлен из исходного кода, а не из выпуска.\n"
 "Установите kiri_<версия>.tar.gz с https://github.com/SeniorMatt/kiri/releases с помощью ./install.sh."
 
-#: effect-cpp/config/KiriConfig.cpp:911
+#: effect-cpp/config/KiriConfig.cpp:923
 msgid "No shortcut matches"
 msgstr "Нет подходящих сочетаний"
 
-#: effect-cpp/config/KiriConfig.cpp:913
+#: effect-cpp/config/KiriConfig.cpp:925
 msgid "%1 more matches, type more to narrow them down"
 msgstr "Ещё совпадений: %1, уточните запрос"
 
-#: effect-cpp/config/KiriConfig.cpp:1096
+#: effect-cpp/config/KiriConfig.cpp:1108
 msgid "Programs with a shortcut in System Settings. The hotkey overlay lists the ones with a Meta key as \"Spawn <name>\"; tick or untick one to change that."
 msgstr "Программы с сочетанием клавиш в системных параметрах. В списке горячих клавиш те из них, у которых есть Meta, показаны как «Запустить <имя>»; отметьте или снимите отметку, чтобы это изменить."
 
-#: effect-cpp/config/KiriConfig.cpp:1101
+#: effect-cpp/config/KiriConfig.cpp:1113
 msgid "Program"
 msgstr "Программа"
 
-#: effect-cpp/config/KiriConfig.cpp:1126
+#: effect-cpp/config/KiriConfig.cpp:1138
 msgid "Programs"
 msgstr "Программы"
 
-#: effect-cpp/config/KiriConfig.cpp:1196
+#: effect-cpp/config/KiriConfig.cpp:1208
 msgid "Windows of these classes are never tiled."
 msgstr "Окна этих классов никогда не размещаются в мозаике."
 
-#: effect-cpp/config/KiriConfig.cpp:1199
+#: effect-cpp/config/KiriConfig.cpp:1211
 msgid "Windows of these classes are always tiled."
 msgstr "Окна этих классов всегда размещаются в мозаике."
 
-#: effect-cpp/config/KiriConfig.cpp:1203
+#: effect-cpp/config/KiriConfig.cpp:1215
 msgid "Desktops that always exist, at the top, in this order."
 msgstr "Рабочие столы, которые существуют всегда, сверху, в этом порядке."
 
-#: effect-cpp/config/KiriConfig.cpp:1206
+#: effect-cpp/config/KiriConfig.cpp:1218
 msgid "The first name is what \"Desktop: focus named 1\" goes to, the second is for 2, and so on."
 msgstr "Первое имя — то, на которое переходит «Рабочий стол: перейти на именованный 1», второе — для 2 и так далее."
 
-#: effect-cpp/config/KiriConfig.cpp:1282
+#: effect-cpp/config/KiriConfig.cpp:1294
 msgid "Import niri config..."
 msgstr "Импорт конфигурации niri…"
 
-#: effect-cpp/config/KiriConfig.cpp:1283
+#: effect-cpp/config/KiriConfig.cpp:1295
 msgid "Convert a niri config.kdl into this dialog's settings, shortcuts and window rules, once. Nothing is saved until you press Apply. Things Kiri has no use for are listed afterwards."
 msgstr "Один раз преобразует config.kdl из niri в настройки, сочетания клавиш и правила окон этого окна. Ничего не сохраняется, пока вы не нажмёте «Применить». Всё, что Kiri не использует, будет перечислено после."
 
-#: effect-cpp/config/KiriConfig.cpp:1318
+#: effect-cpp/config/KiriConfig.cpp:1330
 msgid "The converter niri2kiri was not found. It is installed by Kiri's install.sh (as ~/.local/bin/niri2kiri); run ./install.sh again from the release, or copy tools/niri2kiri.py to ~/.local/bin/niri2kiri."
 msgstr "Преобразователь niri2kiri не найден. Его устанавливает install.sh из Kiri (как ~/.local/bin/niri2kiri); запустите ./install.sh из выпуска ещё раз или скопируйте tools/niri2kiri.py в ~/.local/bin/niri2kiri."
 
-#: effect-cpp/config/KiriConfig.cpp:1326
+#: effect-cpp/config/KiriConfig.cpp:1338
 msgid "Import the config pasted in the box below (Yes), or choose a file (No)?"
 msgstr "Импортировать конфигурацию, вставленную в поле ниже (Да), или выбрать файл (Нет)?"
 
-#: effect-cpp/config/KiriConfig.cpp:1335
+#: effect-cpp/config/KiriConfig.cpp:1347
 msgid "Choose a niri config"
 msgstr "Выберите конфигурацию niri"
 
-#: effect-cpp/config/KiriConfig.cpp:1336
+#: effect-cpp/config/KiriConfig.cpp:1348
 msgid "niri config (*.kdl);;All files (*)"
 msgstr "Конфигурация niri (*.kdl);;Все файлы (*)"
 
-#: effect-cpp/config/KiriConfig.cpp:1344
+#: effect-cpp/config/KiriConfig.cpp:1356
 msgid ""
 "niri2kiri failed:\n"
 "%1"
@@ -338,15 +342,15 @@ msgstr ""
 "Ошибка niri2kiri:\n"
 "%1"
 
-#: effect-cpp/config/KiriConfig.cpp:1350
+#: effect-cpp/config/KiriConfig.cpp:1362
 msgid "niri2kiri printed something unexpected (%1)."
 msgstr "niri2kiri вернул что-то неожиданное (%1)."
 
-#: effect-cpp/config/KiriConfig.cpp:1427
+#: effect-cpp/config/KiriConfig.cpp:1439
 msgid "Filled in %1 settings and %2 shortcut keys in this dialog (%3 of them already had that value). Press Apply to save them."
 msgstr "В этом окне заполнено настроек: %1, клавиш сочетаний: %2 (из них уже имели это значение: %3). Нажмите «Применить», чтобы сохранить."
 
-#: effect-cpp/config/KiriConfig.cpp:1430
+#: effect-cpp/config/KiriConfig.cpp:1442
 msgid ""
 "\n"
 "\n"
@@ -356,7 +360,7 @@ msgstr ""
 "\n"
 "Программы, запускаемые привязками (%1), не импортированы. Чтобы сделать из них сочетания клавиш Plasma, выполните: niri2kiri --apply <ваш config.kdl>"
 
-#: effect-cpp/config/KiriConfig.cpp:1432
+#: effect-cpp/config/KiriConfig.cpp:1444
 msgid ""
 "\n"
 "\n"
@@ -366,7 +370,7 @@ msgstr ""
 "\n"
 "Пропущено: %1 (Kiri они не нужны), подробности ниже."
 
-#: effect-cpp/config/KiriConfig.cpp:1433
+#: effect-cpp/config/KiriConfig.cpp:1445
 msgid ""
 "\n"
 "\n"
@@ -376,39 +380,39 @@ msgstr ""
 "\n"
 "Параметр «Использовать эту конфигурацию niri» был выключен, поэтому вставленный текст больше не переопределяет ваши настройки."
 
-#: effect-cpp/config/KiriConfig.cpp:1437
+#: effect-cpp/config/KiriConfig.cpp:1449
 msgid "%1: no setting on this page"
 msgstr "%1: на этой странице нет такой настройки"
 
-#: effect-cpp/config/KiriConfig.cpp:1461
+#: effect-cpp/config/KiriConfig.cpp:1473
 msgid "focus=false only for numbers up to %1"
 msgstr "focus=false только для номеров до %1"
 
-#: effect-cpp/config/KiriConfig.cpp:1465
+#: effect-cpp/config/KiriConfig.cpp:1477
 msgid "more than %1 different sizes"
 msgstr "больше %1 разных размеров"
 
-#: effect-cpp/config/KiriConfig.cpp:1595
+#: effect-cpp/config/KiriConfig.cpp:1607
 msgid "The key System Settings has for this action"
 msgstr "Клавиша для этого действия в системных параметрах"
 
-#: effect-cpp/config/KiriConfig.cpp:1705
+#: effect-cpp/config/KiriConfig.cpp:1717
 msgid "%1 is also %2"
 msgstr "%1 также используется для «%2»"
 
-#: effect-cpp/config/KiriConfig.cpp:1721
+#: effect-cpp/config/KiriConfig.cpp:1733
 msgid "Both actions use this key; only one of them gets it. Change one of them in System Settings > Shortcuts."
 msgstr "Эту клавишу используют оба действия; она достанется только одному. Измените одно из них в «Системные параметры» > «Сочетания клавиш»."
 
-#: effect-cpp/config/KiriConfig.cpp:1813
+#: effect-cpp/config/KiriConfig.cpp:1825
 msgid "Reset page"
 msgstr "Сбросить страницу"
 
-#: effect-cpp/config/KiriConfig.cpp:1814
+#: effect-cpp/config/KiriConfig.cpp:1826
 msgid "Reset every setting on this page to its default"
 msgstr "Сбросить все настройки на этой странице к значениям по умолчанию"
 
-#: effect-cpp/config/KiriConfig.cpp:1840
+#: effect-cpp/config/KiriConfig.cpp:1852
 msgid "Reset to default"
 msgstr "Сбросить к значению по умолчанию"
 
@@ -448,31 +452,31 @@ msgstr "Средняя кнопка мыши"
 msgid "Mouse right"
 msgstr "Правая кнопка мыши"
 
-#: effect-cpp/config/ListEditorCommon.h:250
+#: effect-cpp/config/ListEditorCommon.h:253
 msgid "Edit as text"
 msgstr "Править как текст"
 
-#: effect-cpp/config/ListEditorCommon.h:253
+#: effect-cpp/config/ListEditorCommon.h:256
 msgid "The setting as plain text. A line the editor does not understand is kept and shown with a warning."
 msgstr "Настройка в виде обычного текста. Строка, которую редактор не понимает, сохраняется и показывается с предупреждением."
 
-#: effect-cpp/config/ListEditorCommon.h:327
+#: effect-cpp/config/ListEditorCommon.h:330
 msgid "Edit as text..."
 msgstr "Править как текст…"
 
-#: effect-cpp/config/ListEditorCommon.h:329
+#: effect-cpp/config/ListEditorCommon.h:332
 msgid "Show this setting as plain text: to read it, or to paste a whole list"
 msgstr "Показать эту настройку в виде обычного текста: чтобы прочитать её или вставить весь список"
 
-#: effect-cpp/config/ListEditorCommon.h:508
+#: effect-cpp/config/ListEditorCommon.h:511
 msgid "No entries"
 msgstr "Нет записей"
 
-#: effect-cpp/config/ListEditorCommon.h:521
+#: effect-cpp/config/ListEditorCommon.h:524
 msgid "Reset to defaults"
 msgstr "Сбросить к значениям по умолчанию"
 
-#: effect-cpp/config/ListEditorCommon.h:666
+#: effect-cpp/config/ListEditorCommon.h:688
 msgid "Remove this line"
 msgstr "Удалить эту строку"
 
@@ -608,27 +612,27 @@ msgstr "Каждая строка связывает колесо или кно�
 msgid "Add bind"
 msgstr "Добавить привязку"
 
-#: effect-cpp/config/PointerBindEditor.h:364
+#: effect-cpp/config/PointerBindEditor.h:369
 msgid "Same modifiers and trigger as a bind above: both would run."
 msgstr "Те же модификаторы и действие, что у привязки выше: сработают обе."
 
-#: effect-cpp/config/PointerBindEditor.h:377
+#: effect-cpp/config/PointerBindEditor.h:382
 msgid "This line is not a valid mouse bind, so it does nothing. Edit it here or remove it; it is kept as it is."
 msgstr "Эта строка не является привязкой мыши, поэтому ничего не делает. Исправьте её или удалите; она сохраняется как есть."
 
-#: effect-cpp/config/PointerBindEditor.h:386
+#: effect-cpp/config/PointerBindEditor.h:391
 msgid "Keys or mouse buttons that must be held (a held mouse button works with the wheel)"
 msgstr "Клавиши или кнопки мыши, которые нужно удерживать (удерживаемая кнопка мыши работает с колесом)"
 
-#: effect-cpp/config/PointerBindEditor.h:396
+#: effect-cpp/config/PointerBindEditor.h:401
 msgid "No cooldown"
 msgstr "Без паузы"
 
-#: effect-cpp/config/PointerBindEditor.h:397
+#: effect-cpp/config/PointerBindEditor.h:402
 msgid "The bind runs at most once in this time (a wheel notch gives many events)"
 msgstr "Привязка срабатывает не чаще одного раза за это время (один щелчок колеса даёт много событий)"
 
-#: effect-cpp/config/PointerBindEditor.h:398
+#: effect-cpp/config/PointerBindEditor.h:403
 msgid "Remove this bind"
 msgstr "Удалить эту привязку"
 
