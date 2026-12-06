@@ -44,15 +44,15 @@ namespace
 // niri's animations: overview-open-close, workspace-switch and horizontal-view-movement, by default springs
 NiriAnim::Anim makeProgress(double from, double to, double velocity)
 {
-    return NiriAnim::config().overviewOpenClose.make(from, to, velocity);
+    return NiriAnim::config().overviewOpenClose.makeOnClock(from, to, velocity, NiriAnim::timeFactor());
 }
 NiriAnim::Anim makeWorkspace(double from, double to, double velocity)
 {
-    return NiriAnim::config().workspaceSwitch.make(from, to, velocity);
+    return NiriAnim::config().workspaceSwitch.makeOnClock(from, to, velocity, NiriAnim::timeFactor());
 }
 NiriAnim::Anim makeView(double from, double to, double velocity)
 {
-    return NiriAnim::config().horizontalViewMovement.make(from, to, velocity);
+    return NiriAnim::config().horizontalViewMovement.makeOnClock(from, to, velocity, NiriAnim::timeFactor());
 }
 
 QString jsonString(const QJsonObject &object)
@@ -673,8 +673,7 @@ bool OverviewEffect::pendingSwitch(qint64 t) const
 double OverviewEffect::seconds(qint64 start) const
 {
     const double factor = NiriAnim::timeFactor();
-    const double speed = factor > 0 ? 1.0 / factor : 1e6;
-    return (m_anim - start) / 1000.0 * speed;
+    return (m_anim - start) / 1000.0 * NiriAnim::clockSpeed(factor);
 }
 
 void OverviewEffect::logFrames()

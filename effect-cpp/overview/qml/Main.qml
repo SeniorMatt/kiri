@@ -1714,7 +1714,7 @@ FocusScope {
         readonly property real k: fd ? root.width / fd.sw : 1
         // the tile grows from its size on the other output to this one's instead of jumping
         property real kk: k
-        Behavior on kk { enabled: ghost.fd !== null; NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
+        Behavior on kk { enabled: ghost.fd !== null; NumberAnimation { duration: Math.max(0, root.effect.animMs(150)); easing.type: Easing.OutCubic } }
         readonly property real px: fd ? fd.x - root.targetScreen.geometry.x : 0
         readonly property real py: fd ? fd.y - root.targetScreen.geometry.y : 0
         visible: fd !== null && root.mine && px >= 0 && px < root.width && py >= 0 && py < root.height

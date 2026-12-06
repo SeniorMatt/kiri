@@ -360,7 +360,7 @@ SwipeEffect::SwipeEffect()
     KiriDBus::registerObject(QStringLiteral("/KiriSwipe"), this);
     // kiri_overview asks where the picture is (viewState) so that its strip moves with the very same motion
     effects->setProperty("kiriSwipeObject", QVariant::fromValue<QObject *>(this));
-    m_animWatch = NiriAnim::watch(this);
+    m_animWatch = NiriAnim::watch(this, [this] { reconfigure(ReconfigureAll); });
     input()->installInputEventSpy(this);
     m_filter = std::make_unique<PointerFilter>(this);
     input()->installInputEventFilter(m_filter.get());
@@ -482,7 +482,7 @@ SwipeEffect::~SwipeEffect()
 void SwipeEffect::reconfigure(ReconfigureFlags)
 {
     NiriAnim::load(); // niri's `animations` block
-    m_speed = NiriAnim::timeFactor() > 0.0 ? 1.0 / NiriAnim::timeFactor() : 1.0;
+    m_speed = NiriAnim::clockSpeed(NiriAnim::timeFactor());
 }
 
 bool SwipeEffect::supported()
@@ -1150,7 +1150,7 @@ void SwipeEffect::startDrag()
     if (!w || !(w->isNormalWindow() || w->isDialog()) || w->isDesktop() || w->isFullScreen() || effects->activeFullScreenEffect()) {
         return;
     }
-    m_speed = NiriAnim::timeFactor() > 0.0 ? 1.0 / NiriAnim::timeFactor() : 1.0;
+    m_speed = NiriAnim::clockSpeed(NiriAnim::timeFactor());
     m_drag.state = DragVis::State::Carry;
     m_drag.window = w;
     m_drag.family = familyOf(w);

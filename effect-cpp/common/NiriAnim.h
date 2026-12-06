@@ -361,7 +361,22 @@ struct Spec
         }
         return Anim::off(from, to);
     }
+
+    // The same for an effect that stretches time itself (its clock runs at clockSpeed(timeFactor)): the animation is made on
+    // niri's own time, and no time at all (animations off, KWin's speed at instant) makes it an immediate one
+    Anim makeOnClock(double from, double to, double initialVelocity, double timeFactor) const
+    {
+        return timeFactor > 0 ? make(from, to, initialVelocity) : Anim::off(from, to);
+    }
 };
+
+// How fast an effect's clock has to run for the time factor (KWin's animation speed times niri's slowdown, 0 when the
+// animations are off): 1 / factor, and so fast that everything is over in the next frame when there is no time at all.
+// (A fallback of 1.0 for "off" once made the drag release of kiri_swipe animate at normal speed.)
+inline double clockSpeed(double timeFactor)
+{
+    return timeFactor > 0 ? 1.0 / timeFactor : 1e6;
+}
 
 // The `animations` block, per effect plugin (every plugin has its own copy and loads it from kwinrc, see AnimConfig.h)
 struct Config

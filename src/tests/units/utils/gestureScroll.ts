@@ -54,4 +54,11 @@ tests.register("niriAnimation: springs, easings, off and slowdown (niri's animat
     Assert.equal(off.value(0.001), 100);
     Assert.equal(niriAnimation("garbage", "linear 80", 0, 100, 0).duration, 0.08, { message: "the fallback" });
     Assert.equal(niriViewAnimation({ animHorizontalViewMovement: "linear 80", animationsOff: true, animationsSlowdown: 1 }, 0, 100, 0).duration, 0, { message: "off turns all of them off" });
+    // the slowdown and the per-animation setting both reach the view animation; a per-animation "off" ends it at once
+    const view = (text: string, slowdown: number) => niriViewAnimation({ animHorizontalViewMovement: text, animationsOff: false, animationsSlowdown: slowdown }, 0, 100, 0);
+    Assert.equal(view("linear 80", 1).duration, 0.08);
+    Assert.equal(view("linear 80", 2).duration, 0.16, { message: "slowdown 2 doubles the duration" });
+    Assert.assert(view("spring 1 800 0.0001", 2).duration > view("spring 1 800 0.0001", 1).duration * 1.9, { message: "slowdown slows a spring" });
+    Assert.assert(view("spring 1 400 0.0001", 1).duration > view("spring 1 800 0.0001", 1).duration, { message: "the stiffness changes the spring" });
+    Assert.equal(view("off", 1).duration, 0, { message: "a per-animation off" });
 });
