@@ -192,7 +192,7 @@ namespace HotkeyOverlay {
 
     // the actions that only the effects trigger, not meant to be bound (their description starts with "Kiri internal")
     function isInternal(id: string, description: string) {
-        return id.startsWith("gesture-hint-") || id === "window-drag-toggle-floating" || id === "view-scroll-pointer" || description.startsWith("Kiri internal");
+        return id.startsWith("gesture-hint-") || id === "window-drag-toggle-floating" || id === "view-scroll-pointer" || id === "focus-output-at-pointer" || description.startsWith("Kiri internal");
     }
 
     // "Move: consume window into column (niri's x)" -> "Consume Window into Column": the style of niri's list; the

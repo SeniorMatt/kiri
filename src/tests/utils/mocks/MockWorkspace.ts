@@ -168,8 +168,42 @@ class MockWorkspace {
         );
     }
 
+    // Where a test opens a window on another output it means "the user went there and clicked, then started the program":
+    // the pointer goes to the window and the click on the empty output is heard (niri opens it on the focused monitor,
+    // which a pointer that only moved there does not change). A test of that sets this to false.
+    public clickBeforeOpening = true;
+
+    private clickOutputOf(kwinClient: MockKwinClient) {
+        if (!this.clickBeforeOpening || this.outputRects.size < 2) {
+            return;
+        }
+        const frame = kwinClient.getActualFrameGeometry();
+        const output = this.outputAt(frame.x + frame.width / 2, frame.y + frame.height / 2);
+        if (this.activeWindow !== null && (this.activeWindow as MockKwinClient).output === output) {
+            return;
+        }
+        // the pointer is put back after the click, so a test that does not look at it sees what it saw before
+        const pointer = this.cursorPos;
+        const screen = this.activeScreen;
+        const rect = this.getOutputRect(output);
+        this.cursorPos = new MockQmlPoint(rect.x + rect.width / 2, rect.y + rect.height / 2);
+        this.activeScreen = output;
+        this.clickAtPointer();
+        this.cursorPos = pointer;
+        this.activeScreen = screen;
+    }
+
+    // a button press at the pointer, as the effect reports it
+    public clickAtPointer() {
+        const accel = kglobalaccel as MockKGlobalAccel;
+        if (accel.registered.has("focus-output-at-pointer")) {
+            accel.press("focus-output-at-pointer");
+        }
+    }
+
     public createWindows(...kwinClients: MockKwinClient[]) {
         for (const kwinClient of kwinClients) {
+            this.clickOutputOf(kwinClient);
             this.windows.push(kwinClient);
             this.windowAdded.fire(kwinClient);
             this.activeWindow = kwinClient;
@@ -179,6 +213,7 @@ class MockWorkspace {
     // like KWin: the new window is activated before the script hears that it was added
     public createWindowActivatedFirst(frame: MockQmlRect) {
         const client = new MockKwinClient(frame);
+        this.clickOutputOf(client);
         this.windows.push(client);
         this.activeWindow = client;
         this.windowAdded.fire(client);
@@ -188,6 +223,7 @@ class MockWorkspace {
     // a window that does not take the focus
     public createWindowInBackground(frame: MockQmlRect) {
         const client = new MockKwinClient(frame);
+        this.clickOutputOf(client);
         this.windows.push(client);
         this.windowAdded.fire(client);
         return client;

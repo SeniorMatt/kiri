@@ -319,6 +319,7 @@ private:
         double start = 0;
     };
     QHash<QUuid, ParkAnim> m_park;
+    bool m_outputClickPending = false; // the last press was sent to the script as a possible output change
     QHash<QUuid, QString> m_windowOutputs;
     QHash<QUuid, double> m_windowOpacities;
     // the window going through paintWindow right now

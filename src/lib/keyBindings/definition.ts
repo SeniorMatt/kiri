@@ -39,6 +39,11 @@ function getKeyBindings(world: World, actions: Actions): KeyBinding[] {
             action: () => world.toggleDragFloating(),
         },
         {
+            name: "focus-output-at-pointer",
+            description: "Kiri internal: a click on an output focuses it (don't bind)",
+            action: () => world.focusOutputAtPointer(),
+        },
+        {
             name: "view-scroll-pointer",
             description: "Kiri internal: pointer drag of the view (don't bind)",
             action: () => world.startPointerViewScroll(),

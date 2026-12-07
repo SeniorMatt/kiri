@@ -121,6 +121,17 @@ class ClientManager {
 
         const open = this.windowRuleEnforcer.resolve(kwinClient, true);
         let wantedDesktop: KwinDesktop|undefined;
+        if (!existing && outputName === undefined && kwinClient.normalWindow && kwinClient.transientFor === null) {
+            // KWin opens it on the output under the pointer; niri opens it on the focused monitor
+            const focused = this.desktopManager.outputForNewWindow(kwinClient);
+            const output = focused === null ? undefined : Workspace.screens.find(screen => screen.name === focused);
+            if (output !== undefined) {
+                outputName = focused!;
+                if (kwinClient.desktops.length === 1) {
+                    kwinClient.desktops = [currentDesktopOn(output)];
+                }
+            }
+        }
         if (!existing && !Clients.isPlasmaUi(kwinClient) && open.workspace !== undefined) {
             wantedDesktop = this.world.dynamicDesktops.findByName(open.workspace);
             if (wantedDesktop !== undefined && !(kwinClient.desktops.length === 1 && kwinClient.desktops[0] === wantedDesktop)) {
@@ -225,6 +236,14 @@ class ClientManager {
         }
         if (slot !== null) {
             this.fillClosedSlot(slot, kwinClient, client);
+        }
+        if (!existing && Workspace.activeWindow === kwinClient) {
+            // KWin activated it before the script heard of it
+            this.desktopManager.setForcedOutput(null);
+            const tiled = this.findTiledWindow(kwinClient);
+            if (tiled !== null) {
+                this.desktopManager.rememberFocusedOutput(tiled.column.grid.desktop.outputName);
+            }
         }
     }
 
@@ -1574,7 +1593,17 @@ class ClientManager {
     }
 
     public onClientFocused(kwinClient: KwinClient) {
-        this.desktopManager.setForcedOutput(null);
+        // a new window that KWin activated before the script heard of it is placed by addClient, which needs the
+        // forced output (the click on the empty output) still there; it clears it
+        if (!Clients.isShellUi(kwinClient) && this.clientMap.has(kwinClient)) {
+            this.desktopManager.setForcedOutput(null);
+            const tiled = this.findTiledWindow(kwinClient);
+            if (tiled !== null) {
+                this.desktopManager.rememberFocusedOutput(tiled.column.grid.desktop.outputName);
+            } else if (this.isFloating(kwinClient) && kwinClient.output) {
+                this.desktopManager.rememberFocusedOutput(kwinClient.output.name);
+            }
+        }
         if (Clients.isShellUi(kwinClient)) {
             // KRunner, panels and their popups are no focus change for the layout: no scroll, no warp
             this.lastShellFocused = this.clientMap.has(kwinClient) ? kwinClient : null;
@@ -1652,7 +1681,7 @@ class ClientManager {
             if (scope === "workspace" && kwinClient.desktops.length > 0 && !kwinClient.desktops.includes(Workspace.currentDesktop)) {
                 continue;
             }
-            if (scope === "output" && kwinClient.output !== (active !== null ? active.output : Workspace.activeScreen)) {
+            if (scope === "output" && kwinClient.output !== (active !== null ? active.output : this.desktopManager.getFocusedOutput())) {
                 continue;
             }
             if (activeApp !== null && kwinClient.resourceClass !== activeApp) {
@@ -1702,7 +1731,7 @@ class ClientManager {
             !kwinClient.minimized &&
             kwinClient.desktops.includes(currentDesktopOn(kwinClient.output)) &&
             (kwinClient.activities.length === 0 || kwinClient.activities.includes(Workspace.currentActivity)) &&
-            kwinClient.output === Workspace.activeScreen;
+            kwinClient.output === this.desktopManager.getFocusedOutput();
     }
 
     // niri's focus-left/right/up/down in the floating layer: the nearest window in that direction

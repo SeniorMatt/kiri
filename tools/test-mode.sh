@@ -1571,6 +1571,16 @@ check "two outputs, scale 1.5: a committed pinch closes that window" eq "$(win_c
 # issue 124: a column that hangs over the shared edge is painted only on its own output, and it takes no pointer
 # either: over the other output's window and over the empty desktop the focus is not the invisible overhang
 ensure_windows 4
+# new windows open on the focused output (niri), so which output has them is set here: all on the first, one moved to the second
+mf_edge=$(jsprobe 'out = String(workspace.screens[0].geometry.x + workspace.screens[0].geometry.width);')
+mf_empty_second() { # every window onto the first output, the focus on one of them
+    for _i in 1 2 3 4 5 6 7 8; do
+        [ "$(jsprobe 'out = String(workspace.windowList().filter(function (w) { return w.normalWindow && w.frameGeometry.x >= '$mf_edge' && w.frameGeometry.y < 1000; }).length);')" = 0 ] && break
+        key kiri focus-monitor-right
+        key kiri column-move-to-monitor-left
+    done
+}
+mf_empty_second
 key kiri column-move-to-monitor-right
 key kiri focus-monitor-left
 for _i in 1 2 3; do key kiri column-width-increase; key kiri focus-left; done
@@ -1605,6 +1615,27 @@ w Windows FocusPolicy FocusUnderMouse; w Script-kiri focusFollowsMouse true
 qdbus6 org.kde.KWin /KWin org.kde.KWin.reconfigure >/dev/null 2>&1; sleep 3
 pfocus $((oh_visx + 20)) >/dev/null; sleep 1
 check "overhang: focus follows mouse activates the visible window, not the overhang" eq "$(act_id)" "$oh_vis"
+# niri has one focused monitor: new windows open on it, the pointer that only moves to an empty output does not change it
+# (KWin's active output follows the pointer), a click on the empty output does
+echo "-- monitor focus: the pointer alone, then a click"
+w Windows FocusPolicy ClickToFocus; w Script-kiri focusFollowsMouse false
+qdbus6 org.kde.KWin /KWin org.kde.KWin.reconfigure >/dev/null 2>&1; sleep 3
+mf_empty_second
+mf_pointer_second() { qdbus6 org.kde.KWin /KiriDecorations warpPointer "$((mf_edge + 300)),300" >/dev/null 2>&1; sleep 1; }
+mf_new_window() { # waits for one more window, prints the output (first/second) it was tiled on
+    _n=$(win_count)
+    ensure_windows "$((_n + 1))"
+    sleep 2
+    jsprobe 'out = workspace.activeWindow && workspace.activeWindow.frameGeometry.x >= '$mf_edge' ? "second" : "first";'
+}
+mf_pointer_second
+check "monitor focus: the pointer is on the empty output and KWin's active output follows it" eq "$(jsprobe 'out = workspace.activeScreen === workspace.screens[1] ? "yes" : "no";')" yes
+check "monitor focus: a new window opens on the focused output, not on the one under the pointer" eq "$(mf_new_window)" first
+mf_pointer_second
+key kiri focus-output-at-pointer
+check "monitor focus: after a click on the empty output a new window opens there" eq "$(mf_new_window)" second
+w Windows FocusPolicy FocusUnderMouse; w Script-kiri focusFollowsMouse true
+qdbus6 org.kde.KWin /KWin org.kde.KWin.reconfigure >/dev/null 2>&1; sleep 3
 # the overview keeps its views between openings: when an output changes its scale, mode or rotation they must be built
 # again, or the overview fills only a part of the output (or spills over it). A pixel in the far corner tells.
 cat >"$HOME/ovshot.py" <<'PY'

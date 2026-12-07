@@ -470,6 +470,11 @@ class World {
     }
 
     private update() {
+        const focusedOutput = this.getFocusedTileOutput();
+        if (focusedOutput !== null) {
+            // a column moved to another output with the focus keeps the activation: no focus event says where it is now
+            this.desktopManager.rememberFocusedOutput(focusedOutput);
+        }
         this.dynamicDesktops.update();
         if (this.clientManager.hasDynamicRules() || this.layoutProfiles.hasLooks()) {
             // is-focused, is-active, is-floating ... may have changed; a window may be on another desktop or output with
@@ -690,7 +695,10 @@ class World {
     // niri's touchpad gestures act on the output under the pointer, whichever output has the focus, and work with that
     // output's width
     private getOutputUnderPointer() {
-        const cursor = Workspace.cursorPos;
+        return World.outputAt(Workspace.cursorPos);
+    }
+
+    private static outputAt(cursor: { x: number, y: number }) {
         return Workspace.screens.find(screen => {
             const geometry = Workspace.clientArea(ClientAreaOption.ScreenArea, screen, currentDesktopOn(screen));
             return cursor.x >= geometry.x && cursor.x < geometry.x + geometry.width && cursor.y >= geometry.y && cursor.y < geometry.y + geometry.height;
@@ -864,6 +872,42 @@ class World {
 
     public gestureHintPreview(kind: string) {
         this.do((clientManager) => clientManager.gestureHintPreview(kind));
+    }
+
+    // niri's click on an output with no window under the pointer (a panel and the desktop are no window) focuses that
+    // output, and so does focus-follows-mouse when the pointer enters it. Moving the pointer there alone does not: the
+    // keys and the new windows stay on the focused output, not on KWin's active one (which follows the pointer).
+    // `from`: where the pointer was, for focus-follows-mouse (it acts only when the output changes).
+    public focusOutputAtPointer(from: { x: number, y: number } | null = null) {
+        if (overviewActive() || plasmaEditMode()) {
+            return;
+        }
+        const pos = Workspace.cursorPos;
+        const output = World.outputAt(pos);
+        if (output === undefined || (from !== null && World.outputAt(from) === output)) {
+            return;
+        }
+        const top = FocusFollowsMouse.topWindowAt(pos);
+        this.do((clientManager, desktopManager) => {
+            if (top !== null && !top.dock && !top.desktopWindow && (top.normalWindow || top.dialog)) {
+                // a click on a window: it takes the focus (or has it already, and the focused output is its own)
+                if (from === null && top === Workspace.activeWindow) {
+                    desktopManager.setForcedOutput(null);
+                }
+                return;
+            }
+            if (desktopManager.getFocusedOutput().name === output.name) {
+                return;
+            }
+            // the output's own focused window gets the focus (niri: the focused monitor's active window), the pointer stays
+            const window = desktopManager.getDesktopInCurrentActivity(currentDesktopOn(output), output.name)?.grid.getLastFocusedWindow() ?? null;
+            const target = window !== null ? window.client.kwinClient : clientManager.getTopFloatingOnOutput(output);
+            if (target !== null) {
+                activateWindow(target, "focus-output-at-pointer");
+            } else {
+                desktopManager.setForcedOutput(output.name);
+            }
+        });
     }
 
     public toggleDragFloating() {

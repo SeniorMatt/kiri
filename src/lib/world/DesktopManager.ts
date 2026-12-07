@@ -2,6 +2,7 @@
 class DesktopManager {
     private readonly desktops: Map<string, Desktop>;
     private forcedOutputName: string | null = null;
+    private lastFocusedOutputName: string | null = null;
     // KWin builds the list of screens at every read: it is read again when the outputs change
     private screenList: Output[] = [];
     private kwinActivities: Set<string>;
@@ -84,6 +85,31 @@ class DesktopManager {
 
     public setForcedOutput(outputName: string | null) {
         this.forcedOutputName = outputName;
+    }
+
+    public getForcedOutputName() {
+        return this.forcedOutputName;
+    }
+
+    // the output that had the focus last, as the focus changes; a new window that KWin has activated already is not it
+    public rememberFocusedOutput(outputName: string | null) {
+        this.lastFocusedOutputName = outputName;
+    }
+
+    // where a new window goes: niri opens it on the focused monitor, not on the one under the pointer (KWin's pick).
+    // null when the focused output is not known or the window is where it should be.
+    public outputForNewWindow(kwinClient: KwinClient) {
+        if (this.screenList.length < 2) {
+            return null;
+        }
+        let name: string | null = this.forcedOutputName;
+        if (name === null) {
+            name = (Workspace.activeWindow !== null && Workspace.activeWindow !== kwinClient ? this.getFocusedOutputName() : null) ?? this.lastFocusedOutputName;
+        }
+        if (name === null || !this.hasScreen(name) || kwinClient.output?.name === name) {
+            return null;
+        }
+        return name;
     }
 
     private resolveScreen(outputName: string): Output {

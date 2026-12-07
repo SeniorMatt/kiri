@@ -874,6 +874,23 @@ Effect::Effect()
                 }
             }
         }
+        // niri: a click on an output with no window focuses that output. The script is asked only when the press is on
+        // no window, or on another output than the active window's, or right after such a press (it may have to undo it)
+        if ((buttons & ~oldButtons).toInt() != 0 && m_settings.kiriEnabled && KWin::effects->screens().size() > 1) {
+            bool onWindow = false;
+            const auto stack = KWin::effects->stackingOrder();
+            for (auto it = stack.crbegin(); it != stack.crend() && !onWindow; ++it) {
+                KWin::EffectWindow *w = *it;
+                onWindow = (w->isNormalWindow() || w->isDialog()) && !w->isMinimized() && !w->isHidden() && w->isOnCurrentDesktop()
+                    && w->isVisible() && w->frameGeometry().contains(pos);
+            }
+            KWin::EffectWindow *active = KWin::effects->activeWindow();
+            const bool otherOutput = !active || active->screen() != KWin::effects->screenAt(pos.toPoint());
+            if (!onWindow || otherOutput || m_outputClickPending) {
+                invokeShortcut(QStringLiteral("focus-output-at-pointer"));
+            }
+            m_outputClickPending = !onWindow || otherOutput;
+        }
         if ((buttons & Qt::LeftButton) && !(oldButtons & Qt::LeftButton)) {
             if (!m_park.isEmpty()) {
                 clickOnParked(pos);

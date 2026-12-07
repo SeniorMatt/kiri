@@ -7,7 +7,7 @@ class FocusFollowsMouse {
 
     // `busy`: a swipe is on or settling; `maxScroll` is niri's max-scroll-amount in percent of the screen width;
     // `modifier`: "Meta", "Alt", "Ctrl" or "Shift" = focus follows the mouse only while that key is held ("off": always)
-    constructor(private readonly busy: () => boolean, private readonly maxScroll: number, private readonly modifier = "off") {
+    constructor(private readonly busy: () => boolean, private readonly maxScroll: number, private readonly modifier = "off", private readonly onEmptyOutput: (from: { x: number, y: number }) => void = () => {}) {
         const pos = Workspace.cursorPos;
         this.prevPos = { x: pos.x, y: pos.y };
         this.signalManager.connect(Workspace.cursorPosChanged, () => this.onPointerMoved());
@@ -28,6 +28,11 @@ class FocusFollowsMouse {
             return;
         }
         const window = FocusFollowsMouse.topWindowAt(pos);
+        if (prev !== null && (window === null || window.dock || window.desktopWindow)) {
+            // niri focuses the output the pointer enters, whether there is a window or not
+            this.onEmptyOutput(prev);
+            return;
+        }
         if (window === null || !(window.normalWindow || window.dialog) || Clients.isPhantom(window) || window === Workspace.activeWindow) {
             return;
         }
