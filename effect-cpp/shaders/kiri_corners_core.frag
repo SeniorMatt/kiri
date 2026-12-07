@@ -18,6 +18,10 @@ in vec2 position0; // vertex position relative to the window's top-left, growing
 #include "saturation.glsl"
 
 uniform sampler2D sampler;
+uniform sampler2D oldSampler;   // the picture the window had (cross-fade), laid out like sampler
+uniform mat4 oldMatrix;         // the old texture's matrix for normalized (top-left origin) coordinates
+uniform float mixEnabled;       // 1: the output is mix(old, new, mixProgress), premultiplied
+uniform float mixProgress;
 uniform vec4 modulation;
 uniform float radius;
 uniform vec2 windowSize;         // frame geometry size
@@ -59,6 +63,13 @@ void main(void)
     // clears to alpha 0 in some frames) is not shown, which would let the wallpaper through
     if (p.x >= opaqueRect.x && p.y >= opaqueRect.y && p.x < opaqueRect.x + opaqueRect.z && p.y < opaqueRect.y + opaqueRect.w) {
         tex.a = windowOpacity;
+    }
+    if (mixEnabled > 0.5) {
+        vec4 old = texture(oldSampler, (oldMatrix * vec4(texcoord0.x, y, 0.0, 1.0)).xy); // through the old texture's own matrix, as KWin samples a texture
+        if (p.x >= opaqueRect.x && p.y >= opaqueRect.y && p.x < opaqueRect.x + opaqueRect.z && p.y < opaqueRect.y + opaqueRect.w) {
+            old.a = windowOpacity;
+        }
+        tex = mix(old, tex, mixProgress);
     }
 
     if (dist > -0.5) {

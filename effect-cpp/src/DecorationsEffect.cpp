@@ -35,6 +35,7 @@
 #include <QProcessEnvironment>
 #include <QScopedValueRollback>
 #include "KiriDBus.h"
+#include "MixRole.h"
 #include <QDBusConnection>
 #include <QDBusMessage>
 #include <QDBusPendingCall>
@@ -767,6 +768,9 @@ Effect::Effect()
         KWin::ShaderTraits(), shaderPath(KIRI_SHADER_FILE("kiri_ring", "vert")), shaderPath(KIRI_SHADER_FILE("kiri_shadow", "frag")));
     if (!m_cornerShader || !m_ringShader || !m_shadowShader) {
         qCCritical(KIRI_DECO) << "Kiri decorations: shaders not found or not valid, the effect does nothing";
+    } else {
+        // kiri_motion mixes the old picture of a translucent window into the corner shader while it cross-fades
+        KWin::effects->setProperty("kiriCornerMix", true);
     }
 
     loadAccent();
@@ -957,6 +961,7 @@ void Effect::restoreBlurRadius(KWin::EffectWindow *w)
 
 Effect::~Effect()
 {
+    KWin::effects->setProperty("kiriCornerMix", QVariant());
     for (const QUuid &id : std::as_const(m_inputShaped)) {
         if (KWin::EffectWindow *w = KWin::effects->findWindow(id)) {
             setInputShape(w, false);
@@ -2378,7 +2383,8 @@ KIRI_PAINT_RET Effect::drawWindow(const KWin::RenderTarget &renderTarget, const 
     // with Kiri's own shadow the one in the window's texture would be a second one under it: the decoration's, and a
     // client's (GTK's client-side shadow, KWindowShadow) around a window without a decoration
     const bool hideShadow = decorated(w) && lookOf(w).shadow.on;
-    if (radius > 0 || hideShadow) {
+    const auto *mix = static_cast<const KiriMix::Info *>(w->data(KiriMix::Role).value<void *>());
+    if (radius > 0 || hideShadow || mix) {
         const double scale = w->screen() ? w->screen()->scale() : 1.0;
         const auto frame = kiriScaled(KWin::snapToPixels(w->frameGeometry(), scale), scale);
         const auto expanded = kiriScaled(KWin::snapToPixels(w->expandedGeometry(), scale), scale);
@@ -2403,6 +2409,12 @@ KIRI_PAINT_RET Effect::drawWindow(const KWin::RenderTarget &renderTarget, const 
             }
             m_cornerShader->setUniform("opaqueRect", opaque);
             m_cornerShader->setUniform("windowOpacity", float(w->opacity()));
+            m_cornerShader->setUniform("oldSampler", 1);
+            if (mix && mix->old) {
+                m_cornerShader->setUniform("oldMatrix", mix->old->matrix(KWin::NormalizedCoordinates));
+            }
+            m_cornerShader->setUniform("mixEnabled", mix && mix->old ? 1.0f : 0.0f);
+            m_cornerShader->setUniform("mixProgress", mix ? float(mix->progress) : 1.0f);
         }
         KWin::ShaderManager::instance()->popShader();
     } else {
@@ -2462,7 +2474,17 @@ KIRI_PAINT_RET Effect::drawWindow(const KWin::RenderTarget &renderTarget, const 
     if (dim < 1.0) {
         data.multiplyOpacity(dim);
     }
+    if (mix && mix->old) {
+        glActiveTexture(GL_TEXTURE1);
+        mix->old->bind();
+        glActiveTexture(GL_TEXTURE0);
+    }
     bool result = KIRI_CALL(OffscreenEffect::drawWindow(renderTarget, viewport, w, mask, deviceRegion, data));
+    if (mix && mix->old) {
+        glActiveTexture(GL_TEXTURE1);
+        mix->old->unbind();
+        glActiveTexture(GL_TEXTURE0);
+    }
     if (!result) {
         // A false from here ends the whole screen paint at this window, and a screencast sends the half-painted frame (the
         // wallpaper and whatever was below this window); the output just skips the frame, so it is never seen live. Draw the

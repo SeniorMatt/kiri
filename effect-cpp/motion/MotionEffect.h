@@ -14,6 +14,8 @@
 #include <effect/effect.h>
 #include <effect/effectwindow.h>
 #include <effect/offscreeneffect.h>
+#include <opengl/glframebuffer.h>
+#include <opengl/gltexture.h>
 #include <scene/item.h>
 
 #include <QHash>
@@ -84,6 +86,10 @@ public:
     void prePaintWindow(KWin::RenderView *view, KWin::EffectWindow *w, KWin::WindowPrePaintData &data KIRI_PT_DECL) override;
     KIRI_PAINT_RET paintWindow(const KWin::RenderTarget &renderTarget, const KWin::RenderViewport &viewport, KWin::EffectWindow *w, int mask, const KWin::Region &deviceRegion, KWin::WindowPaintData &data) override;
     void postPaintScreen() override;
+    // KWin's cross-fade paints the new window whole and the old picture over it, which for a translucent window adds up to
+    // far more cover than the window has (dark, nearly opaque, the text twice); here the two layers are weighted so that
+    // their cover stays the window's own
+    KIRI_PAINT_RET drawWindow(const KWin::RenderTarget &renderTarget, const KWin::RenderViewport &viewport, KWin::EffectWindow *w, int mask, const KWin::Region &deviceRegion, KWin::WindowPaintData &data) override;
 
     // The gesture preview of window-close (kiri_swipe drives these through effects->property("kiriMotionObject")): the active
     // window follows niri's close animation scrubbed by `v` (0 = open, 1 = closed; scale (1 - v) / 5 + 0.8, opacity 1 - v).
@@ -117,6 +123,9 @@ public:
     bool blocksDirectScanout() const override;
 
 private:
+    KWin::GLTexture *oldPicture(KWin::EffectWindow *w, int mask);
+    std::unique_ptr<KWin::GLTexture> m_mixTexture;
+    std::unique_ptr<KWin::GLFramebuffer> m_mixFramebuffer;
     void manage(KWin::EffectWindow *w);
     bool anyUserResize() const;
     void onGeometryChanged(KWin::EffectWindow *w, const KWin::RectF &old);

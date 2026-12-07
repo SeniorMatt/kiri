@@ -8,7 +8,9 @@
 
 #include <core/output.h>
 #include <effect/effecthandler.h>
+#include <scene/surfaceitem.h>
 #include <scene/windowitem.h>
+#include <effect/effectwindow.h>
 
 #include <QDynamicPropertyChangeEvent>
 #include <QDateTime>
@@ -16,6 +18,12 @@
 #include <QPointer>
 #include <QTimer>
 #include "KiriDBus.h"
+#include "MixRole.h"
+#include <core/pixelgrid.h>
+#include <opengl/gltexture.h>
+#include <opengl/glutils.h>
+#include <core/renderviewport.h>
+#include <core/rendertarget.h>
 
 Q_LOGGING_CATEGORY(KIRI_MOTION, "kiri.motion", QtWarningMsg)
 
@@ -89,6 +97,11 @@ Effect::Effect()
 Effect::~Effect()
 {
     KWin::effects->setProperty("kiriMotionObject", QVariant());
+    if (m_mixTexture) {
+        KWin::effects->makeOpenGLContextCurrent();
+        m_mixFramebuffer.reset();
+        m_mixTexture.reset();
+    }
     KiriDBus::unregisterObject(QStringLiteral("/KiriMotion"), this);
     disconnect(KWin::effects, nullptr, this, nullptr);
     QHash<KWin::EffectWindow *, WindowState> windows = std::exchange(m_windows, {});
@@ -789,6 +802,82 @@ KIRI_PAINT_RET Effect::paintWindow(const KWin::RenderTarget &renderTarget, const
         data.setCrossFadeProgress(s.resizing ? s.resizeAnim.clampedValue((t - s.resizeStart) * m_speed) : 1.0);
     }
     return KWin::effects->paintWindow(renderTarget, viewport, w, mask, deviceRegion, data);
+}
+
+// does the client declare (nearly) all of its frame opaque? Then the window covers what is behind it fully
+static bool declaresOpaque(KWin::EffectWindow *w)
+{
+    const KWin::RectF frame = w->frameGeometry();
+    double area = 0;
+    if (const KWin::WindowItem *item = w->windowItem(); item && item->surfaceItem()) {
+        for (const auto &r : item->surfaceItem()->opaque().rects()) {
+            area += double(r.width()) * double(r.height());
+        }
+    }
+    const double total = frame.width() * frame.height();
+    return total > 0 && area >= total * 0.999;
+}
+
+// The old picture of the window, drawn into a texture of its own at the window's present size and place (laid out like the
+// offscreen texture kiri_decorations makes of the live window), for the shader that mixes the two
+KWin::GLTexture *Effect::oldPicture(KWin::EffectWindow *w, int mask)
+{
+    const double scale = w->screen() ? w->screen()->scale() : 1.0;
+    const KWin::RectF logical = KWin::snapToPixels(w->expandedGeometry(), scale);
+    const QSize size = (QSizeF(logical.width(), logical.height()) * scale).toSize();
+    if (size.isEmpty()) {
+        return nullptr;
+    }
+    if (!m_mixTexture || m_mixTexture->size() != size) {
+        m_mixFramebuffer.reset();
+        m_mixTexture = KWin::GLTexture::allocate(GL_RGBA8, size);
+        if (!m_mixTexture) {
+            return nullptr;
+        }
+        m_mixTexture->setFilter(GL_LINEAR);
+        m_mixFramebuffer = std::make_unique<KWin::GLFramebuffer>(m_mixTexture.get());
+        if (!m_mixFramebuffer->valid()) {
+            m_mixFramebuffer.reset();
+            m_mixTexture.reset();
+            return nullptr;
+        }
+    }
+    KWin::RenderTarget target(m_mixFramebuffer.get());
+    KWin::RenderViewport viewport(logical, scale, target, QPoint());
+    KWin::GLFramebuffer::pushFramebuffer(m_mixFramebuffer.get());
+    glClearColor(0.0, 0.0, 0.0, 0.0);
+    glClear(GL_COLOR_BUFFER_BIT);
+    KWin::WindowPaintData old;
+    old.setOpacity(1.0);
+    old.setCrossFadeProgress(0.0); // only the old picture is drawn
+    const bool ok = KIRI_CALL(KWin::CrossFadeEffect::drawWindow(target, viewport, w, mask, KWin::Region::infinite(), old));
+    KWin::GLFramebuffer::popFramebuffer();
+    return ok ? m_mixTexture.get() : nullptr;
+}
+
+KIRI_PAINT_RET Effect::drawWindow(const KWin::RenderTarget &renderTarget, const KWin::RenderViewport &viewport, KWin::EffectWindow *w, int mask, const KWin::Region &deviceRegion, KWin::WindowPaintData &data)
+{
+    const auto it = m_windows.constFind(w);
+    const double p = data.crossFadeProgress();
+    if (m_capturing || it == m_windows.constEnd() || !it->snapshot || !(p > 0.0 && p < 1.0) || !KWin::effects->property("kiriCornerMix").toBool()
+        || (data.opacity() >= 0.999 && declaresOpaque(w))) {
+        return KWin::CrossFadeEffect::drawWindow(renderTarget, viewport, w, mask, deviceRegion, data);
+    }
+    // KWin's cross-fade paints the new window whole and the old picture over it: for a translucent window two layers add up to
+    // far more cover than the window has (dark, nearly opaque, the text twice). Here the old picture goes to a texture and
+    // kiri_decorations mixes it into the live window's pixels in its shader, one quad, so the cover stays the window's own alpha.
+    KiriMix::Info info;
+    info.old = oldPicture(w, mask);
+    info.progress = p;
+    if (!info.old) {
+        return KWin::CrossFadeEffect::drawWindow(renderTarget, viewport, w, mask, deviceRegion, data);
+    }
+    w->setData(KiriMix::Role, QVariant::fromValue(static_cast<void *>(&info)));
+    KWin::WindowPaintData fresh = data;
+    fresh.setCrossFadeProgress(1.0); // the old picture is not painted again on top
+    const bool ok = KIRI_CALL(KWin::CrossFadeEffect::drawWindow(renderTarget, viewport, w, mask, deviceRegion, fresh));
+    w->setData(KiriMix::Role, QVariant());
+    KIRI_RET(ok);
 }
 
 void Effect::postPaintScreen()
