@@ -165,7 +165,11 @@ class Overview {
             return;
         }
         let changed = false;
-        for (const event of Array.isArray(answer.events) ? answer.events : []) {
+        const events: any[] = Array.isArray(answer.events) ? answer.events : [];
+        for (const [i, event] of events.entries()) {
+            if (isSupersededScroll(event, events[i + 1])) {
+                continue;
+            }
             changed = this.apply(event) || changed;
         }
         this.polledProgress = answer.run === true && typeof answer.p === "number" ? answer.p : null;
@@ -396,4 +400,10 @@ class Overview {
     public isGesturing() {
         return this.gesture !== null;
     }
+}
+
+// a scroll is an absolute offset: when the next event scrolls the same desktop on the same output, only that one counts
+// (a drag sends one per pointer move, and each applied one is a full relayout; issue 127)
+function isSupersededScroll(event: any, next: any) {
+    return event?.t === "scroll" && next?.t === "scroll" && next.d === event.d && next.o === event.o;
 }

@@ -284,6 +284,39 @@ tests.register("Overview: click activates, goto and scroll", 1, () => {
     Assert.equal(overviewCalls[overviewCalls.length - 1].member, "setLayout");
 });
 
+tests.register("Overview: a burst of scroll events relays out once (issue 127)", 1, () => {
+    const config = getDefaultConfig();
+    const { qtMock, workspaceMock, world } = init(config);
+    const [a, b, c] = workspaceMock.createClientsWithWidths(300, 300, 300);
+    workspaceMock.activeWindow = a;
+    qtMock.fireShortcut("overview");
+    const d0 = workspaceMock.desktops[0].id;
+    const d1 = workspaceMock.desktops[1].id;
+
+    let moves = 0;
+    a.frameGeometryChanged.connect(() => moves++);
+    const x0 = a.getActualFrameGeometry().x;
+    overviewPoll(world, [{ t: "scroll", d: d0, x: 10 }]);
+    const movesPerScroll = moves;
+    Assert.assert(movesPerScroll > 0, { message: "one scroll moves the window" });
+    moves = 0;
+    const scrolls = [10, 20, 30, 40, 50, 60].map(x => ({ t: "scroll", d: d0, x: x }));
+    overviewPoll(world, scrolls);
+    Assert.equal(moves, movesPerScroll);
+    const xFinal = a.getActualFrameGeometry().x;
+
+    // the same offset set by a lone event lands on the same geometry
+    overviewPoll(world, [{ t: "scroll", d: d0, x: 0 }]);
+    Assert.equal(a.getActualFrameGeometry().x, x0);
+    overviewPoll(world, [{ t: "scroll", d: d0, x: 60 }]);
+    Assert.equal(a.getActualFrameGeometry().x, xFinal);
+
+    // scrolls apart from each other (another event or desktop between them) all still apply
+    moves = 0;
+    overviewPoll(world, [{ t: "scroll", d: d0, x: 0 }, { t: "scroll", d: d1, x: 5 }, { t: "scroll", d: d0, x: 60 }]);
+    Assert.equal(moves, 2 * movesPerScroll);
+});
+
 tests.register("Overview: 4-finger swipe follows the fingers and settles", 1, () => {
     const config = getDefaultConfig();
     const { qtMock, workspaceMock, world } = init(config);
