@@ -1267,7 +1267,7 @@ for _text in "off" "linear 3000" "ease-out-expo 600" "spring 0.4 600 0.0001" "sp
     check "workspace-switch $_text: and back on desktop 1" eq "$(cur_desk)" 1
 done
 w Script-kiri animWorkspaceSwitch "linear 3000"; reconf_all
-go_desk 3; sleep 0.8; go_desk 1; sleep 0.5
+go_desk 2; sleep 0.8; go_desk 1; sleep 0.5
 _mid=$(dpos)
 check "workspace-switch: turned around mid-way it goes on from where it is ($_mid)" moving "$_mid"
 sleep 4
