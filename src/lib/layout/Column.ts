@@ -285,7 +285,8 @@ class Column {
         // (a width that only came from the window's own size, never asked for, is a pixel width too)
         const proportional = saved.setByUser && !saved.fixed;
         const resolve = (width: number) => !proportional ? width : Math.round((width + saved.gap) / (saved.areaWidth + saved.gap) * (area + gap) - gap);
-        this.setWidth(resolve(saved.width), true, true);
+        // beyondView: a width step may have made the column wider than the screen, that must not be clamped back
+        this.setWidth(resolve(saved.width), true, true, true);
         this.fixedWidth = saved.fixed;
         this.widthSetByUser = saved.setByUser;
         this.widthBeforeMaximize = saved.beforeMaximize === undefined ? undefined : resolve(saved.beforeMaximize);

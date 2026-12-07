@@ -701,7 +701,7 @@ class Kiri {
             const removed = Object.keys(this.config.shortcutKeys).filter(name => !(name in config.shortcutKeys));
             KeyBindings.resetToDefaultKeys(removed);
         }
-        this.world.destroy();
+        this.world.destroy(true);
         try {
             this.world = new World(config, keyBindings, layout);
             this.config = config;

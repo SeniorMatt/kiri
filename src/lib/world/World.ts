@@ -1088,7 +1088,7 @@ class World {
         return this.keyBindings;
     }
 
-    public destroy() {
+    public destroy(forReload = false) {
         this.overview.close();
         this.dynamicDesktops.destroy();
         this.gestureEndDelayer.destroy();
@@ -1101,7 +1101,7 @@ class World {
         if (!this.keyBindingsReleased) {
             this.keyBindings.destroy();
         }
-        this.clientManager.destroy();
+        this.clientManager.destroy(forReload);
         this.desktopManager.destroy();
     }
 

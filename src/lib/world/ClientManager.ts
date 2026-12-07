@@ -2069,11 +2069,12 @@ class ClientManager {
         }
     }
 
-    private removeAllClients() {
+    private removeAllClients(forReload: boolean) {
         for (const kwinClient of Array.from(this.clientMap.keys())) {
             const client = this.clientMap.get(kwinClient);
             if (client !== undefined) {
                 client.scriptStopping = true;
+                client.reloading = forReload;
             }
             this.removeClient(kwinClient, FocusPassing.Type.None);
         }
@@ -2085,10 +2086,10 @@ class ClientManager {
         }
     }
 
-    public destroy() {
+    public destroy(forReload = false) {
         this.remapTimer.destroy();
         this.startupTimer?.destroy();
-        this.removeAllClients();
+        this.removeAllClients(forReload);
     }
 }
 

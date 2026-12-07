@@ -31,6 +31,9 @@ class ClientWrapper {
     // asked to leave full-screen mode; KWin reports it only once the client answers, until then Kiri lays the window out
     // as it will be
     public leavingFullScreen = false;
+    // the world is rebuilt at once (a settings reload): the windows stay exactly where and as large as they are, because
+    // KWin answers a frame set now after the new world has already set its own
+    public reloading = false;
     public scriptStopping = false; // the script is stopping: full-screen and maximized windows stay so
     private lastPlacementTime = 0;
     private parked = false;

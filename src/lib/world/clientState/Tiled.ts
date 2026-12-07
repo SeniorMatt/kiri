@@ -562,6 +562,9 @@ namespace ClientState {
             if (client.kwinClient.tile === null && !client.scriptStopping) {
                 client.setMaximize(false, false);
             }
+            if (client.reloading) {
+                return;
+            }
             if (client.scriptStopping && client.kwinClient.fullScreen) {
                 // a full-screen window waits outside its screen while another window is shown (on another screen's rows
                 // too): it goes back onto its screen

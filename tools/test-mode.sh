@@ -1725,6 +1725,15 @@ oh=$(oh_probe)
 set -- $oh
 oh_over=$1; oh_vis=$2; oh_edge=$3; oh_visx=$4
 check "overhang: a column hangs over the edge and the other output has a window" test "$oh_over" != none
+# a settings change reloads the script: every window keeps its width (also the column wider than the screen), place and focus
+rl_before=$(geo_all); rl_act=$(act_id)
+w Script-kiri focusFollowsMouseMaxScroll 123
+qdbus6 org.kde.KWin /KWin org.kde.KWin.reconfigure >/dev/null 2>&1; sleep 4
+check "reload: the widths and places of all windows are the same after a settings change" eq "$(geo_all)" "$rl_before"
+check "reload: the focused window is the same" eq "$(act_id)" "$rl_act"
+kwriteconfig6 --file kwinrc --group Script-kiri --key focusFollowsMouseMaxScroll --delete
+qdbus6 org.kde.KWin /KWin org.kde.KWin.reconfigure >/dev/null 2>&1; sleep 4
+check "reload: and back again" eq "$(geo_all)" "$rl_before"
 # focus follows the mouse would scroll the hovered column into view and move the overhang away: off while the pointer is tested
 w Windows FocusPolicy ClickToFocus; w Script-kiri focusFollowsMouse false
 qdbus6 org.kde.KWin /KWin org.kde.KWin.reconfigure >/dev/null 2>&1; sleep 3

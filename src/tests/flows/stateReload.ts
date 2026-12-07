@@ -24,6 +24,38 @@
         Assert.equalRects(b.getActualFrameGeometry(), frame);
     });
 
+    tests.register("State reload keeps a column wider than the screen", 5, () => {
+        const config = getDefaultConfig();
+        const { qtMock, workspaceMock, world } = init(config, { width: 800, height: 600 });
+        const [a, b] = workspaceMock.createClientsWithWidths(300, 300);
+        workspaceMock.activeWindow = a;
+        for (let i = 0; i < 12; i++) {
+            qtMock.fireShortcut("column-width-increase");
+        }
+        const widths = [a, b].map(client => client.getActualFrameGeometry().width);
+        Assert.assert(widths[0] > 800, { message: "wider than the screen: " + widths[0] });
+        reload(config, world);
+        Assert.equalArrays([a, b].map(client => client.getActualFrameGeometry().width), widths);
+    });
+
+    // KWin answers a frame set later than the new world sets its own: a reload must not send the windows to their own
+    // (pre-tiling) frames in between, or a column takes that stale width
+    tests.register("State reload does not move the windows in between", 5, () => {
+        const config = getDefaultConfig();
+        const { workspaceMock, world } = init(config);
+        const clients = workspaceMock.createClientsWithWidths(300, 400, 500);
+        let moved = 0;
+        for (const client of clients) {
+            client.frameGeometryChanged.connect(() => { moved++; });
+        }
+        const widths = clients.map(client => client.getActualFrameGeometry().width);
+        const json = JSON.stringify(world.captureLayout());
+        world.destroy(true);
+        Assert.equal(moved, 0, { message: "no frame changed while the world was taken down" });
+        new World(config, null, Kiri.parseState(json));
+        Assert.equalArrays(clients.map(client => client.getActualFrameGeometry().width), widths);
+    });
+
     tests.register("State reload keeps a resized height", 5, () => {
         const config = getDefaultConfig();
         config.presetHeights = "25%, 50%, 75%";
