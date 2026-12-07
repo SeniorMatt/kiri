@@ -1058,6 +1058,78 @@ w Script-kiri gestureBinds "Meta+4+SwipeVertical=overview
 reload_swipe
 check "modifiers: Meta+4 vertical is the overview" eq "$(swf 4 '0,20;0,30;end' "d['poll']['a'] + d['poll']['phase']" 268435456)" "ov"
 check "modifiers: 4 vertical without Meta runs nothing" eq "$(swf 4 '0,20;0,30;end' "d['poll']['a'] + str(d['fired'])")" "[]"
+echo "-- Meta alone opens the launcher, but not after a gesture, and not while the overview is open"
+# Plasma's launcher is a global shortcut on Meta alone; here a script registers the same kind of shortcut and reports to a method
+# nobody serves, which dbus-monitor sees
+cat >"$HOME/launcher.js" <<'JS'
+registerShortcut("kiri-test-launcher", "Kiri test: Meta alone", "Meta", function () {
+    callDBus("org.kiri.Probe", "/p", "org.kiri.Probe", "report", "LAUNCHER");
+});
+JS
+_id=$(qdbus6 org.kde.KWin /Scripting org.kde.kwin.Scripting.loadScript "$HOME/launcher.js" kiri-test-launcher)
+qdbus6 org.kde.KWin /Scripting/Script$_id org.kde.kwin.Script.run >/dev/null
+sleep 2
+fkey() { qdbus6 org.kde.KWin /KiriSwipe org.kde.kwin.KWin.SwipeEffect.debugKey "$@" >/dev/null; sleep 0.2; } # Qt key, down (true) or up, modifiers held
+KMETA=16777250; MMETA=268435456; KV=86; KQ=81
+ov_open() { [ "$(qdbus6 org.kde.KWin /KiriOverview org.kde.kiri.Overview.debugOpen)" = true ]; }
+launcher_count() { sleep 1; grep -c LAUNCHER "$HOME/lm.out"; }
+timeout 300 dbus-monitor "interface='org.kiri.Probe'" >"$HOME/lm.out" 2>&1 &
+lm_mon=$!
+sleep 1
+lc0=$(launcher_count)
+fkey $KMETA true 0; fkey $KMETA false 0
+check "meta alone: tapping Meta fires the launcher shortcut" eq "$(launcher_count)" $((lc0 + 1))
+lc1=$(launcher_count)
+w Script-kiri gestureBinds "4+SwipeVertical=overview"
+reload_swipe
+fkey $KMETA true 0
+gest swipe begin 4 ""
+for _i in 1 2 3 4 5 6 7 8 9 10 11 12; do gest swipe update 4 "0,30"; sleep 0.05; done
+sleep 0.3
+gest swipe end 4 ""
+sleep 2
+fkey $KMETA false 0
+check "meta held, 4-finger swipe: letting go of Meta does not fire the launcher shortcut" eq "$(launcher_count)" "$lc1"
+key kiri overview-close; sleep 2
+w Script-kiri gestureBinds "3+SwipeHorizontal=view-scroll"
+reload_swipe
+fkey $KMETA true 0
+gest swipe begin 4 ""; gest swipe update 4 "30,0"; sleep 0.1; gest swipe end 4 ""
+gest pinch begin 3 ""; gest pinch update 3 0.9; gest pinch end 3 ""
+fkey $KMETA false 0
+check "meta + an unbound swipe and a pinch: no launcher shortcut either" eq "$(launcher_count)" "$lc1"
+fkey $KMETA true 0; fkey $KMETA false 0
+check "meta alone still fires it after the gestures" eq "$(launcher_count)" $((lc1 + 1))
+lc2=$(launcher_count)
+# the overview open: nothing opens behind it; its own toggle and keys work
+fl0=$(act_info | cut -d' ' -f4)
+key kiri overview-open; sleep 2
+check "overview shortcuts: the overview is open" ov_open
+fkey $KMETA true 0; fkey $KMETA false 0
+check "overview open: Meta alone does not fire the launcher shortcut" eq "$(launcher_count)" "$lc2"
+check "overview open: ... and the overview stays open" ov_open
+fkey $KV true $MMETA; fkey $KV false $MMETA
+check "overview open: Meta+V (toggle floating) does nothing" eq "$(act_info | cut -d' ' -f4)" "$fl0"
+check "overview open: ... the overview stays open" ov_open
+fkey $KMETA true 0; fkey $KV true $MMETA; fkey $KV false $MMETA; fkey $KMETA false 0
+check "overview open: Meta held, Meta+V, Meta let go: no launcher either" eq "$(launcher_count)" "$lc2"
+key kiri overview-close; sleep 2
+check "overview closed: the overview is closed" test "$(ov_open && echo y || echo n)" = n
+fkey $KMETA true 0; fkey $KMETA false 0
+check "overview closed: Meta alone fires the launcher shortcut again" eq "$(launcher_count)" $((lc2 + 1))
+fkey $KV true $MMETA; fkey $KV false $MMETA
+check "overview closed: Meta+V toggles floating again" test "$(act_info | cut -d' ' -f4)" != "$fl0"
+fkey $KV true $MMETA; fkey $KV false $MMETA
+check "overview closed: ... and back" eq "$(act_info | cut -d' ' -f4)" "$fl0"
+# Meta+Q is not a Kiri shortcut here: it must reach the overview's scene only (nothing to observe but the overview staying open)
+key kiri overview-open; sleep 2
+fkey $KQ true $MMETA; fkey $KQ false $MMETA
+check "overview open: an unknown Meta+Q is swallowed, the overview stays open" ov_open
+fkey 16777216 true 0; fkey 16777216 false 0
+sleep 1.5
+check "overview open: Escape (the scene's own key) closes it" test "$(ov_open && echo y || echo n)" = n
+kill $lm_mon 2>/dev/null; wait $lm_mon 2>/dev/null
+qdbus6 org.kde.KWin /Scripting org.kde.kwin.Scripting.unloadScript kiri-test-launcher >/dev/null 2>&1
 key kiri column-display-normal
 w Script-kiri gestureBinds "4+PinchIn=window-close
 5+SwipeLeft=focus-left

@@ -36,6 +36,7 @@ namespace KWin
 {
 
 class InhibitedKeyFilter;
+class OverviewKeyGate;
 
 class OverviewEffect : public QuickSceneEffect
 {
@@ -193,6 +194,8 @@ public Q_SLOTS:
     Q_SCRIPTABLE QString gesture(const QString &json);
     // {"open":bool,"p":progress,"events":[...]}; drains the events
     Q_SCRIPTABLE QString poll();
+    // whether the overview is open (without poll(), which takes the script's events)
+    Q_SCRIPTABLE bool debugOpen() { return isRunning() && m_open; }
     // differs between two loads of the effect: the script sends its state again when it changes
     // for tools/test-mode.sh: a touchpad scroll event on the first desktop of the first screen; "<axis> <view offset>"
     Q_SCRIPTABLE QString debugScroll(double right, double down);
@@ -362,6 +365,7 @@ private:
     // a focused game that grabs the keyboard (XGrabKeyboard, SDL, a shortcuts inhibitor) keeps KWin's global shortcuts from
     // firing; the keys it leaves over reach this filter, which opens the overview from them
     std::unique_ptr<InhibitedKeyFilter> m_keyFilter;
+    std::unique_ptr<OverviewKeyGate> m_keyGate;
     bool m_hotCorner = true;
     bool m_insideCorner = false;
     QPointF m_pointerPos;

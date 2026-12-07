@@ -9,6 +9,7 @@
 #include "../common/NiriSwipe.h"
 #include "../common/TouchpadConfig.h"
 #include "../common/PointerGrab.h"
+#include "../common/ModifierOnly.h"
 #include "../common/AnimConfig.h"
 #include "../common/PlasmaAccent.h"
 #include <core/rendertarget.h>
@@ -273,6 +274,8 @@ static constexpr double PinchLock = 0.03;
 
 void SwipeEffect::pinchGestureBegin(PointerPinchGestureBeginEvent *event)
 {
+    // a gesture done while Meta is held must not open the launcher when Meta is let go (KWin only cancels that for keys and buttons)
+    KiriModifierOnly::cancel();
     if (KiriGestures::swallowsGesture(event->fingerCount)) {
         m_pinchPhase = PinchPhase::Idle;
         m_pinchBind.reset();
@@ -324,6 +327,7 @@ void SwipeEffect::pinchGestureUpdate(PointerPinchGestureUpdateEvent *event)
 
 void SwipeEffect::pinchGestureEnd(PointerPinchGestureEndEvent *event)
 {
+    KiriModifierOnly::cancel();
     if (m_pinchPhase == PinchPhase::Locked) {
         KiriGestures::markGestureEnd(m_pinchFingers);
     }
@@ -521,6 +525,7 @@ bool SwipeEffect::supported()
 
 void SwipeEffect::swipeGestureBegin(PointerSwipeGestureBeginEvent *event)
 {
+    KiriModifierOnly::cancel();
     if (KiriGestures::swallowsGesture(event->fingerCount)) {
         // the rest of a touch that just ended a gesture of ours (a finger lifted early, libinput cancelled the swipe and
         // began another with the fingers left): not a gesture of its own; the filter consumes it. The swipe that was just
@@ -1526,6 +1531,7 @@ void SwipeEffect::finish(std::chrono::microseconds time, bool cancelled)
 
 void SwipeEffect::swipeGestureEnd(PointerSwipeGestureEndEvent *event)
 {
+    KiriModifierOnly::cancel();
     finish(event->time);
 }
 
@@ -2210,6 +2216,25 @@ QString SwipeEffect::debugGesture(const QString &kind, const QString &phase, int
     }
     debugEvent(pinch, phase, fingers, value, std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now().time_since_epoch()));
     return debugReport(QString());
+}
+
+void SwipeEffect::debugKey(int key, bool pressed, int modifiers)
+{
+    static quint32 scan = 0;
+    static QHash<int, quint32> down;
+    if (pressed) {
+        down[key] = ++scan + 200;
+    }
+    KeyboardKeyEvent event{};
+    event.state = pressed ? KeyboardKeyState::Pressed : KeyboardKeyState::Released;
+    event.key = Qt::Key(key);
+    event.nativeScanCode = down.value(key, 199);
+    event.nativeVirtualKey = key;
+    event.modifiers = Qt::KeyboardModifiers(modifiers);
+    event.modifiersRelevantForGlobalShortcuts = Qt::KeyboardModifiers(modifiers);
+    event.timestamp = std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now().time_since_epoch());
+    input()->processSpies(&InputEventSpy::keyboardKey, &event);
+    input()->processFilters(&InputEventFilter::keyboardKey, &event);
 }
 
 QString SwipeEffect::debugVisual(bool start)

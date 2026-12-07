@@ -14,10 +14,12 @@
 #include "wayland_server.h"
 #include "input.h"
 #include "input_event.h"
+#include "ModifierOnly.h"
 
 #include <KConfigGroup>
 #include <KSharedConfig>
 #include <QFileInfo>
+#include <QKeyEvent>
 #include <QKeySequence>
 #include <QStandardPaths>
 #include "KiriDBus.h"
@@ -139,6 +141,104 @@ private:
     QElapsedTimer m_checked;
 };
 
+// While the overview is open, no global shortcut may act on something the overview hides (the launcher, Klipper, KRunner,
+// a command, a floating toggle): the key goes to the overview's scene instead, as KWin's own effects filter would do, but
+// before KWin's shortcut filter (which runs first and would fire the shortcut). Only the overview's own toggles are let
+// through. Meta pressed and released alone is swallowed too, and the launcher's modifier-only state is reset.
+class OverviewKeyGate : public InputEventFilter
+{
+public:
+    explicit OverviewKeyGate(OverviewEffect *effect)
+        : InputEventFilter(InputFilterOrder::TabBox)
+        , m_effect(effect)
+    {
+    }
+
+    bool keyboardKey(KeyboardKeyEvent *event) override
+    {
+        // a key that went down before the overview opened (or whose press was let through) goes up the way it did before
+        if (event->state == KeyboardKeyState::Released && (m_passed.remove(event->nativeScanCode) || !m_gated.remove(event->nativeScanCode))) {
+            return false;
+        }
+        if (!m_effect->isRunning() || !effects || !effects->hasKeyboardGrab()) {
+            return false;
+        }
+        if (event->state == KeyboardKeyState::Pressed) {
+            m_gated.insert(event->nativeScanCode);
+        }
+        if (event->state == KeyboardKeyState::Pressed && isToggle(event)) {
+            m_gated.remove(event->nativeScanCode);
+            m_passed.insert(event->nativeScanCode);
+            return false;
+        }
+        if (event->state == KeyboardKeyState::Repeated && m_passed.contains(event->nativeScanCode)) {
+            return false;
+        }
+        KiriModifierOnly::cancel();
+        QKeyEvent keyEvent(event->state == KeyboardKeyState::Released ? QEvent::KeyRelease : QEvent::KeyPress,
+                           event->key,
+                           event->modifiers,
+                           event->nativeScanCode,
+                           event->nativeVirtualKey,
+                           0,
+                           event->text,
+                           event->state == KeyboardKeyState::Repeated);
+        keyEvent.setAccepted(false);
+        effects->grabbedKeyboardEvent(&keyEvent);
+        return true;
+    }
+
+private:
+    bool isToggle(KeyboardKeyEvent *event)
+    {
+        reload();
+        const Qt::KeyboardModifiers mods = event->modifiersRelevantForGlobalShortcuts;
+        for (const auto &b : std::as_const(m_bindings)) {
+            if (b.first == event->key && b.second == mods) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // kglobalshortcutsrc is looked at once a second at most, on a key press
+    void reload()
+    {
+        if (m_checked.isValid() && m_checked.elapsed() < 1000) {
+            return;
+        }
+        m_checked.restart();
+        const QString path = QStandardPaths::locate(QStandardPaths::GenericConfigLocation, QStringLiteral("kglobalshortcutsrc"));
+        const QDateTime modified = QFileInfo(path).lastModified();
+        if (modified == m_modified) {
+            return;
+        }
+        m_modified = modified;
+        m_bindings.clear();
+        KConfig config(path, KConfig::SimpleConfig);
+        const KConfigGroup group = config.group(QStringLiteral("kiri"));
+        for (const char *action : {"overview", "overview-open", "overview-close"}) {
+            const QStringList entry = group.readEntry(action, QStringList());
+            if (entry.isEmpty()) {
+                continue;
+            }
+            for (const QString &text : entry.first().split(QLatin1Char('\t'), Qt::SkipEmptyParts)) {
+                const QKeySequence seq = QKeySequence::fromString(text, QKeySequence::PortableText);
+                if (seq.count() == 1 && seq[0].key() != Qt::Key_unknown) {
+                    m_bindings.push_back({seq[0].key(), seq[0].keyboardModifiers()});
+                }
+            }
+        }
+    }
+
+    OverviewEffect *m_effect;
+    QList<QPair<Qt::Key, Qt::KeyboardModifiers>> m_bindings;
+    QSet<quint32> m_passed;
+    QSet<quint32> m_gated;
+    QDateTime m_modified;
+    QElapsedTimer m_checked;
+};
+
 OverviewEffect::OverviewEffect()
 {
     // keep the views alive after the overview closes, so opening it again right away reuses them
@@ -216,6 +316,8 @@ OverviewEffect::OverviewEffect()
     if (input()) {
         m_keyFilter = std::make_unique<InhibitedKeyFilter>(this);
         input()->installInputEventFilter(m_keyFilter.get());
+        m_keyGate = std::make_unique<OverviewKeyGate>(this);
+        input()->installInputEventFilter(m_keyGate.get());
     }
     effects->setProperty("kiriOverviewObject", QVariant::fromValue<QObject *>(this));
     connect(effects, &EffectsHandler::mouseChanged, this, &OverviewEffect::pointerMoved);
@@ -576,6 +678,9 @@ OverviewEffect::~OverviewEffect()
 {
     if (m_keyFilter && input()) {
         input()->uninstallInputEventFilter(m_keyFilter.get());
+    }
+    if (m_keyGate && input()) {
+        input()->uninstallInputEventFilter(m_keyGate.get());
     }
     effects->setProperty("kiriOverviewObject", QVariant());
     KiriDBus::unregisterObject(QStringLiteral("/KiriOverview"), this);

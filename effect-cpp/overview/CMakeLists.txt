@@ -11,6 +11,7 @@ qt_add_resources(kiri_overview kiri_overview_qml
 target_include_directories(kiri_overview PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../common)
 target_link_libraries(kiri_overview PRIVATE
     KWin::kwin
+    ${KIRI_MODIFIER_ONLY_LIBS}
     KF6::ConfigCore
     KF6::CoreAddons
     Qt6::Gui
