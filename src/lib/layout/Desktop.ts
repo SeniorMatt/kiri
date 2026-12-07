@@ -166,13 +166,17 @@ class Desktop {
         this.scrollCenterRange(columnRange);
     }
 
-    public autoAdjustScroll() {
+    public centersFocusedColumn() {
+        return this.config.scroller instanceof CenteredScroller || this.config.scroller instanceof GroupedScroller;
+    }
+
+    public autoAdjustScroll(force = false) {
         const focusedColumn = this.grid.getLastFocusedColumn();
         if (focusedColumn === null || focusedColumn.grid !== this.grid) {
             return;
         }
 
-        this.scrollToColumn(focusedColumn, false);
+        this.scrollToColumn(focusedColumn, force);
         this.recenterLoneColumn();
     }
 

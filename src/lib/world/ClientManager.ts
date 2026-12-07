@@ -592,7 +592,12 @@ class ClientManager {
             this.lastShellFocused = null;
         }
         const held = mayReturn && this.rememberClosed(kwinClient, client, kwinPicked);
-        client.destroy(held ? FocusPassing.Type.None : passFocus);
+        Grid.closingWindow = true;
+        try {
+            client.destroy(held ? FocusPassing.Type.None : passFocus);
+        } finally {
+            Grid.closingWindow = false;
+        }
         this.clientMap.delete(kwinClient);
         this.toggledManually.delete(kwinClient);
         this.focusStamps.delete(kwinClient);

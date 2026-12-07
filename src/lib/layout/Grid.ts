@@ -390,10 +390,15 @@ class Grid {
         return null;
     }
 
-    // a view left where a closed window was would show an empty desktop when KWin had already focused the neighbour
+    // set while a closed window's column is removed; floating or moving a window does not re-place the view
+    public static closingWindow = false;
+
+    // a view left where a closed window was would show an empty desktop when KWin had already focused the neighbour; a
+    // centering scroller places the column that takes the closed one's place even when it is in view already, as niri does
     private ensureInView(column: Column) {
-        if (this.columns.length() > 0 && !Range.contains(this.desktop.getCurrentVisibleRange(), column)) {
-            this.desktop.autoAdjustScroll();
+        const recenter = Grid.closingWindow && this.desktop.centersFocusedColumn();
+        if (this.columns.length() > 0 && (recenter || !Range.contains(this.desktop.getCurrentVisibleRange(), column))) {
+            this.desktop.autoAdjustScroll(recenter);
         }
     }
 
