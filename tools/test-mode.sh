@@ -1019,6 +1019,102 @@ w Script-kiri gestureBinds "4+PinchIn=window-close
 4+SwipeDown=focus-down"
 reload_swipe
 sleep 1
+echo "-- overview backdrop blur: the blurred wallpaper follows a wallpaper that changes while the overview opens"
+# a layer-shell wallpaper whose colour is the first line of $HOME/wp.color (read every 100 ms), and a screenshot taken over
+# KWin's ScreenShot2 D-Bus interface by a pure python D-Bus client (no python-gi: the Kubuntu image has none)
+cat >"$HOME/wp.qml" <<'QML'
+import QtQuick
+import org.kde.layershell as LayerShell
+Window {
+    id: win
+    width: 1280; height: 720; visible: false; color: "#00ff00"
+    LayerShell.Window.layer: LayerShell.Window.LayerBackground
+    LayerShell.Window.scope: "desktop"
+    LayerShell.Window.anchors: LayerShell.Window.AnchorTop | LayerShell.Window.AnchorBottom | LayerShell.Window.AnchorLeft | LayerShell.Window.AnchorRight
+    LayerShell.Window.exclusionZone: -1
+    LayerShell.Window.keyboardInteractivity: LayerShell.Window.KeyboardInteractivityNone
+    // Plasma fades to a new wallpaper over a second or so, it does not cut
+    Behavior on color { ColorAnimation { duration: 1500 } }
+    Timer {
+        interval: 100; running: true; repeat: true
+        onTriggered: {
+            var x = new XMLHttpRequest();
+            x.open("GET", "file://" + Qt.application.arguments[Qt.application.arguments.length - 1]);
+            x.onreadystatechange = function () { if (x.readyState === 4 && x.responseText.trim() !== "") win.color = x.responseText.trim(); };
+            x.send();
+        }
+    }
+    Component.onCompleted: visible = true
+}
+QML
+cat >"$HOME/shot.py" <<'PY'
+# shot.py X Y: the green channel (0-255) of the screen pixel at X Y
+import os, socket, struct, sys
+x, y = int(sys.argv[1]), int(sys.argv[2])
+kind, addr = os.environ["DBUS_SESSION_BUS_ADDRESS"].split(",")[0].split(":", 1)[1].split("=", 1)
+s = socket.socket(socket.AF_UNIX); s.connect("\0" + addr if kind == "abstract" else addr)
+s.sendall(b"\0AUTH EXTERNAL " + str(os.getuid()).encode().hex().encode() + b"\r\n"); s.recv(4096)
+s.sendall(b"NEGOTIATE_UNIX_FD\r\n"); s.recv(4096)
+s.sendall(b"BEGIN\r\n")
+def pad(b, n): return b + b"\0" * (-len(b) % n)
+def st(v): return struct.pack("<I", len(v)) + v.encode() + b"\0"
+def sg(v): return bytes([len(v)]) + v.encode() + b"\0"
+def msg(serial, path, iface, member, dest, sig, body, nfd):
+    f = b""
+    for code, vsig, val in ((1, "o", st(path)), (2, "s", st(iface)), (3, "s", st(member)), (6, "s", st(dest))):
+        f = pad(f, 8) + bytes([code]) + sg(vsig) + val
+    if sig: f = pad(f, 8) + bytes([8]) + sg("g") + sg(sig)
+    if nfd: f = pad(f, 8) + bytes([9]) + sg("u") + struct.pack("<I", nfd)
+    return pad(struct.pack("<BBBBIII", ord("l"), 1, 0, 1, len(body), serial, len(f)) + f, 8) + body
+hello = msg(1, "/org/freedesktop/DBus", "org.freedesktop.DBus", "Hello", "org.freedesktop.DBus", "", b"", 0)
+r, w = os.pipe()
+body = struct.pack("<I", 0) + b"\0" * 4 + struct.pack("<I", 0)  # an empty a{sv}, then the fd index 0
+call = msg(2, "/org/kde/KWin/ScreenShot2", "org.kde.KWin.ScreenShot2", "CaptureWorkspace", "org.kde.KWin", "a{sv}h", body, 1)
+s.sendall(hello)
+socket.send_fds(s, [call], [w]); os.close(w)
+data = b""
+while True:
+    c = os.read(r, 1 << 20)
+    if not c: break
+    data += c
+W, H = 1280, 720
+stride = len(data) // H
+o = y * stride + x * 4
+print(data[o + 1])
+PY
+shot_g() { python3 -I "$HOME/shot.py" "$1" "$2" 2>/dev/null; }
+echo '#00ff00' >"$HOME/wp.color"
+QML_XHR_ALLOW_FILE_READ=1 WAYLAND_DISPLAY=$WAYLAND_DISPLAY QT_QPA_PLATFORM=wayland QT_WAYLAND_SHELL_INTEGRATION=layer-shell /usr/lib/qt6/bin/qml "$HOME/wp.qml" "$HOME/wp.color" >"$HOME/wp.log" 2>&1 &
+wp_pid=$!
+sleep 3
+qdbus6 org.kde.KWin /KiriOverview org.kde.kiri.Overview.setStyle '{"overviewBackdropBlur":true,"overviewBackdropBlurRadius":48}' >/dev/null
+sleep 1
+# the pointer where no tile is; a screen corner is the backdrop in the overview
+qdbus6 org.kde.KWin /KiriDecorations warpPointer "640,4" >/dev/null 2>&1
+key kiri overview
+sleep 2
+g_first=$(shot_g 6 6)
+key kiri overview
+sleep 2
+if [ -z "$g_first" ] || [ "$g_first" -lt 150 ] 2>/dev/null; then
+    echo "skip overview backdrop: no wallpaper window or no screenshot here ($g_first)"
+else
+    # the wallpaper starts to change a moment after the overview started to open (Plasma loads a new picture late and fades to it)
+    key kiri overview
+    sleep 0.2
+    echo '#ff00ff' >"$HOME/wp.color"
+    sleep 3
+    g_open=$(shot_g 6 6)
+    key kiri overview
+    sleep 2
+    g_real=$(shot_g 6 6)
+    echo "   corner green: first opening $g_first, new wallpaper seen while open $g_open, desktop $g_real"
+    check "overview backdrop: the desktop shows the new wallpaper" python3 -I -c "assert $g_real < 100, $g_real"
+    check "overview backdrop: a wallpaper that changes while the overview opens is followed by the blurred backdrop" python3 -I -c "assert $g_open < 100, $g_open"
+fi
+kill $wp_pid 2>/dev/null
+qdbus6 org.kde.KWin /KiriOverview org.kde.kiri.Overview.setStyle '{"overviewBackdropBlur":false}' >/dev/null
+sleep 1
 echo "-- tabs by gesture: Meta+3+SwipeUp/Down switch the shown tab of a tabbed column"
 w Script-kiri gestureBinds "Meta+3+SwipeUp=focus-window-up-or-bottom
 Meta+3+SwipeDown=focus-window-down-or-top

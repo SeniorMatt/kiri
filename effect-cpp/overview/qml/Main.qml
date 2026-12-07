@@ -989,24 +989,14 @@ FocusScope {
             ShaderEffectSource {
                 id: snapshot
                 sourceItem: canvas
-                live: false
+                // Live while the overview is on screen, frozen otherwise (nothing renders the view then, so the wallpaper
+                // cannot be followed anyway). A live source only draws again when its picture changes, so a still wallpaper
+                // costs nothing, and one that changes while the overview is open (Plasma fades to a new one over about a
+                // second, and loads it late) is followed instead of staying at the picture of the opening, and the first
+                // frame of an opening draws the current wallpaper, not the one of the last opening.
+                live: root.p > 0
                 hideSource: true
                 textureSize: Qt.size(Math.max(1, root.width * grow * quarter), Math.max(1, root.height * grow * quarter))
-                // one capture, once the wallpaper item has its content
-                Timer {
-                    id: backdropCapture
-                    interval: 150
-                    running: true
-                    onTriggered: snapshot.scheduleUpdate()
-                }
-            }
-            // the view is kept between openings and the wallpaper may have changed since: each opening captures again
-            readonly property bool shown: root.p > 0
-            onShownChanged: {
-                if (shown) {
-                    snapshot.scheduleUpdate();
-                    backdropCapture.restart();
-                }
             }
             MultiEffect {
                 anchors.fill: canvas
