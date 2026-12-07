@@ -1325,6 +1325,9 @@ registerShortcut("kiri-test-lock", "Kiri test: the lock shortcut", "Meta+F11", f
 registerShortcut("kiri-test-other", "Kiri test: a shortcut that is not allowed", "Meta+F12", function () {
     callDBus("org.kiri.Probe", "/p", "org.kiri.Probe", "report", "OTHER");
 });
+registerShortcut("kiri-test-chord", "Kiri test: a Meta+Shift shortcut (a user's terminal)", "Meta+Shift+C", function () {
+    callDBus("org.kiri.Probe", "/p", "org.kiri.Probe", "report", "CHORD");
+});
 JS
 # what the session component binds to lock the screen is read from kglobalshortcutsrc, not guessed
 kwriteconfig6 --file kglobalshortcutsrc --group ksmserver --key "Lock Session" "$(printf 'Meta+F11\tScreensaver,Meta+F11\tScreensaver,Lock Session')"
@@ -1412,6 +1415,28 @@ check "overview open: an unknown Meta+Q is swallowed, the overview stays open" o
 fkey 16777216 true 0; fkey 16777216 false 0
 sleep 1.5
 check "overview open: Escape (the scene's own key) closes it" test "$(ov_open && echo y || echo n)" = n
+# Meta+Shift+C typed through the real input path (libei), not the effects' debug hook: it must fire with the overview closed, after a
+# gesture, and after the overview was open and closed again (this is what the user's terminal shortcut is)
+ei_keys() { python3 -I "$(dirname "$0")/test/eikey.py"; }
+chord() { printf 'w 200\nk 125 1\nw 50\nk 42 1\nw 50\nk 46 1\nw 50\nk 46 0\nw 50\nk 42 0\nw 50\nk 125 0\nw 300\n' | ei_keys; }
+chord; ei_rc=$?
+if [ "$ei_rc" = 2 ]; then
+    echo "skip real-key shortcuts: no libei or python-gi here"
+else
+    c0=$(count_of CHORD)
+    check "real keys: Meta+Shift+C fires its global shortcut with the overview closed" eq "$(count_of CHORD)" $((c0 + 1))
+    swipe 3 '20,0;30,0;40,0;end' >/dev/null; sleep 1
+    chord
+    check "real keys: ... after a touchpad gesture" eq "$(count_of CHORD)" $((c0 + 2))
+    key kiri overview-open; sleep 2
+    chord
+    check "real keys: ... not while the overview is open" eq "$(count_of CHORD)" $((c0 + 2))
+    key kiri overview-close; sleep 2
+    chord
+    check "real keys: ... and again after the overview was open and closed" eq "$(count_of CHORD)" $((c0 + 3))
+    printf 'w 200\nk 125 1\nw 80\nk 125 0\nw 300\n' | ei_keys
+    check "real keys: Meta alone fires the launcher shortcut after all that" eq "$(launcher_count)" $((lc2 + 2))
+fi
 kill $lm_mon 2>/dev/null; wait $lm_mon 2>/dev/null
 qdbus6 org.kde.KWin /Scripting org.kde.kwin.Scripting.unloadScript kiri-test-launcher >/dev/null 2>&1
 kwriteconfig6 --file kglobalshortcutsrc --group ksmserver --key "Lock Session" --delete

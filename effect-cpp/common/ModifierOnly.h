@@ -12,11 +12,12 @@
 #include "globalshortcuts.h"
 #include "input.h"
 
+#include <QByteArray>
 #include <QMetaObject>
 #include <QObject>
 
 #if !defined(KIRI_KWIN_OLD) && !defined(KIRI_NO_MODIFIER_ONLY)
-#include <kglobalacceld.h>
+#include <dlfcn.h>
 #endif
 
 namespace KiriModifierOnly
@@ -62,8 +63,17 @@ inline void cancel()
         QMetaObject::invokeMethod(reinterpret_cast<QObject *>(interface), "cancelModiferOnlySequence");
     }
 #else
-    if (const auto &accel = manager->*steal(ManagerTag{})) {
-        accel->resetModifierOnlyState();
+    // KGlobalAccelD::resetModifierOnlyState(), found in the copy of libKGlobalAccelD that KWin itself has loaded: the effect
+    // neither links the library (no second copy, no header package needed) nor calls anything else of it. The object is only
+    // used if its vtable lies in that library, so a KWin whose class layout differs does nothing instead of crashing.
+    static void (*reset)(void *) = reinterpret_cast<void (*)(void *)>(dlsym(RTLD_DEFAULT, "_ZN13KGlobalAccelD22resetModifierOnlyStateEv"));
+    const auto &accel = manager->*steal(ManagerTag{});
+    if (reset && accel) {
+        void *const *vtable = *reinterpret_cast<void *const *const *>(accel.get());
+        Dl_info info;
+        if (vtable && dladdr(vtable[0], &info) && info.dli_fname && QByteArray(info.dli_fname).contains("KGlobalAccelD")) {
+            reset(accel.get());
+        }
     }
 #endif
 #endif
