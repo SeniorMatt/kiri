@@ -1468,6 +1468,21 @@ _mid=$(dpos)
 check "workspace-switch: turned around mid-way it goes on from where it is ($_mid)" moving "$_mid"
 sleep 4
 check "workspace-switch: ... and ends at rest on desktop 1" eq "$(dpos)" idle
+# a client that is slow to commit the size Kiri asks for (Electron at its start) opens in its place: it is not painted where KWin put it and then animated from there
+_xml=$(ls /usr/share/wayland-protocols/stable/xdg-shell/xdg-shell.xml /usr/share/qt6/wayland/protocols/xdg-shell/xdg-shell.xml 2>/dev/null | head -1)
+if command -v gcc >/dev/null && [ -n "$_xml" ] && mkdir -p "$HOME/slow" && (cd "$HOME/slow" && wayland-scanner client-header "$_xml" xdg-shell-client-protocol.h && wayland-scanner private-code "$_xml" xdg-shell-protocol.c && gcc -I. -o slow-csd "$repo/tools/test/slow-csd.c" xdg-shell-protocol.c -lwayland-client) >/dev/null 2>&1; then
+    mbusy() { qdbus6 org.kde.KWin /KiriMotion debugBusy; }
+    w Script-kiri animWindowMovement "linear 3000"; reconf_all
+    WAYLAND_DISPLAY=$WAYLAND_DISPLAY "$HOME/slow/slow-csd" -t kiri-slowcsd -g 400 300 -d 600 >/dev/null 2>&1 &
+    _slow=$!
+    sleep 3
+    check "open of a slow client-side-decorated window: nothing animates once it is in its place (it did not move there from where KWin put it)" eq "$(mbusy)" 0
+    kill $_slow 2>/dev/null; wait $_slow 2>/dev/null
+    sed -i '/^animWindowMovement=/d' "$HOME/.config/kwinrc"; reconf_all
+else
+    echo "skip open of a slow client-side-decorated window: no gcc or xdg-shell.xml"
+fi
+ensure_windows 3
 # window animations end, and ones that are running when the animations are turned off end at once (they used to stand still for good)
 mbusy() { qdbus6 org.kde.KWin /KiriMotion debugBusy; }
 ensure_windows 3

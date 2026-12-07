@@ -55,6 +55,7 @@ struct WindowState
     double openStart = -1;
     bool openHold = false; // a new window is not painted until Kiri has placed it
     bool openAsked = false; // Kiri asked for a geometry while it was held
+    bool lateCommit = false; // the hold ran out before the client committed that geometry: its arrival is the placement, not a move
     double closeStart = -1;
     std::optional<QPointF> zoomCenter; // a transient of a closing window zooms about the parent's centre, not its own
     std::optional<NiriAnim::Spring> closeSpring; // a close that continues a gesture preview (previewRelease): the spring that drove it, started at closeStart

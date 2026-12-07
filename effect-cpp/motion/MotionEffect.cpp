@@ -44,7 +44,9 @@ constexpr double SnapshotFresh = 0.15;
 constexpr double SnapshotWait = 2.0;
 // a new window is not painted until Kiri has placed it (the client commits its size a while after the request); it waits this long for Kiri's request, and this long for the commit
 constexpr int OpenAskWaitMs = 20;
-constexpr int OpenCommitWaitMs = 500;
+// a client that is slow to paint the size Kiri asked for (Electron: most of a second) must not show at the place KWin gave the window and then animate from there, so its first picture is held that long
+constexpr int OpenCommitWaitMs = 1500;
+constexpr double LateCommitMax = 10.0;
 // SDL on X11 unmaps and maps a window when a game goes full-screen: a full-screen or just opened X11 window keeps its last picture this long before it closes, and a window of the same process mapped meanwhile replaces it
 constexpr double RemapHold = 0.3;
 constexpr double RemapRecent = 2.0;
@@ -443,6 +445,7 @@ void Effect::onAdded(KWin::EffectWindow *w)
 void Effect::releaseOpen(KWin::EffectWindow *w, WindowState &s)
 {
     s.openHold = false;
+    s.lateCommit = s.openAsked;
     static const bool openTrace = qEnvironmentVariableIsSet("KIRI_OPEN_TRACE");
     if (openTrace) {
         qCWarning(KIRI_MOTION).nospace() << "TRACE open-release " << w->windowClass() << " frame=" << w->frameGeometry();
@@ -553,9 +556,20 @@ void Effect::onGeometryChanged(KWin::EffectWindow *w, const KWin::RectF &old)
     WindowState &s = *it;
     const double t = now();
     const KWin::RectF frame = w->frameGeometry();
+    if (s.lateCommit) {
+        // a client very slow to paint the size Kiri asked for (Electron at its start): the window was shown at the place KWin gave
+        // it, and the geometry arriving now is where Kiri put it, so it is not animated from there
+        s.lateCommit = false;
+        if (t - s.created < LateCommitMax) {
+            stopWindow(w, s);
+            s.lastSize = frame.size();
+            return;
+        }
+    }
     if (s.openHold) {
         // the placement of a new window: it opens there, it does not move there
         releaseOpen(w, s);
+        s.lateCommit = false;
         s.lastSize = frame.size();
         return;
     }
