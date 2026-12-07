@@ -1419,8 +1419,130 @@ n_off=$(win_count)
 live_pinch 0.65 end 0.05
 sleep 1.5
 mframes false >"$HOME/fr-off.json"
-check "animation settings: with animations off no preview is painted" eq "$(pframes "$HOME/fr-off.json")" 0
+check "animation settings: with animations off the gesture's preview is painted all the same" python3 -I -c "assert $(pframes "$HOME/fr-off.json") > 8"
 check "animation settings: ... and the action still runs on release" eq "$(win_count)" "$((n_off - 1))"
+# a gesture feels the same with the animations on or off: the release (the way back after a cancelled preview, the horizontal
+# swipe's settle, the overview's open and close after the fingers lift) lasts as long, with the off switch and with KWin's
+# animation speed at instant (AnimationDurationFactor=0)
+rel_ms() { # file -> ms from the first frame of the given phases to the last, 0 if none (frames are [time, phase, ...])
+    python3 -I -c "
+import json
+f = [x for x in json.load(open('$1')) if x[1] in '$2']
+print(round((f[-1][0] - f[0][0]) * 1000) if len(f) > 1 else 0)"
+}
+same_ms() { python3 -I -c "a, b = $1, $2; assert a > 150 and abs(a - b) <= max(120, 0.25 * a), (a, b)"; }
+w Script-kiri animationsOff false
+reload_fx
+gest_pinch_ms() { live_pinch 0.8 end 0.2; sleep 1.8; mframes false >"$HOME/fr-g.json"; rel_ms "$HOME/fr-g.json" k; }
+g_on=$(gest_pinch_ms)
+w Script-kiri animationsOff true
+reload_fx
+g_off=$(gest_pinch_ms)
+w Script-kiri animationsOff false
+kwriteconfig6 --file kdeglobals --group KDE --key AnimationDurationFactor 0
+reload_fx
+g_zero=$(gest_pinch_ms)
+echo "   pinch release: on $g_on ms, off $g_off ms, duration factor 0: $g_zero ms"
+check "gesture release (pinch, cancelled): lasts as long with animations off" same_ms "$g_on" "$g_off"
+check "gesture release (pinch, cancelled): ... and with AnimationDurationFactor=0" same_ms "$g_on" "$g_zero"
+kwriteconfig6 --file kdeglobals --group KDE --key AnimationDurationFactor --delete 2>/dev/null
+sed -i '/^AnimationDurationFactor=/d' "$HOME/.config/kdeglobals"
+w Script-kiri animationsOff false
+reload_fx
+# the same for the touchpad gestures that need the script and the other effects: the 3-finger horizontal swipe (the strip's
+# settle), the 4-finger overview open, the 3-finger vertical desktop switch; each with animations on, off, and
+# AnimationDurationFactor=0
+binds_before=$(kreadconfig6 --file kwinrc --group Script-kiri --key gestureBinds)
+w Script-kiri gestureBinds "3+SwipeHorizontal=view-scroll
+3+SwipeVertical=desktop-switch
+4+SwipeVertical=overview"
+reload_swipe
+reconf_all
+qdbus6 org.kde.KWin /Effects org.kde.kwin.Effects.loadEffect kiri_desktop_switch >/dev/null 2>&1; wait_effect kiri_desktop_switch
+go_desk() { qdbus6 org.kde.KWin /KWin org.kde.KWin.setCurrentDesktop "$1" >/dev/null 2>&1; }
+variant() { # on|off|zero
+    w Script-kiri animationsOff false
+    sed -i '/^AnimationDurationFactor=/d' "$HOME/.config/kdeglobals" 2>/dev/null
+    case "$1" in off) w Script-kiri animationsOff true ;; zero) kwriteconfig6 --file kdeglobals --group KDE --key AnimationDurationFactor 0 ;; esac
+    reload_fx; reconf_all; sleep 1
+}
+# ms from the first change after the fingers lifted to the end of the motion, from a trace [[t, value], ...] (t in ms)
+settle_ms() {
+    python3 -I -c "
+import json
+f = json.load(open('$1'))
+v = [x[1] for x in f]
+end = v[-1]
+i = next((k for k in range(1, len(v)) if abs(v[k] - v[k - 1]) > 0.002 and k > $2), None)
+j = next((k for k in range(len(v) - 1, 0, -1) if abs(v[k] - end) > 0.01), None)
+print(round(f[j][0] - f[i][0]) if i is not None and j is not None and j > i else 0)"
+}
+swipe_trace() { # label -> $HOME/sw-LABEL.json as [[t, shift]] of the settle ('h') frames
+    vframes true >/dev/null
+    gest swipe begin 3 ""
+    _i=0; while [ "$_i" -lt 8 ]; do gest swipe update 3 "-18,0"; sleep 0.05; _i=$((_i + 1)); done
+    gest swipe end 3 ""
+    sleep 2.5
+    vframes false | python3 -I -c "
+import json, sys
+f = [[x[0] * 1000, x[3]] for x in json.load(sys.stdin) if x[1] == 'h']
+json.dump(f, open('$HOME/sw-$1.json', 'w'))"
+}
+ov_trace() { # label: the overview opens by a 4-finger swipe
+    qdbus6 org.kde.KWin /KiriOverview org.kde.kiri.Overview.close >/dev/null; sleep 2
+    qdbus6 org.kde.KWin /KiriOverview org.kde.kiri.Overview.debugProgressTrace true >/dev/null
+    gest swipe begin 4 ""
+    _i=0; while [ "$_i" -lt 6 ]; do gest swipe update 4 "0,-30"; sleep 0.05; _i=$((_i + 1)); done
+    sleep 0.2
+    gest swipe end 4 ""
+    sleep 2
+    qdbus6 org.kde.KWin /KiriOverview org.kde.kiri.Overview.debugProgressTrace false >"$HOME/ov-$1.json"
+    qdbus6 org.kde.KWin /KiriOverview org.kde.kiri.Overview.close >/dev/null; sleep 2
+}
+ws_trace() { # label: the 3-finger vertical swipe switches the desktop
+    go_desk 1; sleep 3
+    qdbus6 org.kde.KWin /KiriDesktopSwitch debugPositionTrace true >/dev/null
+    gest swipe begin 3 ""
+    _i=0; while [ "$_i" -lt 6 ]; do gest swipe update 3 "0,30"; sleep 0.05; _i=$((_i + 1)); done
+    sleep 0.2
+    gest swipe end 3 ""
+    sleep 3
+    qdbus6 org.kde.KWin /KiriDesktopSwitch debugPositionTrace false >"$HOME/ws-$1.json"
+    go_desk 1; sleep 3
+}
+w Script-kiri gestureBinds "5+SwipeDown=column-move-right
+5+SwipeUp=column-move-left
+3+SwipeHorizontal=view-scroll
+3+SwipeVertical=desktop-switch
+4+SwipeVertical=overview"
+reload_swipe
+_sd=14
+slide_trace() { # label: a committed column move (the preview's release, and the real windows moving after it)
+    _d=$_sd; _sd=$((0 - _sd)) # right, then left: the second brings the columns back
+    vframes true >/dev/null
+    gest swipe begin 5 ""
+    _i=0; while [ "$_i" -lt 9 ]; do gest swipe update 5 "0,$_d"; sleep 0.05; _i=$((_i + 1)); done
+    gest swipe end 5 ""
+    sleep 2
+    vframes false | python3 -I -c "
+import json, sys
+f = [[x[0] * 1000, abs(x[4])] for x in json.load(sys.stdin) if x[1] in 'ck']
+json.dump(f, open('$HOME/sl-$1.json', 'w'))"
+}
+ws_trace warm # the first 3-finger vertical swipe after the effect was loaded is only a warm-up
+for _v in on off zero; do
+    variant $_v
+    swipe_trace $_v; ov_trace $_v; ws_trace $_v; slide_trace $_v
+done
+for _g in sw ov ws sl; do
+    _on=$(settle_ms "$HOME/$_g-on.json" 0); _off=$(settle_ms "$HOME/$_g-off.json" 0); _zero=$(settle_ms "$HOME/$_g-zero.json" 0)
+    echo "   gesture release $_g: on $_on ms, off $_off ms, duration factor 0: $_zero ms"
+    check "gesture release $_g: lasts as long with animations off" same_ms "$_on" "$_off"
+    check "gesture release $_g: ... and with AnimationDurationFactor=0" same_ms "$_on" "$_zero"
+done
+variant on
+w Script-kiri gestureBinds "$binds_before"
+reload_swipe
 # the settings page sends no kconfig notification, only reconfigureEffect: the overview has to pick the setting up from that
 reconf_ov() { qdbus6 org.kde.KWin /Effects org.kde.kwin.Effects.reconfigureEffect kiri_overview >/dev/null 2>&1; sleep 1; }
 w Script-kiri animationsOff true

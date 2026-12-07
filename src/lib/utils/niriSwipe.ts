@@ -176,11 +176,9 @@ function niriAnimation(text: string, fallback: string, from: number, to: number,
     return new NiriEasing(from, to, n[0] * timeFactor, spec.kind, []);
 }
 
-// horizontal-view-movement (a spring 1.0 / 800 / 0.0001 by default), slowed down or turned off by the animations block
+// horizontal-view-movement (a spring 1.0 / 800 / 0.0001 by default), slowed down by the animations block (the global off switch does not touch it)
 function niriViewAnimation(config: { animHorizontalViewMovement: string, animationsOff: boolean, animationsSlowdown: number }, from: number, to: number, velocity: number): NiriAnimation {
-    if (config.animationsOff) {
-        return niriAnimation("off", "off", from, to, velocity);
-    }
+    // the fingers' release is not an animation the off switch turns off: it ends the same with the animations on or off
     return niriAnimation(config.animHorizontalViewMovement, "spring 1 800 0.0001", from, to, velocity, Math.max(config.animationsSlowdown, 0.001));
 }
 

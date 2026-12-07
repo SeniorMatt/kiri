@@ -39,6 +39,8 @@ struct WindowState
     bool viewMove = false; // a pure horizontal move: niri's horizontal-view-movement, not window-movement
     double moveStart = 0; // seconds on the effect's clock
     bool moving = false;
+    double speed = 1.0;       // the clock rate of the move and resize now running (the effect's, or the gestures' when a gesture caused them)
+    bool gestureAnim = false; // the move or resize runs on the gestures' clock: the animations-off switch does not touch it
     double parkLift = 0; // a column sliding out of view into the parking place is painted this much higher until the slide ends
 
     // resize: the painted size goes from sizeFrom to the real size with spring(0 -> 1); the old contents are
@@ -168,6 +170,10 @@ private:
         bool closing = false; // the window is closing: its spring is the close animation now (kept for the transients that close after it)
     };
     Preview m_preview;
+    // the clock of what the fingers drive (a gesture's preview and the close that goes on from it): the same with the animations on or off
+    // a gesture ended a moment ago: the windows' moves it causes belong to it (kiri_swipe sets kiriGestureUntil, in ms since the epoch)
+    static bool gestureRelayout() { return KWin::effects->property("kiriGestureUntil").toLongLong() > QDateTime::currentMSecsSinceEpoch(); }
+    static double gestureSpeed() { return NiriAnim::clockSpeed(NiriAnim::gestureTimeFactor()); }
     double previewValue(double t) const;
     double previewVelocity(double t) const;
     void startSpring(PreviewState state, double to, double velocity, double t);

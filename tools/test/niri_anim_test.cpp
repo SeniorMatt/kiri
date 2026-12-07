@@ -157,6 +157,20 @@ int main()
         std::snprintf(buf, sizeof buf, "gesture spring (%s): settles at the target", text);
         check(s.duration() >= 0 && std::isfinite(s.duration()) && near(s.value(s.duration()), 3.0) && near(s.value(0), 0.4), buf);
     }
+    // a gesture's release runs on the gesture factor: the off switch and a slowdown of 0 change the keyboard's animations only
+    {
+        Config c;
+        const double on = c.gestureFactor();
+        c.off = true;
+        check(c.timeScale() == 0.0 && c.gestureFactor() == on && on == 1.0, "gesture factor: the animations-off switch does not touch it");
+        c.off = false;
+        c.slowdown = 2.0;
+        check(c.gestureFactor() == 2.0, "gesture factor: niri's slowdown still stretches it");
+        const Spring a1 = gestureSpring(Spec::springSpec(1.0, 800, 0.0001), 0, 1, 0.5);
+        c.off = true;
+        const Spring a2 = gestureSpring(Spec::springSpec(1.0, 800, 0.0001), 0, 1, 0.5);
+        check(a1.duration() == a2.duration() && a1.duration() > 0, "gesture spring: the same duration with the animations on or off");
+    }
     // toString is what parse reads (the live test compares it with what was written to kwinrc)
     for (const char *text : {"off", "spring 1 800 0.0001", "spring 0.4 600 0.001", "linear 300", "ease-out-quad 150", "ease-out-cubic 250", "ease-out-expo 150", "cubic-bezier 400 0.25 0.1 0.25 1"}) {
         const Spec spec = Spec::parse(text, Spec());

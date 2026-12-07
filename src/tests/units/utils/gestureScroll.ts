@@ -53,7 +53,7 @@ tests.register("niriAnimation: springs, easings, off and slowdown (niri's animat
     Assert.equal(off.duration, 0);
     Assert.equal(off.value(0.001), 100);
     Assert.equal(niriAnimation("garbage", "linear 80", 0, 100, 0).duration, 0.08, { message: "the fallback" });
-    Assert.equal(niriViewAnimation({ animHorizontalViewMovement: "linear 80", animationsOff: true, animationsSlowdown: 1 }, 0, 100, 0).duration, 0, { message: "off turns all of them off" });
+    Assert.equal(niriViewAnimation({ animHorizontalViewMovement: "linear 80", animationsOff: true, animationsSlowdown: 1 }, 0, 100, 0).duration, 0.08, { message: "the global off switch does not touch a gesture's release" });
     // the slowdown and the per-animation setting both reach the view animation; a per-animation "off" ends it at once
     const view = (text: string, slowdown: number) => niriViewAnimation({ animHorizontalViewMovement: text, animationsOff: false, animationsSlowdown: slowdown }, 0, 100, 0);
     Assert.equal(view("linear 80", 1).duration, 0.08);

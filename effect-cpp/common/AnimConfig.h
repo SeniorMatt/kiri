@@ -168,6 +168,14 @@ inline double timeFactor()
     return (factor <= 0 || scale <= 0) ? 0.0 : factor / scale;
 }
 
+// The divisor of time for what the fingers drive (the release, snap and deceleration after a touchpad gesture): niri's slowdown
+// only. Neither the animations-off switch nor KWin's animation speed (AnimationDurationFactor) touches it, so a gesture feels
+// the same with the animations on or off; the keyboard's animations keep honouring both (timeFactor()).
+inline double gestureTimeFactor()
+{
+    return config().gestureFactor();
+}
+
 } // namespace NiriAnim
 
 namespace NiriAnim

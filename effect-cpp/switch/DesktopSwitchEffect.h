@@ -54,6 +54,9 @@ namespace KWin
  */
 
 class DesktopSwitchEffect;
+// the trace of the desktops' position for the tests (debugPositionTrace)
+inline bool g_switchTraceOn = false;
+inline QStringList g_switchTrace;
 
 class DesktopSwitchScreen
 {
@@ -89,7 +92,7 @@ private:
     QPointF forcePositivePosition(QPointF p) const;
     void optimizePath();
 
-    void startAnimation(const QPointF &oldPos, const QPointF &velocity, VirtualDesktop *current, EffectWindow *movingWindow = nullptr);
+    void startAnimation(const QPointF &oldPos, const QPointF &velocity, VirtualDesktop *current, EffectWindow *movingWindow = nullptr, bool gesture = false);
     void prepareSwitching();
 
 private:
@@ -110,6 +113,7 @@ private:
     NiriAnim::Anim m_animX;
     NiriAnim::Anim m_animY;
     double m_animElapsed = 0.0;
+    bool m_animGesture = false; // the fingers drive the animation: it runs the same with the animations on or off
     // the speed (desktops per second of real time) of what is on screen now, for an animation that takes over
     QPointF animVelocity() const;
     NiriAnim::Anim makeAnim(double from, double to, double realVelocity) const;
@@ -182,6 +186,18 @@ public Q_SLOTS:
     Q_SCRIPTABLE void debugGesture(double x, double y);
     Q_SCRIPTABLE void debugRelease();
     Q_SCRIPTABLE QString debugPosition();
+    // the vertical position of the desktops at every painted frame, [ms, row] (the tests of the gesture release)
+    Q_SCRIPTABLE QString debugPositionTrace(bool start)
+    {
+        if (start) {
+            g_switchTrace.clear();
+            g_switchTraceOn = true;
+            return QStringLiteral("[]");
+        }
+        g_switchTraceOn = false;
+        return QLatin1Char('[') + g_switchTrace.join(QLatin1Char(',')) + QLatin1Char(']');
+    }
+
 
 private Q_SLOTS:
     void desktopChanged(VirtualDesktop *old, VirtualDesktop *current, EffectWindow *with, LogicalOutput *output);

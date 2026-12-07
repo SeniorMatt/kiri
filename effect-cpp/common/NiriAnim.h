@@ -460,6 +460,9 @@ struct Config
 
     // the clock rate niri gives every animation: 1 / slowdown, and no time at all when they are off
     double timeScale() const { return off ? 0.0 : 1.0 / std::max(slowdown, 0.001); }
+    // the divisor of time for what the fingers drive (a gesture's release): niri's slowdown only, so neither the off switch
+    // nor KWin's animation speed changes how a gesture feels
+    double gestureFactor() const { return std::max(slowdown, 0.001); }
 
     // built once per change of the settings (a spring works out its duration with a loop)
     Anim move;      // window-movement, offset multiplier 1 -> 0

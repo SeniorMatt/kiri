@@ -136,6 +136,7 @@ private:
         QList<QPair<double, double>> samples; // (seconds, p) of the last 100 ms
         QPointer<EffectWindow> window;
     } m_live;
+    static void markGestureRelayout();
     void liveStart(const KiriGestures::Bind &bind);
     void liveUpdate(double p, std::chrono::microseconds time);
     void liveEnd(bool cancelled, std::chrono::microseconds time);
@@ -188,7 +189,7 @@ private:
     QColor m_accent;
     double m_radius = 0.0;
     double m_speed = 1.0; // the animations' clock rate (1 / time factor)
-    bool m_speedOn = true; // false while the animations are off
+    
     QString m_dbgDecision;
     QStringList m_recorded;
     bool m_recording = false;

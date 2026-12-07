@@ -204,6 +204,20 @@ public Q_SLOTS:
     Q_SCRIPTABLE QString debugScroll(double right, double down);
     Q_SCRIPTABLE int generation() { return m_generation; }
     // "style" once the script has sent its style to this instance (for tools/test-mode.sh)
+    Q_SCRIPTABLE double debugProgress() { return m_progress; }
+    // the time factor of the gesture-driven animations (niri's slowdown only)
+    Q_SCRIPTABLE double debugGestureTimeFactor() { return NiriAnim::gestureTimeFactor(); }
+    // the overview's progress at every painted frame, [ms, progress] (the tests of the gesture release)
+    Q_SCRIPTABLE QString debugProgressTrace(bool start)
+    {
+        if (start) {
+            m_progTrace.clear();
+            m_progTraceOn = true;
+            return QStringLiteral("[]");
+        }
+        m_progTraceOn = false;
+        return QLatin1Char('[') + m_progTrace.join(QLatin1Char(',')) + QLatin1Char(']');
+    }
     Q_SCRIPTABLE QString debugState() { return m_styleSet ? QStringLiteral("style") : QStringLiteral("none"); }
     // the divisor of time the overview animates with now (0: animations off), for the tests of the settings
     Q_SCRIPTABLE double debugTimeFactor() { return NiriAnim::timeFactor(); }
@@ -276,6 +290,7 @@ private:
     {
         NiriAnim::Anim spring;
         qint64 start = 0; // ms
+        double factor = 1.0; // the time factor the spring was made with
         bool animating = false;
         double target = 0;
         double shown = 0;
@@ -380,10 +395,10 @@ private:
     std::unordered_map<EffectWindow *, std::unique_ptr<EffectWindowVisibleRef>> m_visibleRefs;
 
     bool acquire();
-    void startOpen();
+    void startOpen(bool gesture = false);
     double progressVelocity() const;
     qint64 animStart();
-    void startProgress(double to, double velocity);
+    void startProgress(double to, double velocity, bool gesture = false);
     // where the desktops of one output are: it moves on its own with the screen's desktops, so each output has its own
     struct Ws
     {
@@ -391,6 +406,7 @@ private:
         double target = 0;
         NiriAnim::Anim spring;
         qint64 start = 0;
+        double factor = 1.0; // the time factor the spring was made with
         bool animating = false;
         int count = 0;
         int layoutCurrent = -1;
@@ -408,7 +424,7 @@ private:
     bool swipeMoves(const QString &key, const QVariantMap &swipe) const;
     void moveWithSwipe(Scroll &sc, const QVariantMap &swipe);
     qint64 now() const { return m_clock.elapsed(); }
-    double seconds(qint64 start) const;
+    double seconds(qint64 start, double factor) const;
     void logFrames();
 
     QString m_layout;
@@ -416,11 +432,14 @@ private:
     QStringList m_events;
 
     bool m_open = false;
+    bool m_progTraceOn = false;
+    QStringList m_progTrace;
     bool m_gesture = false;
 
     double m_progress = 0;
     NiriAnim::Anim m_progressSpring;
     qint64 m_progressStart = 0;
+    double m_progressFactor = 1.0; // the time factor m_progressSpring was made with
     bool m_progressAnimating = false;
 
     QHash<QString, Ws> m_ws; // by output name

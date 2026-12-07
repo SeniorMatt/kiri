@@ -179,10 +179,16 @@ void DesktopSwitchScreen::prePaintScreen(ScreenPrePaintData &data KIRI_PT_DECL)
 
         m_animElapsed += timeDelta.count() / 1e9;
         m_paintCtx.position = visualPosition();
+        if (g_switchTraceOn) {
+            g_switchTrace << QStringLiteral("[%1,%2]").arg(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count()).arg(m_paintCtx.position.y(), 0, 'f', 4);
+        }
         break;
     }
     case State::ActiveGesture:
         m_paintCtx.position = m_gesturePos;
+        if (g_switchTraceOn) {
+            g_switchTrace << QStringLiteral("[%1,%2]").arg(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count()).arg(m_paintCtx.position.y(), 0, 'f', 4);
+        }
         break;
     }
 
@@ -410,7 +416,7 @@ bool DesktopSwitchScreen::shouldElevate(const EffectWindow *w) const
  * Called AFTER the gesture is released.
  * Sets up animation to round off to the new current desktop.
  */
-void DesktopSwitchScreen::startAnimation(const QPointF &oldPos, const QPointF &velocity, VirtualDesktop *current, EffectWindow *movingWindow)
+void DesktopSwitchScreen::startAnimation(const QPointF &oldPos, const QPointF &velocity, VirtualDesktop *current, EffectWindow *movingWindow, bool gesture)
 {
     if (m_state == State::Inactive) {
         prepareSwitching();
@@ -426,6 +432,7 @@ void DesktopSwitchScreen::startAnimation(const QPointF &oldPos, const QPointF &v
     }
 
     // niri's workspace-switch, whatever the setting is (spring, easing, off), carrying on at the speed of the animation it interrupts
+    m_animGesture = gesture;
     m_animX = makeAnim(m_startPos.x(), m_endPos.x(), velocity.x());
     m_animY = makeAnim(m_startPos.y(), m_endPos.y(), velocity.y());
     m_animElapsed = 0.0;
@@ -437,7 +444,8 @@ void DesktopSwitchScreen::startAnimation(const QPointF &oldPos, const QPointF &v
 NiriAnim::Anim DesktopSwitchScreen::makeAnim(double from, double to, double realVelocity) const
 {
     // this effect's clock is real time: the animation is stretched by the time factor, and no time at all is immediate
-    const double factor = NiriAnim::timeFactor();
+    // (what the fingers drive, a gesture's release, ignores the animations-off switch and KWin's animation speed)
+    const double factor = m_animGesture ? NiriAnim::gestureTimeFactor() : NiriAnim::timeFactor();
     const NiriAnim::Spec &spec = NiriAnim::config().workspaceSwitch;
     if (factor <= 0 || from == to) {
         return NiriAnim::Anim::off(to, to);
@@ -572,6 +580,7 @@ void DesktopSwitchScreen::desktopChanged(VirtualDesktop *old, VirtualDesktop *cu
 {
     QPointF previousPos;
     QPointF velocity;
+    const bool gesture = m_state == State::ActiveGesture || (m_state == State::ActiveAnimation && m_animGesture);
     switch (m_state) {
     case State::Inactive:
         previousPos = effects->desktopGridCoords(old);
@@ -588,7 +597,7 @@ void DesktopSwitchScreen::desktopChanged(VirtualDesktop *old, VirtualDesktop *cu
         break;
     }
 
-    startAnimation(previousPos, velocity, current, with);
+    startAnimation(previousPos, velocity, current, with, gesture);
 }
 
 void DesktopSwitchEffect::desktopChanging(VirtualDesktop *old, QPointF desktopOffset, EffectWindow *with, LogicalOutput *output)
@@ -682,7 +691,7 @@ void DesktopSwitchScreen::desktopChangingCancelled()
 {
     // only a gesture of ours can be cancelled: KWin sends the cancel at the end of every desktop swipe, also those it ignored
     if (m_state == State::ActiveGesture) {
-        startAnimation(m_gesturePos, QPointF(), kiriCurrentDesktop(m_screen), nullptr);
+        startAnimation(m_gesturePos, QPointF(), kiriCurrentDesktop(m_screen), nullptr, true);
     }
 }
 
@@ -841,7 +850,8 @@ void DesktopSwitchScreen::startNiriAnimation(double fromRow, int toRow, double v
         prepareSwitching();
     }
     // the animation speed setting and niri's slowdown scale time; `velocity` is per second of niri's time
-    const double factor = NiriAnim::timeFactor();
+    const double factor = NiriAnim::gestureTimeFactor();
+    m_animGesture = true;
     const NiriAnim::Spec &spec = NiriAnim::config().workspaceSwitch;
     const double x = effects->desktopGridCoords(kiriCurrentDesktop(m_screen)).x();
     m_animX = NiriAnim::Anim::off(x, x);

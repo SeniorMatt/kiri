@@ -46,13 +46,14 @@ namespace KWin
 namespace
 {
 // niri's animations: overview-open-close, workspace-switch and horizontal-view-movement, by default springs
-NiriAnim::Anim makeProgress(double from, double to, double velocity)
+// `factor` is the time factor the animation runs on: NiriAnim::timeFactor(), or NiriAnim::gestureTimeFactor() for what the fingers drive
+NiriAnim::Anim makeProgress(double from, double to, double velocity, double factor)
 {
-    return NiriAnim::config().overviewOpenClose.makeOnClock(from, to, velocity, NiriAnim::timeFactor());
+    return NiriAnim::config().overviewOpenClose.makeOnClock(from, to, velocity, factor);
 }
-NiriAnim::Anim makeWorkspace(double from, double to, double velocity)
+NiriAnim::Anim makeWorkspace(double from, double to, double velocity, double factor)
 {
-    return NiriAnim::config().workspaceSwitch.makeOnClock(from, to, velocity, NiriAnim::timeFactor());
+    return NiriAnim::config().workspaceSwitch.makeOnClock(from, to, velocity, factor);
 }
 NiriAnim::Anim makeView(double from, double to, double velocity)
 {
@@ -747,7 +748,7 @@ double OverviewEffect::progressVelocity() const
     if (!m_progressAnimating) {
         return 0;
     }
-    const double s = seconds(m_progressStart);
+    const double s = seconds(m_progressStart, m_progressFactor);
     constexpr double dt = 0.002;
     return (m_progressSpring.value(s + dt) - m_progressSpring.value(s)) / dt;
 }
@@ -763,9 +764,10 @@ qint64 OverviewEffect::animStart()
     return m_anim;
 }
 
-void OverviewEffect::startProgress(double to, double velocity)
+void OverviewEffect::startProgress(double to, double velocity, bool gesture)
 {
-    m_progressSpring = makeProgress(m_progress, to, velocity);
+    m_progressFactor = gesture ? NiriAnim::gestureTimeFactor() : NiriAnim::timeFactor();
+    m_progressSpring = makeProgress(m_progress, to, velocity, m_progressFactor);
     m_progressStart = animStart();
     m_progressAnimating = true;
     effects->addRepaintFull();
@@ -775,7 +777,8 @@ void OverviewEffect::startWorkspace(Ws &ws, double to)
 {
     ws.target = to;
     // a new target while it moves carries the speed on
-    ws.spring = makeWorkspace(ws.index, to, ws.animating ? ws.spring.velocity(seconds(ws.start)) : 0.0);
+    ws.spring = makeWorkspace(ws.index, to, ws.animating ? ws.spring.velocity(seconds(ws.start, ws.factor)) : 0.0, NiriAnim::timeFactor());
+    ws.factor = NiriAnim::timeFactor();
     ws.start = animStart();
     ws.animating = true;
     effects->addRepaintFull();
@@ -814,10 +817,9 @@ bool OverviewEffect::pendingSwitch(qint64 t) const
     });
 }
 
-// seconds on a spring that started at `start`, scaled by the global animation speed
-double OverviewEffect::seconds(qint64 start) const
+// seconds on a spring that started at `start`, scaled by the time factor it was made with (0: animations off, over at once)
+double OverviewEffect::seconds(qint64 start, double factor) const
 {
-    const double factor = NiriAnim::timeFactor();
     return (m_anim - start) / 1000.0 * NiriAnim::clockSpeed(factor);
 }
 
@@ -903,7 +905,7 @@ bool OverviewEffect::tick()
     bool more = false;
 
     if (m_progressAnimating) {
-        const double s = seconds(m_progressStart);
+        const double s = seconds(m_progressStart, m_progressFactor);
         if (m_progressSpring.isDone(s)) {
             m_progressAnimating = false;
             m_progress = m_progressSpring.to();
@@ -924,7 +926,7 @@ bool OverviewEffect::tick()
         if (!ws.animating) {
             continue;
         }
-        const double s = seconds(ws.start);
+        const double s = seconds(ws.start, ws.factor);
         if (ws.spring.isDone(s)) {
             ws.animating = false;
             ws.index = ws.spring.to();
@@ -962,11 +964,12 @@ bool OverviewEffect::tick()
         }
         if (!sc.animating && t >= sc.localUntil && std::abs(sc.shown - sc.target) > 0.5) {
             sc.spring = makeView(sc.shown, sc.target, 0);
+            sc.factor = NiriAnim::timeFactor();
             sc.start = animStart();
             sc.animating = true;
         }
         if (sc.animating) {
-            const double s = seconds(sc.start);
+            const double s = seconds(sc.start, sc.factor);
             if (sc.spring.isDone(s)) {
                 sc.animating = false;
                 sc.shown = sc.target;
@@ -1045,6 +1048,9 @@ void OverviewEffect::prePaintScreen(ScreenPrePaintData &data KIRI_PT_DECL)
         }
     } else {
         m_moving = false;
+    }
+    if (m_progTraceOn) {
+        m_progTrace << QStringLiteral("[%1,%2]").arg(now()).arg(m_progress, 0, 'f', 4);
     }
     flushPointer();
     QuickSceneEffect::prePaintScreen(data KIRI_PT_ARG);
@@ -1141,7 +1147,8 @@ void OverviewEffect::applyLayout(const QString &layout)
                 it->target = scroll;
                 if (!it->swiping) {
                     // a new target while it moves carries the speed on
-                    it->spring = makeView(it->shown, scroll, it->animating ? it->spring.velocity(seconds(it->start)) : 0.0);
+                    it->spring = makeView(it->shown, scroll, it->animating ? it->spring.velocity(seconds(it->start, it->factor)) : 0.0);
+                    it->factor = NiriAnim::timeFactor();
                     it->start = animStart();
                     it->animating = true;
                 }
@@ -1249,7 +1256,7 @@ bool OverviewEffect::acquire()
     return true;
 }
 
-void OverviewEffect::startOpen()
+void OverviewEffect::startOpen(bool gesture)
 {
     if (effects->isScreenLocked()) {
         return;
@@ -1266,7 +1273,7 @@ void OverviewEffect::startOpen()
         }
         Q_EMIT progressChanged();
     }
-    startProgress(1.0, progressVelocity());
+    startProgress(1.0, progressVelocity(), gesture);
     Q_EMIT closingChanged();
 }
 
@@ -1447,9 +1454,9 @@ QString OverviewEffect::gesture(const QString &json)
         m_gesture = false;
         if (isRunning()) {
             m_open = open;
-            startProgress(open ? 1.0 : 0.0, v);
+            startProgress(open ? 1.0 : 0.0, v, true);
         } else if (open && !effects->isScreenLocked()) {
-            startOpen();
+            startOpen(true);
         } else {
             m_open = false;
         }
@@ -1797,7 +1804,8 @@ void OverviewEffect::endTouchpadScroll()
     velocity *= band.clampDerivative(0, hi, m_swipeStart + currentPos);
     const int target = int(std::lround(end));
     ws.target = target;
-    ws.spring = makeWorkspace(ws.index, target, velocity);
+    ws.spring = makeWorkspace(ws.index, target, velocity, NiriAnim::gestureTimeFactor()); // the fingers' own release, the same with animations off
+    ws.factor = NiriAnim::gestureTimeFactor();
     ws.start = animStart();
     ws.animating = true;
     queue(jsonString({{"t", "goto"}, {"i", target}, {"o", m_swipeOutput}}));

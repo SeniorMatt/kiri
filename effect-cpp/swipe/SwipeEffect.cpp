@@ -30,6 +30,7 @@
 #include <QDBusPendingCall>
 #include <QJsonArray>
 #include <QJsonDocument>
+#include <QDateTime>
 #include <QJsonObject>
 #include <QLoggingCategory>
 #include <QUuid>
@@ -62,11 +63,17 @@ static constexpr double BridgeTimeout = 0.4;
 // how long a window takes to glide from where it was painted to where it belongs when that changes at once (the
 // script's begin arrives with other windows or another scale, or the swipe is given up)
 static constexpr double CatchUpSeconds = 0.2;
-// the time a window takes to glide to where it belongs: scaled like every animation, and none when they are off
+// the time a window takes to glide to where it belongs: scaled like the gestures' animations (not by the animations-off switch)
 static double catchUpTime()
 {
-    const double factor = NiriAnim::timeFactor();
-    return factor > 0 ? CatchUpSeconds * factor : 0.001;
+    return CatchUpSeconds * NiriAnim::gestureTimeFactor();
+}
+
+// the windows' moves in the next moments are the gesture's (kiri_motion plays them on the gestures' clock, whatever the
+// animation settings say): the property holds the time they last count until, in ms since the epoch
+void SwipeEffect::markGestureRelayout()
+{
+    effects->setProperty("kiriGestureUntil", qint64(QDateTime::currentMSecsSinceEpoch() + 1500));
 }
 
 static QString plainId(const QString &id)
@@ -498,13 +505,10 @@ void SwipeEffect::reconfigure(ReconfigureFlags)
 // time when the speed changes
 void SwipeEffect::animSettingsChanged()
 {
-    const double factor = NiriAnim::timeFactor();
-    const double speed = NiriAnim::clockSpeed(factor);
+    const double speed = NiriAnim::clockSpeed(NiriAnim::gestureTimeFactor());
     const double old = m_speed;
-    const bool wasOn = m_speedOn;
     m_speed = speed;
-    m_speedOn = factor > 0;
-    if (wasOn && m_speedOn && speed != old) {
+    if (speed != old) {
         const double t = nowSeconds();
         const double k = old / speed;
         auto rebase = [t, k](double &since) { since = t - (t - since) * k; };
@@ -836,11 +840,11 @@ void SwipeEffect::liveStart(const KiriGestures::Bind &bind)
     m_live.window = nullptr;
     EffectWindow *active = effects->activeWindow();
     // under the overview (or another full-screen effect) the windows are not painted where they are, and with the
-    // animations off there is nothing to scrub: no preview, the gesture still runs its action on release
-    if (effects->activeFullScreenEffect() || NiriAnim::timeFactor() <= 0.0) {
+    // animations off or on, the gesture looks the same
+    if (effects->activeFullScreenEffect()) {
         return;
     }
-    m_speed = 1.0 / NiriAnim::timeFactor();
+    m_speed = NiriAnim::clockSpeed(NiriAnim::gestureTimeFactor());
     const QString &action = bind.action;
     const bool usable = active && (active->isNormalWindow() || active->isDialog()) && !active->isDesktop() && !active->isFullScreen();
     if (action == QLatin1String("window-close")) {
@@ -925,6 +929,7 @@ void SwipeEffect::liveUpdate(double p, std::chrono::microseconds time)
 
 void SwipeEffect::liveEnd(bool cancelled, std::chrono::microseconds)
 {
+    markGestureRelayout();
     if (!m_live.on) {
         return;
     }
@@ -1184,7 +1189,7 @@ void SwipeEffect::startDrag()
     if (!w || !(w->isNormalWindow() || w->isDialog()) || w->isDesktop() || w->isFullScreen() || effects->activeFullScreenEffect()) {
         return;
     }
-    m_speed = NiriAnim::clockSpeed(NiriAnim::timeFactor());
+    m_speed = NiriAnim::clockSpeed(NiriAnim::gestureTimeFactor());
     m_drag.state = DragVis::State::Carry;
     m_drag.window = w;
     m_drag.family = familyOf(w);
@@ -1213,6 +1218,7 @@ void SwipeEffect::releaseDrag(bool cancelled)
     }
     // from where it is painted now back to its place: the script drops the window (or not) meanwhile, and kiri_motion carries
     // the real change from the old frame, so the offset that is left adds up to one continuous motion
+    markGestureRelayout();
     m_drag.releaseOffset = dragOffset(m_drag.window);
     m_drag.state = DragVis::State::Release;
     m_drag.since = nowSeconds();
@@ -1841,12 +1847,13 @@ bool SwipeEffect::command(const QString &json)
         if (m_visual == Visual::Drag) {
             m_sEnd = shift();
         }
+        markGestureRelayout();
         qCDebug(KIRI_SWIPE) << "release" << std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
         // niri's horizontal-view-movement (a spring 1.0 / 800 / 0.0001 by default), slowed down or off like niri's clock
         // says
         // (the time factor is KWin's animation speed times niri's slowdown, like for every other animation)
-        const double factor = NiriAnim::timeFactor();
-        m_spring = factor > 0 ? NiriAnim::config().horizontalViewMovement.make(from, to, o.value(QStringLiteral("v")).toDouble(), factor) : NiriAnim::Anim::off(to, to);
+        // (the fingers' release does not follow the animations-off switch or KWin's animation speed: gestureTimeFactor)
+        m_spring = NiriAnim::config().horizontalViewMovement.make(from, to, o.value(QStringLiteral("v")).toDouble(), NiriAnim::gestureTimeFactor());
         m_springFrom = from;
         m_springTo = to;
         m_glide.clear();
@@ -2018,6 +2025,11 @@ KIRI_PAINT_RET SwipeEffect::paintWindow(const RenderTarget &renderTarget, const 
 
 void SwipeEffect::postPaintScreen()
 {
+    if (m_recording && m_began && m_visual != Visual::Off) {
+        // the columns' view (the strip's shift) of the horizontal swipe, for the tests of the release (debugVisual)
+        const char phase = m_visual == Visual::Drag ? 'd' : m_visual == Visual::Settle ? 'h' : 'f';
+        m_recorded << QStringLiteral("[%1,\"%2\",%3,%3,0,0]").arg(m_frameTime, 0, 'f', 4).arg(QLatin1Char(phase)).arg(shift(), 0, 'f', 3);
+    }
     if (m_visual == Visual::Settle && m_frameTime - m_since >= m_spring.duration() && !glidesActive()) {
         // the script has long moved the windows to where the spring ends. Where a relayout since then has left a window
         // painted away from its frame, it glides over instead of jumping when the picture stops

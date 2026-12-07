@@ -148,16 +148,19 @@ void Effect::animSettingsChanged()
     }
     const double t = now();
     if (speed <= 0) {
-        // nothing runs without time: every window is at its place, a closing one is gone, an opening one is there
+        // nothing runs without time: every window is at its place, a closing one is gone, an opening one is there.
+        // (A close that goes on from a gesture's preview is the fingers' own and runs on: see gestureSpeed())
         for (auto it = m_windows.begin(); it != m_windows.end(); ++it) {
             WindowState &s = it.value();
             KWin::EffectWindow *w = it.key();
-            stopWindow(w, s);
+            if (!s.gestureAnim) {
+                stopWindow(w, s);
+            }
             if (s.openStart >= 0) {
                 s.openStart = -1;
                 w->setData(KWin::WindowAddedGrabRole, QVariant());
             }
-            if (s.closeStart >= 0) {
+            if (s.closeStart >= 0 && !s.closeSpring) {
                 s.closeStart = -1;
                 s.closeSpring.reset();
                 s.zoomCenter.reset();
@@ -167,9 +170,6 @@ void Effect::animSettingsChanged()
             if (s.openStart < 0 && s.closeStart < 0 && !s.openHold) {
                 s.itemEffect.reset();
             }
-        }
-        if (m_preview.state != PreviewState::Off) {
-            stopPreview();
         }
     } else if (old > 0) {
         // the same time into the animation as before: start * old = start' * new
@@ -181,17 +181,18 @@ void Effect::animSettingsChanged()
         };
         for (auto it = m_windows.begin(); it != m_windows.end(); ++it) {
             WindowState &s = it.value();
-            if (s.moving) {
+            if (s.moving && !s.gestureAnim) {
+                s.speed = speed;
                 rebase(s.moveStart);
             }
-            if (s.resizing) {
+            if (s.resizing && !s.gestureAnim) {
+                s.speed = speed;
                 rebase(s.resizeStart);
             }
             rebase(s.openStart);
-            rebase(s.closeStart);
-        }
-        if (m_preview.state == PreviewState::Commit || m_preview.state == PreviewState::Cancel) {
-            rebase(m_preview.since);
+            if (!s.closeSpring) {
+                rebase(s.closeStart);
+            }
         }
     }
     KWin::effects->addRepaintFull();
@@ -204,10 +205,15 @@ double Effect::now() const
 
 bool Effect::isActive() const
 {
-    if (m_speed > 0) {
+    if (m_speed > 0 || m_preview.state != PreviewState::Off) {
         return true;
     }
-    // animations off: still painting while a new window is held until Kiri has placed it
+    // animations off: still painting while a new window is held until Kiri has placed it, or a close goes on from a gesture
+    for (auto it = m_windows.constBegin(); it != m_windows.constEnd(); ++it) {
+        if (it->closeSpring || ((it->moving || it->resizing) && it->gestureAnim)) {
+            return true;
+        }
+    }
     for (auto it = m_windows.constBegin(); it != m_windows.constEnd(); ++it) {
         if (it->openHold) {
             return true;
@@ -373,7 +379,7 @@ void Effect::onAboutToChange(KWin::EffectWindow *w)
     const bool fast = s.lastRequest >= 0 && t - s.lastRequest < StreamGap;
     s.lastRequest = t;
     s.requestStreak = fast ? s.requestStreak + 1 : 0;
-    if (m_speed <= 0 || s.closeStart >= 0 || t - s.created < SettleAfterOpen
+    if ((m_speed <= 0 && !gestureRelayout()) || s.closeStart >= 0 || t - s.created < SettleAfterOpen
         || anyUserResize() || resizeSettling(t)
         || (w->isX11Client() && w->isFullScreen() && coversScreen(w))
         || !animatable(w) || !w->isVisible() || !onShownDesktop(w) || w->isMinimized() || w->isUserMove() || w->isUserResize()
@@ -473,7 +479,7 @@ void Effect::onClosed(KWin::EffectWindow *w)
     s.openStart = -1;
     s.openHold = false;
     // under the overview the window is held as well: its tile plays the close animation and still needs the window's picture
-    if (m_speed <= 0 || NiriAnim::closeAnim().isOff() || !animatable(w) || !w->isVisible() || w->skipsCloseAnimation() || (KWin::effects->activeFullScreenEffect() && !overviewUp() && !switchUp())
+    if ((m_speed <= 0 && !(inFamily(w) && m_preview.state == PreviewState::Commit)) || NiriAnim::closeAnim().isOff() || !animatable(w) || !w->isVisible() || w->skipsCloseAnimation() || (KWin::effects->activeFullScreenEffect() && !overviewUp() && !switchUp())
         || w->data(KWin::WindowClosedGrabRole).value<void *>()) {
         stopWindow(w, s);
         s.itemEffect.reset();
@@ -517,7 +523,7 @@ QPointF Effect::moveOffset(const WindowState &s, double t) const
     if (!s.moving) {
         return QPointF();
     }
-    const double k = s.moveAnim.value((t - s.moveStart) * m_speed);
+    const double k = s.moveAnim.value((t - s.moveStart) * s.speed);
     return s.moveFrom * k - QPointF(0, s.parkLift);
 }
 
@@ -526,7 +532,7 @@ QSizeF Effect::paintedSize(const WindowState &s, const KWin::RectF &frame, doubl
     if (!s.resizing) {
         return frame.size();
     }
-    const double p = s.resizeAnim.value((t - s.resizeStart) * m_speed);
+    const double p = s.resizeAnim.value((t - s.resizeStart) * s.speed);
     return QSizeF(std::max(1.0, s.sizeFrom.width() + (frame.width() - s.sizeFrom.width()) * p),
                   std::max(1.0, s.sizeFrom.height() + (frame.height() - s.sizeFrom.height()) * p));
 }
@@ -599,7 +605,9 @@ void Effect::onGeometryChanged(KWin::EffectWindow *w, const KWin::RectF &old)
         s.streamStart = t;
     }
 
-    if (m_speed <= 0 || !animatable(w) || !w->isVisible() || !onShownDesktop(w) || w->isMinimized() || w->isUserMove() || w->isUserResize()
+    // what a gesture has just changed (the window it moved or closed, the columns closing up) moves on the gestures' clock: the same with the animations on or off
+    const bool gestureMove = gestureRelayout();
+    if ((m_speed <= 0 && !gestureMove) || !animatable(w) || !w->isVisible() || !onShownDesktop(w) || w->isMinimized() || w->isUserMove() || w->isUserResize()
         || (w->isX11Client() && w->isFullScreen() && coversScreen(w))
         || (!s.moving && !s.resizing && offScreen(old) && offScreen(frame))
         || overviewUp() || anyUserResize()
@@ -611,9 +619,9 @@ void Effect::onGeometryChanged(KWin::EffectWindow *w, const KWin::RectF &old)
     qCDebug(KIRI_MOTION) << "geometry" << w->caption() << old << "->" << frame << "snapshot" << s.snapshot;
     const QPointF offset = moveOffset(s, t);
     // the speeds of what is on screen now, per second of animation time, so that the new animations go on at them
-    const QPointF moveSpeed = s.moving ? s.moveFrom * s.moveAnim.velocity((t - s.moveStart) * m_speed) : QPointF();
-    const QSizeF sizeSpeed = s.resizing ? QSizeF((old.size().width() - s.sizeFrom.width()) * s.resizeAnim.velocity((t - s.resizeStart) * m_speed),
-                                                 (old.size().height() - s.sizeFrom.height()) * s.resizeAnim.velocity((t - s.resizeStart) * m_speed))
+    const QPointF moveSpeed = s.moving ? s.moveFrom * s.moveAnim.velocity((t - s.moveStart) * s.speed) : QPointF();
+    const QSizeF sizeSpeed = s.resizing ? QSizeF((old.size().width() - s.sizeFrom.width()) * s.resizeAnim.velocity((t - s.resizeStart) * s.speed),
+                                                 (old.size().height() - s.sizeFrom.height()) * s.resizeAnim.velocity((t - s.resizeStart) * s.speed))
                                        : QSizeF();
     static const bool trace = qEnvironmentVariableIsSet("KIRI_MOTION_TRACE");
     if (trace) {
@@ -645,9 +653,11 @@ void Effect::onGeometryChanged(KWin::EffectWindow *w, const KWin::RectF &old)
     const double along = newOffset.x() * newOffset.x() + newOffset.y() * newOffset.y();
     const double moveV = along > 0 ? (moveSpeed.x() * newOffset.x() + moveSpeed.y() * newOffset.y()) / along : 0.0;
     const NiriAnim::Spec &moveSpec = horizontalOnly ? NiriAnim::config().horizontalViewMovement : NiriAnim::config().windowMovement;
-    const NiriAnim::Anim moveAnim = moveSpec.makeOnClock(1.0, 0.0, moveV, NiriAnim::timeFactor());
+    const NiriAnim::Anim moveAnim = moveSpec.makeOnClock(1.0, 0.0, moveV, gestureMove ? NiriAnim::gestureTimeFactor() : NiriAnim::timeFactor());
     if ((std::fabs(newOffset.x()) >= 0.5 || std::fabs(newOffset.y()) >= 0.5) && !moveAnim.isOff()) {
         s.moving = true;
+        s.speed = gestureMove ? gestureSpeed() : m_speed;
+        s.gestureAnim = gestureMove;
         s.viewMove = horizontalOnly;
         s.moveAnim = moveAnim;
         s.moveFrom = newOffset;
@@ -670,8 +680,10 @@ void Effect::onGeometryChanged(KWin::EffectWindow *w, const KWin::RectF &old)
         const double dw = frame.width() - visualSize.width(), dh = frame.height() - visualSize.height();
         const double span = dw * dw + dh * dh;
         const double resizeV = span > 0 ? (sizeSpeed.width() * dw + sizeSpeed.height() * dh) / span : 0.0;
-        s.resizeAnim = NiriAnim::config().windowResize.makeOnClock(0.0, 1.0, resizeV, NiriAnim::timeFactor());
+        s.resizeAnim = NiriAnim::config().windowResize.makeOnClock(0.0, 1.0, resizeV, gestureMove ? NiriAnim::gestureTimeFactor() : NiriAnim::timeFactor());
         s.resizing = true;
+        s.speed = gestureMove ? gestureSpeed() : m_speed;
+        s.gestureAnim = gestureMove;
         s.sizeFrom = visualSize;
         s.resizeStart = t;
     } else if (change > ResizeThreshold) {
@@ -699,7 +711,7 @@ void Effect::prePaintScreen(KWin::ScreenPrePaintData &data KIRI_PT_DECL)
         // the window did not close (an unsaved-changes dialog, say): it comes back
         startSpring(PreviewState::Cancel, 0.0, previewVelocity(m_frameTime), m_frameTime);
     }
-    if (m_preview.state == PreviewState::Cancel && (m_frameTime - m_preview.since) * m_speed >= m_preview.spring.duration()) {
+    if (m_preview.state == PreviewState::Cancel && (m_frameTime - m_preview.since) * gestureSpeed() >= m_preview.spring.duration()) {
         stopPreview();
     }
     if (m_preview.state != PreviewState::Off) {
@@ -760,7 +772,7 @@ KIRI_PAINT_RET Effect::paintWindow(const KWin::RenderTarget &renderTarget, const
     // window-open: scale (progress / 2 + 0.5) and fade in, 150 ms ease-out-expo; window-close: scale ((1 - progress) / 5 + 0.8) and fade out, 150 ms ease-out-quad
     double zoom = 1;
     if (s.closeStart >= 0) {
-        const double passed = (t - s.closeStart) * m_speed;
+        const double passed = (t - s.closeStart) * (s.closeSpring ? gestureSpeed() : m_speed);
         const double p = std::clamp(s.closeSpring ? s.closeSpring->value(passed) : s.closeAnim.clampedValue(passed), 0.0, 1.0);
         opacity = 1 - p;
         zoom = std::max((1 - p) / 5 + 0.8, 0.0);
@@ -813,7 +825,7 @@ KIRI_PAINT_RET Effect::paintWindow(const KWin::RenderTarget &renderTarget, const
     data.setYTranslation(data.yTranslation() + y - frame.y());
     data.multiplyOpacity(opacity);
     if (s.snapshot) {
-        data.setCrossFadeProgress(s.resizing ? s.resizeAnim.clampedValue((t - s.resizeStart) * m_speed) : 1.0);
+        data.setCrossFadeProgress(s.resizing ? s.resizeAnim.clampedValue((t - s.resizeStart) * s.speed) : 1.0);
     }
     return KWin::effects->paintWindow(renderTarget, viewport, w, mask, deviceRegion, data);
 }
@@ -901,11 +913,11 @@ void Effect::postPaintScreen()
     for (auto it = m_windows.begin(); it != m_windows.end();) {
         WindowState &s = *it;
         KWin::EffectWindow *w = it.key();
-        if (s.moving && (t - s.moveStart) * m_speed >= s.moveAnim.duration()) {
+        if (s.moving && (t - s.moveStart) * s.speed >= s.moveAnim.duration()) {
             s.moving = false;
             again = true;
         }
-        if (s.resizing && (t - s.resizeStart) * m_speed >= s.resizeAnim.duration()) {
+        if (s.resizing && (t - s.resizeStart) * s.speed >= s.resizeAnim.duration()) {
             s.resizing = false;
             again = true;
             if (s.snapshot) {
@@ -926,7 +938,7 @@ void Effect::postPaintScreen()
             w->setData(KWin::WindowAddedGrabRole, QVariant());
             again = true;
         }
-        if (s.closeStart >= 0 && (t - s.closeStart) * m_speed >= (s.closeSpring ? s.closeSpring->duration() : s.closeAnim.duration())) {
+        if (s.closeStart >= 0 && (t - s.closeStart) * (s.closeSpring ? gestureSpeed() : m_speed) >= (s.closeSpring ? s.closeSpring->duration() : s.closeAnim.duration())) {
             s.closeStart = -1;
             s.closeSpring.reset();
             s.zoomCenter.reset();
@@ -952,7 +964,7 @@ void Effect::postPaintScreen()
 bool Effect::previewBegin()
 {
     KWin::EffectWindow *w = KWin::effects->activeWindow();
-    if (m_speed <= 0 || NiriAnim::closeAnim().isOff() || !w || !animatable(w) || !w->isVisible() || w->isFullScreen() || !m_windows.contains(w)) {
+    if (NiriAnim::closeAnim().isOff() || !w || !animatable(w) || !w->isVisible() || w->isFullScreen() || !m_windows.contains(w)) {
         return false;
     }
     stopPreview();
@@ -1002,7 +1014,7 @@ void Effect::previewRelease(bool commit, double velocity)
         return;
     }
     // finger speed in progress per second; the clock of a spring runs at the animation speed
-    startSpring(commit ? PreviewState::Commit : PreviewState::Cancel, commit ? 1.0 : 0.0, velocity / std::max(m_speed, 0.01), now());
+    startSpring(commit ? PreviewState::Commit : PreviewState::Cancel, commit ? 1.0 : 0.0, velocity / gestureSpeed(), now());
     KWin::effects->addRepaintFull();
 }
 
@@ -1013,7 +1025,7 @@ double Effect::previewValue(double t) const
         return m_preview.value;
     case PreviewState::Commit:
     case PreviewState::Cancel:
-        return std::clamp(m_preview.spring.value((t - m_preview.since) * m_speed), 0.0, 1.0);
+        return std::clamp(m_preview.spring.value((t - m_preview.since) * gestureSpeed()), 0.0, 1.0);
     default:
         return 0.0;
     }
@@ -1023,7 +1035,7 @@ double Effect::previewVelocity(double t) const
 {
     constexpr double e = 0.002;
     const double a = std::max(t - m_preview.since - e, 0.0), b = t - m_preview.since + e;
-    return (m_preview.spring.value(b * m_speed) - m_preview.spring.value(a * m_speed)) / (b - a);
+    return (m_preview.spring.value(b * gestureSpeed()) - m_preview.spring.value(a * gestureSpeed())) / (b - a);
 }
 
 void Effect::stopPreview()
