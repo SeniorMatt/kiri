@@ -5,7 +5,7 @@
 repo=${1:-/m}
 [ -n "$KIRI_TEST_INNER" ] || exec env KIRI_TEST_INNER=1 dbus-run-session sh "$0" "$@"
 export XDG_RUNTIME_DIR=/tmp/xdg-kiri-mode HOME=/tmp/kiri-mode-home
-export KWIN_WAYLAND_NO_PERMISSION_CHECKS=1 QT_QPA_PLATFORM=offscreen
+export KWIN_WAYLAND_NO_PERMISSION_CHECKS=1 QT_QPA_PLATFORM=offscreen KIRI_OPEN_TRACE=1 QT_FORCE_STDERR_LOGGING=1
 export PATH=$HOME/.local/bin:/usr/sbin:/usr/bin:/bin
 rm -rf "$XDG_RUNTIME_DIR" "$HOME"
 mkdir -p "$XDG_RUNTIME_DIR" "$HOME/.config"
@@ -1319,6 +1319,15 @@ kiri-mode plasma --no-osd; sleep 2
 cp "$HOME/main.qml.orig" "$sm"
 kiri-mode kiri --no-osd; sleep 4
 check "replaced script: the restored main.qml tiles again" all_tiled
+echo "-- animations off: a new window is held until Kiri has placed it, it is never painted at its own size and place"
+w Script-kiri animationsOff true; qdbus6 org.kde.KWin /KWin org.kde.KWin.reconfigure >/dev/null 2>&1; sleep 3
+tr_n=$(grep -c "TRACE open-" "$HOME/kwin.log")
+WAYLAND_DISPLAY=$WAYLAND_DISPLAY QT_QPA_PLATFORM=wayland konsole --separate >/dev/null 2>&1 & sleep 6
+tr_size() { grep -o 'frame=.*' | grep -o '[0-9]*x[0-9]*' | tail -1; }
+tr_final=$(jsprobe 'var g = workspace.activeWindow.frameGeometry; out = Math.round(g.width) + "x" + Math.round(g.height);')
+check "animations off: the new window is held (TRACE open-hold)" sh -c "tail -n +$((tr_n + 1)) '$HOME/kwin.log' | grep -q 'TRACE open-hold'"
+check "animations off: it is released at the size Kiri tiled it to ($tr_final)" eq "$(tail -n +$((tr_n + 1)) "$HOME/kwin.log" | grep 'TRACE open-release' | tail -1 | tr_size)" "$tr_final"
+w Script-kiri animationsOff false; qdbus6 org.kde.KWin /KWin org.kde.KWin.reconfigure >/dev/null 2>&1; sleep 3
 pkill -x konsole; sleep 1
 echo "-- user changes focus policy in Kiri mode, then switches to Plasma"
 w Windows FocusPolicy FocusFollowsMouse

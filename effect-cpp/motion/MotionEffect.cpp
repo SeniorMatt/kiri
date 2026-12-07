@@ -134,7 +134,16 @@ double Effect::now() const
 
 bool Effect::isActive() const
 {
-    return m_speed > 0;
+    if (m_speed > 0) {
+        return true;
+    }
+    // animations off: still painting while a new window is held until Kiri has placed it
+    for (auto it = m_windows.constBegin(); it != m_windows.constEnd(); ++it) {
+        if (it->openHold) {
+            return true;
+        }
+    }
+    return false;
 }
 
 int Effect::requestedEffectChainPosition() const
@@ -332,7 +341,8 @@ void Effect::onAdded(KWin::EffectWindow *w)
         KWin::effects->addRepaintFull();
         return;
     }
-    if (m_speed <= 0 || NiriAnim::openAnim().isOff() || !animatable(w) || !w->isVisible() || (KWin::effects->activeFullScreenEffect() && !switchUp())) {
+    // with the animations off the window is still held until Kiri has placed it, so that it is never painted at its own size and place; it just appears then
+    if (!animatable(w) || !w->isVisible() || (KWin::effects->activeFullScreenEffect() && !switchUp())) {
         return;
     }
     if (w->data(KWin::WindowAddedGrabRole).value<void *>()) {
@@ -343,24 +353,40 @@ void Effect::onAdded(KWin::EffectWindow *w)
     s.openAsked = false;
     s.itemEffect = std::make_shared<KWin::ItemEffect>(w->windowItem());
     w->setData(KWin::WindowAddedGrabRole, QVariant::fromValue(static_cast<void *>(this)));
+    static const bool openTrace = qEnvironmentVariableIsSet("KIRI_OPEN_TRACE");
+    if (openTrace) {
+        qCWarning(KIRI_MOTION).nospace() << "TRACE open-hold " << w->windowClass() << " frame=" << w->frameGeometry();
+    }
     const QPointer<KWin::EffectWindow> guard(w);
     QTimer::singleShot(OpenAskWaitMs, this, [this, guard] {
         auto it = guard ? m_windows.find(guard) : m_windows.end();
         if (it != m_windows.end() && it->openHold && !it->openAsked) {
-            releaseOpen(*it);
+            releaseOpen(guard, *it);
         }
     });
     QTimer::singleShot(OpenCommitWaitMs, this, [this, guard] {
         auto it = guard ? m_windows.find(guard) : m_windows.end();
         if (it != m_windows.end() && it->openHold) {
-            releaseOpen(*it);
+            releaseOpen(guard, *it);
         }
     });
 }
 
-void Effect::releaseOpen(WindowState &s)
+void Effect::releaseOpen(KWin::EffectWindow *w, WindowState &s)
 {
     s.openHold = false;
+    static const bool openTrace = qEnvironmentVariableIsSet("KIRI_OPEN_TRACE");
+    if (openTrace) {
+        qCWarning(KIRI_MOTION).nospace() << "TRACE open-release " << w->windowClass() << " frame=" << w->frameGeometry();
+    }
+    if (m_speed <= 0 || NiriAnim::openAnim().isOff()) {
+        if (s.closeStart < 0) {
+            s.itemEffect.reset();
+        }
+        w->setData(KWin::WindowAddedGrabRole, QVariant());
+        KWin::effects->addRepaintFull();
+        return;
+    }
     s.openStart = now();
     KWin::effects->addRepaintFull();
 }
@@ -459,7 +485,7 @@ void Effect::onGeometryChanged(KWin::EffectWindow *w, const KWin::RectF &old)
     const KWin::RectF frame = w->frameGeometry();
     if (s.openHold) {
         // the placement of a new window: it opens there, it does not move there
-        releaseOpen(s);
+        releaseOpen(w, s);
         s.lastSize = frame.size();
         return;
     }
