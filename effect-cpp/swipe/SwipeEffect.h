@@ -165,7 +165,6 @@ private:
         QPointF anchor;        // the window's top-left when the drag began
         QPointF pos;           // the fingers' travel, in pixels
         bool acked = false;    // the script took the drag (a tiled window): only then is it painted
-        QList<QPair<double, QPointF>> trail; // recent (time, pos) samples, for the finger velocity at the release
         QPointF releaseOffset; // where it was painted off its place at the release
         NiriAnim::Spring spring;
         double since = 0.0;

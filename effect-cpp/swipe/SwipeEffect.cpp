@@ -1160,7 +1160,6 @@ void SwipeEffect::startDrag()
     // standing still for the first frames of every drag. A window the script refuses (a floating one, which it moves
     // itself) drops the picture again in command("drag"); until then the offset is relative to the live frame, so it stays right.
     m_drag.acked = true;
-    m_drag.trail.append({nowSeconds(), m_drag.pos});
     m_dragCancelled = false;
     // the script polls only while a swipe handler has told it to: wake it (the effect's swipes have no handler of their own)
     invokeShortcut(QStringLiteral("view-scroll-pointer"));
@@ -1183,16 +1182,8 @@ void SwipeEffect::releaseDrag(bool cancelled)
     m_drag.releaseOffset = dragOffset(m_drag.window);
     m_drag.state = DragVis::State::Release;
     m_drag.since = nowSeconds();
-    // the window keeps the fingers' velocity into the settle: the offset (a multiplier going 1 to 0) changes by (v . o) / |o|^2 per second at the start: it keeps growing while the fingers flew away from the place
-    double velocity = 0.0;
-    const double len2 = m_drag.releaseOffset.x() * m_drag.releaseOffset.x() + m_drag.releaseOffset.y() * m_drag.releaseOffset.y();
-    if (len2 > 1.0 && m_drag.trail.size() >= 2 && std::abs(m_drag.trail.last().first - m_drag.trail.first().first) > 0.005
-        && nowSeconds() - m_drag.trail.last().first < 0.06) {
-        const double dt = m_drag.trail.last().first - m_drag.trail.first().first;
-        const QPointF v = (m_drag.trail.last().second - m_drag.trail.first().second) / dt;
-        velocity = std::clamp((v.x() * m_drag.releaseOffset.x() + v.y() * m_drag.releaseOffset.y()) / len2, -30.0, 30.0);
-    }
-    m_drag.spring = NiriAnim::gestureSpring(NiriAnim::config().windowMovement, 1.0, 0.0, velocity);
+    // it settles from rest: carrying the fingers' speed into the spring lagged and overshot
+    m_drag.spring = NiriAnim::gestureSpring(NiriAnim::config().windowMovement, 1.0, 0.0, 0.0);
     effects->addRepaintFull();
 }
 
@@ -1280,10 +1271,6 @@ void SwipeEffect::swipeGestureUpdate(PointerSwipeGestureUpdateEvent *event)
     if (m_action == Action::Drag) {
         const QPointF d(ux * DragGain, uy * DragGain);
         m_drag.pos += d;
-        m_drag.trail.append({event->time.count() / 1000.0, m_drag.pos});
-        while (m_drag.trail.size() > 2 && m_drag.trail.first().first < m_drag.trail.last().first - 0.1) {
-            m_drag.trail.removeFirst();
-        }
         m_queue.append({event->time.count() / 1000.0, d.x(), d.y()});
         effects->addRepaintFull();
         return;
