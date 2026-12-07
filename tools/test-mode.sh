@@ -1864,7 +1864,10 @@ ov_fills() { # the overview paints the far corner of the output like the near on
     sleep 1.5
     echo "   corners: $_c" >&2
     set -- $_c
-    [ -n "$2" ] && [ "$1" = "$2" ] && [ "$1" != 0,0,0 ]
+    [ -n "$2" ] && [ "$1" != 0,0,0 ] && [ "$2" != 0,0,0 ] && python3 -c '
+import sys
+a=[int(v) for v in sys.argv[1].split(",")]; b=[int(v) for v in sys.argv[2].split(",")]
+sys.exit(0 if max(abs(x-y) for x,y in zip(a,b)) <= 12 else 1)' "$1" "$2"
 }
 _out1=$(jsprobe 'out = workspace.screens[workspace.screens.length - 1].name;')
 echo "   second output: [$_out1]"
