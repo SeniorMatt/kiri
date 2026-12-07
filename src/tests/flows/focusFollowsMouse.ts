@@ -397,3 +397,27 @@ tests.register("Focus follows mouse only while the chosen modifier is held", 1, 
         qmlBase = originalQmlBase;
     }
 });
+
+tests.register("Focus follows mouse: a parked full-screen window is hit where it is painted, not at its real corner", 1, () => {
+    // a full-screen X11 window out of view keeps its real geometry at the screen's corner (0, 0) while the effect paints
+    // it at its column: empty desktop under the pointer must not focus it
+    const { workspaceMock } = init(getDefaultConfig());
+    const [client1, client2] = workspaceMock.createClients(2);
+    const id = String(client2.internalId);
+    client2.frameGeometry = new MockQmlRect(0, 0, 1920, 1080);
+    parkedPositions.set(id, [4000, 0]);
+    workspaceMock.stackingOrder.push(client2);
+    const ffm = new FocusFollowsMouse(() => false, 100);
+    try {
+        workspaceMock.activeWindow = client1;
+        ffmTestHover(workspaceMock, 900, 900);
+        ffmTestHover(workspaceMock, 100, 20);
+        ffmTestHover(workspaceMock, 5, 5);
+        Assert.assert(workspaceMock.activeWindow === client1, { message: "the empty desktop at the real corner is not the parked window" });
+        ffmTestHover(workspaceMock, 4100, 500);
+        Assert.assert(workspaceMock.activeWindow === client2, { message: "the pointer on its painted place focuses it" });
+    } finally {
+        parkedPositions.delete(id);
+        ffm.destroy();
+    }
+});

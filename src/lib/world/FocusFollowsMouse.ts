@@ -72,7 +72,7 @@ class FocusFollowsMouse {
 
     private static scrollAmount(window: KwinClient) {
         const area = Workspace.clientArea(ClientAreaOption.PlacementArea, window.output, currentDesktopOn(window.output));
-        const g = window.frameGeometry;
+        const g = FocusFollowsMouse.shownGeometry(window);
         const left = Math.max(0, area.x - g.x);
         const right = Math.max(0, g.x + g.width - (area.x + area.width));
         return 100 * Math.max(left, right) / area.width;
@@ -118,7 +118,7 @@ class FocusFollowsMouse {
         }
         for (let i = stack.length - 1; i >= 0; i--) {
             const window = stack[i];
-            const g = window.frameGeometry;
+            const g = FocusFollowsMouse.shownGeometry(window);
             if (point.x < g.x || point.x >= g.x + g.width || point.y < g.y || point.y >= g.y + g.height) {
                 continue;
             }
@@ -127,6 +127,14 @@ class FocusFollowsMouse {
             }
         }
         return null;
+    }
+
+    // where the window is drawn: a parked full-screen X11 window keeps its real geometry at the screen's corner while the
+    // effect paints it at its column, so the pointer on the empty desktop there is not on it
+    private static shownGeometry(window: KwinClient) {
+        const g = window.frameGeometry;
+        const parked = parkedPositions.get(String(window.internalId));
+        return parked === undefined ? g : { x: parked[0], y: parked[1], width: g.width, height: g.height };
     }
 
     // a column that peeks over the edge of its output lies over the next output, but only its picture is clipped there:
