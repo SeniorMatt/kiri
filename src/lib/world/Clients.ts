@@ -56,6 +56,11 @@ namespace Clients {
         return kwinClient.resourceClass === "" && (kwinClient.skipTaskbar || kwinClient.caption === "");
     }
 
+    // KWin paints it with no opacity (xwaylandvideobridge's window): the overview shows nothing of it and never hit-tests it (issue 126)
+    export function isInvisible(kwinClient: KwinClient) {
+        return kwinClient.opacity <= 0;
+    }
+
     // Plasma's own UI that Kiri never treats as a window: not an app's utility or tool window
     export function isPlasmaUi(kwinClient: KwinClient) {
         return kwinClient.dock || kwinClient.desktopWindow || kwinClient.popupWindow || kwinClient.appletPopup ||

@@ -87,3 +87,10 @@ inline auto kiriScaled(const R &r, double s)
     return r * s;
 }
 #endif
+
+// a window KWin paints with no opacity at all (xwaylandvideobridge's): nothing to frame, shadow or hit-test, in the normal
+// view and in the overview (issue 126)
+inline bool kiriInvisible(const KWin::EffectWindow *w)
+{
+    return w->opacity() <= 0;
+}

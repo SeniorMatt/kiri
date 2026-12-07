@@ -682,3 +682,25 @@ tests.register("Overview: a swipe that lands on a settling overview starts from 
     const value = JSON.parse(overviewCalls.filter(c => c.member === "gesture").map(c => c.arg).filter(a => a.includes("\"p\""))[0]).p;
     Assert.assert(Math.abs(value - 0.4) < 0.1, { message: "the swipe continues from the settling progress 0.4, not from fully open: " + value });
 });
+
+tests.register("Overview: a window with opacity 0 is left out of the layout (issue 126)", 1, () => {
+    const config = getDefaultConfig();
+    const { qtMock, workspaceMock } = init(config);
+    overviewCalls.length = 0;
+
+    const [a, ghost, c] = workspaceMock.createClientsWithWidths(200, 300, 250);
+    ghost.opacity = 0;
+    workspaceMock.activeWindow = a;
+    qtMock.fireShortcut("overview");
+    const ids = overviewLastLayout().desktops[0].cols.flatMap((col: any) => col.wins.map((w: any) => w.id));
+    Assert.equal(ids.length, 2);
+    Assert.assert(ids.includes(String(a.internalId)) && ids.includes(String(c.internalId)), { message: "the others stay" });
+    Assert.assert(!ids.includes(String(ghost.internalId)), { message: "the invisible window is not in the layout" });
+
+    // partly transparent windows stay
+    ghost.opacity = 0.3;
+    qtMock.fireShortcut("overview");
+    qtMock.fireShortcut("overview");
+    const again = overviewLastLayout().desktops[0].cols.flatMap((col: any) => col.wins.map((w: any) => w.id));
+    Assert.assert(again.includes(String(ghost.internalId)), { message: "opacity above 0 is drawn" });
+});

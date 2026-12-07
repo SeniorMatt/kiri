@@ -506,7 +506,7 @@ void OverviewEffect::dndHoldTick()
     const auto windows = effects->stackingOrder();
     for (auto it = windows.crbegin(); it != windows.crend(); ++it) {
         EffectWindow *w = *it;
-        if (w->isNormalWindow() && !w->isMinimized() && w->isOnCurrentDesktop() && w->isOnCurrentActivity()
+        if (w->isNormalWindow() && !kiriInvisible(w) && !w->isMinimized() && w->isOnCurrentDesktop() && w->isOnCurrentActivity()
             && w->frameGeometry().contains(pos)) {
             target = w->internalId().toString();
             hit = w;

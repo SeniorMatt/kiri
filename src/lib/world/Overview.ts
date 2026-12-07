@@ -104,20 +104,23 @@ class Overview {
                 const wins = column.getWindows().map(window => {
                     const rect = tabbed ? [x, area.y, width, area.height] : [x, y, width, window.height];
                     y += window.height + config.gapsInnerVertical;
+                    if (Clients.isInvisible(window.client.kwinClient)) {
+                        return null;
+                    }
                     const json = Overview.windowJson(window.client.kwinClient, window.getFilledRect(rect[0], rect[1], rect[2], rect[3]));
                     // in a tabbed column only the shown tab is drawn
                     if (tabbed) {
                         json.top = window === shownTab;
                     }
                     return json;
-                });
+                }).filter(json => json !== null);
                 return { x: x, w: width, tab: tabbed, wins: wins };
             });
             const dragged = this.dragged;
             if (dragged !== null && dragged.desktop === desktop && cols[dragged.col] !== undefined) {
                 cols[dragged.col].wins.splice(dragged.index, 0, dragged.win);
             }
-            const floats = this.clientManager.getFloatingOnDesktop(kwinDesktop, onlyThisOutput ? output : undefined).filter(kwinClient => dragged === null || String(kwinClient.internalId) !== dragged.id).map(kwinClient => {
+            const floats = this.clientManager.getFloatingOnDesktop(kwinDesktop, onlyThisOutput ? output : undefined).filter(kwinClient => !Clients.isInvisible(kwinClient) && (dragged === null || String(kwinClient.internalId) !== dragged.id)).map(kwinClient => {
                 const g = kwinClient.frameGeometry;
                 return Overview.windowJson(kwinClient, [g.x, g.y, g.width, g.height]);
             });
@@ -273,7 +276,8 @@ class Overview {
             const layout = this.buildOutputLayout(output, Workspace.screens.length > 1);
             const id = String(kwinClient.internalId);
             const col = column.grid.getColumns().indexOf(column);
-            const index = column.getWindows().indexOf(window);
+            // its place among the windows the overview shows (invisible ones are left out, issue 126)
+            const index = column.getWindows().filter(w => w === window || !Clients.isInvisible(w.client.kwinClient)).indexOf(window);
             let win: any;
             for (const d of layout.desktops as any[]) {
                 for (const c of d.cols) {
