@@ -17,6 +17,8 @@
 #include <KSharedConfig>
 #include <effect/effecthandler.h>
 #include <effect/effectwindow.h>
+#include <QFileInfo>
+#include <QStandardPaths>
 #include <window.h>
 #if __has_include(<wayland/surface.h>)
 #include <wayland/surface.h>
@@ -100,8 +102,17 @@ public:
         if (!better || !w->window()) {
             return false;
         }
+        // kwinrc is looked at every 2 s at most, and read again only when it changed: the file is not touched while the
+        // overview animates (parsing it on the compositor thread, from a disk a compile is busy with, took many frames)
         if (!m_read.isValid() || m_read.elapsed() > 2000) {
             m_read.start();
+            const QFileInfo info(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + QStringLiteral("/kwinrc"));
+            const qint64 stamp = info.exists() ? info.lastModified().toMSecsSinceEpoch() * 4099 + info.size() : 0;
+            if (m_loaded && stamp == m_stamp) {
+                return matchesWindow(w);
+            }
+            m_stamp = stamp;
+            m_loaded = true;
             const auto config = KSharedConfig::openConfig(QStringLiteral("kwinrc"), KConfig::NoGlobals);
             config->reparseConfiguration();
             const KConfigGroup group = config->group(QStringLiteral("Effect-better-blur-dx"));
@@ -119,6 +130,12 @@ public:
             }
             m_whitelist = group.readEntry("BlurMatching", true);
         }
+        return matchesWindow(w);
+    }
+
+private:
+    bool matchesWindow(EffectWindow *w) const
+    {
         const QString resourceClass = w->window()->resourceClass();
         const QString resourceName = w->window()->resourceName();
         bool matches = m_classes.contains(resourceClass) || m_classes.contains(resourceName);
@@ -128,7 +145,8 @@ public:
         return matches == m_whitelist;
     }
 
-private:
+    qint64 m_stamp = 0;
+    bool m_loaded = false;
     QElapsedTimer m_read;
     QStringList m_classes;
     QList<QRegularExpression> m_patterns;
