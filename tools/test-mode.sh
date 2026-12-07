@@ -1199,8 +1199,103 @@ w Script-kiri animationsOff false
 w Script-kiri animationsSlowdown 4
 reconf_ov
 check "animation settings: ... and a slowdown of 4 stretches its time 4 times" eq "$(qdbus6 org.kde.KWin /KiriOverview org.kde.kiri.Overview.debugTimeFactor)" 4
+# every effect has a setting right after it was changed: with or without the settings page's reconfigure (the effects also notice
+# kwinrc changing by themselves), for each of the seven animations and every kind of setting; and the animations end where they should
+echo "-- animation settings: all effects, all animations"
+w Script-kiri animationsSlowdown 1
+anim_objs="/KiriDecorations /KiriMotion /KiriSwipe /KiriOverview /KiriDesktopSwitch"
+reconf_all() { for _e in kiri_decorations kiri_motion kiri_swipe kiri_overview kiri_desktop_switch; do qdbus6 org.kde.KWin /Effects org.kde.kwin.Effects.reconfigureEffect $_e >/dev/null 2>&1; done; sleep 0.3; }
+anim_has() { # key text: every effect reports the text for the key
+    for _o in $anim_objs; do
+        _got=$(qdbus6 org.kde.KWin $_o debugAnim "$1" 2>&1)
+        [ "$_got" = "$2" ] || { echo "   $_o has [$_got] for $1, want [$2]" >&2; return 1; }
+    done
+}
+time_is() { # factor: every effect has this time factor
+    for _o in $anim_objs; do
+        _got=$(qdbus6 org.kde.KWin $_o debugTimeFactor 2>&1)
+        [ "$_got" = "$1" ] || { echo "   $_o has time factor [$_got], want [$1]" >&2; return 1; }
+    done
+}
+for _eff in kiri_decorations kiri_motion kiri_swipe kiri_overview kiri_desktop_switch; do wait_effect $_eff; done
+anim_texts="off|linear 300|ease-out-quad 120|ease-out-cubic 250|ease-out-expo 150|cubic-bezier 400 0.25 0.1 0.25 1|spring 0.4 600 0.0001|spring 1 800 0.0001|spring 3 1000 0.0001"
+for _key in animWindowOpen animWindowClose animWindowMovement animWindowResize animHorizontalViewMovement animWorkspaceSwitch animOverviewOpenClose; do
+    _lazy_bad=0 _reconf_bad=0
+    _IFS=$IFS; IFS='|'
+    for _text in $anim_texts; do
+        IFS=$_IFS
+        w Script-kiri $_key "$_text"; sleep 0.15
+        anim_has $_key "$_text" 2>"$HOME/anim.err" || { _lazy_bad=$((_lazy_bad + 1)); cat "$HOME/anim.err" >&2; }
+        w Script-kiri $_key "spring 1 800 0.0001"; w Script-kiri $_key "$_text"; reconf_all
+        anim_has $_key "$_text" 2>"$HOME/anim.err" || { _reconf_bad=$((_reconf_bad + 1)); cat "$HOME/anim.err" >&2; }
+        IFS='|'
+    done
+    IFS=$_IFS
+    check "animation settings: $_key: every effect has each of 9 settings at once (no reconfigure)" eq "$_lazy_bad" 0
+    check "animation settings: $_key: ... and after the settings page's reconfigure" eq "$_reconf_bad" 0
+done
+w Script-kiri animationsOff true; sleep 0.15
+check "animation settings: animations off reach every effect at once" time_is 0
+w Script-kiri animationsOff false; reconf_all
+check "animation settings: ... and on again" time_is 1
+w Script-kiri animationsSlowdown 2.5; sleep 0.15
+check "animation settings: a slowdown of 2.5 reaches every effect at once" time_is 2.5
+w Script-kiri animationsSlowdown 1; reconf_all
+check "animation settings: ... and back to 1" time_is 1
+sed -i '/^anim[A-Z]/d' "$HOME/.config/kwinrc"; reconf_all
+check "animation settings: the defaults are back" anim_has animWindowOpen "ease-out-expo 150"
+# the desktop switch ends on the desktop, whatever its setting; with `off` there is not a single frame in between
+qdbus6 org.kde.KWin /Effects org.kde.kwin.Effects.loadEffect kiri_desktop_switch >/dev/null 2>&1; wait_effect kiri_desktop_switch
+dpos() { qdbus6 org.kde.KWin /KiriDesktopSwitch debugPosition; }
+go_desk() { qdbus6 org.kde.KWin /KWin org.kde.KWin.setCurrentDesktop "$1" >/dev/null 2>&1; }
+moving() { [ "$1" != idle ] && ! integral "$1"; }
+integral() { case "$1" in idle) true ;; *) python3 -I -c "import sys; a = '$1'.split(); sys.exit(0 if all(abs(float(v) - round(float(v))) < 1e-3 for v in a) else 1)" ;; esac; }
+go_desk 1; sleep 1
+for _text in "off" "linear 3000" "ease-out-expo 600" "spring 0.4 600 0.0001" "spring 3 1000 0.0001"; do
+    w Script-kiri animWorkspaceSwitch "$_text"; reconf_all
+    go_desk 2
+    case "$_text" in "linear 3000") sleep 0.5 ;; esac
+    _first=$(dpos)
+    case "$_text" in
+    off) check "workspace-switch off: the first frame is already at the desktop ($_first)" integral "$_first" ;;
+    "linear 3000") check "workspace-switch linear 3000: the desktops are moving half a second in ($_first)" moving "$_first" ;;
+    esac
+    sleep 3
+    check "workspace-switch $_text: at rest on desktop 2 after 3 s" eq "$(dpos)" idle
+    check "workspace-switch $_text: ... and the current desktop is 2" eq "$(cur_desk)" 2
+    go_desk 1; sleep 3.2
+    check "workspace-switch $_text: and back on desktop 1" eq "$(cur_desk)" 1
+done
+w Script-kiri animWorkspaceSwitch "linear 3000"; reconf_all
+go_desk 3; sleep 0.8; go_desk 1; sleep 0.5
+_mid=$(dpos)
+check "workspace-switch: turned around mid-way it goes on from where it is ($_mid)" moving "$_mid"
+sleep 4
+check "workspace-switch: ... and ends at rest on desktop 1" eq "$(dpos)" idle
+# window animations end, and ones that are running when the animations are turned off end at once (they used to stand still for good)
+mbusy() { qdbus6 org.kde.KWin /KiriMotion debugBusy; }
+ensure_windows 3
+for _text in "off" "linear 300" "ease-out-quad 150" "spring 0.4 600 0.0001" "spring 3 1000 0.0001"; do
+    w Script-kiri animWindowClose "$_text"; reconf_all
+    ensure_windows 3
+    _n=$(win_count)
+    jsprobe 'workspace.activeWindow.closeWindow();' >/dev/null
+    sleep 3
+    check "window-close $_text: the window is gone and nothing is left animating" eq "$(win_count) $(mbusy)" "$((_n - 1)) 0"
+done
+ensure_windows 3
+w Script-kiri animWindowClose "linear 20000"; reconf_all
+_n=$(win_count)
+qdbus6 org.kde.KWin /KWin org.kde.KWin.setCurrentDesktop 1 >/dev/null 2>&1
+jsprobe 'workspace.activeWindow.closeWindow();' >/dev/null
+check "window-close linear 20000: the close is still running 1 s later" eq "$(mbusy)" 1
+w Script-kiri animationsOff true; sleep 0.3; qdbus6 org.kde.KWin /KiriMotion debugAnim animWindowClose >/dev/null
+check "window-close: animations turned off during it end it at once" eq "$(mbusy)" 0
 w Script-kiri animationsOff false
-sed -i '/^animationsOff=/d; /^animationsSlowdown=/d' "$HOME/.config/kwinrc"
+w Script-kiri animWindowClose "ease-out-quad 150"
+reconf_all
+w Script-kiri animationsOff false
+sed -i '/^animationsOff=/d; /^animationsSlowdown=/d; /^anim[A-Z]/d' "$HOME/.config/kwinrc"
 reload_fx
 ensure_windows 3
 # two outputs at a fractional scale (the nested KWin restarts with them; the windows are opened again)
