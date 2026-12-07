@@ -25,6 +25,7 @@
 #include <QKeySequence>
 #include <QStandardPaths>
 #include "KiriDBus.h"
+#include <ctime>
 #include <QDBusConnection>
 #include <QDBusMessage>
 #include <QDBusPendingCallWatcher>
@@ -281,8 +282,64 @@ private:
     QElapsedTimer m_checked;
 };
 
+// the compositor thread's own CPU time (KIRI_OVERVIEW_FRAMES): what a frame costs when nothing else competes for the CPU
+static qint64 threadCpuUs()
+{
+    timespec ts;
+    clock_gettime(CLOCK_THREAD_CPUTIME_ID, &ts);
+    return qint64(ts.tv_sec) * 1000000 + ts.tv_nsec / 1000;
+}
+
+
+
+// KIRI_OVERVIEW_FRAMES: logs a handler that took more than 3 ms of the compositor thread (wall time and CPU time)
+namespace
+{
+struct FtScope
+{
+    const char *name;
+    qint64 wall0, cpu0;
+    static bool on()
+    {
+        static const bool value = qEnvironmentVariableIsSet("KIRI_OVERVIEW_FRAMES");
+        return value;
+    }
+    static qint64 wallUs() { return std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
+    explicit FtScope(const char *n) : name(n), wall0(on() ? wallUs() : 0), cpu0(on() ? threadCpuUs() : 0) {}
+    ~FtScope()
+    {
+        if (!on()) {
+            return;
+        }
+        const qint64 wall = wallUs() - wall0, cpu = threadCpuUs() - cpu0;
+        static const qint64 limit = qEnvironmentVariable("KIRI_OVERVIEW_FRAMES").toLongLong() > 1 ? qEnvironmentVariable("KIRI_OVERVIEW_FRAMES").toLongLong() : 3000;
+        if (wall > limit) {
+            qCInfo(KIRI_OVERVIEW).nospace() << "EV " << wall0 / 1000 << " " << name << " wall=" << wall << " cpu=" << cpu;
+        }
+    }
+};
+}
+#define FT_SCOPE(n) FtScope ftScope_(n)
+
 OverviewEffect::OverviewEffect()
 {
+    if (qEnvironmentVariableIsSet("KIRI_OVERVIEW_FRAMES")) {
+        // a watchdog for the compositor thread: a late tick of this timer is a stretch of work (or of waiting for the CPU) that
+        // no event could interrupt; the thread's own CPU time over it tells the two apart
+        auto *dog = new QTimer(this);
+        dog->setTimerType(Qt::PreciseTimer);
+        dog->setInterval(2);
+        auto last = std::make_shared<std::pair<qint64, qint64>>(0, 0);
+        connect(dog, &QTimer::timeout, this, [this, last]() {
+            const qint64 wall = std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
+            const qint64 cpu = threadCpuUs();
+            if (last->first > 0 && wall - last->first > 12000) {
+                qCInfo(KIRI_OVERVIEW).nospace() << "STALL " << wall / 1000 << " wall=" << wall - last->first << " cpu=" << cpu - last->second << " run=" << isRunning();
+            }
+            *last = {wall, cpu};
+        });
+        dog->start();
+    }
     // keep the views alive after the overview closes, so opening it again right away reuses them
 #ifndef KIRI_KWIN_66 // KWin 6.6 has no view caching: the views are built again at every opening
     setViewCachingEnabled(true);
@@ -772,6 +829,7 @@ void OverviewEffect::setDropTarget(const QVariantMap &target)
 
 void OverviewEffect::setSearchText(const QString &text)
 {
+    FT_SCOPE("setSearchText");
     if (text != m_searchText) {
         m_searchText = text;
         Q_EMIT searchTextChanged();
@@ -812,6 +870,7 @@ void OverviewEffect::startProgress(double to, double velocity, bool gesture)
 
 void OverviewEffect::startWorkspace(Ws &ws, double to)
 {
+    FT_SCOPE("startWorkspace");
     ws.target = to;
     // a new target while it moves carries the speed on
     ws.spring = makeWorkspace(ws.index, to, ws.animating ? ws.spring.velocity(seconds(ws.start, ws.factor)) : 0.0, NiriAnim::timeFactor());
@@ -874,6 +933,7 @@ void OverviewEffect::logFrames()
     m_frameSlow = 0;
     m_costMax = 0;
     m_prePaint = 0;
+    m_ftLast = 0;
     m_firstFrameMs = 0;
     m_lastFrame = 0;
 }
@@ -938,6 +998,7 @@ void OverviewEffect::moveWithSwipe(Scroll &sc, const QVariantMap &swipe)
 
 bool OverviewEffect::tick()
 {
+    FT_SCOPE("tick");
     const qint64 t = now();
     bool more = false;
 
@@ -950,7 +1011,10 @@ bool OverviewEffect::tick()
             m_progress = m_progressSpring.value(s);
             more = true;
         }
-        Q_EMIT progressChanged();
+        {
+            FT_SCOPE("emit progressChanged");
+            Q_EMIT progressChanged();
+        }
         if (!m_progressAnimating && !m_open && !m_gesture) {
             m_progress = 0;
             m_closedZoom = true;
@@ -975,11 +1039,15 @@ bool OverviewEffect::tick()
     }
     if (wsMoved) {
         m_wsTick++;
+        FT_SCOPE("emit wsIndexChanged");
         Q_EMIT wsIndexChanged();
     }
 
     bool offsetsChanged = false;
-    const QVariantMap swipe = swipeState();
+    const QVariantMap swipe = [this] {
+        FT_SCOPE("swipeState");
+        return swipeState();
+    }();
     const bool swipeActive = swipe.value(QStringLiteral("active")).toBool();
     for (auto it = m_scrolls.begin(); it != m_scrolls.end(); ++it) {
         Scroll &sc = it.value();
@@ -1020,11 +1088,13 @@ bool OverviewEffect::tick()
         }
     }
     if (offsetsChanged) {
+        FT_SCOPE("emit viewOffsetsChanged(t)");
         Q_EMIT viewOffsetsChanged();
     }
     // the tiles' springs step on the same clock, in the same frame, as the scroll above
     if (!m_glides.isEmpty()) {
         more = true;
+        FT_SCOPE("emit glideTick");
         Q_EMIT glideTick();
     }
     // closed, but the script has not yet moved to the chosen desktop: wait for it, or the real screen would jump
@@ -1070,10 +1140,18 @@ void OverviewEffect::prePaintScreen(ScreenPrePaintData &data KIRI_PT_DECL)
         }
         m_lastFrame = t;
         // the script's layout of this frame: the tiles' springs start on this frame's clock, like the view's scroll below
+        const auto cpuNow = [] { return std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now().time_since_epoch()).count(); };
+        static const bool timing = qEnvironmentVariableIsSet("KIRI_OVERVIEW_FRAMES");
+        qint64 c0 = timing ? cpuNow() : 0;
         if (!m_pendingLayout.isNull()) {
             applyLayout(QString(std::exchange(m_pendingLayout, QString())));
         }
+        const qint64 c1 = timing ? cpuNow() : 0;
         m_moving = tick();
+        if (timing) {
+            m_ftApply = c1 - c0;
+            m_ftTick = cpuNow() - c1;
+        }
         static const bool trace = qEnvironmentVariableIsSet("KIRI_OVERVIEW_TRACE");
         if (trace) {
             QString shown;
@@ -1091,6 +1169,16 @@ void OverviewEffect::prePaintScreen(ScreenPrePaintData &data KIRI_PT_DECL)
         m_progTrace << QStringLiteral("[%1,%2,%3]").arg(now()).arg(m_progress, 0, 'f', 4).arg(m_scrolls.isEmpty() ? 0.0 : m_scrolls.cbegin()->shown, 0, 'f', 2);
     }
     flushPointer();
+    static const bool timing = qEnvironmentVariableIsSet("KIRI_OVERVIEW_FRAMES");
+    if (timing && isRunning()) {
+        const auto us = [] { return std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now().time_since_epoch()).count(); };
+        const qint64 q0 = us();
+        m_ftCpu = threadCpuUs();
+        QuickSceneEffect::prePaintScreen(data KIRI_PT_ARG);
+        m_ftPre = us() - q0;
+        m_ftStart = q0;
+        return;
+    }
     QuickSceneEffect::prePaintScreen(data KIRI_PT_ARG);
 }
 
@@ -1107,6 +1195,15 @@ void OverviewEffect::prePaintWindow(RenderView *view, EffectWindow *w, WindowPre
 // the next frame is asked for once this one is painted, or KWin draws it only when something else changes
 void OverviewEffect::postPaintScreen()
 {
+    static const bool timing = qEnvironmentVariableIsSet("KIRI_OVERVIEW_FRAMES");
+    if (timing && isRunning() && m_ftStart > 0) {
+        const qint64 end = std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
+        // FT: start (ms), gap since the last frame start (us), layout apply, tick, QuickSceneEffect::prePaintScreen, prePaint-to-postPaint
+        qCInfo(KIRI_OVERVIEW).nospace() << "FT " << m_ftStart / 1000 << " gap=" << (m_ftLast ? m_ftStart - m_ftLast : 0) << " apply=" << m_ftApply << " tick=" << m_ftTick
+                                        << " pre=" << m_ftPre << " cost=" << end - m_ftStart << " cpu=" << threadCpuUs() - m_ftCpu << " moving=" << m_moving;
+        m_ftLast = m_ftStart;
+        m_ftStart = 0;
+    }
     if (isRunning() && m_prePaint > 0) {
         const qint64 cost = now() - m_prePaint;
         m_costMax = std::max(m_costMax, cost);
@@ -1122,6 +1219,7 @@ void OverviewEffect::postPaintScreen()
 
 void OverviewEffect::applyLayout(const QString &layout)
 {
+    FT_SCOPE("applyLayout");
     m_pendingLayout = QString();
     const QJsonDocument doc = QJsonDocument::fromJson(layout.toUtf8());
     if (!doc.isObject()) {
@@ -1222,8 +1320,14 @@ void OverviewEffect::applyLayout(const QString &layout)
     }
 
     m_layout = layout;
-    Q_EMIT layoutChanged();
-    Q_EMIT viewOffsetsChanged();
+    {
+        FT_SCOPE("emit layoutChanged");
+        Q_EMIT layoutChanged();
+    }
+    {
+        FT_SCOPE("emit viewOffsetsChanged(a)");
+        Q_EMIT viewOffsetsChanged();
+    }
     effects->addRepaintFull();
 }
 
@@ -1231,6 +1335,7 @@ void OverviewEffect::applyLayout(const QString &layout)
 // starts the scene; another full-screen effect (the desktop switch) is taken over, like niri cuts it short
 bool OverviewEffect::acquire()
 {
+    FT_SCOPE("acquire");
     if (isRunning()) {
         return true;
     }
@@ -1297,6 +1402,7 @@ bool OverviewEffect::acquire()
 
 void OverviewEffect::startOpen(bool gesture)
 {
+    FT_SCOPE("startOpen");
     if (effects->isScreenLocked()) {
         return;
     }
@@ -1326,6 +1432,7 @@ void OverviewEffect::startOpen(bool gesture)
 // transparent, the first opening still spent 10 to 30 ms per frame on its first frames.
 QString OverviewEffect::warm(const QString &layout)
 {
+    FT_SCOPE("warm");
     if (m_warmed && !isRunning()) {
         // a window that appeared (or moved to another desktop or output) since the last warm-up has no tile built yet:
         // its thumbnail and the shaders of its tile would be made on the first frames of the next opening
@@ -1410,6 +1517,7 @@ bool OverviewEffect::warmedCovers() const
 
 QString OverviewEffect::open(const QString &layout)
 {
+    FT_SCOPE("open");
     if (!isRunning()) {
         resetLayoutCurrent();
         // the first opening (before the idle warm-up came) or one with a window the warm-up has not seen: build and draw the
@@ -1431,6 +1539,7 @@ QString OverviewEffect::open(const QString &layout)
 
 QString OverviewEffect::close()
 {
+    FT_SCOPE("close");
     if (isRunning() && (m_open || m_gesture)) {
         m_open = false;
         m_gesture = false;
@@ -1446,6 +1555,7 @@ QString OverviewEffect::close()
 
 QString OverviewEffect::toggle(const QString &layout)
 {
+    FT_SCOPE("toggle");
     if (isRunning() && m_open && !m_gesture) {
         applyLayout(layout);
         return close();
@@ -1455,6 +1565,7 @@ QString OverviewEffect::toggle(const QString &layout)
 
 QString OverviewEffect::setLayout(const QString &layout)
 {
+    FT_SCOPE("setLayout");
     if (isRunning()) {
         // the script sends one whenever its layout changed: they are applied once, on the frame that paints them
         m_pendingLayout = layout;
@@ -1465,6 +1576,7 @@ QString OverviewEffect::setLayout(const QString &layout)
 
 QString OverviewEffect::gesture(const QString &json)
 {
+    FT_SCOPE("gesture");
     const QJsonObject obj = QJsonDocument::fromJson(json.toUtf8()).object();
     if (obj.contains(QStringLiteral("layout"))) {
         const QJsonValue l = obj.value(QStringLiteral("layout"));
@@ -1518,6 +1630,7 @@ void OverviewEffect::queue(const QString &json)
 
 QString OverviewEffect::poll()
 {
+    FT_SCOPE("poll");
     QString out = QStringLiteral("{\"open\":%1,\"run\":%3,\"p\":%2,\"events\":[")
                       .arg(isRunning() && m_open ? QStringLiteral("true") : QStringLiteral("false"))
                       .arg(m_progress, 0, 'f', 4)
@@ -1622,6 +1735,7 @@ void OverviewEffect::scrollView(const QString &desktopId, qreal delta, const QSt
 // like the normal view: full-screen and maximized windows have square corners
 QVariantMap OverviewEffect::tileLook(const QString &windowId)
 {
+    FT_SCOPE("tileLook");
     QVariantMap look{{QStringLiteral("blur"), false}, {QStringLiteral("round"), m_cornerRadius > 0}};
     EffectWindow *w = effects->findWindow(QUuid::fromString(windowId));
     if (!w) {
@@ -1736,6 +1850,7 @@ QVariantMap OverviewEffect::blurPasses() const
 
 QString OverviewEffect::setStyle(const QString &json)
 {
+    FT_SCOPE("setStyle");
     const QJsonDocument doc = QJsonDocument::fromJson(json.toUtf8());
     if (doc.isObject()) {
         m_style = doc.object();

@@ -454,6 +454,7 @@ private:
     QElapsedTimer m_clock;
     qint64 m_lastFrame = 0;
     qint64 m_prePaint = 0; // when the frame being painted began (0: none)
+    qint64 m_ftApply = 0, m_ftTick = 0, m_ftPre = 0, m_ftStart = 0, m_ftLast = 0, m_ftCpu = 0; // KIRI_OVERVIEW_FRAMES timing (us)
     qint64 m_costMax = 0;  // the longest prePaint-to-postPaint time of this animation
     bool m_moving = false; // an animation runs: ask for the next frame (see postPaintScreen)
     // the scene was built once (see warm()); later calls do nothing
