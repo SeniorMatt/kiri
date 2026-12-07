@@ -1325,6 +1325,15 @@ registerShortcut("kiri-test-lock", "Kiri test: the lock shortcut", "Meta+F11", f
 registerShortcut("kiri-test-other", "Kiri test: a shortcut that is not allowed", "Meta+F12", function () {
     callDBus("org.kiri.Probe", "/p", "org.kiri.Probe", "report", "OTHER");
 });
+registerShortcut("kiri-test-ctrlalt", "Kiri test: Ctrl+Alt+K (like Ctrl+Alt+T, which Konsole owns)", "Ctrl+Alt+K", function () {
+    callDBus("org.kiri.Probe", "/p", "org.kiri.Probe", "report", "CTRLALT");
+});
+registerShortcut("kiri-test-desk2", "Kiri test: Meta+2 (a desktop switch, like the user's binds)", "Meta+2", function () {
+    workspace.currentDesktop = workspace.desktops[1];
+});
+registerShortcut("kiri-test-desk1", "Kiri test: Meta+1", "Meta+1", function () {
+    workspace.currentDesktop = workspace.desktops[0];
+});
 registerShortcut("kiri-test-chord", "Kiri test: a Meta+Shift shortcut (a user's terminal)", "Meta+Shift+C", function () {
     callDBus("org.kiri.Probe", "/p", "org.kiri.Probe", "report", "CHORD");
 });
@@ -1428,11 +1437,23 @@ else
     check "real keys: Meta+Shift+C fires its global shortcut with the overview closed" eq "$(count_of CHORD)" $((c0 + 1))
     swipe 3 '20,0;30,0;40,0;end' >/dev/null; sleep 1
     chord
+    ca1=$(count_of CTRLALT)
+    printf 'w 200\nk 29 1\nw 50\nk 56 1\nw 50\nk 37 1\nw 50\nk 37 0\nw 50\nk 56 0\nw 50\nk 29 0\nw 300\n' | ei_keys
+    check "real keys: Ctrl+Alt+K (a Ctrl+Alt bind like Ctrl+Alt+T) fires its shortcut with the overview closed (after a gesture)" eq "$(count_of CTRLALT)" $((ca1 + 1))
     check "real keys: ... after a touchpad gesture" eq "$(count_of CHORD)" $((c0 + 2))
     key kiri overview-open; sleep 2
     chord
     check "real keys: ... and while the overview is open (niri: binds work there)" eq "$(count_of CHORD)" $((c0 + 3))
     check "real keys: ... the C did not go into the overview's search" eq "$(qdbus6 org.kde.KWin /KiriOverview org.kde.kiri.Overview.debugSearch)" ""
+    # the same with the overview open: Ctrl+Alt+T and Meta+2 / Meta+1 (desktop switch) reach their shortcuts, nothing is typed into the search
+    ca0=$(count_of CTRLALT)
+    printf 'w 200\nk 29 1\nw 50\nk 56 1\nw 50\nk 37 1\nw 50\nk 37 0\nw 50\nk 56 0\nw 50\nk 29 0\nw 300\n' | ei_keys
+    check "real keys, overview open: Ctrl+Alt+K (a Ctrl+Alt bind like Ctrl+Alt+T) fires its shortcut" eq "$(count_of CTRLALT)" $((ca0 + 1))
+    printf 'w 200\nk 125 1\nw 50\nk 3 1\nw 50\nk 3 0\nw 50\nk 125 0\nw 800\n' | ei_keys
+    check "real keys, overview open: Meta+2 switches to desktop 2" eq "$(jsprobe 'out = workspace.currentDesktop.x11DesktopNumber;')" 2
+    printf 'w 200\nk 125 1\nw 50\nk 2 1\nw 50\nk 2 0\nw 50\nk 125 0\nw 800\n' | ei_keys
+    check "real keys, overview open: Meta+1 switches back to desktop 1" eq "$(jsprobe 'out = workspace.currentDesktop.x11DesktopNumber;')" 1
+    check "real keys, overview open: nothing was typed into the search" eq "$(qdbus6 org.kde.KWin /KiriOverview org.kde.kiri.Overview.debugSearch)" ""
     key kiri overview-close; sleep 2
     chord
     check "real keys: ... and again after the overview was open and closed" eq "$(count_of CHORD)" $((c0 + 4))
