@@ -676,7 +676,6 @@ public:
     {
         auto *outer = new QVBoxLayout(this);
         outer->setContentsMargins(0, 0, 0, 0);
-        const QString helpText = text->toolTip();
         text->setToolTip(QString());
         auto *note = new QLabel(intro);
         note->setWordWrap(true);
@@ -708,7 +707,7 @@ public:
         auto *bar = new QHBoxLayout;
         bar->addWidget(m_add);
         bar->addStretch();
-        m_textButton = KiriListEditor::makeEditAsTextButton(text, helpText, outer, outer->indexOf(m_cardsHolder), {m_warning, m_cardsHolder, m_add}, false, {},
+        m_textButton = KiriListEditor::makeEditAsTextButton(text, outer, outer->indexOf(m_cardsHolder), {m_warning, m_cardsHolder, m_add}, false, {},
                                                             [this](bool on) {
                                                                 if (!on) {
                                                                     load(); // the cards of what was typed

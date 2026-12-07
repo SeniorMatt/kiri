@@ -30,7 +30,7 @@ msgstr "Не удалось загрузить страницу настроек
 msgid "This row could not be written as a valid line (%1), so Kiri ignores it."
 msgstr "Эту строку не удалось записать как правильную строку (%1), поэтому Kiri её пропускает."
 
-#: PointerBindEditor.h:400 effect-cpp/config/AnimationEditor.h:518
+#: PointerBindEditor.h:400 effect-cpp/config/AnimationEditor.h:517
 msgid " ms"
 msgstr " мс"
 
@@ -66,55 +66,55 @@ msgstr "Без анимации: завершается сразу"
 msgid "%1 ms"
 msgstr "%1 мс"
 
-#: effect-cpp/config/AnimationEditor.h:498
+#: effect-cpp/config/AnimationEditor.h:497
 msgid "Custom curve"
 msgstr "Своя кривая"
 
-#: effect-cpp/config/AnimationEditor.h:498
+#: effect-cpp/config/AnimationEditor.h:497
 msgid "Ease out (cubic)"
 msgstr "Замедление (кубич.)"
 
-#: effect-cpp/config/AnimationEditor.h:498
+#: effect-cpp/config/AnimationEditor.h:497
 msgid "Ease out (expo)"
 msgstr "Замедление (экспон.)"
 
-#: effect-cpp/config/AnimationEditor.h:498
+#: effect-cpp/config/AnimationEditor.h:497
 msgid "Ease out (quad)"
 msgstr "Замедление (квадр.)"
 
-#: effect-cpp/config/AnimationEditor.h:498
+#: effect-cpp/config/AnimationEditor.h:497
 msgid "Linear"
 msgstr "Линейная"
 
-#: effect-cpp/config/AnimationEditor.h:498
+#: effect-cpp/config/AnimationEditor.h:497
 msgid "Off"
 msgstr "Выкл."
 
-#: effect-cpp/config/AnimationEditor.h:498
+#: effect-cpp/config/AnimationEditor.h:497
 msgid "Spring"
 msgstr "Пружина"
 
-#: effect-cpp/config/AnimationEditor.h:503
+#: effect-cpp/config/AnimationEditor.h:502
 msgid "Bounciness"
 msgstr "Упругость"
 
-#: effect-cpp/config/AnimationEditor.h:507
+#: effect-cpp/config/AnimationEditor.h:506
 msgid "The damping ratio: 1 is no bounce at all, lower values bounce more"
 msgstr "Коэффициент затухания: 1 — без отскока, чем меньше, тем сильнее отскок"
 
-#: effect-cpp/config/AnimationEditor.h:508
+#: effect-cpp/config/AnimationEditor.h:507
 msgid "Stiffness"
 msgstr "Жёсткость"
 
-#: effect-cpp/config/AnimationEditor.h:513
+#: effect-cpp/config/AnimationEditor.h:512
 msgid "How fast the spring pulls: higher is quicker"
 msgstr "Насколько сильно пружина тянет: чем больше, тем быстрее"
 
-#: effect-cpp/config/AnimationEditor.h:514
+#: effect-cpp/config/AnimationEditor.h:513
 msgid "Duration"
 msgstr "Длительность"
 
-#: effect-cpp/config/AnimationEditor.h:545
+#: effect-cpp/config/AnimationEditor.h:544
 msgid "This is not an animation in niri's format, so the default is used. Edit it here (off, spring 1 800 0.0001, ease-out-expo 150, cubic-bezier 200 0.25 0.1 0.25 1) or use Reset."
 msgstr "Это не анимация в формате niri, поэтому используется значение по умолчанию. Измените её здесь (off, spring 1 800 0.0001, ease-out-expo 150, cubic-bezier 200 0.25 0.1 0.25 1) или нажмите «Сбросить»."
 
@@ -246,15 +246,15 @@ msgstr "Показать или скрыть подробности"
 msgid "Duplicate"
 msgstr "Дублировать"
 
-#: effect-cpp/config/JsonEditCommon.h:689
+#: effect-cpp/config/JsonEditCommon.h:688
 msgid "The saved text is not valid here, so it cannot be shown as cards. It is kept as it is, shown below. Starting over clears it."
 msgstr "Сохранённый текст здесь недопустим, поэтому его нельзя показать карточками. Он сохраняется как есть и показан ниже. «Начать заново» очистит его."
 
-#: effect-cpp/config/JsonEditCommon.h:697
+#: effect-cpp/config/JsonEditCommon.h:696
 msgid "Start over (clears it)"
 msgstr "Начать заново (очистит)"
 
-#: effect-cpp/config/JsonEditCommon.h:751
+#: effect-cpp/config/JsonEditCommon.h:750
 msgid "kept: "
 msgstr "сохранено: "
 
@@ -456,35 +456,35 @@ msgstr "Правая кнопка мыши"
 msgid "The setting as plain text. A line the editor does not understand is kept and shown with a warning."
 msgstr "Настройка в виде обычного текста. Строка, которую редактор не понимает, сохраняется и показывается с предупреждением."
 
-#: effect-cpp/config/ListEditorCommon.h:368
+#: effect-cpp/config/ListEditorCommon.h:352
 msgid "Not valid JSON: %1"
 msgstr "Некорректный JSON: %1"
 
-#: effect-cpp/config/ListEditorCommon.h:403
+#: effect-cpp/config/ListEditorCommon.h:386
 msgid "Edit as text"
 msgstr "Править как текст"
 
-#: effect-cpp/config/ListEditorCommon.h:403
+#: effect-cpp/config/ListEditorCommon.h:386
 msgid "Edit visually"
 msgstr "Править визуально"
 
-#: effect-cpp/config/ListEditorCommon.h:404
+#: effect-cpp/config/ListEditorCommon.h:387
 msgid "Go back to the visual editor"
 msgstr "Вернуться к визуальному редактору"
 
-#: effect-cpp/config/ListEditorCommon.h:404
+#: effect-cpp/config/ListEditorCommon.h:387
 msgid "Show this setting as plain text: to read it, or to paste a whole list"
 msgstr "Показать эту настройку в виде обычного текста: чтобы прочитать её или вставить весь список"
 
-#: effect-cpp/config/ListEditorCommon.h:615
+#: effect-cpp/config/ListEditorCommon.h:597
 msgid "No entries"
 msgstr "Нет записей"
 
-#: effect-cpp/config/ListEditorCommon.h:630
+#: effect-cpp/config/ListEditorCommon.h:612
 msgid "Reset to defaults"
 msgstr "Сбросить к значениям по умолчанию"
 
-#: effect-cpp/config/ListEditorCommon.h:801
+#: effect-cpp/config/ListEditorCommon.h:783
 msgid "Remove this line"
 msgstr "Удалить эту строку"
 
@@ -987,10 +987,6 @@ msgstr " единиц"
 #: package/contents/ui/config.ui
 msgid "#RRGGBBAA, alpha allowed"
 msgstr "#RRGGBBAA, допускается прозрачность"
-
-#: package/contents/ui/config.ui
-msgid "A JSON array of rule objects like niri's window-rule, applied together with the simple rules; the last rule that sets a property wins. Match: class, caption (regexes for the whole string), appId, title (niri's regexes, matching anywhere), isFloating, isActive, isFocused, isActiveInColumn, isUrgent, atStartup; exclude: a list of such matches. Properties: tile (false = open-floating), width, height, fullscreen, maximized, maximizedToEdges, focused, workspace, columnDisplay, floatingPosition {x, y, relativeTo}, minWidth, minHeight, maxWidth, maxHeight, opacity, and the looks focusRing, border, shadow, tabIndicator, cornerRadius, clipToGeometry, drawBorderWithBackground (false: the border and focus ring are outlines only; true: a solid rectangle in their colour under the window, which shows through a see-through window; unset: true for a window that has no KWin title bar), babaIsFloat (the window bobs up and down), tiledState (niri's tiled-state: false lets the window keep its own rounded corners and shadow). Example: {\"appId\": \"^steam$\", \"title\": \"Friends List\", \"tile\": false}"
-msgstr "JSON-массив объектов правил, подобных window-rule из niri; применяется вместе с простыми правилами, побеждает последнее правило, задающее свойство. Условия: class, caption (регулярные выражения для всей строки), appId, title (регулярные выражения niri, совпадение в любом месте), isFloating, isActive, isFocused, isActiveInColumn, isUrgent, atStartup; exclude: список таких условий. Свойства: tile (false = открывать плавающим), width, height, fullscreen, maximized, maximizedToEdges, focused, workspace, columnDisplay, floatingPosition {x, y, relativeTo}, minWidth, minHeight, maxWidth, maxHeight, opacity, а также внешний вид focusRing, border, shadow, tabIndicator, cornerRadius, clipToGeometry, drawBorderWithBackground (false: граница и рамка фокуса — только контуры; true: сплошной прямоугольник их цвета под окном, который виден сквозь прозрачное окно; не задано: true для окна без заголовка KWin), babaIsFloat (окно покачивается вверх и вниз), tiledState (tiled-state из niri: false — окно сохраняет собственные скруглённые углы и тень). Пример: {\"appId\": \"^steam$\", \"title\": \"Friends List\", \"tile\": false}"
 
 #: package/contents/ui/config.ui
 msgid "A lone column fills the width of the screen; it goes back to its own width when another column appears. Columns you resized yourself are left alone"
@@ -1641,6 +1637,14 @@ msgid "Hotkey overlay"
 msgstr "Список горячих клавиш"
 
 #: package/contents/ui/config.ui
+msgid "How a closing window disappears"
+msgstr "Как исчезает закрываемое окно"
+
+#: package/contents/ui/config.ui
+msgid "How a new window appears"
+msgstr "Как появляется новое окно"
+
+#: package/contents/ui/config.ui
 msgid "How far a swipe has to travel (or a pinch to scale: 100 units are a pinch to 0.7 times the size or out to 1.4 times) before letting go runs the action (about 100 is a deliberate swipe)"
 msgstr "Насколько нужно провести пальцами (или сжать или развести их: 100 единиц — сжатие до 0,7 размера или разведение до 1,4), чтобы при отпускании выполнилось действие (около 100 — намеренный свайп)"
 
@@ -1675,6 +1679,26 @@ msgstr "Как долго вид продолжает двигаться по и
 #: package/contents/ui/config.ui
 msgid "How strong the wallpaper blur is, 0 to 64 (about that many pixels at a quarter of the screen size, so 48 is a strong blur)"
 msgstr "Сила размытия обоев, от 0 до 64 (примерно столько пикселей при четверти размера экрана, так что 48 — сильное размытие)"
+
+#: package/contents/ui/config.ui
+msgid "How the columns scroll sideways"
+msgstr "Как колонки прокручиваются вбок"
+
+#: package/contents/ui/config.ui
+msgid "How the desktops switch"
+msgstr "Как переключаются рабочие столы"
+
+#: package/contents/ui/config.ui
+msgid "How the overview opens and closes"
+msgstr "Как открывается и закрывается обзор"
+
+#: package/contents/ui/config.ui
+msgid "How windows change size"
+msgstr "Как окна меняют размер"
+
+#: package/contents/ui/config.ui
+msgid "How windows move to a new place"
+msgstr "Как окна перемещаются на новое место"
 
 #: package/contents/ui/config.ui
 msgid "If every column fits on screen, center them instead of aligning to the left"
@@ -1761,8 +1785,8 @@ msgid "Kiri"
 msgstr "Kiri"
 
 #: package/contents/ui/config.ui
-msgid "Kiri applies the pasted config on top of the other tabs. Hover over the box for what it reads."
-msgstr "Kiri применяет вставленную конфигурацию поверх остальных вкладок. Наведите указатель на поле, чтобы узнать, что она читает."
+msgid "Kiri applies the pasted config on top of the other tabs."
+msgstr "Kiri применяет вставленный конфиг поверх остальных вкладок."
 
 #: package/contents/ui/config.ui
 msgid "Last column"
@@ -1799,6 +1823,10 @@ msgstr "Раскладка"
 #: package/contents/ui/config.ui
 msgid "Layout per desktop"
 msgstr "Раскладка по рабочим столам"
+
+#: package/contents/ui/config.ui
+msgid "Layout settings that differ on a desktop"
+msgstr "Настройки раскладки, отличающиеся на рабочем столе"
 
 #: package/contents/ui/config.ui
 msgid "Leave the stacking order to KWin"
@@ -1883,6 +1911,10 @@ msgstr "Минимальная"
 #: package/contents/ui/config.ui
 msgid "Mod+middle drag scrolls the view"
 msgstr "Mod+перетаскивание средней кнопкой прокручивает вид"
+
+#: package/contents/ui/config.ui
+msgid "Mouse wheel and button binds"
+msgstr "Привязки колеса и кнопок мыши"
 
 #: package/contents/ui/config.ui
 msgid "Mouse wheel and buttons"
@@ -2161,14 +2193,6 @@ msgid "Offset Y"
 msgstr "Смещение Y"
 
 #: package/contents/ui/config.ui
-msgid "One bind per line, like niri's Mod+WheelScrollDown binds: <modifiers>+<trigger>=<Kiri action>[@<cooldown ms>], for example Meta+WheelScrollDown=desktop-next@150. Triggers: WheelScrollUp/Down/Left/Right, MouseLeft/Right/Middle/Back/Forward. A mouse button held while the wheel turns works as a modifier too, for example MouseBack+WheelScrollDown=focus-right (one step per notch); a press of that button without scrolling still clicks. The action is a name from the Shortcuts list. Blank lines are ignored; a semicolon between binds works too"
-msgstr "Одна привязка на строку, как привязки Mod+WheelScrollDown в niri: <модификаторы>+<триггер>=<действие Kiri>[@<пауза в мс>], например Meta+WheelScrollDown=desktop-next@150. Триггеры: WheelScrollUp/Down/Left/Right, MouseLeft/Right/Middle/Back/Forward. Кнопка мыши, удерживаемая при вращении колеса, тоже работает как модификатор, например MouseBack+WheelScrollDown=focus-right (один шаг на щелчок); нажатие этой кнопки без прокрутки по-прежнему щёлкает. Действие — имя из списка сочетаний клавиш. Пустые строки игнорируются; точка с запятой между привязками тоже работает"
-
-#: package/contents/ui/config.ui
-msgid "One bind per line: <fingers>+<trigger>=<action>[@<step>], for example 4+SwipeLeft=column-move-left. Fingers 3 to 5. Triggers: SwipeLeft, SwipeRight, SwipeUp, SwipeDown, SwipeHorizontal, SwipeVertical, Swipe (any direction, only for window-drag), PinchIn, PinchOut (two-finger pinch always stays with the apps); a direction beats the axis. The action is a name from the Shortcuts list. It follows your fingers: window-close shrinks and fades the window as you pinch, and letting go past the threshold below (or with a quick flick) does it, letting go earlier springs everything back and nothing happens. With @N the action instead runs at once for every N units of travel (not cancellable). view-scroll on SwipeHorizontal, desktop-switch and overview on SwipeVertical follow the fingers. Modifiers can go in front of any bind (Meta+4+SwipeVertical=overview; a view-scroll, desktop-switch or overview line without modifiers still works whatever you hold): keyboard ones Meta, Ctrl, Alt, Shift (Meta+4+SwipeRight=focus-right), and mouse buttons held while you swipe MouseLeft, MouseRight, MouseMiddle, MouseBack, MouseForward (MouseBack+3+SwipeLeft=focus-left, MouseForward+4+Swipe=window-drag); a mouse button that is only a modifier still clicks normally when no swipe happened. To switch the tabs of a tabbed column add Meta+3+SwipeUp=focus-window-up-or-bottom and Meta+3+SwipeDown=focus-window-down-or-top (3+SwipeVertical=desktop-switch stays as it is without Meta). A finger count or direction without a bind is left to KWin. Blank lines are ignored, bad lines are skipped and named in the KWin log. The three switches below remove their default line. Nothing below is a default. To carry the focused window under your fingers and drop it between columns, or above or below a window of a column (the insert hint shows where), add 4+Swipe=window-drag. To place it step by step add 4+SwipeLeft=window-consume-or-expel-left, 4+SwipeRight=window-consume-or-expel-right, 4+SwipeUp=window-move-up and 4+SwipeDown=window-move-down (column-move-left and column-move-right move the whole column). To close a window with a pinch add 4+PinchIn=window-close"
-msgstr "Одна привязка на строку: <пальцы>+<триггер>=<действие>[@<шаг>], например 4+SwipeLeft=column-move-left. Пальцев от 3 до 5. Триггеры: SwipeLeft, SwipeRight, SwipeUp, SwipeDown, SwipeHorizontal, SwipeVertical, Swipe (любое направление, только для window-drag), PinchIn, PinchOut (щипок двумя пальцами всегда остаётся приложениям); направление важнее оси. Действие — имя из списка сочетаний клавиш. Оно следует за пальцами: window-close уменьшает и гасит окно по мере щипка, а отпускание за порогом ниже (или быстрый взмах) выполняет его, более раннее отпускание возвращает всё пружиной назад, и ничего не происходит. С @N действие вместо этого выполняется сразу через каждые N единиц хода (отменить нельзя). view-scroll на SwipeHorizontal, desktop-switch и overview на SwipeVertical следуют за пальцами. Модификаторы можно ставить перед любой привязкой (Meta+4+SwipeVertical=overview; строка view-scroll, desktop-switch или overview без модификаторов всё равно работает, что бы вы ни удерживали): клавиатурные Meta, Ctrl, Alt, Shift (Meta+4+SwipeRight=focus-right) и кнопки мыши, удерживаемые при свайпе, MouseLeft, MouseRight, MouseMiddle, MouseBack, MouseForward (MouseBack+3+SwipeLeft=focus-left, MouseForward+4+Swipe=window-drag); кнопка мыши, служащая только модификатором, по-прежнему обычно щёлкает, если свайпа не было. Чтобы переключать вкладки столбца с вкладками, добавьте Meta+3+SwipeUp=focus-window-up-or-bottom и Meta+3+SwipeDown=focus-window-down-or-top (3+SwipeVertical=desktop-switch без Meta остаётся как есть). Количество пальцев или направление без привязки остаётся за KWin. Пустые строки игнорируются, неверные строки пропускаются и указываются в журнале KWin. Три переключателя ниже удаляют свою строку по умолчанию. Ничего ниже не является значением по умолчанию. Чтобы нести окно в фокусе под пальцами и опустить его между столбцами либо над или под окном столбца (место показывает подсказка вставки), добавьте 4+Swipe=window-drag. Чтобы размещать его по шагам, добавьте 4+SwipeLeft=window-consume-or-expel-left, 4+SwipeRight=window-consume-or-expel-right, 4+SwipeUp=window-move-up и 4+SwipeDown=window-move-down (column-move-left и column-move-right двигают весь столбец). Чтобы закрывать окно щипком, добавьте 4+PinchIn=window-close"
-
-#: package/contents/ui/config.ui
 msgid "One class=width per line, like firefox=66.667%"
 msgstr "Один класс=ширина на строку, например firefox=66.667%"
 
@@ -2209,20 +2233,20 @@ msgid "Overlay"
 msgstr "В списке"
 
 #: package/contents/ui/config.ui
-msgid "Overrides the active color. Format: from=COLOR to=COLOR [angle=DEG] [relative-to=workspace-view] [in=oklch longer hue]"
-msgstr "Переопределяет цвет активного. Формат: from=ЦВЕТ to=ЦВЕТ [angle=ГРАДУСЫ] [relative-to=workspace-view] [in=oklch longer hue]"
+msgid "Overrides the active color with a gradient"
+msgstr "Заменяет активный цвет градиентом"
 
 #: package/contents/ui/config.ui
 msgid "Overrides the color. Format: from=COLOR to=COLOR [angle=DEG]"
 msgstr "Переопределяет цвет. Формат: from=ЦВЕТ to=ЦВЕТ [angle=ГРАДУСЫ]"
 
 #: package/contents/ui/config.ui
-msgid "Overrides the inactive color. Format: from=COLOR to=COLOR [angle=DEG] [relative-to=workspace-view] [in=oklch longer hue]"
-msgstr "Переопределяет цвет неактивного. Формат: from=ЦВЕТ to=ЦВЕТ [angle=ГРАДУСЫ] [relative-to=workspace-view] [in=oklch longer hue]"
+msgid "Overrides the inactive color with a gradient"
+msgstr "Заменяет неактивный цвет градиентом"
 
 #: package/contents/ui/config.ui
-msgid "Overrides the urgent color. Format: from=COLOR to=COLOR [angle=DEG] [relative-to=workspace-view] [in=oklch longer hue]"
-msgstr "Переопределяет цвет срочного. Формат: from=ЦВЕТ to=ЦВЕТ [angle=ГРАДУСЫ] [relative-to=workspace-view] [in=oklch longer hue]"
+msgid "Overrides the urgent color with a gradient"
+msgstr "Заменяет цвет срочности градиентом"
 
 #: package/contents/ui/config.ui
 msgid "Overview"
@@ -2237,8 +2261,8 @@ msgid "Paints the desktop in one color instead of the wallpaper. Empty keeps the
 msgstr "Заливает рабочий стол одним цветом вместо обоев. Если пусто, остаются обои"
 
 #: package/contents/ui/config.ui
-msgid "Paste your niri config.kdl (usually ~/.config/niri/config.kdl). Kiri reads it every time the settings change and applies it on top of the other tabs, so the values it sets win. It sets: key binds (keys typed in the Shortcuts tab still win), gaps and struts, center-focused-column, always-center-single-column, preset widths and heights, default column width and display, focus ring, border, tab indicator, warp-mouse-to-focus, and window rules (every matcher and property of niri's window-rule that KWin can do). Everything else is ignored; lines Kiri can't use are listed in the KWin log."
-msgstr "Вставьте свой config.kdl из niri (обычно ~/.config/niri/config.kdl). Kiri читает его при каждом изменении настроек и применяет поверх остальных вкладок, так что заданные в нём значения важнее. Он задаёт: привязки клавиш (клавиши, введённые на вкладке «Сочетания клавиш», по-прежнему важнее), промежутки и отступы (struts), center-focused-column, always-center-single-column, предустановленные ширины и высоты, ширину и вид столбца по умолчанию, рамку фокуса, границу, индикатор вкладок, warp-mouse-to-focus и правила окон (все условия и свойства window-rule из niri, доступные KWin). Остальное игнорируется; строки, которые Kiri не может использовать, перечислены в журнале KWin."
+msgid "Paste your niri config.kdl; Kiri applies it on top of the other tabs"
+msgstr "Вставьте свой niri config.kdl; Kiri применяет его поверх остальных вкладок"
 
 #: package/contents/ui/config.ui
 msgid "Place it inside the column"
@@ -2413,6 +2437,10 @@ msgid "Settings per output"
 msgstr "Настройки по экранам"
 
 #: package/contents/ui/config.ui
+msgid "Settings that differ on a screen"
+msgstr "Настройки, отличающиеся на экране"
+
+#: package/contents/ui/config.ui
 msgid "Settle time"
 msgstr "Время успокоения"
 
@@ -2505,12 +2533,12 @@ msgid "Simple rules"
 msgstr "Простые правила"
 
 #: package/contents/ui/config.ui
-msgid "Sizes for the \"Height: preset N\" keys, like niri's set-window-height: 50% or 400 sets the height, +10% or -100 changes it. Comma-separated"
-msgstr "Размеры для клавиш «Высота: вариант N», как set-window-height в niri: 50% или 400 задаёт высоту, +10% или -100 меняет её. Через запятую"
+msgid "Sizes for the \"Height: preset N\" keys"
+msgstr "Размеры для клавиш «Height: preset N»"
 
 #: package/contents/ui/config.ui
-msgid "Sizes for the \"Width: preset N\" keys, like niri's set-column-width: 50% or 800 sets the width, +10% or -100 changes it. Comma-separated, entry 1 is the first"
-msgstr "Размеры для клавиш «Ширина: вариант N», как set-column-width в niri: 50% или 800 задаёт ширину, +10% или -100 меняет её. Через запятую, запись 1 — первая"
+msgid "Sizes for the \"Width: preset N\" keys"
+msgstr "Размеры для клавиш «Width: preset N»"
 
 #: package/contents/ui/config.ui
 msgid "Slow down by"
@@ -2749,6 +2777,10 @@ msgid "Touchpad"
 msgstr "Тачпад"
 
 #: package/contents/ui/config.ui
+msgid "Touchpad gesture binds"
+msgstr "Привязки жестов тачпада"
+
+#: package/contents/ui/config.ui
 msgid "Turn off all animations"
 msgstr "Выключить все анимации"
 
@@ -2909,6 +2941,10 @@ msgid "Window right"
 msgstr "Окно вправо"
 
 #: package/contents/ui/config.ui
+msgid "Window rules like niri's window-rule"
+msgstr "Правила окон, как window-rule в niri"
+
+#: package/contents/ui/config.ui
 msgid "Window to column {}"
 msgstr "Окно в столбец {}"
 
@@ -2997,10 +3033,6 @@ msgid "niri's focus-workspace \"name\""
 msgstr "focus-workspace \"name\" из niri"
 
 #: package/contents/ui/config.ui
-msgid "niri's horizontal-view-movement (the columns scroll sideways, also where a touchpad swipe settles). Format: off, or spring DAMPING STIFFNESS EPSILON (niri's spring: 1 800 0.0001), or CURVE MS with the curve one of linear, ease-out-quad, ease-out-cubic, ease-out-expo (ease-out-expo 150), or cubic-bezier MS X1 Y1 X2 Y2"
-msgstr "horizontal-view-movement из niri (столбцы прокручиваются вбок, в том числе там, где останавливается свайп тачпада). Формат: off, или spring ЗАТУХАНИЕ ЖЁСТКОСТЬ ЭПСИЛОН (spring в niri: 1 800 0.0001), или КРИВАЯ МС, где кривая — одна из linear, ease-out-quad, ease-out-cubic, ease-out-expo (ease-out-expo 150), или cubic-bezier МС X1 Y1 X2 Y2"
-
-#: package/contents/ui/config.ui
 msgid "niri's move-column-to-workspace \"name\""
 msgstr "move-column-to-workspace \"name\" из niri"
 
@@ -3013,44 +3045,12 @@ msgid "niri's move-workspace-to-index"
 msgstr "move-workspace-to-index из niri"
 
 #: package/contents/ui/config.ui
-msgid "niri's overview-open-close. Format: off, or spring DAMPING STIFFNESS EPSILON (niri's spring: 1 800 0.0001), or CURVE MS with the curve one of linear, ease-out-quad, ease-out-cubic, ease-out-expo (ease-out-expo 150), or cubic-bezier MS X1 Y1 X2 Y2"
-msgstr "overview-open-close из niri. Формат: off, или spring ЗАТУХАНИЕ ЖЁСТКОСТЬ ЭПСИЛОН (spring в niri: 1 800 0.0001), или КРИВАЯ МС, где кривая — одна из linear, ease-out-quad, ease-out-cubic, ease-out-expo (ease-out-expo 150), или cubic-bezier МС X1 Y1 X2 Y2"
-
-#: package/contents/ui/config.ui
 msgid "niri's set-workspace-name"
 msgstr "set-workspace-name из niri"
 
 #: package/contents/ui/config.ui
 msgid "niri's unset-workspace-name"
 msgstr "unset-workspace-name из niri"
-
-#: package/contents/ui/config.ui
-msgid "niri's window-close (a closing window shrinks and fades out). Format: off, or spring DAMPING STIFFNESS EPSILON (niri's spring: 1 800 0.0001), or CURVE MS with the curve one of linear, ease-out-quad, ease-out-cubic, ease-out-expo (ease-out-expo 150), or cubic-bezier MS X1 Y1 X2 Y2 Off: Kiri does not animate it, so the window open/close effect chosen in System Settings > Animations plays instead."
-msgstr "window-close из niri (закрывающееся окно уменьшается и гаснет). Формат: off, или spring ЗАТУХАНИЕ ЖЁСТКОСТЬ ЭПСИЛОН (spring в niri: 1 800 0.0001), или КРИВАЯ МС, где кривая — одна из linear, ease-out-quad, ease-out-cubic, ease-out-expo (ease-out-expo 150), или cubic-bezier МС X1 Y1 X2 Y2 Off: Kiri не анимирует его, поэтому играет эффект открытия и закрытия окон, выбранный в «Системные параметры» > «Анимации»."
-
-#: package/contents/ui/config.ui
-msgid "niri's window-movement (windows that move to a new place; a move that only goes sideways uses the view movement below). Format: off, or spring DAMPING STIFFNESS EPSILON (niri's spring: 1 800 0.0001), or CURVE MS with the curve one of linear, ease-out-quad, ease-out-cubic, ease-out-expo (ease-out-expo 150), or cubic-bezier MS X1 Y1 X2 Y2"
-msgstr "window-movement из niri (окна, перемещающиеся на новое место; перемещение только вбок использует движение вида ниже). Формат: off, или spring ЗАТУХАНИЕ ЖЁСТКОСТЬ ЭПСИЛОН (spring в niri: 1 800 0.0001), или КРИВАЯ МС, где кривая — одна из linear, ease-out-quad, ease-out-cubic, ease-out-expo (ease-out-expo 150), или cubic-bezier МС X1 Y1 X2 Y2"
-
-#: package/contents/ui/config.ui
-msgid "niri's window-open (a new window scales up and fades in). Format: off, or spring DAMPING STIFFNESS EPSILON (niri's spring: 1 800 0.0001), or CURVE MS with the curve one of linear, ease-out-quad, ease-out-cubic, ease-out-expo (ease-out-expo 150), or cubic-bezier MS X1 Y1 X2 Y2 Off: Kiri does not animate it, so the window open/close effect chosen in System Settings > Animations plays instead."
-msgstr "window-open из niri (новое окно увеличивается и проявляется). Формат: off, или spring ЗАТУХАНИЕ ЖЁСТКОСТЬ ЭПСИЛОН (spring в niri: 1 800 0.0001), или КРИВАЯ МС, где кривая — одна из linear, ease-out-quad, ease-out-cubic, ease-out-expo (ease-out-expo 150), или cubic-bezier МС X1 Y1 X2 Y2 Off: Kiri не анимирует его, поэтому играет эффект открытия и закрытия окон, выбранный в «Системные параметры» > «Анимации»."
-
-#: package/contents/ui/config.ui
-msgid "niri's window-resize (the old contents cross-fade into the new ones). Format: off, or spring DAMPING STIFFNESS EPSILON (niri's spring: 1 800 0.0001), or CURVE MS with the curve one of linear, ease-out-quad, ease-out-cubic, ease-out-expo (ease-out-expo 150), or cubic-bezier MS X1 Y1 X2 Y2"
-msgstr "window-resize из niri (старое содержимое плавно переходит в новое). Формат: off, или spring ЗАТУХАНИЕ ЖЁСТКОСТЬ ЭПСИЛОН (spring в niri: 1 800 0.0001), или КРИВАЯ МС, где кривая — одна из linear, ease-out-quad, ease-out-cubic, ease-out-expo (ease-out-expo 150), или cubic-bezier МС X1 Y1 X2 Y2"
-
-#: package/contents/ui/config.ui
-msgid "niri's workspace-switch (also where the desktops settle after a swipe or drag). Format: off, or spring DAMPING STIFFNESS EPSILON (niri's spring: 1 800 0.0001), or CURVE MS with the curve one of linear, ease-out-quad, ease-out-cubic, ease-out-expo (ease-out-expo 150), or cubic-bezier MS X1 Y1 X2 Y2"
-msgstr "workspace-switch из niri (также там, где рабочие столы останавливаются после свайпа или перетаскивания). Формат: off, или spring ЗАТУХАНИЕ ЖЁСТКОСТЬ ЭПСИЛОН (spring в niri: 1 800 0.0001), или КРИВАЯ МС, где кривая — одна из linear, ease-out-quad, ease-out-cubic, ease-out-expo (ease-out-expo 150), или cubic-bezier МС X1 Y1 X2 Y2"
-
-#: package/contents/ui/config.ui
-msgid "niri: output \"name\" { layout { } backdrop-color hot-corners }. A JSON object: an output's name (\"DP-1\", or \"Make Model Serial\") -> {\"layout\": {the same settings as above}, \"backdropColor\": \"#101010\" (the overview's), \"hotCorners\": {\"enabled\": true, \"topLeft\": true, \"topRight\": false, \"bottomLeft\": false, \"bottomRight\": false}}. The niri import fills it"
-msgstr "niri: output \"name\" { layout { } backdrop-color hot-corners }. JSON-объект: имя экрана (\"DP-1\" или \"Производитель Модель Серийный номер\") -> {\"layout\": {те же настройки, что выше}, \"backdropColor\": \"#101010\" (для обзора), \"hotCorners\": {\"enabled\": true, \"topLeft\": true, \"topRight\": false, \"bottomLeft\": false, \"bottomRight\": false}}. Заполняется при импорте из niri"
-
-#: package/contents/ui/config.ui
-msgid "niri: workspace \"name\" { layout { } }. A JSON object: a desktop's name -> the layout settings it changes (the setting names of this dialog: gapsInnerHorizontal, gapsInnerVertical, gapsOuterTop/Bottom/Left/Right, presetWidths, presetHeights, defaultColumnWidth, scrollingLazy/Centered/OnOverflow, alwaysCenterSingleColumn, maximizeSingleColumn, tabbedColumnsByDefault, tabIndicator*, focusRing*, border*, shadow*, backgroundColor, fullscreenBackdropColor). It wins over the output's layout, which wins over the settings of the tabs. The niri import fills it"
-msgstr "niri: workspace \"name\" { layout { } }. JSON-объект: имя рабочего стола -> настройки раскладки, которые он меняет (имена настроек этого окна: gapsInnerHorizontal, gapsInnerVertical, gapsOuterTop/Bottom/Left/Right, presetWidths, presetHeights, defaultColumnWidth, scrollingLazy/Centered/OnOverflow, alwaysCenterSingleColumn, maximizeSingleColumn, tabbedColumnsByDefault, tabIndicator*, focusRing*, border*, shadow*, backgroundColor, fullscreenBackdropColor). Важнее раскладки экрана, которая важнее настроек вкладок. Заполняется при импорте из niri"
 
 #: package/contents/ui/config.ui
 msgid "same as color"

@@ -250,7 +250,7 @@ inline void setSourceText(QWidget *source, const QString &text)
 class TextPanel : public QWidget
 {
 public:
-    TextPanel(QWidget *source, const QString &help, QWidget *parent)
+    TextPanel(QWidget *source, QWidget *parent)
         : QWidget(parent)
         , m_source(source)
     {
@@ -273,22 +273,6 @@ public:
         m_error->setPalette(red);
         m_error->hide();
         layout->addWidget(m_error);
-        if (!help.isEmpty()) {
-            auto *area = new QScrollArea;
-            area->setFrameShape(QFrame::NoFrame);
-            area->setWidgetResizable(true);
-            area->setMaximumHeight(100);
-            auto *label = new QLabel(help);
-            label->setTextFormat(Qt::PlainText);
-            label->setWordWrap(true);
-            label->setAlignment(Qt::AlignTop | Qt::AlignLeft);
-            label->setTextInteractionFlags(Qt::TextSelectableByMouse);
-            QPalette dim = label->palette();
-            dim.setColor(QPalette::WindowText, dim.color(QPalette::Disabled, QPalette::WindowText));
-            label->setPalette(dim);
-            area->setWidget(label);
-            layout->addWidget(area);
-        }
         QObject::connect(m_edit, &QPlainTextEdit::textChanged, this, [this] { typed(); });
         // a change from elsewhere (Defaults, a reload of the page) while the box is open
         if (auto *plain = qobject_cast<QPlainTextEdit *>(source)) {
@@ -386,17 +370,16 @@ private:
 };
 
 // the low-key button of a footer: "Edit as text" swaps the `visual` widgets of the editor for a text box (inserted at
-// `index` of `into`), and "Edit visually" swaps them back. `help` is the description of the format (the setting's
-// tooltip). `before` runs before the text is read (the text must show every row); `toggled(on)` runs after each
-// switch, once the visual widgets are shown again when leaving (reload the rows from the text there).
-inline QToolButton *makeEditAsTextButton(QWidget *source, const QString &help, QBoxLayout *into, int index, const QList<QWidget *> &visual,
+// `index` of `into`), and "Edit visually" swaps them back. `before` runs before the text is read (the text must show
+// every row); `toggled(on)` runs after each switch, once the visual widgets are shown again when leaving (reload the rows from the text there).
+inline QToolButton *makeEditAsTextButton(QWidget *source, QBoxLayout *into, int index, const QList<QWidget *> &visual,
                                          bool iconOnly = false, const std::function<void()> &before = {}, const std::function<void(bool)> &toggled = {})
 {
     auto *button = new QToolButton;
     button->setAutoRaise(true);
     button->setCheckable(true);
     button->setToolButtonStyle(iconOnly ? Qt::ToolButtonIconOnly : Qt::ToolButtonTextBesideIcon);
-    auto *panel = new TextPanel(source, help, into->parentWidget());
+    auto *panel = new TextPanel(source, into->parentWidget());
     into->insertWidget(index, panel, 1);
     auto look = [button](bool on) {
         button->setIcon(QIcon::fromTheme(on ? QStringLiteral("view-list-details") : QStringLiteral("document-edit")));
@@ -600,7 +583,6 @@ public:
         auto *label = new QLabel(note);
         label->setWordWrap(true);
         outer->addWidget(label);
-        const QString help = text->toolTip();
         text->setToolTip(QString());
 
         m_visual = new QWidget; // what "Edit as text" swaps for the text box
@@ -633,7 +615,7 @@ public:
             connect(m_reset, &QPushButton::clicked, this, [this] { setSourceText(defaultText()); });
         }
         buttons->addStretch();
-        m_textButton = makeEditAsTextButton(text, help, outer, outer->indexOf(m_visual), visual, false, [this] { beforeEditAsText(); },
+        m_textButton = makeEditAsTextButton(text, outer, outer->indexOf(m_visual), visual, false, [this] { beforeEditAsText(); },
                                             [this](bool on) {
                                                 if (!on) {
                                                     reload(); // the rows of what was typed

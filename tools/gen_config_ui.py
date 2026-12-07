@@ -91,7 +91,6 @@ ACCENT_LINKS += (
     "<connection><sender>kcfg_insertHintUseAccent</sender><signal>toggled(bool)</signal>"
     "<receiver>kcfg_insertHintColor</receiver><slot>setDisabled(bool)</slot></connection>")
 
-FMT = " Format: off, or spring DAMPING STIFFNESS EPSILON (niri's spring: 1 800 0.0001), or CURVE MS with the curve one of linear, ease-out-quad, ease-out-cubic, ease-out-expo (ease-out-expo 150), or cubic-bezier MS X1 Y1 X2 Y2"
 
 FIELDS = [
     # Layout
@@ -105,8 +104,8 @@ FIELDS = [
     F("presetWidths", "Layout", "Column width", "Preset widths", "Widths used when cycling the column width. Comma-separated, units: px and %", placeholder="33.333%, 50%, 66.667%"),
     F("columnWidthStep", "Layout", "Column width", "Key step", "Share of the screen a column grows or shrinks by with the width keys (niri: set-column-width \"+10%\")", suffix="%", lo=1, hi=100),
     F("presetHeights", "Layout", "Window height", "Preset heights", "Heights used when cycling the window height. Comma-separated, units: px and %", placeholder="33.333%, 50%, 66.667%"),
-    F("columnWidthSet", "Layout", "Column width", "Widths to set", "Sizes for the \"Width: preset N\" keys, like niri's set-column-width: 50% or 800 sets the width, +10% or -100 changes it. Comma-separated, entry 1 is the first", placeholder="50%, 800, +10%"),
-    F("windowHeightSet", "Layout", "Window height", "Heights to set", "Sizes for the \"Height: preset N\" keys, like niri's set-window-height: 50% or 400 sets the height, +10% or -100 changes it. Comma-separated", placeholder="50%, 400, +10%"),
+    F("columnWidthSet", "Layout", "Column width", "Widths to set", "Sizes for the \"Width: preset N\" keys", placeholder="50%, 800, +10%"),
+    F("windowHeightSet", "Layout", "Window height", "Heights to set", "Sizes for the \"Height: preset N\" keys", placeholder="50%, 400, +10%"),
     F("windowHeightStep", "Layout", "Window height", "Key step", "Share of the screen a window grows or shrinks by with the height keys", suffix="%", lo=1, hi=100),
     F("verticalResizeStep", "Layout", "Window height", "Fine key step", "Step when making a window taller or shorter with the up/down resize keys", suffix="px", lo=1, hi=999),
     F("scrollingLazy", "Layout", "Centering", "Focused column", "Move the view just enough to show the focused column (niri: never)", radio=True, label_text="Scroll only as needed (niri)"),
@@ -132,7 +131,7 @@ FIELDS = [
     F("edgeScrollRepeat", "Focus & Mouse", "Focus", "Edge repeat", "Time between further steps while the pointer stays at the edge", suffix="ms", lo=50, hi=5000),
     F("cursorFollowsFocus", "Focus & Mouse", "Focus", "", "Move the mouse cursor to a window focused from the keyboard (niri: warp-mouse-to-focus)", label_text="Cursor follows keyboard focus"),
     F("skipSwitcher", "Focus & Mouse", "Focus", "", "Hide tiled windows from the window switcher", label_text="Hide tiled windows from Alt+Tab"),
-    F("pointerBinds", "Focus & Mouse", "Mouse wheel and buttons", "", "One bind per line, like niri's Mod+WheelScrollDown binds: <modifiers>+<trigger>=<Kiri action>[@<cooldown ms>], for example Meta+WheelScrollDown=desktop-next@150. Triggers: WheelScrollUp/Down/Left/Right, MouseLeft/Right/Middle/Back/Forward. A mouse button held while the wheel turns works as a modifier too, for example MouseBack+WheelScrollDown=focus-right (one step per notch); a press of that button without scrolling still clicks. The action is a name from the Shortcuts list. Blank lines are ignored; a semicolon between binds works too", lines=8, above=True, fixed=True, placeholder="Meta+WheelScrollDown=desktop-next@150"),
+    F("pointerBinds", "Focus & Mouse", "Mouse wheel and buttons", "", "Mouse wheel and button binds", lines=8, above=True, fixed=True, placeholder="Meta+WheelScrollDown=desktop-next@150"),
     F("middleDragScroll", "Focus & Mouse", "Mouse wheel and buttons", "", "Like niri, Mod+middle button and dragging scrolls the view (horizontally) or switches the workspace (vertically). Turn off to give Mod+middle click back to Plasma's window actions", label_text="Mod+middle drag scrolls the view"),
     F("tabIndicatorWheelSwitches", "Focus & Mouse", "Mouse wheel and buttons", "", "A plain wheel notch over the tab indicator of a tabbed column focuses the next (down, right) or previous (up, left) window of the column, and the window underneath does not scroll. Touchpad scrolling is not used", label_text="Scroll on the tab indicator switches tabs"),
     F("untileOnDrag", "Focus & Mouse", "Dragging windows", "", "Dragging a tiled window takes it out of the grid", label_text="Float a window when it is dragged"),
@@ -144,13 +143,13 @@ FIELDS = [
 
     F("animationsOff", "Animations", "All animations", "", "Like niri's `off` in the animations block: every animation ends at once", label_text="Turn off all animations"),
     F("animationsSlowdown", "Animations", "All animations", "Slow down by", "Like niri's `slowdown`: all animations take this many times as long. Below 1 they are faster. It comes on top of Plasma's animation speed", lo=0.0, hi=100.0, step=0.1, decimals=2, suffix="x"),
-    F("animWindowOpen", "Animations", "Windows", "Window opens", "niri's window-open (a new window scales up and fades in)."+FMT+" Off: Kiri does not animate it, so the window open/close effect chosen in System Settings > Animations plays instead.", placeholder="ease-out-expo 150"),
-    F("animWindowClose", "Animations", "Windows", "Window closes", "niri's window-close (a closing window shrinks and fades out)."+FMT+" Off: Kiri does not animate it, so the window open/close effect chosen in System Settings > Animations plays instead.", placeholder="ease-out-quad 150"),
-    F("animWindowMovement", "Animations", "Windows", "Windows move", "niri's window-movement (windows that move to a new place; a move that only goes sideways uses the view movement below)."+FMT, placeholder="spring 1 800 0.0001"),
-    F("animWindowResize", "Animations", "Windows", "Windows resize", "niri's window-resize (the old contents cross-fade into the new ones)."+FMT, placeholder="spring 1 800 0.0001"),
-    F("animHorizontalViewMovement", "Animations", "View and desktops", "View scrolls", "niri's horizontal-view-movement (the columns scroll sideways, also where a touchpad swipe settles)."+FMT, placeholder="spring 1 800 0.0001"),
-    F("animWorkspaceSwitch", "Animations", "View and desktops", "Desktop switch", "niri's workspace-switch (also where the desktops settle after a swipe or drag)."+FMT, placeholder="spring 1 1000 0.0001"),
-    F("animOverviewOpenClose", "Animations", "View and desktops", "Overview opens and closes", "niri's overview-open-close."+FMT, placeholder="spring 1 800 0.0001"),
+    F("animWindowOpen", "Animations", "Windows", "Window opens", "How a new window appears", placeholder="ease-out-expo 150"),
+    F("animWindowClose", "Animations", "Windows", "Window closes", "How a closing window disappears", placeholder="ease-out-quad 150"),
+    F("animWindowMovement", "Animations", "Windows", "Windows move", "How windows move to a new place", placeholder="spring 1 800 0.0001"),
+    F("animWindowResize", "Animations", "Windows", "Windows resize", "How windows change size", placeholder="spring 1 800 0.0001"),
+    F("animHorizontalViewMovement", "Animations", "View and desktops", "View scrolls", "How the columns scroll sideways", placeholder="spring 1 800 0.0001"),
+    F("animWorkspaceSwitch", "Animations", "View and desktops", "Desktop switch", "How the desktops switch", placeholder="spring 1 1000 0.0001"),
+    F("animOverviewOpenClose", "Animations", "View and desktops", "Overview opens and closes", "How the overview opens and closes", placeholder="spring 1 800 0.0001"),
 
     # Appearance
     F("hideTitlebars", "Appearance", "Windows", "", "Like niri: tiled windows lose their title bar and frame (the focus ring is the outline). They get them back when they float or Kiri stops", label_text="Hide title bars of tiled windows"),
@@ -163,18 +162,18 @@ FIELDS = [
     F("focusRingActiveColor", "Appearance", "Focus ring", "Active color", "Ring color on the active screen", placeholder="#7fc8ff"),
     F("focusRingInactiveColor", "Appearance", "Focus ring", "Inactive color", "Ring color when the screen is not active", placeholder="#505050"),
     F("focusRingUrgentColor", "Appearance", "Focus ring", "Urgent color", "Ring color of a window that asks for attention", placeholder="#9b0000"),
-    F("focusRingActiveGradient", "Appearance", "Focus ring", "Active gradient", "Overrides the active color. Format: from=COLOR to=COLOR [angle=DEG] [relative-to=workspace-view] [in=oklch longer hue]", placeholder="from=#80c8ff to=#bbddff angle=45"),
-    F("focusRingInactiveGradient", "Appearance", "Focus ring", "Inactive gradient", "Overrides the inactive color. Format: from=COLOR to=COLOR [angle=DEG] [relative-to=workspace-view] [in=oklch longer hue]", placeholder="from=#80c8ff to=#bbddff angle=45"),
-    F("focusRingUrgentGradient", "Appearance", "Focus ring", "Urgent gradient", "Overrides the urgent color. Format: from=COLOR to=COLOR [angle=DEG] [relative-to=workspace-view] [in=oklch longer hue]", placeholder="from=#80c8ff to=#bbddff angle=45"),
+    F("focusRingActiveGradient", "Appearance", "Focus ring", "Active gradient", "Overrides the active color with a gradient", placeholder="from=#80c8ff to=#bbddff angle=45"),
+    F("focusRingInactiveGradient", "Appearance", "Focus ring", "Inactive gradient", "Overrides the inactive color with a gradient", placeholder="from=#80c8ff to=#bbddff angle=45"),
+    F("focusRingUrgentGradient", "Appearance", "Focus ring", "Urgent gradient", "Overrides the urgent color with a gradient", placeholder="from=#80c8ff to=#bbddff angle=45"),
     F("borderEnabled", "Appearance", "Border", "", "Always-visible border, drawn inside the window frame", label_text="Show a border around every window"),
     F("borderWidth", "Appearance", "Border", "Width", "Thickness of the border", suffix="px", hi=99),
     F("borderUseAccent", "Appearance", "Border", "", "The active color follows the accent color chosen in System Settings. A gradient below still wins", label_text="Use the Plasma accent color"),
     F("borderActiveColor", "Appearance", "Border", "Active color", "Border color of the focused window", placeholder="#ffc87f"),
     F("borderInactiveColor", "Appearance", "Border", "Inactive color", "Border color of other windows", placeholder="#505050"),
     F("borderUrgentColor", "Appearance", "Border", "Urgent color", "Border color of a window that asks for attention", placeholder="#9b0000"),
-    F("borderActiveGradient", "Appearance", "Border", "Active gradient", "Overrides the active color. Format: from=COLOR to=COLOR [angle=DEG] [relative-to=workspace-view] [in=oklch longer hue]", placeholder="from=#80c8ff to=#bbddff angle=45"),
-    F("borderInactiveGradient", "Appearance", "Border", "Inactive gradient", "Overrides the inactive color. Format: from=COLOR to=COLOR [angle=DEG] [relative-to=workspace-view] [in=oklch longer hue]", placeholder="from=#80c8ff to=#bbddff angle=45"),
-    F("borderUrgentGradient", "Appearance", "Border", "Urgent gradient", "Overrides the urgent color. Format: from=COLOR to=COLOR [angle=DEG] [relative-to=workspace-view] [in=oklch longer hue]", placeholder="from=#80c8ff to=#bbddff angle=45"),
+    F("borderActiveGradient", "Appearance", "Border", "Active gradient", "Overrides the active color with a gradient", placeholder="from=#80c8ff to=#bbddff angle=45"),
+    F("borderInactiveGradient", "Appearance", "Border", "Inactive gradient", "Overrides the inactive color with a gradient", placeholder="from=#80c8ff to=#bbddff angle=45"),
+    F("borderUrgentGradient", "Appearance", "Border", "Urgent gradient", "Overrides the urgent color with a gradient", placeholder="from=#80c8ff to=#bbddff angle=45"),
     F("tabIndicatorEnabled", "Appearance", "Tab indicator", "", "A strip next to a tabbed column showing its windows", label_text="Show the tab indicator next to tabbed columns"),
     F("tabIndicatorHideWhenSingleTab", "Appearance", "Tab indicator", "", "Hide the strip when the column has only one window", label_text="Hide it when the column has one window"),
     F("tabIndicatorPosition", "Appearance", "Tab indicator", "Position", "Side of the column where the indicator is drawn"),
@@ -187,9 +186,9 @@ FIELDS = [
     F("tabIndicatorActiveColor", "Appearance", "Tab indicator", "Active color", "Empty uses the focus ring colors", placeholder="focus ring color"),
     F("tabIndicatorInactiveColor", "Appearance", "Tab indicator", "Inactive color", "Empty uses the focus ring colors", placeholder="focus ring color"),
     F("tabIndicatorUrgentColor", "Appearance", "Tab indicator", "Urgent color", "Empty uses the focus ring colors", placeholder="focus ring color"),
-    F("tabIndicatorActiveGradient", "Appearance", "Tab indicator", "Active gradient", "Overrides the active color. Format: from=COLOR to=COLOR [angle=DEG] [relative-to=workspace-view] [in=oklch longer hue]", placeholder="from=#80c8ff to=#bbddff angle=45"),
-    F("tabIndicatorInactiveGradient", "Appearance", "Tab indicator", "Inactive gradient", "Overrides the inactive color. Format: from=COLOR to=COLOR [angle=DEG] [relative-to=workspace-view] [in=oklch longer hue]", placeholder="from=#80c8ff to=#bbddff angle=45"),
-    F("tabIndicatorUrgentGradient", "Appearance", "Tab indicator", "Urgent gradient", "Overrides the urgent color. Format: from=COLOR to=COLOR [angle=DEG] [relative-to=workspace-view] [in=oklch longer hue]", placeholder="from=#80c8ff to=#bbddff angle=45"),
+    F("tabIndicatorActiveGradient", "Appearance", "Tab indicator", "Active gradient", "Overrides the active color with a gradient", placeholder="from=#80c8ff to=#bbddff angle=45"),
+    F("tabIndicatorInactiveGradient", "Appearance", "Tab indicator", "Inactive gradient", "Overrides the inactive color with a gradient", placeholder="from=#80c8ff to=#bbddff angle=45"),
+    F("tabIndicatorUrgentGradient", "Appearance", "Tab indicator", "Urgent gradient", "Overrides the urgent color with a gradient", placeholder="from=#80c8ff to=#bbddff angle=45"),
     F("shadowEnabled", "Appearance", "Shadow", "", "A soft shadow under every window, like niri's", label_text="Draw window shadows"),
     F("shadowSoftness", "Appearance", "Shadow", "Softness", "Blur radius of the shadow", suffix="px", hi=999),
     F("shadowSpread", "Appearance", "Shadow", "Spread", "How far the shadow grows past the window", suffix="px", lo=-999, hi=999),
@@ -207,7 +206,7 @@ FIELDS = [
     F("fullscreenBackdropColor", "Appearance", "Background", "Behind full screen", "Color shown around a full-screen window that does not fill the screen", placeholder="#000000"),
 
     # Gestures & Overview
-    F("gestureBinds", "Gestures & Overview", "Touchpad", "Gesture binds", "One bind per line: <fingers>+<trigger>=<action>[@<step>], for example 4+SwipeLeft=column-move-left. Fingers 3 to 5. Triggers: SwipeLeft, SwipeRight, SwipeUp, SwipeDown, SwipeHorizontal, SwipeVertical, Swipe (any direction, only for window-drag), PinchIn, PinchOut (two-finger pinch always stays with the apps); a direction beats the axis. The action is a name from the Shortcuts list. It follows your fingers: window-close shrinks and fades the window as you pinch, and letting go past the threshold below (or with a quick flick) does it, letting go earlier springs everything back and nothing happens. With @N the action instead runs at once for every N units of travel (not cancellable). view-scroll on SwipeHorizontal, desktop-switch and overview on SwipeVertical follow the fingers. Modifiers can go in front of any bind (Meta+4+SwipeVertical=overview; a view-scroll, desktop-switch or overview line without modifiers still works whatever you hold): keyboard ones Meta, Ctrl, Alt, Shift (Meta+4+SwipeRight=focus-right), and mouse buttons held while you swipe MouseLeft, MouseRight, MouseMiddle, MouseBack, MouseForward (MouseBack+3+SwipeLeft=focus-left, MouseForward+4+Swipe=window-drag); a mouse button that is only a modifier still clicks normally when no swipe happened. To switch the tabs of a tabbed column add Meta+3+SwipeUp=focus-window-up-or-bottom and Meta+3+SwipeDown=focus-window-down-or-top (3+SwipeVertical=desktop-switch stays as it is without Meta). A finger count or direction without a bind is left to KWin. Blank lines are ignored, bad lines are skipped and named in the KWin log. The three switches below remove their default line. Nothing below is a default. To carry the focused window under your fingers and drop it between columns, or above or below a window of a column (the insert hint shows where), add 4+Swipe=window-drag. To place it step by step add 4+SwipeLeft=window-consume-or-expel-left, 4+SwipeRight=window-consume-or-expel-right, 4+SwipeUp=window-move-up and 4+SwipeDown=window-move-down (column-move-left and column-move-right move the whole column). To close a window with a pinch add 4+PinchIn=window-close", lines=6, above=True, fixed=True, placeholder="3+SwipeHorizontal=view-scroll"),
+    F("gestureBinds", "Gestures & Overview", "Touchpad", "Gesture binds", "Touchpad gesture binds", lines=6, above=True, fixed=True, placeholder="3+SwipeHorizontal=view-scroll"),
     F("gestureDiscreteThreshold", "Gestures & Overview", "Touchpad", "Swipe threshold", "How far a swipe has to travel (or a pinch to scale: 100 units are a pinch to 0.7 times the size or out to 1.4 times) before letting go runs the action (about 100 is a deliberate swipe)", suffix="units", lo=1, hi=10000),
     F("gestureScroll", "Gestures & Overview", "Touchpad", "", "Scroll the columns with a three-finger horizontal swipe", label_text="Scroll the columns with a three-finger horizontal swipe"),
     F("gestureScrollInvert", "Gestures & Overview", "Touchpad", "", "Invert the swipe direction", label_text="Natural scrolling"),
@@ -241,11 +240,7 @@ FIELDS = [
     F("floatClasses", "Window Rules", "Simple rules", "Always float", "Window classes that are never tiled. One per line, regular expressions are allowed", lines=4, above=True, placeholder="calc\nmpv"),
     F("tileClasses", "Window Rules", "Simple rules", "Always tile", "Window classes that are always tiled, even if Kiri would float them. One per line", lines=4, above=True, placeholder="kfind"),
     F("columnWidthRules", "Window Rules", "Simple rules", "Column width", "One class=width per line, like firefox=66.667%", lines=4, above=True, placeholder="firefox=66.667%\norg\\.kde\\.dolphin=800px"),
-    F("windowRules", "Window Rules", "JSON rules", "Rules", "A JSON array of rule objects like niri's window-rule, applied together with the simple rules; the last rule that sets a property wins. "
-      "Match: class, caption (regexes for the whole string), appId, title (niri's regexes, matching anywhere), isFloating, isActive, isFocused, isActiveInColumn, isUrgent, atStartup; "
-      "exclude: a list of such matches. Properties: tile (false = open-floating), width, height, fullscreen, maximized, maximizedToEdges, focused, workspace, columnDisplay, "
-      "floatingPosition {x, y, relativeTo}, minWidth, minHeight, maxWidth, maxHeight, opacity, and the looks focusRing, border, shadow, tabIndicator, cornerRadius, clipToGeometry, drawBorderWithBackground (false: the border and focus ring are outlines only; true: a solid rectangle in their colour under the window, which shows through a see-through window; unset: true for a window that has no KWin title bar), babaIsFloat (the window bobs up and down), tiledState (niri's tiled-state: false lets the window keep its own rounded corners and shadow). "
-      "Example: {\"appId\": \"^steam$\", \"title\": \"Friends List\", \"tile\": false}", lines=12, above=True),
+    F("windowRules", "Window Rules", "JSON rules", "Rules", "Window rules like niri's window-rule", lines=12, above=True),
 
     # Advanced
     F("tiledKeepBelow", "Advanced", "Stacking order", "Tiled windows", "Sets \"Keep Below\" on tiled windows so floating ones stay on top", radio=True, label_text="Keep below"),
@@ -257,22 +252,19 @@ FIELDS = [
     F("emptyDesktopAboveFirst", "Advanced", "Desktops", "", "With dynamic desktops: also keep an empty desktop above the first one (niri: empty-workspace-above-first)", label_text="Keep an empty desktop above the first too"),
     F("desktopAutoBackAndForth", "Advanced", "Desktops", "", "Switching to the desktop you are on goes back to the previous one (niri: workspace-auto-back-and-forth)", label_text="Go back when switching to the current desktop"),
     F("namedDesktops", "Advanced", "Desktops", "Named desktops", "Desktops that always exist, at the top, in this order (niri: workspace \"name\"). A JSON list, e.g. [\"web\", \"chat\"]. The niri import fills it", placeholder='["web", "chat"]'),
-    F("desktopLayouts", "Advanced", "Desktops", "Layout per desktop", "niri: workspace \"name\" { layout { } }. A JSON object: a desktop's name -> the layout settings it changes (the setting names of this dialog: gapsInnerHorizontal, gapsInnerVertical, gapsOuterTop/Bottom/Left/Right, presetWidths, presetHeights, defaultColumnWidth, scrollingLazy/Centered/OnOverflow, alwaysCenterSingleColumn, maximizeSingleColumn, tabbedColumnsByDefault, tabIndicator*, focusRing*, border*, shadow*, backgroundColor, fullscreenBackdropColor). It wins over the output's layout, which wins over the settings of the tabs. The niri import fills it", placeholder='{"web": {"gapsInnerHorizontal": 0, "presetWidths": "1/3, 2/3"}}', lines=4),
-    F("outputOverrides", "Advanced", "Desktops", "Settings per output", "niri: output \"name\" { layout { } backdrop-color hot-corners }. A JSON object: an output's name (\"DP-1\", or \"Make Model Serial\") -> {\"layout\": {the same settings as above}, \"backdropColor\": \"#101010\" (the overview's), \"hotCorners\": {\"enabled\": true, \"topLeft\": true, \"topRight\": false, \"bottomLeft\": false, \"bottomRight\": false}}. The niri import fills it", placeholder='{"DP-1": {"layout": {"gapsInnerHorizontal": 4}, "backdropColor": "#101010"}}', lines=4),
+    F("desktopLayouts", "Advanced", "Desktops", "Layout per desktop", "Layout settings that differ on a desktop", placeholder='{"web": {"gapsInnerHorizontal": 0, "presetWidths": "1/3, 2/3"}}', lines=4),
+    F("outputOverrides", "Advanced", "Desktops", "Settings per output", "Settings that differ on a screen", placeholder='{"DP-1": {"layout": {"gapsInnerHorizontal": 4}, "backdropColor": "#101010"}}', lines=4),
     F("desktopBindNames", "Advanced", "Desktops", "Names for shortcuts", "The names the \"Desktop: focus named N\" shortcuts go to, Nth name for N (a JSON list). The niri import fills it", placeholder='["web", "chat"]'),
     F("tiledDesktops", "Advanced", "Desktops", "Tiled desktops", "Regular expression matched against the virtual desktop names. Only matching desktops are tiled", placeholder=".* (all)"),
     F("niriConfigEnabled", "Advanced", "Import niri config", "", "When off, the pasted text is kept but not used", label_text="Use this niri config"),
-    F("niriConfig", "Advanced", "Import niri config", "", "Paste your niri config.kdl (usually ~/.config/niri/config.kdl). Kiri reads it every time the settings change and applies it on top of the other tabs, "
-      "so the values it sets win. It sets: key binds (keys typed in the Shortcuts tab still win), gaps and struts, center-focused-column, always-center-single-column, preset widths and heights, "
-      "default column width and display, focus ring, border, tab indicator, warp-mouse-to-focus, and window rules (every matcher and property of niri's window-rule that KWin can do). "
-      "Everything else is ignored; lines Kiri can't use are listed in the KWin log.", lines=14, above=True, placeholder="layout {\n    gaps 16\n}\nbinds {\n    Mod+H { focus-column-left; }\n}"),
+    F("niriConfig", "Advanced", "Import niri config", "", "Paste your niri config.kdl; Kiri applies it on top of the other tabs", lines=14, above=True, placeholder="layout {\n    gaps 16\n}\nbinds {\n    Mod+H { focus-column-left; }\n}"),
 ]
 
 # One-line hints shown at the top of a group: (tab, group) -> text. Keep them to a line or two, details go in tooltips.
 NOTES = {
     ("Window Rules", "Simple rules"): "Window classes can be regular expressions. To find a window's class, run: qdbus6 org.kde.KWin /KWin org.kde.KWin.queryWindowInfo and click the window",
     ("Window Rules", "JSON rules"): "Rules like niri's window-rule: what a window matches, and what it gets.",
-    ("Advanced", "Import niri config"): "Kiri applies the pasted config on top of the other tabs. Hover over the box for what it reads.",
+    ("Advanced", "Import niri config"): "Kiri applies the pasted config on top of the other tabs.",
 }
 
 # ---------------------------------------------------------------- reading the definition files

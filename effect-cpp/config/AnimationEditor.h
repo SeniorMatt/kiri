@@ -492,7 +492,6 @@ public:
         card->setSpacing(4);
         auto *controls = new QHBoxLayout;
         controls->setSpacing(8);
-        const QString help = text->toolTip();
         m_type = new QComboBox;
         m_type->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
         const char *names[] = {QT_TR_NOOP("Off"), QT_TR_NOOP("Spring"), QT_TR_NOOP("Ease out (quad)"), QT_TR_NOOP("Ease out (cubic)"), QT_TR_NOOP("Ease out (expo)"), QT_TR_NOOP("Linear"), QT_TR_NOOP("Custom curve")};
@@ -524,7 +523,7 @@ public:
         m_view = new CurveView;
         m_view->timeFactor = [this] { return slowdown(); };
         card->addWidget(m_view);
-        m_textButton = KiriListEditor::makeEditAsTextButton(text, help, card, 1, {m_type, m_bounce, m_stiff, m_duration, m_view}, true, {},
+        m_textButton = KiriListEditor::makeEditAsTextButton(text, card, 1, {m_type, m_bounce, m_stiff, m_duration, m_view}, true, {},
                                                             [this](bool on) {
                                                                 if (!on) {
                                                                     reload(); // the curve of what was typed
