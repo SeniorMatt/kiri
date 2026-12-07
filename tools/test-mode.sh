@@ -140,7 +140,7 @@ for t in kiri-mode kiri-update; do
     check "$t: completion rejects an unknown shell (exit 2)" rc_is 2 "$t" completion tcsh
 done
 for t in kiri-update; do
-    for c in check install kwin enable disable status log completion help; do
+    for c in check install kwin enable disable status log support completion help; do
         check "$t: $c --help exits 0" sh -c "$t $c --help | grep -q '^Usage: $t'"
     done
 done

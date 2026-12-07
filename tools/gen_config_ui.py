@@ -31,6 +31,10 @@ PATH = "package/contents/ui/config.ui"
 CONFIG_DEF = "src/lib/config/definition.ts"
 KEYS_DEF = "src/lib/keyBindings/definition.ts"
 
+# The support link at the bottom of the page. One place for the address (tools/kiri-update, README.md and the po files have it too).
+SUPPORT_URL = "https://ko-fi.com/seniormatthew"
+SUPPORT_TEXT = f'Enjoying Kiri? <a href="{SUPPORT_URL}">Support it on Ko-fi</a> &lt;3'
+
 # "&" is a mnemonic marker in Qt tab titles, "&&" shows one
 TABS = ["Layout", "Focus & Mouse", "Animations", "Appearance", "Gestures & Overview", "Window Rules", "Shortcuts", "Advanced"]
 LABEL_WIDTH = 170  # px, the same in every group so the fields line up from group to group
@@ -594,7 +598,11 @@ def main():
            '<widget class="QWidget" name="KWin::KarouselConfigForm"><property name="windowTitle"><string>Kiri</string></property>'
            '<layout class="QVBoxLayout" name="layout_main"><item><widget class="QTabWidget" name="tabContainer">'
            + "".join(pages) +
-           '</widget></item></layout></widget>\n'
+           '</widget></item>'
+           '<item><widget class="QLabel" name="label_support"><property name="text"><string>' + escape(SUPPORT_TEXT) + '</string></property>'
+           '<property name="textFormat"><enum>Qt::RichText</enum></property><property name="openExternalLinks"><bool>true</bool></property>'
+           '<property name="alignment"><set>Qt::AlignRight|Qt::AlignVCenter</set></property></widget></item>'
+           '</layout></widget>\n'
            '<resources/><connections>' + ACCENT_LINKS + '<connection><sender>list_shortcutGroups</sender><signal>currentRowChanged(int)</signal>'
            '<receiver>stack_shortcuts</receiver><slot>setCurrentIndex(int)</slot></connection></connections></ui>\n')
     open(PATH, "w", encoding="utf-8").write(doc)

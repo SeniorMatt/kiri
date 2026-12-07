@@ -1412,6 +1412,10 @@ msgid "Empty uses the focus ring colors"
 msgstr "Leer verwendet die Farben des Fokusrings"
 
 #: package/contents/ui/config.ui
+msgid "Enjoying Kiri? <a href=\"https://ko-fi.com/seniormatthew\">Support it on Ko-fi</a> &lt;3"
+msgstr "Gefällt Ihnen Kiri? <a href=\"https://ko-fi.com/seniormatthew\">Unterstützen Sie es auf Ko-fi</a> &lt;3"
+
+#: package/contents/ui/config.ui
 msgid "Equalize visible columns"
 msgstr "Sichtbare Spalten angleichen"
 
@@ -3072,17 +3076,17 @@ msgid "window's own width"
 msgstr "eigene Breite des Fensters"
 
 #. i18n: a notification; the name in the text is the setting of the same name in Kiri's settings, translate it the same way
-#: package/contents/ui/main.qml:1116
+#: package/contents/ui/main.qml:1129
 msgid "Your Tiled Desktops regex is malformed, please review your Kiri configuration"
 msgstr "Der reguläre Ausdruck bei „Gekachelte Arbeitsflächen“ ist ungültig. Bitte überprüfen Sie die Kiri-Einstellungen."
 
 #. i18n: a notification; the name in the text is the setting of the same name in Kiri's settings, translate it the same way
-#: package/contents/ui/main.qml:1127
+#: package/contents/ui/main.qml:1140
 msgid "Your Window Rules JSON is malformed, please review your Kiri configuration"
 msgstr "Das JSON bei „Fensterregeln“ ist ungültig. Bitte überprüfen Sie die Kiri-Einstellungen."
 
 #. i18n: a notification; the name in the text is the setting of the same name in Kiri's settings, translate it the same way
-#: package/contents/ui/main.qml:1138
+#: package/contents/ui/main.qml:1151
 msgid "Your preset widths are malformed, please review your Kiri configuration"
 msgstr "Die voreingestellten Breiten sind ungültig. Bitte überprüfen Sie die Kiri-Einstellungen."
 
@@ -3888,95 +3892,103 @@ msgstr "Kiri-Modus"
 msgid "Plasma mode"
 msgstr "Plasma-Modus"
 
-#: tools/kiri-update:486
+#: tools/kiri-update:518
+msgid "Support"
+msgstr "Unterstützen"
+
+#: tools/kiri-update:520
 msgid "Later"
 msgstr "Später"
 
-#: tools/kiri-update:486
+#: tools/kiri-update:520
 msgid "Update"
 msgstr "Aktualisieren"
 
-#: tools/kiri-update:488
+#: tools/kiri-update:526
 msgid "Run: kiri-update install"
 msgstr "Führen Sie aus: kiri-update install"
 
-#: tools/kiri-update:547
+#: tools/kiri-update:586
 msgid "%1. Log: %2"
 msgstr "%1. Protokoll: %2"
 
-#: tools/kiri-update:547
+#: tools/kiri-update:586
 msgid "Kiri update failed"
 msgstr "Kiri konnte nicht aktualisiert werden"
 
-#: tools/kiri-update:571
+#: tools/kiri-update:610
 msgid "Kiri %1 needs install.sh"
 msgstr "Kiri %1 benötigt install.sh"
 
-#: tools/kiri-update:571
+#: tools/kiri-update:610
 msgid "Kiri %1 needs packages or a one-time cleanup that takes sudo. Run: cd %2 && ./install.sh"
 msgstr "Kiri %1 benötigt Pakete oder eine einmalige Bereinigung mit sudo. Führen Sie aus: cd %2 && ./install.sh"
 
-#: tools/kiri-update:578
+#: tools/kiri-update:617
 msgid "Kiri %1 is installed. Log out and in so KWin loads the new effects."
 msgstr "Kiri %1 ist installiert. Melden Sie sich ab und wieder an, damit KWin die neuen Effekte lädt."
 
-#: tools/kiri-update:578
+#: tools/kiri-update:617
 msgid "Kiri updated"
 msgstr "Kiri wurde aktualisiert"
 
-#: tools/kiri-update:596
+#: tools/kiri-update:635
 msgid "KWin %1 needs packages that take sudo. Run: %2"
 msgstr "Für KWin %1 sind Pakete nötig, die sudo erfordern. Führen Sie aus: %2"
 
-#: tools/kiri-update:596
+#: tools/kiri-update:635
 msgid "Kiri's effects need a rebuild"
 msgstr "Die Effekte von Kiri müssen neu gebaut werden"
 
-#: tools/kiri-update:601
+#: tools/kiri-update:640
 msgid "Kiri's effects were not rebuilt"
 msgstr "Die Effekte von Kiri konnten nicht neu gebaut werden"
 
-#: tools/kiri-update:601
+#: tools/kiri-update:640
 msgid "Rebuilding for KWin %1 failed. Log: %2"
 msgstr "Das Neubauen für KWin %1 ist fehlgeschlagen. Protokoll: %2"
 
-#: tools/kiri-update:610
+#: tools/kiri-update:649
 msgid "Kiri's effects were rebuilt"
 msgstr "Die Effekte von Kiri wurden neu gebaut"
 
-#: tools/kiri-update:610
+#: tools/kiri-update:649
 msgid "Kiri's effects were rebuilt for KWin %1, log out and in"
 msgstr "Die Effekte von Kiri wurden für KWin %1 neu gebaut. Bitte melden Sie sich ab und wieder an."
 
-#: tools/kiri-update:625
+#: tools/kiri-update:664
 msgid "Its script is gone, so Kiri's effects, commands and updater are being removed too."
 msgstr "Das Skript ist weg, darum werden auch die Effekte, Befehle und die Aktualisierung von Kiri entfernt."
 
-#: tools/kiri-update:625
+#: tools/kiri-update:664
 msgid "Kiri was removed"
 msgstr "Kiri wurde entfernt"
 
-#: tools/kiri-update:632
+#: tools/kiri-update:671
 msgid "Kiri could not be removed completely"
 msgstr "Kiri konnte nicht vollständig entfernt werden"
 
-#: tools/kiri-update:632
+#: tools/kiri-update:671
 msgid "Run the uninstaller yourself. Log: %1"
 msgstr "Starten Sie das Deinstallationsprogramm selbst. Protokoll: %1"
 
-#: tools/kiri-update:636
+#: tools/kiri-update:675
 msgid "Kiri was removed completely"
 msgstr "Kiri wurde vollständig entfernt"
 
-#: tools/kiri-update:636
+#: tools/kiri-update:675
 msgid "Log out and in so KWin lets go of Kiri's effects."
 msgstr "Melden Sie sich ab und wieder an, damit KWin die Effekte von Kiri loslässt."
 
-#: tools/kiri-update:651
+#: tools/kiri-update:695
+msgid "If you enjoyed using Kiri, consider supporting us! <3"
+msgstr "Wenn Ihnen Kiri gefallen hat, unterstützen Sie uns doch! <3"
+
+#: tools/kiri-update:724
 msgid "Kiri %1 is out"
 msgstr "Kiri %1 ist erschienen"
 
-#: tools/kiri-update:651
+#: tools/kiri-update:724
 msgid "You have Kiri %1. Update now?"
 msgstr "Sie haben Kiri %1. Jetzt aktualisieren?"
 

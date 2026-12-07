@@ -74,6 +74,12 @@ Show the last
 .I N
 lines (default 20) of the update log.
 .TP
+\fBsupport\fR [\fBon\fR|\fBoff\fR]
+Kiri shows a small notice a day after its first check, then every 30 days,
+asking if you would like to support it (buttons Support, Not now, Don't
+ask again). \fBoff\fR stops it for good, \fBon\fR allows it again. Without an
+argument it says which it is. \fB\-y\fR never shows it.
+.TP
 \fBcompletion\fR \fISHELL\fR
 Print a completion script for bash, zsh or fish.
 .TP
@@ -160,6 +166,10 @@ The log of checks and installs.
 .I ~/.local/share/kiri/updates-off
 Exists while automatic updates are off.
 .TP
+.I ~/.local/share/kiri/support-*
+When the support notice was first due and last shown; \fIsupport-off\fR exists
+while it is turned off.
+.TP
 .I ~/.local/share/kiri/kwin-version
 The KWin version the effects were built for.
 .TP
@@ -169,6 +179,9 @@ The timer, path and login units.
 .TP
 .B KIRI_UPDATE_API
 Replaces the GitHub release URL (for tests).
+.TP
+.B KIRI_UPDATE_NOW
+Replaces the clock of the support notice (seconds since 1970, for tests).
 .TP
 .B NO_COLOR
 Disables colour with \fB\-\-color=auto\fR.

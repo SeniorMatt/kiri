@@ -1,9 +1,9 @@
 #!/bin/sh
 # kiri-update: keeps Kiri and its compiled effects up to date. Never uses sudo.
-#   kiri-update [OPTIONS] check | install | kwin | enable | disable | status | log | completion SHELL | help [COMMAND]
+#   kiri-update [OPTIONS] check | install | kwin | enable | disable | status | log | support [on|off] | completion SHELL | help [COMMAND]
 # Run "kiri-update --help" for the full description, or "man kiri-update".
 # Old spellings still work: now = install, on = enable, off = disable.
-# State is in ~/.local/share/kiri (version, kwin-version = the KWin the effects were built for, update.log).
+# State is in ~/.local/share/kiri (support-first/-shown/-off = the support notice, version, kwin-version = the KWin the effects were built for, update.log).
 # KIRI_UPDATE_API replaces the release URL (for tests).
 set -u
 
@@ -40,6 +40,8 @@ data=${XDG_DATA_HOME:-$HOME/.local/share}
 state=$data/kiri
 cache=${XDG_CACHE_HOME:-$HOME/.cache}/kiri-update
 logfile=$state/update.log
+# the address of the support page (also in README.md, tools/gen_config_ui.py and the po files)
+support_url=https://ko-fi.com/seniormatthew
 units="kiri-update.timer kiri-update-kwin.path kiri-update-login.service"
 bg=${KIRI_UPDATE_BG:-}
 # with Nix (the flake's package sets KIRI_NIX=1; or on NixOS) the store is read-only and the effects are built with
@@ -101,6 +103,8 @@ ${B}Commands:${N}
   status                Show versions, the KWin the effects were built for,
                         whether automatic updates are on, and the timers.
   log [-n N]            Show the last N (default 20) lines of the update log.
+  support [on|off]      Turn the "support Kiri" notice off for good, or
+                        back on. Without an argument: show which it is.
   completion SHELL      Print a completion script for bash, zsh or fish.
   help [COMMAND]        Show this help, or the help of one command.
 
@@ -147,10 +151,13 @@ ${B}Files:${N}
   ~/.local/share/kiri/version      Installed version.
   ~/.local/share/kiri/update.log   Log of checks and installs.
   ~/.local/share/kiri/updates-off  Exists while automatic updates are off.
+  ~/.local/share/kiri/support-*    When the support notice was first due and last shown;
+                                   support-off exists while it is turned off.
   ~/.config/systemd/user/kiri-update*   The timer and path units.
 
 ${B}Environment:${N}
   KIRI_UPDATE_API   Replaces the GitHub release URL (for tests).
+  KIRI_UPDATE_NOW   Replaces the clock of the support notice (seconds, for tests).
   NO_COLOR          Disables colour when --color=auto.
 
 ${B}See also:${N}
@@ -168,7 +175,10 @@ ${B}Usage:${N} kiri-update [OPTIONS] check
 Look for a newer release with one request to GitHub. When there is one, show a
 desktop notification with Update and Later buttons (once a day per release).
 Then rebuild the effects if KWin changed (see kwin). This is what the daily
-timer runs.
+timer runs. A day after the first run, and then every 30 days, a run
+that showed nothing else also shows a short notice asking whether you would
+like to support Kiri (buttons Support, Not now, Don't ask again; see support).
+-y never shows it.
 
 ${B}Options:${N}
   -y, --yes     Install a newer release at once, without the notification.
@@ -263,6 +273,19 @@ ${B}Exit status:${N}  0 done, 2 usage error.
 ${B}See also:${N}     kiri-update --help
 HELP
             ;;
+        support)
+            cat <<HELP
+${B}Usage:${N} kiri-update support [on|off]
+
+Kiri shows a small notice a day after its first update check, then every 30
+days, asking if you would like to support it. Closing it counts as
+"Not now". "off" stops it for good (the notice's "Don't ask again" button does
+the same), "on" allows it again. Without an argument it says which it is.
+
+${B}Exit status:${N}  0 done, 2 usage error.
+${B}See also:${N}     kiri-update check, kiri-update --help
+HELP
+            ;;
         log)
             cat <<HELP
 ${B}Usage:${N} kiri-update [OPTIONS] log [-n N]
@@ -313,10 +336,11 @@ print_completion() { # shell
 # bash completion for kiri-update
 _kiri_update() {
     local cur=${COMP_WORDS[COMP_CWORD]} prev=${COMP_WORDS[COMP_CWORD-1]}
-    local cmds="check install kwin enable disable status log completion help"
+    local cmds="check install kwin enable disable status log support completion help"
     case $prev in
         --color) mapfile -t COMPREPLY < <(compgen -W "auto always never" -- "$cur"); return ;;
         completion) mapfile -t COMPREPLY < <(compgen -W "bash zsh fish" -- "$cur"); return ;;
+        support) mapfile -t COMPREPLY < <(compgen -W "on off" -- "$cur"); return ;;
         help) mapfile -t COMPREPLY < <(compgen -W "$cmds" -- "$cur"); return ;;
     esac
     if [[ $cur == -* ]]; then
@@ -342,13 +366,14 @@ _arguments -s \
     '--color=[colour the output]:when:(auto always never)' \
     '(- *)'{-h,--help}'[show help and exit]' \
     '(- *)'{-V,--version}'[show the version and exit]' \
-    '1:command:((check\:"look for a newer release" install\:"install the newest release" kwin\:"rebuild the effects for the running KWin" enable\:"turn automatic checks on" disable\:"turn automatic checks off" status\:"show versions and timers" log\:"show the update log" completion\:"print a completion script" help\:"show help"))' \
+    '1:command:((check\:"look for a newer release" install\:"install the newest release" kwin\:"rebuild the effects for the running KWin" enable\:"turn automatic checks on" disable\:"turn automatic checks off" status\:"show versions and timers" log\:"show the update log" support\:"turn the support notice on or off" completion\:"print a completion script" help\:"show help"))' \
     '*::argument:->args'
 case $state in
     args)
         case $words[1] in
             completion) _values shell bash zsh fish ;;
-            help) _values command check install kwin enable disable status log completion help ;;
+            support) _values state on off ;;
+            help) _values command check install kwin enable disable status log support completion help ;;
         esac
         ;;
 esac
@@ -365,10 +390,12 @@ complete -c kiri-update -n __fish_use_subcommand -a enable -d 'Turn automatic ch
 complete -c kiri-update -n __fish_use_subcommand -a disable -d 'Turn automatic checks off'
 complete -c kiri-update -n __fish_use_subcommand -a status -d 'Show versions and timers'
 complete -c kiri-update -n __fish_use_subcommand -a log -d 'Show the update log'
+complete -c kiri-update -n __fish_use_subcommand -a support -d 'Turn the support notice on or off'
 complete -c kiri-update -n __fish_use_subcommand -a completion -d 'Print a completion script'
 complete -c kiri-update -n __fish_use_subcommand -a help -d 'Show help'
 complete -c kiri-update -n '__fish_seen_subcommand_from completion' -a 'bash zsh fish'
-complete -c kiri-update -n '__fish_seen_subcommand_from help' -a 'check install kwin enable disable status log completion help'
+complete -c kiri-update -n '__fish_seen_subcommand_from support' -a 'on off'
+complete -c kiri-update -n '__fish_seen_subcommand_from help' -a 'check install kwin enable disable status log support completion help'
 complete -c kiri-update -n '__fish_seen_subcommand_from kwin' -l force -d 'Try again after a failure'
 complete -c kiri-update -s y -l yes -d 'Do not ask before installing'
 complete -c kiri-update -s q -l quiet -d 'Print only errors'
@@ -435,7 +462,7 @@ fi
 case $cmd in
     '')
         printf 'Usage: kiri-update [OPTIONS] COMMAND\n' >&2
-        printf 'Commands: check, install, kwin, enable, disable, status, log, completion, help\n' >&2
+        printf 'Commands: check, install, kwin, enable, disable, status, log, support, completion, help\n' >&2
         printf 'Try '"'"'kiri-update --help'"'"' for more information.\n' >&2
         exit 2
         ;;
@@ -444,10 +471,10 @@ case $cmd in
         exit 0
         ;;
     completion) print_completion "$arg1"; exit 0 ;;
-    check | install | kwin | gone | enable | disable | status | log) ;;
+    check | install | kwin | gone | enable | disable | status | log | support) ;;
     *) usage_error "unknown command '$cmd'" ;;
 esac
-if [ "$cmd" != completion ] && [ "$nargs" -gt 0 ]; then usage_error "unexpected argument '$arg1'"; fi
+if [ "$cmd" != completion ] && [ "$cmd" != support ] && [ "$nargs" -gt 0 ]; then usage_error "unexpected argument '$arg1'"; fi
 # options that belong to one command only
 for _o in $given; do
     case "$_o:$cmd" in
@@ -473,19 +500,32 @@ lock() {
     exec 9>"${XDG_RUNTIME_DIR:-/tmp}/kiri-update.lock"
     flock -n 9 || { say "kiri-update: another run is going, nothing to do"; exit 0; }
 }
-# notify TITLE BODY [ACTIONS]: prints the chosen action (update/later) when ACTIONS is given. Falls back to a plain
-# notification if notify-send can't do actions; in the background it waits for the desktop's notification service.
+# notify TITLE BODY [ACTIONS]: prints the chosen action when ACTIONS is given: "actions" has the buttons Update and Later
+# (prints update/later), "support" has Support, Not now and Don't ask again (prints support/later/never); closing the
+# notification prints nothing. Falls back to a plain notification if notify-send can't do actions; in the background it
+# waits for the desktop's notification service. Any notification but the support one leaves a mark file
+# (notify often runs in a subshell, so a variable would not do) that cmd_support looks for.
+other_mark=$state/.notified-run.$$
 notify() {
     title=$1 body=$2 actions=${3:-}
     log "notify: $title - $body"
+    [ "$actions" = support ] || : >"$other_mark"
     command -v notify-send >/dev/null 2>&1 || return 1
     tries=1
     [ -n "$bg" ] && tries=8
     while [ "$tries" -gt 0 ]; do
         if [ -n "$actions" ] && notify-send --help 2>&1 | grep -q -- '--action'; then
-            out=$(timeout 12h notify-send -a Kiri -t 0 --wait -A "update=$(i18n "Update")" -A "later=$(i18n "Later")" "$title" "$body" 2>/dev/null) && { echo "$out"; return 0; }
+            if [ "$actions" = support ]; then
+                out=$(timeout 12h notify-send -a Kiri -t 0 --wait -A "support=$(i18n "Support")" -A "later=$(i18n "Not now")" -A "never=$(i18n "Don't ask again")" "$title" "$body" 2>/dev/null) && { echo "$out"; return 0; }
+            else
+                out=$(timeout 12h notify-send -a Kiri -t 0 --wait -A "update=$(i18n "Update")" -A "later=$(i18n "Later")" "$title" "$body" 2>/dev/null) && { echo "$out"; return 0; }
+            fi
         else
-            notify-send -a Kiri "$title" "$body${actions:+ $(i18n "Run: kiri-update install")}" 2>/dev/null && return 0
+            if [ "$actions" = support ]; then
+                notify-send -a Kiri "$title" "$body $support_url" 2>/dev/null && return 0
+            else
+                notify-send -a Kiri "$title" "$body${actions:+ $(i18n "Run: kiri-update install")}" 2>/dev/null && return 0
+            fi
         fi
         tries=$((tries - 1))
         [ "$tries" -gt 0 ] && sleep 15
@@ -637,6 +677,41 @@ cmd_gone() {
     return 0
 }
 
+# The first time a day after the first run, then every 30 days after the last time, never in a run that showed another
+# notification, and never
+# with -y. State in $state: support-first (when the first run was), support-shown (the last time it was shown),
+# support-off (the user said no for good). KIRI_UPDATE_NOW (seconds since 1970) replaces the clock, for tests.
+cmd_support() {
+    if [ -e "$other_mark" ]; then rm -f "$other_mark"; return 0; fi
+    $yes && return 0
+    [ -e "$state/support-off" ] && return 0
+    now=${KIRI_UPDATE_NOW:-$(date +%s)}
+    first=$(cat "$state/support-first" 2>/dev/null) || first=
+    case $first in '' | *[!0-9]*) echo "$now" >"$state/support-first"; return 0 ;; esac
+    shown=$(cat "$state/support-shown" 2>/dev/null) || shown=
+    case $shown in
+        '' | *[!0-9]*) [ $((now - first)) -ge 86400 ] || return 0 ;;
+        *) [ $((now - shown)) -ge $((30 * 86400)) ] || return 0 ;;
+    esac
+    echo "$now" >"$state/support-shown"
+    answer=$(notify "Kiri" "$(i18n "If you enjoyed using Kiri, consider supporting us! <3")" support) || answer=
+    case $answer in
+        support) xdg-open "$support_url" >/dev/null 2>&1 & ;;
+        never) touch "$state/support-off" ;;
+    esac
+    return 0
+}
+
+cmd_support_switch() { # on | off | (nothing: show)
+    case $arg1 in
+        off) touch "$state/support-off"; say "The support notice will not be shown again." ;;
+        on) rm -f "$state/support-off"; say "The support notice may be shown again (about once a month)." ;;
+        '') if [ -e "$state/support-off" ]; then say "The support notice is off (kiri-update support on)."; else say "The support notice is on (kiri-update support off)."; fi ;;
+        *) usage_error "support takes 'on' or 'off', not '$arg1'" ;;
+    esac
+    return 0
+}
+
 cmd_check() {
     if fetch_release; then
         cur=$(version)
@@ -655,6 +730,7 @@ cmd_check() {
     fi
     cmd_kwin
     cmd_gone
+    cmd_support
     return 0
 }
 
@@ -752,4 +828,5 @@ case $cmd in
     disable) cmd_systemd off ;;
     status) cmd_status ;;
     log) cmd_log ;;
+    support) cmd_support_switch ;;
 esac
