@@ -377,6 +377,13 @@ class Desktop {
         return pickSnapTarget(candidates, this.scrollX, velocity, Desktop.GESTURE_PROJECTION_MS);
     }
 
+    // the swipe loses the view to something else (see World.cutGestureByFocus): it stays where that put it
+    public gestureAbortRaw() {
+        this.gestureScrollXInitial = null;
+        this.gestureRaw = false;
+        this.gestureTargetColumn = null;
+    }
+
     public gestureScrollAbortIfAccidental() {
         if (this.gestureRaw || this.gestureScrollXInitial === null || this.gestureMaxAmount >= Desktop.GESTURE_MIN_PROGRESS) {
             return false;

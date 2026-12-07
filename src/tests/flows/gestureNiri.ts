@@ -229,6 +229,58 @@ tests.register("Gesture swipe: the focus a swipe leaves does not warp the pointe
     }
 });
 
+// niri: a focus action during a swipe (a key, a window that opens and takes the focus) takes the view over; the rest of the
+// swipe does nothing and its end does not move the focus back
+for (const visual of [false, true]) {
+    tests.register(`Gesture swipe: a focus change during the swipe ends it (${visual ? "effect paints" : "script settles"})`, 1, () => {
+        const config = getDefaultConfig();
+        config.gestureScroll = true;
+        const { qtMock, workspaceMock, world } = init(config, { width: 1600, height: 900 });
+        const clients = workspaceMock.createClientsWithWidths(800, 800, 800, 800, 800, 800);
+        workspaceMock.activeWindow = clients[0];
+        const desktop = (world as any).desktopManager.getCurrentDesktop() as Desktop;
+        const realNow = Date.now;
+        setSwipeVisualForTests(visual);
+        try {
+            const swipe = (id: number, events: number[][], end: boolean) => world.gestureRaw(JSON.stringify({ id: id, phase: "h", end: end, ev: events }));
+            let t = 3000;
+            for (let i = 0; i < 6; i++) {
+                Date.now = () => t;
+                swipe(5, [[t, 20]], false);
+                t += 8;
+            }
+            const during = desktop.getScrollX();
+            Assert.assert(during !== 0, { message: "the swipe moves the view" });
+            // a key action: the focus goes to the next column and the view to it
+            qtMock.fireShortcut("focus-right");
+            const target = Workspace.activeWindow;
+            Assert.assert(target !== clients[0], { message: "the focus moved" });
+            const scrolled = desktop.getScrollX();
+            for (let i = 0; i < 6; i++) {
+                Date.now = () => t;
+                swipe(5, [[t, 20]], false);
+                t += 8;
+            }
+            Assert.equal(desktop.getScrollX(), scrolled, { message: "the rest of the swipe does not pull the view away" });
+            Date.now = () => t;
+            swipe(5, [[t, 0]], true);
+            Assert.equal(Workspace.activeWindow, target, { message: "the end of the swipe leaves the focus where the action put it" });
+            Assert.assert(!desktop.isGestureScrolling(), { message: "the swipe is over" });
+            // the next swipe works as ever
+            t += 500;
+            for (let i = 0; i < 6; i++) {
+                Date.now = () => t;
+                swipe(6, [[t, 20]], false);
+                t += 8;
+            }
+            Assert.assert(desktop.getScrollX() !== scrolled, { message: "the next swipe scrolls" });
+        } finally {
+            Date.now = realNow;
+            setSwipeVisualForTests(true);
+        }
+    });
+}
+
 // niri: a lone column with always-center-single-column swipes like any other, and the view comes back to the center
 for (const visual of [false, true]) {
     for (const sign of [1, -1]) {

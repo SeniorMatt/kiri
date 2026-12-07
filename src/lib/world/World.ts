@@ -16,6 +16,10 @@ class World {
     private gestureDesktop: Desktop|null = null;
     private gestureRawId: number|undefined = undefined;
     private gestureVisualId: number|undefined = undefined;
+    // niri: a focus action (a key, a new window) during a swipe replaces the swipe's view movement; the rest of the swipe
+    // does nothing. The window that had the focus when the swipe began, and the swipe that was cut by a change of it.
+    private gestureActiveAtStart: KwinClient|null = null;
+    private gestureCutId: number|undefined = undefined;
     private gestureAnimation: { from: number, to: number, start: number, spring: NiriAnimation|null, visual?: boolean } | null = null;
     private readonly gestureSettleDuration: number;
     private readonly gestureDesktopSwitch: boolean;
@@ -766,13 +770,20 @@ class World {
             }
             return;
         }
-        if (swipe.phase === "h" && swipe.ev.length > 0) {
+        if (swipe.phase === "h" && swipe.ev.length > 0 && swipe.id !== undefined && swipe.id === this.gestureCutId) {
+            // the focus moved during this swipe (below): it has no say over the view any more
+        } else if (swipe.phase === "h" && swipe.ev.length > 0) {
             this.gestureEndDelayer.stop();
             this.endGestureOnOtherDesktop();
             if (swipe.id !== this.gestureRawId) {
                 // a swipe never continues the position or velocity of the one before it
                 this.gestureRawId = swipe.id;
                 this.cutGestureSettle();
+                this.gestureCutId = undefined;
+                this.gestureActiveAtStart = Workspace.activeWindow;
+            } else if (this.focusMovedDuringGesture()) {
+                this.cutGestureByFocus(swipe.id);
+                return;
             }
             this.stopGestureAnimation();
             this.do((clientManager, desktopManager) => {
@@ -792,6 +803,31 @@ class World {
         if (swipe.end) {
             this.gestureEndDelayer.stop();
             this.gestureRelease();
+        }
+    }
+
+    // the focus is on another tiled window of the desktop the swipe scrolls than when the swipe began: a key action or a
+    // window that opened and took the focus (the view has been scrolled to it already). Not another desktop (that swipe ends
+    // where it began) and not a window outside the strip.
+    private focusMovedDuringGesture() {
+        const desktop = this.gestureDesktop;
+        const active = Workspace.activeWindow;
+        if (desktop === null || active === null || active === this.gestureActiveAtStart || !desktop.isRawGesture()) {
+            return false;
+        }
+        const window = this.clientManager.findTiledWindow(active);
+        return window !== null && window.column.grid.desktop === desktop;
+    }
+
+    private cutGestureByFocus(id: number|undefined) {
+        const desktop = this.gestureDesktop;
+        this.gestureCutId = id;
+        this.gestureDesktop = null;
+        if (desktop !== null) {
+            desktop.gestureAbortRaw();
+        }
+        if (this.gestureVisualId === id && swipeVisualActive()) {
+            swipeCall("cancel", { id: id });
         }
     }
 
