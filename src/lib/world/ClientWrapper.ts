@@ -348,11 +348,11 @@ class ClientWrapper {
         return !Workspace.windows.includes(this.kwinClient);
     }
 
-    public focus() {
+    public focus(warp = true) {
         if (this.isGone()) {
             return;
         }
-        KiriFocus.mark(this.kwinClient);
+        KiriFocus.mark(this.kwinClient, !warp);
         activateWindow(this.kwinClient, "focus");
     }
 

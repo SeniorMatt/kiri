@@ -108,8 +108,8 @@ class Window {
         }
     }
 
-    public focus() {
-        this.client.focus();
+    public focus(warp = true) {
+        this.client.focus(warp);
         const kwinClient = this.client.kwinClient;
         if (!this.isFocused()) {
             // in some situations focus assignment just doesn't work, let's do it later

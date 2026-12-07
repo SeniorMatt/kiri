@@ -6,10 +6,14 @@ namespace KiriFocus {
     const validMs = 500;
     let target: KwinClient|null = null;
     let time = 0;
+    let quiet = false;
 
-    export function mark(kwinClient: KwinClient) {
+    // quiet: Kiri's own focus change that does not bring the cursor along (the focus a touchpad swipe leaves on the column
+    // it ended at: niri only warps for its actions, not for gestures)
+    export function mark(kwinClient: KwinClient, isQuiet = false) {
         target = kwinClient;
         time = Date.now();
+        quiet = isQuiet;
     }
 
     export function peek(kwinClient: KwinClient) {
@@ -17,7 +21,7 @@ namespace KiriFocus {
     }
 
     export function take(kwinClient: KwinClient) {
-        const result = target === kwinClient && Date.now() - time <= validMs;
+        const result = target === kwinClient && Date.now() - time <= validMs && !quiet;
         if (target === kwinClient) {
             target = null;
         }

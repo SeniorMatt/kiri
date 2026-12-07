@@ -197,6 +197,38 @@ tests.register("Gesture swipe: the focus moves when the fingers are lifted", 1, 
     }
 });
 
+// niri warps the pointer for its focus actions, not for a swipe: the touchpad user's pointer stays where it is
+tests.register("Gesture swipe: the focus a swipe leaves does not warp the pointer", 1, () => {
+    const config = getDefaultConfig();
+    config.gestureScroll = true;
+    config.cursorFollowsFocus = true;
+    const { workspaceMock, world } = init(config, { width: 1600, height: 900 });
+    const clients = workspaceMock.createClientsWithWidths(800, 800, 800, 800, 800, 800);
+    workspaceMock.activeWindow = clients[0];
+    const pointer = new MockQmlPoint(20, 700);
+    workspaceMock.cursorPos = pointer.clone();
+    const realNow = Date.now;
+    setSwipeVisualForTests(true);
+    try {
+        const swipe = (events: number[][], end: boolean) => world.gestureRaw(JSON.stringify({ id: 9, phase: "h", end: end, ev: events }));
+        let t = 2000;
+        for (let i = 0; i < 12; i++) {
+            Date.now = () => t;
+            swipe([[t, 60]], false);
+            t += 8;
+        }
+        Date.now = () => t;
+        swipe([[t, 0]], true);
+        t += 100;
+        Date.now = () => t;
+        world.gestureScrollFinish(false);
+        Assert.assert(Workspace.activeWindow !== clients[0], { message: "the focus has moved" });
+        Assert.assert(pointEquals(Workspace.cursorPos, pointer), { message: "the pointer stays where the user left it" });
+    } finally {
+        Date.now = realNow;
+    }
+});
+
 // niri: a lone column with always-center-single-column swipes like any other, and the view comes back to the center
 for (const visual of [false, true]) {
     for (const sign of [1, -1]) {

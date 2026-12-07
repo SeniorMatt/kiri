@@ -408,7 +408,7 @@ class Desktop {
             return;
         }
         if (focusedUntiled || focusedWindow === null || focusedWindow.column !== focusTargetColumn) {
-            focusTargetColumn.getWindowToFocus().focus();
+            focusTargetColumn.getWindowToFocus().focus(false);
         }
     }
 
