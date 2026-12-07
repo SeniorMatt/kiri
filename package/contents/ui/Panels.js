@@ -30,7 +30,7 @@ function coveringWindows(order, target) {
     const from = firstAbove(order, target);
     const out = [];
     for (let i = from < 0 ? order.length : from; i < order.length; i++) {
-        if (order[i].dock || coversRings(order[i])) {
+        if (order[i].dock || coversRings(order[i]) || coversTarget(order[i], target)) {
             out.push(order[i]);
         }
     }
@@ -49,7 +49,7 @@ function panelsAbove(order, target, areaOf) {
     const out = [];
     for (let i = from; i < order.length; i++) {
         const w = order[i];
-        if (!(w.dock || coversRings(w)) || w.hidden || w.minimized || w.deleted) {
+        if (!(w.dock || coversRings(w) || coversTarget(w, target)) || w.hidden || w.minimized || w.deleted) {
             continue;
         }
         const g = w.frameGeometry;
@@ -73,6 +73,19 @@ function coversRings(w) {
     }
     return w.notification === true || w.criticalNotification === true || w.onScreenDisplay === true ||
         w.appletPopup === true || w.popupWindow === true;
+}
+
+// A window stacked above the target (a floating window, a dialog, a window kept above) covers the target's ring too: the ring
+// is a window of its own and KWin puts it above the dialogs of a window that is kept below, so the parts under such a window
+// are left out. Only with a target (a ring belongs to one window), and only windows that are on one of the target's desktops.
+function coversTarget(w, target) {
+    if (!target || !(w.normalWindow || w.dialog) || w === target || w.caption.startsWith("kiri-ring-")) {
+        return false;
+    }
+    if (w.onAllDesktops || target.onAllDesktops) {
+        return true;
+    }
+    return w.desktops.some((d) => target.desktops.indexOf(d) >= 0);
 }
 
 // `p` without the area of `c`, as up to 4 rectangles.
