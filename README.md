@@ -17,7 +17,7 @@ and [Cardboard](https://gitlab.com/cardboardwm/cardboard).
 
 ## Install
 
-Needs Plasma 6.6 or newer (Kubuntu 26.04 LTS works). On Plasma 6.6 the overview builds its views again at every opening, and there are no per-screen desktops (KWin 6.7 added them).
+Needs Plasma 6.6 or newer. 
 
 ### Universal install
 
@@ -59,9 +59,8 @@ Scripts.
 
 > [!WARNING]
 > The store version is a lite version: only the KWin script. The overview, touchpad gestures, Kiri's own animations,
-> the rounded focus rings, `kiri-mode` and `niri2kiri` are missing, because the store can only ship the script. For
-> the full Kiri, use the AUR package or `install.sh` above.
->
+> the rounded focus rings, `kiri-mode` and `niri2kiri` are missing, because the store can only ship the script.
+> 
 > The store version offers the full install once, in a small popup: "Install full version" opens a terminal that
 > downloads the matching release from GitHub, checks its sha256 and runs `install.sh` (nothing runs before you press
 > the button). The full install replaces the store copy. If you remove the script from KWin Scripts later, the rest of
