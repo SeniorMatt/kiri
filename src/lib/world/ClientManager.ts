@@ -716,8 +716,11 @@ class ClientManager {
                     atStart: window.column.grid.getLeftColumn(window.column) === null,
                 },
             };
+            // a maximized window in the grid is maximized again when it comes back
+            const mode = client.getMaximizedMode() ?? MaximizedMode.Unmaximized;
+            const maximized = this.config.tileMaximized && mode !== MaximizedMode.Unmaximized ? mode : null;
             client.stateManager.setState(
-                () => new ClientState.TiledMinimized(this.world, client, slot),
+                () => new ClientState.TiledMinimized(this.world, client, slot, maximized),
                 passFocus,
             );
         }
@@ -2084,6 +2087,7 @@ namespace ClientManager {
     }
 
     export interface Config {
+        tileMaximized: boolean;
         untileOnDrag: boolean;
         floatingKeepAbove: boolean;
         cursorFollowsFocus: boolean;

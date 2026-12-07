@@ -200,3 +200,37 @@ tests.register("Maximized focused window stays at the work area when the scroll 
         }
     }
 });
+
+tests.register("A minimized full-screen window in the grid comes back full-screen", 1, () => {
+    const config = getDefaultConfig();
+    config.tileFullScreen = true;
+    const { workspaceMock } = init(config);
+    const [left, middle, right] = workspaceMock.createClientsWithWidths(300, 300, 300);
+    workspaceMock.activeWindow = middle;
+    middle.fullScreen = true;
+    middle.minimized = true;
+    Assert.assert(middle.fullScreen, { message: "minimizing leaves the full-screen mode alone" });
+    middle.minimized = false;
+    workspaceMock.activeWindow = middle;
+    Assert.assert(middle.fullScreen);
+    Assert.equalRects(middle.getActualFrameGeometry(), screen);
+    Assert.assert(left !== right);
+});
+
+tests.register("A minimized maximized window in the grid comes back maximized", 1, () => {
+    const config = getDefaultConfig();
+    config.tileMaximized = true;
+    const { workspaceMock } = init(config);
+    const [left, middle, right] = workspaceMock.createClientsWithWidths(300, 300, 300);
+    workspaceMock.activeWindow = middle;
+    middle.setMaximize(true, true);
+    middle.minimized = true;
+    Assert.assert(Workspace.activeWindow !== middle);
+    middle.minimized = false;
+    workspaceMock.activeWindow = middle;
+    Assert.equal(middle.maximizedHorizontally, true);
+    Assert.equal(middle.maximizedVertically, true);
+    Assert.equalRects(middle.getActualFrameGeometry(), screen);
+    workspaceMock.activeWindow = left;
+    Assert.assert(right !== left);
+});

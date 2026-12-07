@@ -547,7 +547,8 @@ namespace ClientState {
                 client.setBaseOpacity(1.0);
             }
             // the script stopping (Plasma mode) leaves a full-screen or maximized window as it is
-            if (!client.scriptStopping) {
+            // a minimized full-screen window stays full-screen in the grid and comes back that way
+            if (!client.scriptStopping && !(config.tileFullScreen && client.kwinClient.minimized)) {
                 client.setFullScreen(false);
             }
             if (config.hideTitlebars && !client.keepTitlebarHidden) {
