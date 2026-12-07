@@ -699,14 +699,22 @@ public:
         outer->addWidget(m_warning);
         m_warning->hide();
 
-        m_cardsBox = new QVBoxLayout;
+        m_cardsHolder = new QWidget;
+        m_cardsBox = new QVBoxLayout(m_cardsHolder);
+        m_cardsBox->setContentsMargins(0, 0, 0, 0);
         m_cardsBox->setSpacing(4);
-        outer->addLayout(m_cardsBox);
+        outer->addWidget(m_cardsHolder);
         m_add = new QPushButton(QIcon::fromTheme(QStringLiteral("list-add")), addText);
         auto *bar = new QHBoxLayout;
         bar->addWidget(m_add);
         bar->addStretch();
-        bar->addWidget(KiriListEditor::makeEditAsTextButton(text, helpText));
+        m_textButton = KiriListEditor::makeEditAsTextButton(text, helpText, outer, outer->indexOf(m_cardsHolder), {m_warning, m_cardsHolder, m_add}, false, {},
+                                                            [this](bool on) {
+                                                                if (!on) {
+                                                                    load(); // the cards of what was typed
+                                                                }
+                                                            });
+        bar->addWidget(m_textButton);
         outer->addLayout(bar);
 
         outer->addStretch(1);
@@ -724,7 +732,7 @@ public:
             load();
         });
         QObject::connect(text, &QPlainTextEdit::textChanged, this, [this] {
-            if (!m_syncing) {
+            if (!m_syncing && !m_textButton->isChecked()) {
                 load();
             }
         });
@@ -875,6 +883,8 @@ private:
     bool m_syncing = false;
     QFrame *m_warning = nullptr;
     QPlainTextEdit *m_raw = nullptr;
+    QWidget *m_cardsHolder = nullptr;
+    QToolButton *m_textButton = nullptr;
     QVBoxLayout *m_cardsBox = nullptr;
     QPushButton *m_add = nullptr;
     QList<Card *> m_cards;

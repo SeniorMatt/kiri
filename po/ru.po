@@ -114,7 +114,7 @@ msgstr "Насколько сильно пружина тянет: чем бол
 msgid "Duration"
 msgstr "Длительность"
 
-#: effect-cpp/config/AnimationEditor.h:539
+#: effect-cpp/config/AnimationEditor.h:545
 msgid "This is not an animation in niri's format, so the default is used. Edit it here (off, spring 1 800 0.0001, ease-out-expo 150, cubic-bezier 200 0.25 0.1 0.25 1) or use Reset."
 msgstr "Это не анимация в формате niri, поэтому используется значение по умолчанию. Измените её здесь (off, spring 1 800 0.0001, ease-out-expo 150, cubic-bezier 200 0.25 0.1 0.25 1) или нажмите «Сбросить»."
 
@@ -254,7 +254,7 @@ msgstr "Сохранённый текст здесь недопустим, по�
 msgid "Start over (clears it)"
 msgstr "Начать заново (очистит)"
 
-#: effect-cpp/config/JsonEditCommon.h:743
+#: effect-cpp/config/JsonEditCommon.h:751
 msgid "kept: "
 msgstr "сохранено: "
 
@@ -416,67 +416,75 @@ msgstr "Сбросить все настройки на этой страниц�
 msgid "Reset to default"
 msgstr "Сбросить к значению по умолчанию"
 
-#: effect-cpp/config/ListEditorCommon.h:57
+#: effect-cpp/config/ListEditorCommon.h:58
 msgid "View: scroll"
 msgstr "Вид: прокрутка"
 
-#: effect-cpp/config/ListEditorCommon.h:58
+#: effect-cpp/config/ListEditorCommon.h:59
 msgid "Desktop: switch"
 msgstr "Рабочий стол: переключение"
 
-#: effect-cpp/config/ListEditorCommon.h:59
+#: effect-cpp/config/ListEditorCommon.h:60
 msgid "Overview: follow the swipe"
 msgstr "Обзор: за пальцами"
 
-#: effect-cpp/config/ListEditorCommon.h:60
+#: effect-cpp/config/ListEditorCommon.h:61
 msgid "Window: drag"
 msgstr "Окно: перетаскивание"
 
-#: effect-cpp/config/ListEditorCommon.h:221
+#: effect-cpp/config/ListEditorCommon.h:222
 msgid "Mouse left"
 msgstr "Левая кнопка мыши"
 
-#: effect-cpp/config/ListEditorCommon.h:222
+#: effect-cpp/config/ListEditorCommon.h:223
 msgid "Mouse back"
 msgstr "Кнопка «Назад» мыши"
 
-#: effect-cpp/config/ListEditorCommon.h:222
+#: effect-cpp/config/ListEditorCommon.h:223
 msgid "Mouse forward"
 msgstr "Кнопка «Вперёд» мыши"
 
-#: effect-cpp/config/ListEditorCommon.h:222
+#: effect-cpp/config/ListEditorCommon.h:223
 msgid "Mouse middle"
 msgstr "Средняя кнопка мыши"
 
-#: effect-cpp/config/ListEditorCommon.h:222
+#: effect-cpp/config/ListEditorCommon.h:223
 msgid "Mouse right"
 msgstr "Правая кнопка мыши"
 
-#: effect-cpp/config/ListEditorCommon.h:253
-msgid "Edit as text"
-msgstr "Править как текст"
-
-#: effect-cpp/config/ListEditorCommon.h:256
+#: effect-cpp/config/ListEditorCommon.h:259
 msgid "The setting as plain text. A line the editor does not understand is kept and shown with a warning."
 msgstr "Настройка в виде обычного текста. Строка, которую редактор не понимает, сохраняется и показывается с предупреждением."
 
-#: effect-cpp/config/ListEditorCommon.h:330
-msgid "Edit as text..."
-msgstr "Править как текст…"
+#: effect-cpp/config/ListEditorCommon.h:368
+msgid "Not valid JSON: %1"
+msgstr "Некорректный JSON: %1"
 
-#: effect-cpp/config/ListEditorCommon.h:332
+#: effect-cpp/config/ListEditorCommon.h:403
+msgid "Edit as text"
+msgstr "Править как текст"
+
+#: effect-cpp/config/ListEditorCommon.h:403
+msgid "Edit visually"
+msgstr "Править визуально"
+
+#: effect-cpp/config/ListEditorCommon.h:404
+msgid "Go back to the visual editor"
+msgstr "Вернуться к визуальному редактору"
+
+#: effect-cpp/config/ListEditorCommon.h:404
 msgid "Show this setting as plain text: to read it, or to paste a whole list"
 msgstr "Показать эту настройку в виде обычного текста: чтобы прочитать её или вставить весь список"
 
-#: effect-cpp/config/ListEditorCommon.h:511
+#: effect-cpp/config/ListEditorCommon.h:615
 msgid "No entries"
 msgstr "Нет записей"
 
-#: effect-cpp/config/ListEditorCommon.h:524
+#: effect-cpp/config/ListEditorCommon.h:630
 msgid "Reset to defaults"
 msgstr "Сбросить к значениям по умолчанию"
 
-#: effect-cpp/config/ListEditorCommon.h:688
+#: effect-cpp/config/ListEditorCommon.h:801
 msgid "Remove this line"
 msgstr "Удалить эту строку"
 
@@ -3889,83 +3897,83 @@ msgstr "Обновить"
 msgid "Run: kiri-update install"
 msgstr "Выполните: kiri-update install"
 
-#: tools/kiri-update:544
+#: tools/kiri-update:547
 msgid "%1. Log: %2"
 msgstr "%1. Журнал: %2"
 
-#: tools/kiri-update:544
+#: tools/kiri-update:547
 msgid "Kiri update failed"
 msgstr "Не удалось обновить Kiri"
 
-#: tools/kiri-update:568
+#: tools/kiri-update:571
 msgid "Kiri %1 needs install.sh"
 msgstr "Для Kiri %1 нужен install.sh"
 
-#: tools/kiri-update:568
+#: tools/kiri-update:571
 msgid "Kiri %1 needs packages or a one-time cleanup that takes sudo. Run: cd %2 && ./install.sh"
 msgstr "Для Kiri %1 нужны пакеты или разовая очистка с правами sudo. Выполните: cd %2 && ./install.sh"
 
-#: tools/kiri-update:575
+#: tools/kiri-update:578
 msgid "Kiri %1 is installed. Log out and in so KWin loads the new effects."
 msgstr "Kiri %1 установлен. Завершите сеанс и войдите снова, чтобы KWin загрузил новые эффекты."
 
-#: tools/kiri-update:575
+#: tools/kiri-update:578
 msgid "Kiri updated"
 msgstr "Kiri обновлён"
 
-#: tools/kiri-update:593
+#: tools/kiri-update:596
 msgid "KWin %1 needs packages that take sudo. Run: %2"
 msgstr "Для KWin %1 нужны пакеты, требующие sudo. Выполните: %2"
 
-#: tools/kiri-update:593
+#: tools/kiri-update:596
 msgid "Kiri's effects need a rebuild"
 msgstr "Эффекты Kiri нужно пересобрать"
 
-#: tools/kiri-update:598
+#: tools/kiri-update:601
 msgid "Kiri's effects were not rebuilt"
 msgstr "Не удалось пересобрать эффекты Kiri"
 
-#: tools/kiri-update:598
+#: tools/kiri-update:601
 msgid "Rebuilding for KWin %1 failed. Log: %2"
 msgstr "Не удалось пересобрать под KWin %1. Журнал: %2"
 
-#: tools/kiri-update:607
+#: tools/kiri-update:610
 msgid "Kiri's effects were rebuilt"
 msgstr "Эффекты Kiri пересобраны"
 
-#: tools/kiri-update:607
+#: tools/kiri-update:610
 msgid "Kiri's effects were rebuilt for KWin %1, log out and in"
 msgstr "Эффекты Kiri пересобраны под KWin %1. Завершите сеанс и войдите снова."
 
-#: tools/kiri-update:622
+#: tools/kiri-update:625
 msgid "Its script is gone, so Kiri's effects, commands and updater are being removed too."
 msgstr "Его скрипта больше нет, поэтому эффекты, команды и средство обновления Kiri тоже удаляются."
 
-#: tools/kiri-update:622
+#: tools/kiri-update:625
 msgid "Kiri was removed"
 msgstr "Kiri удалён"
 
-#: tools/kiri-update:629
+#: tools/kiri-update:632
 msgid "Kiri could not be removed completely"
 msgstr "Kiri не удалось удалить полностью"
 
-#: tools/kiri-update:629
+#: tools/kiri-update:632
 msgid "Run the uninstaller yourself. Log: %1"
 msgstr "Запустите деинсталлятор сами. Журнал: %1"
 
-#: tools/kiri-update:633
+#: tools/kiri-update:636
 msgid "Kiri was removed completely"
 msgstr "Kiri удалён полностью"
 
-#: tools/kiri-update:633
+#: tools/kiri-update:636
 msgid "Log out and in so KWin lets go of Kiri's effects."
 msgstr "Выйдите из сеанса и войдите снова, чтобы KWin отпустил эффекты Kiri."
 
-#: tools/kiri-update:648
+#: tools/kiri-update:651
 msgid "Kiri %1 is out"
 msgstr "Вышел Kiri %1"
 
-#: tools/kiri-update:648
+#: tools/kiri-update:651
 msgid "You have Kiri %1. Update now?"
 msgstr "У вас Kiri %1. Обновить сейчас?"
 

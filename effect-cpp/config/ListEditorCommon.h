@@ -10,10 +10,11 @@
 
 #include <KColorScheme>
 
+#include <algorithm>
+
 #include <QApplication>
+#include <QBoxLayout>
 #include <QComboBox>
-#include <QDialog>
-#include <QDialogButtonBox>
 #include <QJsonDocument>
 #include <QFontDatabase>
 #include <QFrame>
@@ -242,95 +243,194 @@ inline void setSourceText(QWidget *source, const QString &text)
     }
 }
 
-// the small dialog behind "Edit as text...": the raw value of the setting (to paste into, say), with the format
-// described under it. OK writes it back to the hidden text, which makes the visual editor show it again.
-inline void editAsText(QWidget *parent, QWidget *source, const QString &help, const std::function<void()> &beforeOpen = {})
+// "Edit as text": the raw value of the setting in a plain text box that takes the place of the visual editor, inside
+// the page. Typing writes to the hidden text at once (so the page is marked as changed and Apply saves it); going
+// back to the visual editor shows the rows of whatever was typed (a line the editor does not understand is kept
+// and shown with a warning there).
+class TextPanel : public QWidget
 {
-    if (beforeOpen) {
-        beforeOpen(); // the text must show every row of the visual editor
+public:
+    TextPanel(QWidget *source, const QString &help, QWidget *parent)
+        : QWidget(parent)
+        , m_source(source)
+    {
+        auto *layout = new QVBoxLayout(this);
+        layout->setContentsMargins(0, 0, 0, 0);
+        auto *intro = new QLabel(tr("The setting as plain text. A line the editor does not understand is kept and shown with a warning."));
+        intro->setWordWrap(true);
+        layout->addWidget(intro);
+        intro->setVisible(qobject_cast<QPlainTextEdit *>(source) != nullptr); // a one-line setting needs no explanation
+        m_edit = new QPlainTextEdit;
+        m_edit->setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
+        m_edit->setLineWrapMode(QPlainTextEdit::WidgetWidth);
+        m_edit->setTabChangesFocus(true);
+        layout->addWidget(m_edit, 1);
+        m_error = new QLabel;
+        m_error->setWordWrap(true);
+        m_error->setTextFormat(Qt::PlainText);
+        QPalette red = m_error->palette();
+        red.setColor(QPalette::WindowText, KColorScheme(QPalette::Active, KColorScheme::View).foreground(KColorScheme::NegativeText).color());
+        m_error->setPalette(red);
+        m_error->hide();
+        layout->addWidget(m_error);
+        if (!help.isEmpty()) {
+            auto *area = new QScrollArea;
+            area->setFrameShape(QFrame::NoFrame);
+            area->setWidgetResizable(true);
+            area->setMaximumHeight(100);
+            auto *label = new QLabel(help);
+            label->setTextFormat(Qt::PlainText);
+            label->setWordWrap(true);
+            label->setAlignment(Qt::AlignTop | Qt::AlignLeft);
+            label->setTextInteractionFlags(Qt::TextSelectableByMouse);
+            QPalette dim = label->palette();
+            dim.setColor(QPalette::WindowText, dim.color(QPalette::Disabled, QPalette::WindowText));
+            label->setPalette(dim);
+            area->setWidget(label);
+            layout->addWidget(area);
+        }
+        QObject::connect(m_edit, &QPlainTextEdit::textChanged, this, [this] { typed(); });
+        // a change from elsewhere (Defaults, a reload of the page) while the box is open
+        if (auto *plain = qobject_cast<QPlainTextEdit *>(source)) {
+            QObject::connect(plain, &QPlainTextEdit::textChanged, this, [this] { sourceChanged(); });
+        } else if (auto *line = qobject_cast<QLineEdit *>(source)) {
+            QObject::connect(line, &QLineEdit::textChanged, this, [this] { sourceChanged(); });
+        }
+        hide();
     }
-    QDialog dialog(parent);
-    dialog.setWindowTitle(tr("Edit as text"));
-    dialog.resize(600, 400);
-    auto *layout = new QVBoxLayout(&dialog);
-    auto *intro = new QLabel(tr("The setting as plain text. A line the editor does not understand is kept and shown with a warning."));
-    intro->setWordWrap(true);
-    layout->addWidget(intro);
-    auto *edit = new QPlainTextEdit;
-    edit->setFont(QFontDatabase::systemFont(QFontDatabase::FixedFont));
-    edit->setLineWrapMode(QPlainTextEdit::WidgetWidth);
-    edit->setTabChangesFocus(true);
+
+    // fill the box from the setting; `height` is the room the visual editor took
+    void open(int height)
+    {
+        m_edit->setMinimumHeight(qobject_cast<QLineEdit *>(m_source) ? 64 : qBound(110, height, 480));
+        show();
+        showSource();
+        m_edit->setFocus();
+    }
+
+private:
     // JSON is shown pretty-printed (2 spaces), and stored compact again when it still parses
-    const QString original = sourceText(source);
-    QString shown = original;
-    bool json = false;
+    static QString pretty(const QString &original)
     {
         QJsonParseError error;
         const QJsonDocument doc = QJsonDocument::fromJson(original.toUtf8(), &error);
-        if (error.error == QJsonParseError::NoError && !doc.isNull() && !original.trimmed().isEmpty()) {
-            json = true;
-            QStringList lines = QString::fromUtf8(doc.toJson(QJsonDocument::Indented)).split(QLatin1Char('\n'));
-            for (QString &line : lines) {
-                int spaces = 0;
-                while (spaces < line.size() && line[spaces] == QLatin1Char(' ')) {
-                    ++spaces;
-                }
-                line = QString(spaces / 2, QLatin1Char(' ')) + line.mid(spaces);
+        if (error.error != QJsonParseError::NoError || doc.isNull() || original.trimmed().isEmpty()) {
+            return original;
+        }
+        QStringList lines = QString::fromUtf8(doc.toJson(QJsonDocument::Indented)).split(QLatin1Char('\n'));
+        for (QString &line : lines) {
+            int spaces = 0;
+            while (spaces < line.size() && line[spaces] == QLatin1Char(' ')) {
+                ++spaces;
             }
-            shown = lines.join(QLatin1Char('\n')).trimmed();
+            line = QString(spaces / 2, QLatin1Char(' ')) + line.mid(spaces);
+        }
+        return lines.join(QLatin1Char('\n')).trimmed();
+    }
+
+    void showSource()
+    {
+        m_shown = pretty(sourceText(m_source));
+        m_busy = true;
+        m_edit->setPlainText(m_shown);
+        m_busy = false;
+        m_error->hide();
+    }
+
+    void sourceChanged()
+    {
+        if (!m_busy && isVisible() && sourceText(m_source) != m_written) {
+            showSource();
         }
     }
-    edit->setPlainText(shown);
-    layout->addWidget(edit, 1);
-    if (!help.isEmpty()) {
-        auto *area = new QScrollArea;
-        area->setFrameShape(QFrame::NoFrame);
-        area->setWidgetResizable(true);
-        area->setMaximumHeight(130);
-        auto *label = new QLabel(help);
-        label->setTextFormat(Qt::PlainText);
-        label->setWordWrap(true);
-        label->setAlignment(Qt::AlignTop | Qt::AlignLeft);
-        label->setTextInteractionFlags(Qt::TextSelectableByMouse);
-        QPalette dim = label->palette();
-        dim.setColor(QPalette::WindowText, dim.color(QPalette::Disabled, QPalette::WindowText));
-        label->setPalette(dim);
-        area->setWidget(label);
-        layout->addWidget(area);
-    }
-    auto *buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
-    QObject::connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
-    QObject::connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
-    layout->addWidget(buttons);
-    if (dialog.exec() == QDialog::Accepted) {
-        QString text = edit->toPlainText();
-        if (qobject_cast<QLineEdit *>(source)) { // a single-line setting: the lines run together
+
+    void typed()
+    {
+        if (m_busy) {
+            return;
+        }
+        QString text = m_edit->toPlainText();
+        const bool single = qobject_cast<QLineEdit *>(m_source) != nullptr;
+        if (single) { // a single-line setting: the lines run together
             text = text.split(QLatin1Char('\n')).join(QLatin1Char(' ')).simplified();
         }
-        if (json && text.trimmed() == shown) {
-            return; // untouched
+        m_error->hide();
+        if (!single && !text.trimmed().isEmpty() && (text.trimmed().startsWith(QLatin1Char('{')) || text.trimmed().startsWith(QLatin1Char('[')))) {
+            QJsonParseError error;
+            const QJsonDocument doc = QJsonDocument::fromJson(text.toUtf8(), &error);
+            if (error.error == QJsonParseError::NoError && !doc.isNull()) {
+                if (text.trimmed() != m_shown) {
+                    text = QString::fromUtf8(doc.toJson(QJsonDocument::Compact)); // valid: stored compact; otherwise as typed
+                } else {
+                    text = sourceText(m_source); // untouched
+                }
+            } else {
+                m_error->setText(tr("Not valid JSON: %1").arg(error.errorString()));
+                m_error->show();
+            }
         }
-        QJsonParseError error;
-        const QJsonDocument doc = QJsonDocument::fromJson(text.toUtf8(), &error);
-        if (error.error == QJsonParseError::NoError && !doc.isNull() && !qobject_cast<QLineEdit *>(source)) {
-            text = QString::fromUtf8(doc.toJson(QJsonDocument::Compact)); // valid: stored compact; otherwise as typed
-        }
-        if (text != sourceText(source)) {
-            setSourceText(source, text);
+        if (text != sourceText(m_source)) {
+            m_busy = true;
+            m_written = text;
+            setSourceText(m_source, text);
+            m_busy = false;
         }
     }
-}
 
-// the low-key button of a footer; `help` is the description of the format (the setting's tooltip)
-inline QToolButton *makeEditAsTextButton(QWidget *source, const QString &help, bool iconOnly = false, const std::function<void()> &beforeOpen = {})
+    QWidget *m_source;
+    QPlainTextEdit *m_edit = nullptr;
+    QLabel *m_error = nullptr;
+    QString m_shown;
+    QString m_written;
+    bool m_busy = false;
+};
+
+// the low-key button of a footer: "Edit as text" swaps the `visual` widgets of the editor for a text box (inserted at
+// `index` of `into`), and "Edit visually" swaps them back. `help` is the description of the format (the setting's
+// tooltip). `before` runs before the text is read (the text must show every row); `toggled(on)` runs after each
+// switch, once the visual widgets are shown again when leaving (reload the rows from the text there).
+inline QToolButton *makeEditAsTextButton(QWidget *source, const QString &help, QBoxLayout *into, int index, const QList<QWidget *> &visual,
+                                         bool iconOnly = false, const std::function<void()> &before = {}, const std::function<void(bool)> &toggled = {})
 {
     auto *button = new QToolButton;
     button->setAutoRaise(true);
-    button->setIcon(QIcon::fromTheme(QStringLiteral("document-edit")));
-    button->setText(tr("Edit as text..."));
+    button->setCheckable(true);
     button->setToolButtonStyle(iconOnly ? Qt::ToolButtonIconOnly : Qt::ToolButtonTextBesideIcon);
-    button->setToolTip(tr("Show this setting as plain text: to read it, or to paste a whole list"));
-    QObject::connect(button, &QToolButton::clicked, button, [button, source, help, beforeOpen] { editAsText(button->window(), source, help, beforeOpen); });
+    auto *panel = new TextPanel(source, help, into->parentWidget());
+    into->insertWidget(index, panel, 1);
+    auto look = [button](bool on) {
+        button->setIcon(QIcon::fromTheme(on ? QStringLiteral("view-list-details") : QStringLiteral("document-edit")));
+        button->setText(on ? tr("Edit visually") : tr("Edit as text"));
+        button->setToolTip(on ? tr("Go back to the visual editor") : tr("Show this setting as plain text: to read it, or to paste a whole list"));
+    };
+    look(false);
+    QObject::connect(button, &QToolButton::toggled, button, [=](bool on) {
+        look(on);
+        if (on) {
+            if (before) {
+                before(); // the text must show every row of the visual editor
+            }
+            int height = 0;
+            for (QWidget *w : visual) {
+                if (w->isVisibleTo(button->window())) {
+                    height = std::max(height, w->height());
+                }
+                w->hide();
+            }
+            if (toggled) {
+                toggled(true);
+            }
+            panel->open(height);
+        } else {
+            panel->hide();
+            for (QWidget *w : visual) {
+                w->show();
+            }
+            if (toggled) {
+                toggled(false);
+            }
+        }
+    });
     return button;
 }
 
@@ -503,36 +603,49 @@ public:
         const QString help = text->toolTip();
         text->setToolTip(QString());
 
+        m_visual = new QWidget; // what "Edit as text" swaps for the text box
+        auto *visualLayout = new QVBoxLayout(m_visual);
+        visualLayout->setContentsMargins(0, 0, 0, 0);
+        visualLayout->setSpacing(0);
         m_rows = new QWidget;
         m_rowsLayout = new QVBoxLayout(m_rows);
         m_rowsLayout->setContentsMargins(0, 0, 0, 0);
         m_rowsLayout->setSpacing(2);
-        outer->addWidget(m_rows);
+        visualLayout->addWidget(m_rows);
         m_empty = new QLabel(tr("No entries"));
         m_empty->setContentsMargins(6, 4, 6, 4);
         QPalette dim = m_empty->palette();
         dim.setColor(QPalette::WindowText, dim.color(QPalette::Disabled, QPalette::WindowText));
         m_empty->setPalette(dim);
-        outer->addWidget(m_empty);
+        visualLayout->addWidget(m_empty);
+        outer->addWidget(m_visual);
         outer->addWidget(text); // the source of truth, never shown
         text->hide();
 
         auto *buttons = new QHBoxLayout;
         m_add = new QPushButton(QIcon::fromTheme(QStringLiteral("list-add")), addLabel);
         buttons->addWidget(m_add);
+        QList<QWidget *> visual{m_visual, m_add};
         if (withReset) {
             m_reset = new QPushButton(QIcon::fromTheme(QStringLiteral("edit-undo")), tr("Reset to defaults"));
             buttons->addWidget(m_reset);
+            visual << m_reset;
             connect(m_reset, &QPushButton::clicked, this, [this] { setSourceText(defaultText()); });
         }
         buttons->addStretch();
-        buttons->addWidget(makeEditAsTextButton(text, help, false, [this] { beforeEditAsText(); }));
+        m_textButton = makeEditAsTextButton(text, help, outer, outer->indexOf(m_visual), visual, false, [this] { beforeEditAsText(); },
+                                            [this](bool on) {
+                                                if (!on) {
+                                                    reload(); // the rows of what was typed
+                                                }
+                                            });
+        buttons->addWidget(m_textButton);
         outer->addLayout(buttons);
 
         connect(m_add, &QPushButton::clicked, this, [this] { addEntry(); });
         // a change that did not come from this editor (reset, load): show the new rows
         auto changed = [this] {
-            if (!m_syncing) {
+            if (!m_syncing && !m_textButton->isChecked()) {
                 reload();
             }
         };
@@ -550,10 +663,10 @@ protected:
     virtual QString defaultText() const { return QString(); }
     virtual void refreshWarnings() {}     // duplicates and the like
     virtual bool lineValid(const QString &) const { return false; } // does an edited warning row parse now?
-    virtual void beforeEditAsText() {}    // "Edit as text..." is about to read the hidden text
+    virtual void beforeEditAsText() {}    // "Edit as text" is about to read the hidden text
 
     // Makes the hidden text say what the rows say, when the two differ by more than separators and blank lines (a row
-    // that never reached the text would be missing from "Edit as text..." and from the saved setting).
+    // that never reached the text would be missing from "Edit as text" and from the saved setting).
     void syncLines()
     {
         auto lines = [](const QString &text) {
@@ -767,6 +880,8 @@ protected:
     QPushButton *m_add = nullptr;
     QPushButton *m_reset = nullptr;
     QVBoxLayout *m_rowsLayout = nullptr;
+    QWidget *m_visual = nullptr;
+    QToolButton *m_textButton = nullptr;
     bool m_syncing = false;
 
 private:

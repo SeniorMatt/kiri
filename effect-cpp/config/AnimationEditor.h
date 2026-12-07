@@ -520,11 +520,17 @@ public:
         controls->addWidget(m_stiff, 10);
         controls->addWidget(m_duration, 20);
         controls->addStretch(1);
-        controls->addWidget(KiriListEditor::makeEditAsTextButton(text, help, true));
         card->addLayout(controls);
         m_view = new CurveView;
         m_view->timeFactor = [this] { return slowdown(); };
         card->addWidget(m_view);
+        m_textButton = KiriListEditor::makeEditAsTextButton(text, help, card, 1, {m_type, m_bounce, m_stiff, m_duration, m_view}, true, {},
+                                                            [this](bool on) {
+                                                                if (!on) {
+                                                                    reload(); // the curve of what was typed
+                                                                }
+                                                            });
+        controls->addWidget(m_textButton);
         outer->addWidget(m_card);
 
         // a text that is not in the format
@@ -576,7 +582,7 @@ public:
             }
         });
         connect(m_text, &QLineEdit::textChanged, this, [this] {
-            if (!m_syncing) {
+            if (!m_syncing && !m_textButton->isChecked()) {
                 reload();
             }
         });
@@ -680,6 +686,7 @@ private:
 
     QLineEdit *m_text;
     QString m_default;
+    QToolButton *m_textButton = nullptr;
     QFrame *m_card = nullptr;
     QFrame *m_warn = nullptr;
     QLineEdit *m_raw = nullptr;
