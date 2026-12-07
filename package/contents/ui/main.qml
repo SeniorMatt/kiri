@@ -1102,6 +1102,9 @@ Item {
             (error) => console.log("Kiri: asking KWin to re-read its settings failed"),
         );
         reloadTimer.restart();
+        if (lightInstall.item !== null) {
+            lightInstall.item.checkRequest();
+        }
     }
 
     Notification {
@@ -1222,7 +1225,10 @@ Item {
     Loader {
         id: lightInstall
         source: edition.light ? "LightInstall.qml" : ""
-        onLoaded: item.launcher = decodeURIComponent(Qt.resolvedUrl("../tools/install-full.sh").toString().replace(/^file:\/\//, ""))
+        onLoaded: {
+            item.launcher = decodeURIComponent(Qt.resolvedUrl("../tools/install-full.sh").toString().replace(/^file:\/\//, ""));
+            item.checkRequest();
+        }
         onStatusChanged: {
             if (status === Loader.Error) {
                 console.log("Kiri: the install offer could not be loaded");

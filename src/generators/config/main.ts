@@ -13,6 +13,12 @@ for (const entry of [...getConfigDef(), ...getShortcutConfigDef()]) {
         </entry>`);
 }
 
+// Only the KDE Store version's settings page has a widget for it (tools/store-config-ui.mjs): the button "Install full version"
+// flips it, and the script (LightInstall.qml) opens the installer when it sees the value change. Not a setting of the script.
+console.log(`        <entry name="installFullRequest" type="Bool">
+            <default>false</default>
+        </entry>`);
+
 console.log(`    </group>
 </kcfg>`);
 

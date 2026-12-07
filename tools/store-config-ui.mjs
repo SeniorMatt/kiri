@@ -11,7 +11,10 @@ const MARK = "kiriEffectOnly";
 const RELEASES = "https://github.com/SeniorMatt/kiri/releases";
 const NOTICE = "This is the KDE Store version of Kiri, the script without its compiled effects. Settings that need "
     + "the effects (animations, shadows, rounded corners, the overview and a few more) are hidden. "
-    + `The full version has them all: <a href="${RELEASES}">${RELEASES}</a>`;
+    + `The full version has them all: <a href="${RELEASES}">${RELEASES}</a>, or press the button below and Apply.`;
+
+const BUTTON_TIP = "Opens a terminal that downloads the full version from GitHub, checks it and runs its installer. "
+    + "Press this, then Apply: the terminal opens when the settings are applied. Nothing runs before that.";
 
 // a small parser for the .ui files: elements with raw attributes, children and raw text (escapes stay as they are)
 function parse(text) {
@@ -134,13 +137,39 @@ if (connections !== null) {
 }
 
 const main = find(doc, (n) => n.tag === "layout" && attr(n, "name") === "layout_main");
+const esc = (t) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const label = parse(
     '<item><widget class="QLabel" name="label_storeNotice">'
-    + `<property name="text"><string>${NOTICE.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")}</string></property>`
+    + `<property name="text"><string>${esc(NOTICE)}</string></property>`
     + '<property name="textFormat"><enum>Qt::RichText</enum></property>'
     + '<property name="wordWrap"><bool>true</bool></property>'
     + '<property name="openExternalLinks"><bool>true</bool></property>'
     + "</widget></item>").children[0];
+
+// The generic settings page can only bind widgets to settings, it can not run anything. So the small button below flips a
+// hidden check box (kcfg_installFullRequest, an entry of config/main.xml that the full page does not have); Apply writes
+// that to kwinrc, and the script (LightInstall.qml) starts the same terminal installer as the popup when it sees the value
+// change. Flipping, not setting, so that it works every time and the script never has to write the value back.
+const button = parse(
+    '<item><layout class="QHBoxLayout" name="layout_installFull">'
+    + '<item><widget class="QPushButton" name="button_installFull">'
+    + '<property name="text"><string>Install full version</string></property>'
+    + `<property name="toolTip"><string>${esc(BUTTON_TIP)}</string></property>`
+    + "</widget></item>"
+    + '<item><widget class="QCheckBox" name="kcfg_installFullRequest"><property name="visible"><bool>false</bool></property></widget></item>'
+    + '<item><spacer name="spacer_installFull"><property name="orientation"><enum>Qt::Horizontal</enum></property>'
+    + '<property name="sizeHint" stdset="0"><size><width>40</width><height>20</height></size></property></spacer></item>'
+    + "</layout></item>").children[0];
+main.children.unshift(button);
 main.children.unshift(label);
+
+const connection = parse(
+    '<connection><sender>button_installFull</sender><signal>clicked()</signal>'
+    + "<receiver>kcfg_installFullRequest</receiver><slot>toggle()</slot></connection>").children[0];
+if (connections !== null) {
+    connections.children.push(connection);
+} else {
+    doc.children.find((c) => c.tag === "ui").children.push({ tag: "connections", attrs: "", children: [connection] });
+}
 
 writeFileSync(output, serialize(doc));

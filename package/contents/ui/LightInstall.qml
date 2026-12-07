@@ -70,7 +70,9 @@ Item {
         onNewData: (source, data) => {
             disconnectSource(source);
             const out = String(data["stdout"] ?? "").trim();
-            if (source.endsWith(" status")) {
+            if (source === offer.requestRead) {
+                offer.onRequestValue(out === "true" ? "true" : "false");
+            } else if (source.endsWith(" status")) {
                 const words = out.split(" ");
                 if (words[0] === "light" && words.length > 1 && store.askedFor !== words[1]) {
                     offer.version = words[1];
@@ -79,6 +81,26 @@ Item {
             } else {
                 console.log("Kiri: install-full.sh launch finished with " + data["exit code"] + " " + out);
             }
+        }
+    }
+
+    // The button "Install full version" on the store version's settings page (tools/store-config-ui.mjs) flips the setting
+    // installFullRequest in kwinrc when Apply is pressed. The script notes its value when it starts, and every time kwinrc
+    // changes (main.qml) it looks again: another value is a press of the button. Works also after the popup was dismissed
+    // for good, and nothing runs before the button is pressed.
+    readonly property string requestRead: "kreadconfig6 --file kwinrc --group Script-kiri --key installFullRequest --default false"
+    property string lastRequest: ""
+
+    function checkRequest() {
+        runner.connectSource(requestRead);
+    }
+
+    function onRequestValue(value) {
+        if (lastRequest === "") {
+            lastRequest = value;
+        } else if (value !== lastRequest) {
+            lastRequest = value;
+            installFull();
         }
     }
 
