@@ -1208,6 +1208,8 @@ bool OverviewEffect::acquire()
     if (m_viewsStale) {
         // start and stop the scene once without caching: that drops the views of the old size, run() below builds new ones
         m_viewsStale = false;
+        m_warmed = false;
+        m_warmedKeys.clear();
         setViewCachingEnabled(false);
         setRunning(true);
         setRunning(false);
@@ -1277,8 +1279,13 @@ void OverviewEffect::startOpen()
 // transparent, the first opening still spent 10 to 30 ms per frame on its first frames.
 QString OverviewEffect::warm(const QString &layout)
 {
-    if (m_warmed) {
-        return QStringLiteral("done");
+    if (m_warmed && !isRunning()) {
+        // a window that appeared (or moved to another desktop or output) since the last warm-up has no tile built yet:
+        // its thumbnail and the shaders of its tile would be made on the first frames of the next opening
+        applyLayout(layout);
+        if (warmedCovers()) {
+            return QStringLiteral("done");
+        }
     }
     if (isRunning() || effects->isScreenLocked() || effects->hasActiveFullScreenEffect()) {
         // something else is on screen: the compositor must not stall now, so try again later
@@ -1321,6 +1328,15 @@ QString OverviewEffect::warm(const QString &layout)
     m_progress = 0;
     Q_EMIT progressChanged();
     m_warmed = true;
+    if (m_warmedKeys.size() > 2000) {
+        // windows that closed long ago: start the list over
+        m_warmedKeys.clear();
+    }
+    for (auto it = m_deskIds.cbegin(); it != m_deskIds.cend(); ++it) {
+        for (const QString &w : it.value()) {
+            m_warmedKeys.insert(it.key() + QLatin1Char('|') + w);
+        }
+    }
     m_openCall = 0;
     m_progressAnimating = false;
     run(false);
@@ -1330,10 +1346,33 @@ QString OverviewEffect::warm(const QString &layout)
     return QStringLiteral("ok");
 }
 
+bool OverviewEffect::warmedCovers() const
+{
+    if (!m_warmed) {
+        return false;
+    }
+    for (auto it = m_deskIds.cbegin(); it != m_deskIds.cend(); ++it) {
+        for (const QString &w : it.value()) {
+            if (!m_warmedKeys.contains(it.key() + QLatin1Char('|') + w)) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
 QString OverviewEffect::open(const QString &layout)
 {
     if (!isRunning()) {
         resetLayoutCurrent();
+        // the first opening (before the idle warm-up came) or one with a window the warm-up has not seen: build and draw the
+        // scene now, before it shows, so its first frame already has every tile painted
+        if (!m_viewsStale) {
+            applyLayout(layout);
+            if (!warmedCovers()) {
+                warm(layout);
+            }
+        }
     }
     applyLayout(layout);
     // not running counts as closed whatever m_open says

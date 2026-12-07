@@ -590,6 +590,12 @@ function overviewCall(member: string, arg: string) {
     (qmlBase as any).overviewCall = JSON.stringify({ m: member, a: arg, n: ++overviewCallSeq });
 }
 
+function overviewWarmPoke() {
+    if (typeof qmlBase !== "undefined") {
+        (qmlBase as any).overviewWarmPoke = ((qmlBase as any).overviewWarmPoke ?? 0) + 1;
+    }
+}
+
 function setOverviewPolling(polling: boolean) {
     overviewPollingFlag = polling;
     if (typeof qmlBase !== "undefined") {

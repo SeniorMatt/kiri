@@ -54,6 +54,13 @@ class Overview {
         overviewCall("warm", this.buildLayout());
     }
 
+    // a window appeared or changed desktop: the effect builds its tile on idle, a moment later, so the next opening has it
+    public warmSoon() {
+        if (overviewEffectLoaded()) {
+            overviewWarmPoke();
+        }
+    }
+
     public close() {
         this.gesture = null;
         this.endDrag();

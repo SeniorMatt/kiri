@@ -67,6 +67,7 @@ function initWorkspaceSignalHandlers(world: World, focusPasser: FocusPassing.Pas
         world.do((clientManager, desktopManager) => {
             clientManager.addClient(kwinClient);
         });
+        world.overviewWarmSoon();
     });
 
     manager.connect(Workspace.windowRemoved, (kwinClient: KwinClient) => {
@@ -110,6 +111,7 @@ function initWorkspaceSignalHandlers(world: World, focusPasser: FocusPassing.Pas
         logDesktopChange(output);
         focusPasser.clear(); // a focus request from before the switch belongs to the old desktop
         world.onDesktopChanged();
+        world.overviewWarmSoon();
         world.do((clientManager) => clientManager.gestureDragFollowDesktop(current, output)); // re-arranges the desktop too
     });
 

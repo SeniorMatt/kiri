@@ -1115,6 +1115,41 @@ fi
 kill $wp_pid 2>/dev/null
 qdbus6 org.kde.KWin /KiriOverview org.kde.kiri.Overview.setStyle '{"overviewBackdropBlur":false}' >/dev/null
 sleep 1
+echo "-- overview: a window that appeared since the warm-up has its tile built before the next opening shows"
+# a magenta window with something moving in it (a stand-in for a video). The effect builds the tile of a new window on idle a couple of
+# seconds after it appeared, and an opening that comes sooner builds it first, before the first frame: either way the number of tiles
+# it has built (debugWarmed) grows by one window before the opening is on screen. The frames taken from the moment of the shortcut are
+# only logged: where the tile is on them depends on how the earlier tests left the desktops
+cat >"$HOME/mag.qml" <<'QML'
+import QtQuick
+Window {
+    width: 600; height: 400; visible: true; color: "#ff00ff"
+    Rectangle { width: 80; height: 80; color: "#101010"; y: 160
+        NumberAnimation on x { from: 0; to: 500; duration: 1000; loops: Animation.Infinite }
+    }
+}
+QML
+warmed() { qdbus6 org.kde.KWin /KiriOverview org.kde.kiri.Overview.debugWarmed 2>/dev/null; }
+key kiri overview-close; sleep 2
+for mag_delay in 0.4 4; do
+    warm0=$(warmed)
+    QT_QPA_PLATFORM=wayland WAYLAND_DISPLAY=$WAYLAND_DISPLAY /usr/lib/qt6/bin/qml "$HOME/mag.qml" >"$HOME/mag.log" 2>&1 &
+    mag_pid=$!
+    sleep $mag_delay
+    warm_before=$(warmed)
+    qdbus6 org.kde.kglobalaccel /component/kiri org.kde.kglobalaccel.Component.invokeShortcut overview >/dev/null 2>&1
+    for _ in $(seq 1 30); do [ "$(qdbus6 org.kde.KWin /KiriOverview org.kde.kiri.Overview.debugOpen 2>/dev/null)" = true ] && break; sleep 0.1; done
+    warm_open=$(warmed)
+    sleep 2
+    echo "   tiles built: $warm0 before the window, $warm_before ${mag_delay}s after it, $warm_open right after the shortcut"
+    check "overview new window (${mag_delay}s): the tile is built before the opening shows" python3 -I -c "assert $warm_open >= $warm0 + 1, ($warm0, $warm_open)"
+    if [ "$mag_delay" = 4 ]; then
+        check "overview new window (4s): ... on idle, before any opening" python3 -I -c "assert $warm_before >= $warm0 + 1, ($warm0, $warm_before)"
+    fi
+    key kiri overview-close; sleep 2
+    kill $mag_pid 2>/dev/null; sleep 1
+done
+sleep 1
 echo "-- tabs by gesture: Meta+3+SwipeUp/Down switch the shown tab of a tabbed column"
 w Script-kiri gestureBinds "Meta+3+SwipeUp=focus-window-up-or-bottom
 Meta+3+SwipeDown=focus-window-down-or-top

@@ -223,6 +223,19 @@ Item {
         interval: 15000
         onTriggered: if (qmlBase.overviewEffect && !qmlBase.overviewPolling) qmlBase.karouselInstance.overviewWarm()
     }
+    // windows that came after the warm-up: build their tiles while nothing is on screen, once things have been quiet for 2 s
+    Timer {
+        id: overviewRewarmTimer
+        interval: 2000
+        onTriggered: if (qmlBase.overviewEffect && !qmlBase.overviewPolling) qmlBase.karouselInstance.overviewWarm()
+    }
+    property int overviewWarmPoke: 0
+    onOverviewWarmPokeChanged: {
+        // not before the first warm-up (it has its own timer), and not while the overview is open
+        if (qmlBase.overviewEffect && !overviewWarmTimer.running && !qmlBase.overviewPolling) {
+            overviewRewarmTimer.restart();
+        }
+    }
     property int overviewPollErrors: 0
     property int overviewGeneration: -1
     property int overviewStyleSeq: 0

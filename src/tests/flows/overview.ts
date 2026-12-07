@@ -737,3 +737,25 @@ tests.register("Overview: a window with opacity 0 is left out of the layout (iss
     const again = overviewLastLayout().desktops[0].cols.flatMap((col: any) => col.wins.map((w: any) => w.id));
     Assert.assert(again.includes(String(ghost.internalId)), { message: "opacity above 0 is drawn" });
 });
+
+tests.register("Overview: a window that appears or a desktop switch asks the effect to build tiles on idle", 1, () => {
+    const config = getDefaultConfig();
+    const { workspaceMock } = init(config);
+    const originalQmlBase = qmlBase;
+    const base: any = { overviewEffect: true, overviewPolling: false, overviewCall: "", overviewWarmPoke: 0, queryX11Window: (id: string, callback: (x11: boolean) => void) => callback(false) };
+    qmlBase = base;
+    try {
+        workspaceMock.createClients(1);
+        const afterFirst = base.overviewWarmPoke;
+        Assert.assert(afterFirst > 0, { message: "a new window pokes the warm-up" });
+        workspaceMock.createClients(1);
+        Assert.assert(base.overviewWarmPoke > afterFirst, { message: "and the next one does too" });
+        // no effect, nothing to warm
+        base.overviewEffect = false;
+        const before = base.overviewWarmPoke;
+        workspaceMock.createClients(1);
+        Assert.equal(base.overviewWarmPoke, before);
+    } finally {
+        qmlBase = originalQmlBase;
+    }
+});

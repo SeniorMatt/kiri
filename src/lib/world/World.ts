@@ -923,6 +923,10 @@ class World {
         this.clientManager.reapplyOpacities();
     }
 
+    public overviewWarmSoon() {
+        this.overview.warmSoon();
+    }
+
     public overviewWarm() {
         this.overview.warm();
     }

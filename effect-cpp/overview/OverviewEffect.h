@@ -197,6 +197,8 @@ public Q_SLOTS:
     // whether the overview is open (without poll(), which takes the script's events)
     Q_SCRIPTABLE QString debugSearch() { return m_searchText; }
     Q_SCRIPTABLE bool debugOpen() { return isRunning() && m_open; }
+    // how many window tiles the warm-up has built (a test reads it: every window must be counted before an opening shows)
+    Q_SCRIPTABLE int debugWarmed() { return m_warmedKeys.size(); }
     // differs between two loads of the effect: the script sends its state again when it changes
     // for tools/test-mode.sh: a touchpad scroll event on the first desktop of the first screen; "<axis> <view offset>"
     Q_SCRIPTABLE QString debugScroll(double right, double down);
@@ -434,6 +436,8 @@ private:
     bool m_moving = false; // an animation runs: ask for the next frame (see postPaintScreen)
     // the scene was built once (see warm()); later calls do nothing
     bool m_warmed = false;
+    QSet<QString> m_warmedKeys; // "output/desktop|window" of every tile the warm-up has built
+    bool warmedCovers() const;
     bool m_viewsStale = false; // an output changed its size or scale since the cached views were built
     int m_warmRetries = 0;
     bool m_repaintAfter = false; // one more full repaint after the hand-back frame
