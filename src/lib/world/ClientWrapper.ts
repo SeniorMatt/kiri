@@ -20,6 +20,11 @@ class ClientWrapper {
     public readonly createdAt = Date.now();
     public x11 = false;
     public windowedFullScreen = false;
+    // a window that opened full-screen with a default (or rule) column width: niri gives its column that width, so the
+    // size KWin restores when it leaves full-screen is not taken as the column's, until the window has settled
+    private holdDefaultWidth = false;
+    private static readonly holdDefaultWidthMs = 1000;
+    private holdUntil = 0;
     public fullScreenSeen: boolean;
     public maximizedSeen = false;
     public hadSlot = false;
@@ -405,6 +410,17 @@ class ClientWrapper {
         });
     }
 
+    public holdDefaultWidthOnLeave() {
+        this.holdDefaultWidth = true;
+    }
+
+    public isHoldingDefaultWidth() {
+        if (this.holdDefaultWidth && this.holdUntil !== 0 && Date.now() >= this.holdUntil) {
+            this.holdDefaultWidth = false;
+        }
+        return this.holdDefaultWidth;
+    }
+
     // the window's own border while Kiri hides its title bar (null: Kiri leaves the border alone)
     public get ownNoBorder() {
         return this._ownNoBorder;
@@ -530,6 +546,7 @@ class ClientWrapper {
                 client.fullScreenSeen = true;
             } else {
                 client.windowedFullScreen = false;
+                client.holdUntil = Date.now() + ClientWrapper.holdDefaultWidthMs;
             }
         });
 

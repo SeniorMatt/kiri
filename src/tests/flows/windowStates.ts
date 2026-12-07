@@ -38,4 +38,25 @@
         qtMock.fireShortcut("window-toggle-floating");
         Assert.equal(b.getActualFrameGeometry().width, 250, { message: "its floating width" });
     });
+
+    // a window that opens full-screen: its column is as wide as a window that opens normally gets (niri resolves the
+    // default column width, or the window's own size, without looking at the full-screen state)
+    function openFullScreen(config: Config, width: number) {
+        const { qtMock, workspaceMock, world } = init(config);
+        const [a, b] = workspaceMock.createClientsWithWidths(300, 300);
+        const client = new MockKwinClient(new MockQmlRect(10, 10, width, 300));
+        client.caption = "Client full";
+        client.fullScreen = true;
+        workspaceMock.windows.push(client);
+        workspaceMock.windowAdded.fire(client);
+        return { qtMock, workspaceMock, world, a, b, client };
+    }
+
+    tests.register("Opens full-screen, leaves full-screen: the default column width applies", 10, () => {
+        const config = cfg();
+        config.defaultColumnWidth = "0.5";
+        const { client } = openFullScreen(config, 250);
+        client.fullScreen = false;
+        Assert.equal(client.getActualFrameGeometry().width, Math.floor((tilingArea.width - gapH) / 2), { message: "default width" });
+    });
 }

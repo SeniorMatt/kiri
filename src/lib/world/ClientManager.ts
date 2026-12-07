@@ -168,6 +168,10 @@ class ClientManager {
                         client.preferredWidth = desktop!.tilingArea.width;
                     } else if (width !== null) {
                         client.preferredWidth = width;
+                        // niri: a window that opens full-screen gets the default width for when it leaves full-screen
+                        if (kwinClient.fullScreen) {
+                            client.holdDefaultWidthOnLeave();
+                        }
                     }
                 }
                 const state = new ClientState.Tiled(this.world, client, desktop!.grid, slot !== null && slot.grid === desktop!.grid ? slot.placement : undefined);

@@ -338,6 +338,9 @@ class Window {
     }
 
     private adoptFrameWidth() {
+        if (this.client.isHoldingDefaultWidth()) {
+            return;
+        }
         const newGeometry = this.client.kwinClient.frameGeometry;
         // while outputs come and go KWin squeezes windows into the screen that is left; those widths must not replace
         // the column's
