@@ -58,14 +58,12 @@ Kiri is also on the [KDE Store](https://store.kde.org/p/2382878/), so you can ge
 Scripts.
 
 > [!WARNING]
-> The store version is a lite version: only the KWin script. The overview, touchpad gestures, Kiri's own animations,
-> the rounded focus rings, `kiri-mode` and `niri2kiri` are missing, because the store can only ship the script.
-> 
-> The store version offers the full install once, in a small popup: "Install full version" opens a terminal that
-> downloads the matching release from GitHub, checks its sha256 and runs `install.sh` (nothing runs before you press
-> the button). The full install replaces the store copy. If you remove the script from KWin Scripts later, the rest of
-> a full install (effects, `kiri-update`, its timers) removes itself a few minutes afterwards; `./uninstall.sh`
-> does it at once and keeps your settings unless you add `--purge`.
+> The store version is a lite version: only the KWin script, without the overview, touchpad gestures, Kiri's own
+> animations, the rounded focus rings, `kiri-mode` and `niri2kiri`. It offers to install the full version:
+>
+> 1. Press "Install full version" in the popup, or on its settings page and then Apply.
+> 2. A terminal opens. Press Enter to download the release from GitHub and install it.
+> 3. Log out and back in.
 
 ### After installing
 
