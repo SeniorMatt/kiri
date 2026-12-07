@@ -277,6 +277,8 @@ private:
     QSet<QString> m_ids;
     bool m_began = false; // the swipe is painted: the script's begin arrived, or the last one's is used until it does
     bool m_known = false; // a begin arrived since the effect was loaded, and the script took every swipe since
+    quintptr m_lockScreen = 0;  // the output under the pointer when the swipe locked
+    quintptr m_knownScreen = 0; // the one the last begin was for: a swipe on another output has other windows, nothing to bridge with
     QHash<EffectWindow *, double> m_catch; // how far each window is still painted from windowOffset's place, fading out
     double m_catchSince = 0.0;
     double m_bridgeSince = 0.0; // a new swipe locked on a painted picture and waits for the script's begin since then

@@ -1651,8 +1651,10 @@ void SwipeEffect::lockVisual()
     // the script's begin needs its poll first, a round trip and a layout pass, often several frames: until it arrives
     // the swipe is painted with the scroll, windows and parking that the last begin said, which rarely change between
     // two swipes (a swipe that lands on a picture still held or settling goes on with that one). Without them the
-    // windows stood still and then jumped to where the fingers had got to
-    m_began = m_known;
+    // windows stood still and then jumped to where the fingers had got to. Not for a swipe on another output than the
+    // last begin was for: those windows are not the ones that scroll now (the other monitor's flinched with every swipe)
+    m_lockScreen = quintptr(effects->screenAt(effects->cursorPos().toPoint()));
+    m_began = m_known && m_lockScreen == m_knownScreen;
     m_bridgeSince = m_began ? nowSeconds() : 0.0;
     // Drag first: setCatchUp compares what was painted with windowOffset(), which reads shift(), and that is the settle's
     // (still the old view, a screen width away) until the state is Drag. The windows then flew in from a whole travel away
@@ -1814,6 +1816,7 @@ bool SwipeEffect::command(const QString &json)
         const bool off = qEnvironmentVariableIsSet("KIRI_SWIPE_NOVISUAL"); // for measuring what the script alone does
         m_began = !off;
         m_known = !off;
+        m_knownScreen = m_lockScreen;
         if (m_visual == Visual::Held) {
             // the fingers were lifted before: the held picture is where the view is with this begin's scale
             m_sEnd = m_s0 - m_scale * m_pos;
