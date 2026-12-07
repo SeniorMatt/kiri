@@ -387,6 +387,10 @@ fi
 echo
 rm -rf "$builddir"
 mkdir -p "$builddir"
+# test hook (tools/test-mode.sh): start from the build tree of an earlier run at the same paths, so only what changed is compiled
+if [ -d "${KIRI_BUILD_SEED:-}" ]; then
+    cp -a "$KIRI_BUILD_SEED/." "$builddir/" && rm -rf "$builddir/old" "$builddir/log.txt" "$builddir/rc"
+fi
 step 2 "Checking the dependencies"
 
 # ---- the compiled effects ----------------------------------------------------------------------------

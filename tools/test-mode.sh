@@ -2,6 +2,23 @@
 # Test of install.sh, kiri-mode and uninstall.sh against a nested kwin_wayland --virtual with a throwaway HOME.
 # Run it inside a container that has KWin, cmake and the KWin headers, with the repository copied to /m:
 #   podman cp . ksr-kdelinux:/m; podman exec ksr-kdelinux sh /m/tools/test-mode.sh [/m]
+# KIRI_SHARD=1|2|3 runs only the groups the map below gives to that shard (all of them when unset); tools/test-mode-par.sh runs the
+# three in parallel containers. Every shard does the same setup (KWin, install, the windows); function definitions are always read.
+# KIRI_SHARD_MAP="group=shard ..." overrides the map. KIRI_SEED_ONLY=1 only builds the effects into $repo/.kiri-build-seed, which the
+# shards then start from (KIRI_BUILD_SEED, a hook of install.sh) so they do not compile three times.
+shard_map=${KIRI_SHARD_MAP:-"cli=1 modes=1 gest=1 prev=1 blur=1 warm=1 tabs=1 tail=1 drag=2 ring=2 fs=2 gtime=2 anim=3 out=3 post=3"}
+GON=1 cur_grp= grp_t0=0
+grp() { # NAME: a group of sections starts here; GON says whether this shard runs it
+    _now=$(date +%s)
+    if [ -n "$cur_grp" ] && [ "$GON" = 1 ]; then echo "## time $cur_grp $((_now - grp_t0)) s"; fi
+    cur_grp=$1 grp_t0=$_now GON=1
+    [ -n "$KIRI_SHARD" ] || return 0
+    case $1 in setup|winsetup) return 0 ;; esac
+    GON=0
+    for _e in $shard_map; do [ "${_e%%=*}" = "$1" ] && [ "${_e#*=}" = "$KIRI_SHARD" ] && GON=1; done
+    if [ "$GON" = 1 ] && command -v "prep_$1" >/dev/null 2>&1; then "prep_$1"; fi
+    return 0
+}
 repo=${1:-/m}
 [ -n "$KIRI_TEST_INNER" ] || exec env KIRI_TEST_INNER=1 dbus-run-session sh "$0" "$@"
 export XDG_RUNTIME_DIR=/tmp/xdg-kiri-mode HOME=/tmp/kiri-mode-home
@@ -10,10 +27,15 @@ export PATH=$HOME/.local/bin:/usr/sbin:/usr/bin:/bin
 rm -rf "$XDG_RUNTIME_DIR" "$HOME"
 mkdir -p "$XDG_RUNTIME_DIR" "$HOME/.config"
 chmod 700 "$XDG_RUNTIME_DIR"
-fail=0
+fail=0 okc=0
+# timing checks in shards: shard 1 holds the others (at their next check) while it measures, /sync is shared by the shard containers of one image
+hold_others() { [ -n "$KIRI_SHARD" ] && [ -d /sync ] && { date +%s >/sync/hold; sleep 8; }; return 0; }
+release_others() { rm -f /sync/hold 2>/dev/null; return 0; }
+wait_hold() { [ "$KIRI_SHARD" != 1 ] && [ -e /sync/hold ] || return 0; for _h in $(seq 1 60); do [ -e /sync/hold ] || return 0; sleep 1; done; }
 check() { # description condition-command...
+    wait_hold
     desc=$1; shift
-    if "$@" >/dev/null 2>"$HOME/chk.err"; then echo "ok   $desc"; else echo "FAIL $desc $(tail -3 "$HOME/chk.err")"; fail=$((fail + 1)); fi
+    if "$@" >/dev/null 2>"$HOME/chk.err"; then okc=$((okc + 1)); echo "ok   $desc"; else echo "FAIL $desc $(tail -3 "$HOME/chk.err")"; fail=$((fail + 1)); fi
 }
 rk() { kreadconfig6 --file kwinrc --group "$1" --key "$2"; }
 loaded() { qdbus6 org.kde.KWin /Effects org.kde.kwin.Effects.isEffectLoaded "$1"; }
@@ -60,10 +82,18 @@ relogin() { envsh=$HOME/.config/plasma-workspace/env/kiri.sh; [ -f "$envsh" ] &&
 
 
 start_kwin
+grp setup
+if [ "$GON" = 1 ]; then
 echo "-- install"
+datadir=${XDG_DATA_HOME:-$HOME/.local/share}
+[ -z "$KIRI_SEED_ONLY" ] && [ -z "$KIRI_BUILD_SEED" ] && [ -d "$repo/.kiri-build-seed" ] && export KIRI_BUILD_SEED=$repo/.kiri-build-seed
 (cd "$repo" && sh tools/install.sh </dev/null >"$HOME/install.log" 2>&1); tail -3 "$HOME/install.log"
+if [ -n "$KIRI_SEED_ONLY" ]; then rm -rf "$repo/.kiri-build-seed"; cp -a "$HOME/.cache/kiri-build" "$repo/.kiri-build-seed"; stop_kwin; echo "seed: built"; exit 0; fi
 relogin
 sleep 3
+fi
+grp cli
+if [ "$GON" = 1 ]; then
 check "install: kiri-mode installed" test -x "$HOME/.local/bin/kiri-mode"
 check "install: ~/.local/bin in the session PATH" grep -qx "PATH=$HOME/.local/bin\${PATH:+:\$PATH}" "$HOME/.config/environment.d/kiri-path.conf"
 check "install: PATH env script adds ~/.local/bin once" eq "$(PATH=/usr/bin:$HOME/.local/bin sh -c ". $HOME/.config/plasma-workspace/env/kiri-path.sh; echo \$PATH")$(PATH=/usr/bin sh -c ". $HOME/.config/plasma-workspace/env/kiri-path.sh; echo \$PATH")" "/usr/bin:$HOME/.local/bin$HOME/.local/bin:/usr/bin"
@@ -72,10 +102,12 @@ check "install: desktop file has the shortcut" grep -q "X-KDE-Shortcuts=Meta+Ctr
 check "install: kwinrc does not switch Plasma effects off" eq "$(rk Plugins fadeEnabled)$(rk Plugins slideEnabled)" true
 check "install: kiri effects not enabled in kwinrc" eq "$(rk Plugins kiri_motionEnabled)" ""
 
+fi
 rc_is() { want=$1; shift; "$@" >/dev/null 2>&1; [ $? = "$want" ]; }
 stdout_has() { pat=$1; shift; "$@" 2>/dev/null | grep -q -- "$pat"; }
 stderr_has() { pat=$1; shift; "$@" 2>&1 >/dev/null | grep -q -- "$pat"; }
 stderr_empty() { [ -z "$("$@" 2>&1 >/dev/null)" ]; }
+if [ "$GON" = 1 ]; then
 echo "-- command line of the three tools: help, version, errors, completions, man pages"
 for t in kiri-mode kiri-update niri2kiri; do
     check "$t: -h exits 0 and prints Usage on stdout" sh -c "$t -h | grep -q '^Usage: $t'"
@@ -198,6 +230,7 @@ done
 check "install: bash completion completes kiri-mode commands" bash -c ". '$datadir/bash-completion/completions/kiri-mode'; COMP_WORDS=(kiri-mode to); COMP_CWORD=1; _kiri_mode; [ \"\${COMPREPLY[0]}\" = toggle ]"
 check "install: bash completion completes niri2kiri options" bash -c ". '$datadir/bash-completion/completions/niri2kiri'; COMP_WORDS=(niri2kiri --rem); COMP_CWORD=1; _niri2kiri; [ \"\${COMPREPLY[0]}\" = --remove-spawn ]"
 
+fi
 kiri_state() {
     check "$1: kiri mode" eq "$(rk Plugins kiriEnabled)" true
     check "$1: script loaded" script_on
@@ -230,6 +263,7 @@ plasma_state() {
     check "$1: edge tiling and snapping back in KWin" eq "$(live_opts)" "OPT tiling=true max=true border=15 win=10 center=0"
     check "$1: saved values gone" eq "$(rk Kiri-mode focusPolicy)$(rk Kiri-mode rows)" ""
 }
+if [ "$GON" = 1 ]; then
 kiri_state "after install"
 check "import: reaches the running Kiri (backup file follows)" sh -c "kwriteconfig6 --file kwinrc --group Script-kiri --key animationsSlowdown 3.5; kiri-mode import '$io/a.conf' >/dev/null; sleep 3; [ \$(kreadconfig6 --file '$HOME/.config/kiri-settings-backup' --group Script-kiri --key animationsSlowdown) = 2.5 ]"
 # the import checks changed real settings: put them back so the later checks start from the defaults
@@ -240,6 +274,9 @@ for step in plasma kiri plasma; do
     sleep 1
     if [ $step = kiri ]; then kiri_state "$step"; else plasma_state "$step"; fi
 done
+fi
+grp modes
+if [ "$GON" = 1 ]; then
 echo "-- Plasma mode switched on without kiri-mode (KWin Scripts page): the values saved before stay the user's"
 kiri-mode kiri --no-osd; sleep 2
 w Plugins kiriEnabled false
@@ -259,6 +296,7 @@ for round in 1 2 3 4 5 6; do
     check "fast $round: script loaded" script_on
 done
 echo "-- timing: a switch is done when kiri-mode returns (no waiting after it), quickly, and stays done"
+fi
 ms() { echo $(($(date +%s%N) / 1000000)); }
 kiri_now() {
     script_on && is_loaded kiri_decorations && is_loaded kiri_motion && is_loaded kiri_swipe && is_loaded kiri_overview &&
@@ -269,7 +307,9 @@ plasma_now() {
     script_off && not_loaded kiri_decorations && not_loaded kiri_motion && not_loaded kiri_overview && is_loaded slide &&
         is_loaded fade && is_loaded overview && eq "$(rk Windows FocusPolicy)" FocusUnderMouse
 }
+if [ "$GON" = 1 ]; then
 max_ms=700
+hold_others
 sleep 3
 for round in 1 2 3; do
     t0=$(ms); kiri-mode plasma --no-osd; t1=$(ms)
@@ -287,9 +327,12 @@ for round in 1 2 3; do
 done
 check "timing: to Plasma within $max_ms ms (fastest of 3 rounds, $best_p ms)" test "$best_p" -lt $max_ms
 check "timing: to Kiri within $max_ms ms (fastest of 3 rounds, $best_k ms)" test "$best_k" -lt $max_ms
+release_others
 echo "-- a kiri effect unloaded and loaded again while Kiri runs gets its state from the script within a few seconds"
+fi
 state_of() { qdbus6 org.kde.KWin "$1" "$2.debugState" 2>/dev/null; }
 wait_state() { for _ in $(seq 1 12); do [ "$(state_of "$1" "$2")" = "$3" ] && return 0; sleep 0.5; done; return 1; }
+if [ "$GON" = 1 ]; then
 for pair in "kiri_decorations /KiriDecorations org.kde.kiri.Decorations config" "kiri_overview /KiriOverview org.kde.kiri.Overview style"; do
     set -- $pair
     wait_state "$2" "$3" "$4"
@@ -302,7 +345,11 @@ for pair in "kiri_decorations /KiriDecorations org.kde.kiri.Decorations config" 
     wait_state "$2" "$3" "$4"
     check "reload $1: gets its state back" eq "$(state_of "$2" "$3")" "$4"
 done
+fi
+grp gest
+if [ "$GON" = 1 ]; then
 echo "-- touchpad gestures: kiri_swipe's debug hook feeds a synthetic swipe through the real input spies and filters"
+fi
 swipe() { qdbus6 org.kde.KWin /KiriSwipe org.kde.kwin.KWin.SwipeEffect.debugSwipe "$1" "$2" "${3:-0}"; }
 # KWin's own gestures count as triggered from 200 units of travel
 # the field of the hook's JSON: poll (the swipe as the script polls it), fired, consumed
@@ -313,6 +360,7 @@ reload_swipe() {
     qdbus6 org.kde.KWin /Effects org.kde.kwin.Effects.loadEffect kiri_swipe >/dev/null 2>&1
     wait_effect kiri_swipe; sleep 1
 }
+if [ "$GON" = 1 ]; then
 sleep 2
 check "gestures: the debug hook answers" test -n "$(swipe 3 '20,0;end')"
 check "gestures: natural() answers true or false" test "$(qdbus6 org.kde.KWin /KiriSwipe org.kde.kwin.KWin.SwipeEffect.natural)" = false
@@ -378,8 +426,10 @@ w Script-kiri gestureScroll true
 reload_swipe
 check "gestures migration: back on" eq "$(swf 3 '20,0;30,0;40,0;end' "d['poll']['a']")" "s"
 echo "-- touchpad pinch: three to five fingers, consumed when bound, a two-finger pinch is never touched"
+fi
 pinch() { qdbus6 org.kde.KWin /KiriSwipe org.kde.kwin.KWin.SwipeEffect.debugPinch "$1" "$2" "${3:-0}"; }
 pwf() { pinch "$1" "$2" "${4:-0}" | python3 -c "import sys,json;d=json.load(sys.stdin);print($3)"; }
+if [ "$GON" = 1 ]; then
 w Script-kiri gestureBinds "4+PinchIn=focus-left
 4+PinchOut=focus-right@50
 3+PinchIn=overview
@@ -428,6 +478,9 @@ check "status exits 3 in Plasma mode" rc_is 3 kiri-mode -q status
 check "status --json says plasma" sh -c "kiri-mode status --json 2>/dev/null | python3 -c 'import json, sys; d = json.load(sys.stdin); assert d[\"mode\"] == \"plasma\" and d[\"script_loaded\"] is False'"
 kiri-mode toggle --no-osd; sleep 1
 check "toggle from Plasma goes to Kiri mode" rc_is 0 kiri-mode -q status
+fi
+grp winsetup
+if [ "$GON" = 1 ]; then
 echo "-- with windows open: every way back from Plasma mode really tiles them and the Kiri shortcuts work"
 # Kiri tiles only windows on exactly one activity, so the activity manager has to run; the windows are real Wayland clients
 # (the path differs: /usr/lib/kactivitymanagerd on Arch, under libexec on Debian and Ubuntu; the D-Bus service file says where)
@@ -438,6 +491,7 @@ WAYLAND_DISPLAY=$(ls "$XDG_RUNTIME_DIR" | grep -m1 '^wayland-[0-9]*$')
 for _ in 1 2 3; do WAYLAND_DISPLAY=$WAYLAND_DISPLAY QT_QPA_PLATFORM=wayland konsole --separate >/dev/null 2>&1 & sleep 3; done
 sleep 2
 # "<windows> <windows without title bar> <index of the active one>": Kiri takes the title bars off the windows it tiles
+fi
 layout_now() {
     cat >"$HOME/lay.js" <<'JS'
 var n = 0, nb = 0, act = -1;
@@ -472,11 +526,24 @@ shortcuts_work() {
     _c=$(layout_now | cut -d' ' -f3)
     [ "$_a" != "$_b" ] && [ "$_a" = "$_c" ]
 }
+if [ "$GON" = 1 ]; then
 kiri-mode kiri --no-osd; sleep 3
+if [ -n "$KIRI_SHARD" ]; then # shards: a Konsole needs longer to show up when the machine is full; wait for the three (and start one more when one never came)
+    for _i in $(seq 1 60); do
+        [ "$(layout_now | cut -d' ' -f1)" -ge 3 ] 2>/dev/null && break
+        [ $((_i % 20)) = 0 ] && { WAYLAND_DISPLAY=$WAYLAND_DISPLAY QT_QPA_PLATFORM=wayland konsole --separate >/dev/null 2>&1 & }
+        sleep 1
+    done
+    sleep 2
+fi
+fi
+grp prev
+if [ "$GON" = 1 ]; then
 check "windows: tiled in Kiri mode" all_tiled
 check "windows: Kiri shortcuts work in Kiri mode" shortcuts_work
 
 echo "-- gesture previews on real windows: pinch-close, cancel, tiling"
+fi
 jsprobe() { # JS that sets `out`; prints it
     cat >"$HOME/pr.js" <<JS
 var out = "";
@@ -534,6 +601,7 @@ last = f[-1]
 print(len(f), round(dragj, 4), round(relj, 4), round(hand, 4), mono, last[2], last[3], last[1])
 PY
 }
+if [ "$GON" = 1 ]; then
 w Script-kiri gestureBinds "4+PinchIn=window-close
 4+SwipeLeft=window-tile-left
 4+SwipeRight=window-tile-right
@@ -596,6 +664,7 @@ check "tile-right: half the work area wide" python3 -I -c "assert abs($3 - $6 / 
 check "tile-right: against the right edge" python3 -I -c "assert abs(($2 + $3) - ($5 + $6)) <= 30, ($2, $3, $5, $6)"
 # the windows the later checks count on: the one that closed is replaced
 # (a Konsole can take longer than 4 s to show up on a busy machine: each one is waited for, up to 20 s, before the next is started)
+fi
 ensure_windows() {
     for _ in 1 2 3 4; do
         _n=$(act_info | cut -d' ' -f1)
@@ -608,6 +677,7 @@ ensure_windows() {
         done
     done
 }
+if [ "$GON" = 1 ]; then
 ensure_windows 3
 echo "-- previews of focus, column moves and hints; dialogs, maximized and full-screen windows, desktop switch, mirror, ring"
 w Script-kiri gestureBinds "4+PinchIn=window-close
@@ -619,6 +689,7 @@ w Script-kiri gestureBinds "4+PinchIn=window-close
 4+SwipeDown=focus-down"
 reload_swipe
 sleep 1
+fi
 vframes() { qdbus6 org.kde.KWin /KiriSwipe debugVisual "$1"; }
 live_swipe() { # fingers dx,dy count release pause: a swipe event by event, frames painted in between
     vframes true >/dev/null
@@ -649,6 +720,7 @@ PY
 # the active window's id, and every normal window's id left to right
 act_id() { jsprobe 'out = String(workspace.activeWindow.internalId);'; }
 order_now() { jsprobe 'out = workspace.windowList().filter(function (w) { return w.normalWindow; }).sort(function (a, b) { return a.frameGeometry.x - b.frameGeometry.x; }).map(function (w) { return String(w.internalId).substring(1, 5); }).join(",");'; }
+if [ "$GON" = 1 ]; then
 key kiri focus-left
 a0=$(act_id); o0=$(order_now)
 # column-move-right: cancel (below the threshold), then commit
@@ -686,6 +758,9 @@ sleep 1.2; vframes false >"$HOME/vf-hint.json"
 set -- $(vis_stats "$HOME/vf-hint.json")
 check "hint cancel: it fades away (last value 0, a cancel) and nothing ran" python3 -I -c "assert abs($5) < 0.01 and '$6' == 'k' and $1 > 4, ($1, $5, '$6')"
 check "hint commit: the action ran on release" eq "$(swf 4 '0,40@60;0,40@60;0,40@60;end' "d['fired']")" "['focus-down']"
+fi
+grp drag
+if [ "$GON" = 1 ]; then
 echo "-- window-drag: the window follows the fingers, dropped between columns or into a column; directional placement"
 w Script-kiri gestureBinds "4+Swipe=window-drag
 5+SwipeLeft=window-consume-or-expel-left
@@ -694,6 +769,7 @@ w Script-kiri gestureBinds "4+Swipe=window-drag
 5+SwipeDown=window-move-down"
 reload_swipe
 sleep 1
+fi
 geo_all() { jsprobe 'out = workspace.windowList().filter(function (w) { return w.normalWindow; }).map(function (w) { var g = w.frameGeometry; return [String(w.internalId).substring(1, 5), Math.round(g.x), Math.round(g.y), Math.round(g.width), Math.round(g.height)].join(" "); }).join(";");'; }
 geo_of() { echo "$1" | tr ';' '\n' | awk -v id="$2" '$1 == id { print $2, $3, $4, $5 }'; }
 act_short() { act_id | cut -c2-5; }
@@ -739,6 +815,7 @@ mono = all(mag(b) <= mag(a) + 1.5 for a, b in zip(rel, rel[1:]))
 print(len(f), round(hand, 1), 1 if mono else 0, round(mag(rel[-1]), 1))
 PY
 }
+if [ "$GON" = 1 ]; then
 ensure_windows 3
 key kiri focus-right; key kiri focus-right
 o0=$(order_now)
@@ -791,6 +868,7 @@ set -- $(drag_stats "$HOME/vf-drag.json")
 echo "   drag frames=$1 handoff=$2 px monotonic=$3 final=$4 px"
 check "drag: the window was painted under the fingers and springs to its place (frames, handoff <= 60 px, only closer, ends at 0)" python3 -I -c "assert $1 > 10 and $2 <= 60 and $3 == 1 and $4 < 1.5, ($1, $2, $3, $4)"
 # 4. directional placement: the window now is the lower one of a stack
+fi
 gest5() { # dx,dy count release pause
     vframes true >/dev/null
     gest swipe begin 5 ""
@@ -800,6 +878,7 @@ gest5() { # dx,dy count release pause
     sleep 1.5
 }
 same_column() { set -- $(geo_of "$(geo_all)" "$i3") $(geo_of "$(geo_all)" "$i2"); python3 -I -c "print('same' if abs($1 - $5) <= 3 else 'apart')"; }
+if [ "$GON" = 1 ]; then
 g2=$(geo_all)
 check "directional: the window is stacked under the second one to begin with" eq "$(same_column)" same
 gest5 "10,0" 5 end 0.3
@@ -835,8 +914,10 @@ r = {k: [int(v) for v in x.split()] for k, x in (e.split(' ', 1) for e in '$(geo
 assert r['$i3'][1] > r['$i2'][1], r"
 check "move down: smooth (no frame jumps: drag <= 0.16, release <= 0.25, handoff <= 0.12, ends at 0)" python3 -I -c "assert $2 <= 0.16 and $3 <= 0.25 and $4 <= 0.12 and abs($5) < 0.01, ($2, $3, $4, $5)"
 echo "-- window-drag: a floating window is painted from the first frame and dropped where it was carried; edge dwell; overview"
+fi
 win_desk() { jsprobe 'var d = workspace.activeWindow.desktops; out = d.length ? d[0].x11DesktopNumber : 0;'; }
 cur_desk() { jsprobe 'out = workspace.currentDesktop.x11DesktopNumber;'; }
+if [ "$GON" = 1 ]; then
 key kiri window-toggle-floating
 check "drag floating: the window floats" eq "$(act_info | cut -d' ' -f4)" 0
 fg0=$(geo_all)
@@ -908,9 +989,11 @@ reload_swipe
 qdbus6 org.kde.KWin /Effects org.kde.kwin.Effects.unloadEffect kiri_desktop_switch >/dev/null 2>&1
 qdbus6 org.kde.KWin /Effects org.kde.kwin.Effects.loadEffect kiri_desktop_switch >/dev/null 2>&1
 wait_effect kiri_desktop_switch; sleep 1
+fi
 three() { # dy: a 3-finger vertical swipe, five events 50 ms apart
     gest swipe begin 3 ""; for _i in 1 2 3 4 5; do gest swipe update 3 "0,$1"; sleep 0.05; done; gest swipe end 3 ""
 }
+if [ "$GON" = 1 ]; then
 cd0=$(cur_desk)
 sleep 0.6
 for _dy in -30 30; do
@@ -997,7 +1080,9 @@ d3=$(win_desk)
 echo "   overview drag: desktop $d2 -> $d3"
 check "overview drag: dropped on a lower desktop row, the window moved to that desktop" python3 -I -c "assert $d3 > $d2, ($d2, $d3)"
 # overview two-finger touchpad scroll: the axis is chosen after a few px of travel, so a horizontal swipe whose first event has a little y still scrolls the view
+fi
 ovs() { qdbus6 org.kde.KWin /KiriOverview org.kde.kiri.Overview.debugScroll "$1" "$2"; }
+if [ "$GON" = 1 ]; then
 dsc0=$(cur_desk)
 key kiri overview
 sleep 2
@@ -1025,6 +1110,9 @@ w Script-kiri gestureBinds "4+PinchIn=window-close
 4+SwipeDown=focus-down"
 reload_swipe
 sleep 1
+fi
+grp blur
+if [ "$GON" = 1 ]; then
 echo "-- overview backdrop blur: the blurred wallpaper follows a wallpaper that changes while the overview opens"
 # a layer-shell wallpaper whose colour is the first line of $HOME/wp.color (read every 100 ms), and a screenshot taken over
 # KWin's ScreenShot2 D-Bus interface by a pure python D-Bus client (no python-gi: the Kubuntu image has none)
@@ -1088,7 +1176,9 @@ stride = len(data) // H
 o = y * stride + x * 4
 print(data[o + 1])
 PY
+fi
 shot_g() { python3 -I "$HOME/shot.py" "$1" "$2" 2>/dev/null; }
+if [ "$GON" = 1 ]; then
 echo '#00ff00' >"$HOME/wp.color"
 QML_XHR_ALLOW_FILE_READ=1 WAYLAND_DISPLAY=$WAYLAND_DISPLAY QT_QPA_PLATFORM=wayland QT_WAYLAND_SHELL_INTEGRATION=layer-shell /usr/lib/qt6/bin/qml "$HOME/wp.qml" "$HOME/wp.color" >"$HOME/wp.log" 2>&1 &
 wp_pid=$!
@@ -1121,6 +1211,9 @@ fi
 kill $wp_pid 2>/dev/null
 qdbus6 org.kde.KWin /KiriOverview org.kde.kiri.Overview.setStyle '{"overviewBackdropBlur":false}' >/dev/null
 sleep 1
+fi
+grp warm
+if [ "$GON" = 1 ]; then
 echo "-- overview: a window that appeared since the warm-up has its tile built before the next opening shows"
 # a magenta window with something moving in it (a stand-in for a video). The effect builds the tile of a new window on idle a couple of
 # seconds after it appeared, and an opening that comes sooner builds it first, before the first frame: either way the number of tiles
@@ -1135,7 +1228,9 @@ Window {
     }
 }
 QML
+fi
 warmed() { qdbus6 org.kde.KWin /KiriOverview org.kde.kiri.Overview.debugWarmed 2>/dev/null; }
+if [ "$GON" = 1 ]; then
 key kiri overview-close; sleep 2
 for mag_delay in 0.4 4; do
     warm0=$(warmed)
@@ -1156,6 +1251,25 @@ for mag_delay in 0.4 4; do
     kill $mag_pid 2>/dev/null; sleep 1
 done
 sleep 1
+fi
+prep_std_binds() { # the gesture binds the sequential run has from the tabs group on (ring, fs, gtime and out count on them)
+    w Script-kiri gestureBinds "4+PinchIn=window-close
+5+SwipeLeft=focus-left
+5+SwipeRight=focus-right
+5+SwipeUp=column-move-left
+5+SwipeDown=column-move-right
+4+SwipeDown=focus-down"
+    reload_swipe
+    sleep 1
+}
+prep_ring() { prep_std_binds; }
+prep_out() { prep_std_binds; }
+prep_tabs() { # the tabs checks need a column of two windows (the drag section leaves it so): stack the active one onto its neighbour
+    ensure_windows 3
+    [ "$(jsprobe 'var a = workspace.activeWindow; out = workspace.windowList().filter(function (w) { return w.normalWindow && w !== a && Math.abs(w.frameGeometry.x - a.frameGeometry.x) < 4; }).length;')" -gt 0 ] 2>/dev/null || { key kiri window-consume-or-expel-left; sleep 1; }
+}
+grp tabs
+if [ "$GON" = 1 ]; then
 echo "-- tabs by gesture: Meta+3+SwipeUp/Down switch the shown tab of a tabbed column"
 w Script-kiri gestureBinds "Meta+3+SwipeUp=focus-window-up-or-bottom
 Meta+3+SwipeDown=focus-window-down-or-top
@@ -1217,10 +1331,14 @@ kwriteconfig6 --file kglobalshortcutsrc --group ksmserver --key "Lock Session" "
 _id=$(qdbus6 org.kde.KWin /Scripting org.kde.kwin.Scripting.loadScript "$HOME/launcher.js" kiri-test-launcher)
 qdbus6 org.kde.KWin /Scripting/Script$_id org.kde.kwin.Script.run >/dev/null
 sleep 2
+fi
 fkey() { qdbus6 org.kde.KWin /KiriSwipe org.kde.kwin.KWin.SwipeEffect.debugKey "$@" >/dev/null; sleep 0.2; } # Qt key, down (true) or up, modifiers held
+if [ "$GON" = 1 ]; then
 KMETA=16777250; MMETA=268435456; KV=86; KQ=81
+fi
 ov_open() { [ "$(qdbus6 org.kde.KWin /KiriOverview org.kde.kiri.Overview.debugOpen)" = true ]; }
 launcher_count() { sleep 1; grep -c LAUNCHER "$HOME/lm.out"; }
+if [ "$GON" = 1 ]; then
 timeout 300 dbus-monitor "interface='org.kiri.Probe'" >"$HOME/lm.out" 2>&1 &
 lm_mon=$!
 sleep 1
@@ -1267,7 +1385,9 @@ check "overview closed: Meta+V toggles floating again" test "$(act_info | cut -d
 fkey $KV true $MMETA; fkey $KV false $MMETA
 check "overview closed: ... and back" eq "$(act_info | cut -d' ' -f4)" "$fl0"
 # keys of the session, audio and media still reach the global shortcuts with the overview open; everything else stays blocked
+fi
 count_of() { sleep 1; grep -c "$1" "$HOME/lm.out"; }
+if [ "$GON" = 1 ]; then
 KVOL=16777330; KF11=16777274; KF12=16777275; XVOL=269025043
 v0=$(count_of VOLUME); k0=$(count_of LOCK); o0=$(count_of OTHER)
 key kiri overview-open; sleep 2
@@ -1304,6 +1424,8 @@ w Script-kiri gestureBinds "4+PinchIn=window-close
 4+SwipeDown=focus-down"
 reload_swipe
 sleep 1
+fi
+grp ring
 # the ring is where the window is painted during a preview (kiri_decorations draws it with the same paint data)
 ring_check() { # the ring rect of the active window against the rect the preview paints it at
     _info=$(jsprobe 'var a = workspace.activeWindow; var g = a.frameGeometry; out = [String(a.internalId), g.x, g.y, g.width, g.height].join(" ");')
@@ -1321,6 +1443,7 @@ print("   ring", [round(v, 1) for v in ring], "visual", [round(v, 1) for v in wa
 assert all(abs(a - b) <= 2.0 for a, b in zip(ring, want)), (ring, want)
 PY
 }
+if [ "$GON" = 1 ]; then
 live_pinch 0.8 none 0.5
 sleep 0.5
 mframes false >"$HOME/fr-ring.json"
@@ -1359,6 +1482,9 @@ assert min(v['kiri-tparent'] for v in both) < 0.95
 live_pinch 0.65 end 0.05
 sleep 2
 check "dialog: committing closes the window and its dialog" eq "$(jsprobe 'out = String(workspace.windowList().filter(function (w) { return String(w.caption).indexOf("kiri-t") >= 0; }).length);')" 0
+fi
+grp fs
+if [ "$GON" = 1 ]; then
 ensure_windows 3
 # maximized: previews like any window; full-screen: no preview, the action runs on release
 jsprobe 'workspace.activeWindow.setMaximize(true, true); out = "ok";' >/dev/null; sleep 1.5
@@ -1376,13 +1502,17 @@ Window { visible: true; visibility: Window.FullScreen; title: "kiri-fs"; color: 
 QML
 WAYLAND_DISPLAY=$WAYLAND_DISPLAY QT_QPA_PLATFORM=wayland /usr/lib/qt6/bin/qml "$HOME/fs.qml" >/dev/null 2>&1 &
 sleep 5
+fi
 win_count() { jsprobe 'out = String(workspace.windowList().filter(function (w) { return w.normalWindow; }).length);'; }
+if [ "$GON" = 1 ]; then
 check "full-screen: a client's full-screen window is the active one" eq "$(jsprobe 'var a = workspace.activeWindow; out = String(a.fullScreen) + " " + String(a.caption);')" "true kiri-fs"
 n_fs=$(win_count)
 live_pinch 0.65 end 0.05
 sleep 1.5
 mframes false >"$HOME/fr-fs.json"
+fi
 pframes() { python3 -I -c "import json;print(sum(1 for f in json.load(open('$1')) if f[1] in 'dck'))"; }
+if [ "$GON" = 1 ]; then
 check "full-screen: no preview is painted (only the close animation, after the release)" eq "$(pframes "$HOME/fr-fs.json")" 0
 check "full-screen: the action still runs on release (the window closed)" eq "$(win_count)" "$((n_fs - 1))"
 ensure_windows 3
@@ -1407,11 +1537,15 @@ check "mirror effect loaded: a cancelled preview still springs back to identity"
 check "mirror effect loaded: KWin is alive" qdbus6 org.kde.KWin /KWin org.kde.KWin.supportInformation
 qdbus6 org.kde.KWin /Effects org.kde.kwin.Effects.unloadEffect kiri_mirror >/dev/null 2>&1
 # the springs are the user's own animation settings: a slowdown stretches the way back, animations off take the preview away
+fi
 kframes() { python3 -I -c "import json;print(sum(1 for f in json.load(open('$1')) if f[1] == 'k'))"; }
+if [ "$GON" = 1 ]; then
 live_pinch 0.8 end 0.2
 sleep 1.5
 mframes false >"$HOME/fr-k1.json"
+fi
 reload_fx() { for _e in kiri_swipe kiri_motion; do qdbus6 org.kde.KWin /Effects org.kde.kwin.Effects.unloadEffect $_e >/dev/null 2>&1; qdbus6 org.kde.KWin /Effects org.kde.kwin.Effects.loadEffect $_e >/dev/null 2>&1; wait_effect $_e; done; sleep 2; }
+if [ "$GON" = 1 ]; then
 w Script-kiri animationsSlowdown 4
 reload_fx
 live_pinch 0.8 end 0.2
@@ -1427,6 +1561,8 @@ sleep 1.5
 mframes false >"$HOME/fr-off.json"
 check "animation settings: with animations off the gesture's preview is painted all the same" python3 -I -c "assert $(pframes "$HOME/fr-off.json") > 8"
 check "animation settings: ... and the action still runs on release" eq "$(win_count)" "$((n_off - 1))"
+fi
+grp gtime
 # a gesture feels the same with the animations on or off: the release (the way back after a cancelled preview, the horizontal
 # swipe's settle, the overview's open and close after the fingers lift) lasts as long, with the off switch and with KWin's
 # animation speed at instant (AnimationDurationFactor=0)
@@ -1437,9 +1573,12 @@ f = [x for x in json.load(open('$1')) if x[1] in '$2']
 print(round((f[-1][0] - f[0][0]) * 1000) if len(f) > 1 else 0)"
 }
 same_ms() { python3 -I -c "a, b = $1, $2; assert a > 150 and abs(a - b) <= max(120, 0.25 * a), (a, b)"; }
+if [ "$GON" = 1 ]; then
 w Script-kiri animationsOff false
 reload_fx
+fi
 gest_pinch_ms() { live_pinch 0.8 end 0.2; sleep 1.8; mframes false >"$HOME/fr-g.json"; rel_ms "$HOME/fr-g.json" k; }
+if [ "$GON" = 1 ]; then
 g_on=$(gest_pinch_ms)
 w Script-kiri animationsOff true
 reload_fx
@@ -1465,6 +1604,7 @@ w Script-kiri gestureBinds "3+SwipeHorizontal=view-scroll
 reload_swipe
 reconf_all
 qdbus6 org.kde.KWin /Effects org.kde.kwin.Effects.loadEffect kiri_desktop_switch >/dev/null 2>&1; wait_effect kiri_desktop_switch
+fi
 go_desk() { qdbus6 org.kde.KWin /KWin org.kde.KWin.setCurrentDesktop "$1" >/dev/null 2>&1; }
 variant() { # on|off|zero
     w Script-kiri animationsOff false
@@ -1527,6 +1667,7 @@ ws_trace() { # label: the 3-finger vertical swipe switches the desktop
     qdbus6 org.kde.KWin /KiriDesktopSwitch debugPositionTrace false >"$HOME/ws-$1.json"
     go_desk 1; sleep 3
 }
+if [ "$GON" = 1 ]; then
 w Script-kiri gestureBinds "5+SwipeDown=column-move-right
 5+SwipeUp=column-move-left
 3+SwipeHorizontal=view-scroll
@@ -1534,6 +1675,7 @@ w Script-kiri gestureBinds "5+SwipeDown=column-move-right
 4+SwipeVertical=overview"
 reload_swipe
 _sd=14
+fi
 slide_trace() { # label: a committed column move (the preview's release, and the real windows moving after it)
     _d=$_sd; _sd=$((0 - _sd)) # right, then left: the second brings the columns back
     vframes true >/dev/null
@@ -1546,6 +1688,7 @@ import json, sys
 f = [[x[0] * 1000, abs(x[4])] for x in json.load(sys.stdin) if x[1] in 'ck']
 json.dump(f, open('$HOME/sl-$1.json', 'w'))"
 }
+if [ "$GON" = 1 ]; then
 ws_trace warm # the first 3-finger vertical swipe after the effect was loaded is only a warm-up
 for _v in on off zero; do
     variant $_v
@@ -1561,7 +1704,9 @@ variant on
 w Script-kiri gestureBinds "$binds_before"
 reload_swipe
 # the settings page sends no kconfig notification, only reconfigureEffect: the overview has to pick the setting up from that
+fi
 reconf_ov() { qdbus6 org.kde.KWin /Effects org.kde.kwin.Effects.reconfigureEffect kiri_overview >/dev/null 2>&1; sleep 1; }
+if [ "$GON" = 1 ]; then
 w Script-kiri animationsOff true
 reconf_ov
 check "animation settings: the overview takes animations off on the settings page's reconfigure" eq "$(qdbus6 org.kde.KWin /KiriOverview org.kde.kiri.Overview.debugTimeFactor)" 0
@@ -1571,9 +1716,13 @@ reconf_ov
 check "animation settings: ... and a slowdown of 4 stretches its time 4 times" eq "$(qdbus6 org.kde.KWin /KiriOverview org.kde.kiri.Overview.debugTimeFactor)" 4
 # every effect has a setting right after it was changed: with or without the settings page's reconfigure (the effects also notice
 # kwinrc changing by themselves), for each of the seven animations and every kind of setting; and the animations end where they should
+fi
+grp anim
+if [ "$GON" = 1 ]; then
 echo "-- animation settings: all effects, all animations"
 w Script-kiri animationsSlowdown 1
 anim_objs="/KiriDecorations /KiriMotion /KiriSwipe /KiriOverview /KiriDesktopSwitch"
+fi
 reconf_all() { for _e in kiri_decorations kiri_motion kiri_swipe kiri_overview kiri_desktop_switch; do qdbus6 org.kde.KWin /Effects org.kde.kwin.Effects.reconfigureEffect $_e >/dev/null 2>&1; done; sleep 0.3; }
 anim_has() { # key text: every effect reports the text for the key
     for _o in $anim_objs; do
@@ -1587,6 +1736,7 @@ time_is() { # factor: every effect has this time factor
         [ "$_got" = "$1" ] || { echo "   $_o has time factor [$_got], want [$1]" >&2; return 1; }
     done
 }
+if [ "$GON" = 1 ]; then
 for _eff in kiri_decorations kiri_motion kiri_swipe kiri_overview kiri_desktop_switch; do wait_effect $_eff; done
 anim_texts="off|linear 300|ease-out-quad 120|ease-out-cubic 250|ease-out-expo 150|cubic-bezier 400 0.25 0.1 0.25 1|spring 0.4 600 0.0001|spring 1 800 0.0001|spring 3 1000 0.0001"
 for _key in animWindowOpen animWindowClose animWindowMovement animWindowResize animHorizontalViewMovement animWorkspaceSwitch animOverviewOpenClose; do
@@ -1616,10 +1766,12 @@ sed -i '/^anim[A-Z]/d' "$HOME/.config/kwinrc"; reconf_all
 check "animation settings: the defaults are back" anim_has animWindowOpen "ease-out-expo 150"
 # the desktop switch ends on the desktop, whatever its setting; with `off` there is not a single frame in between
 qdbus6 org.kde.KWin /Effects org.kde.kwin.Effects.loadEffect kiri_desktop_switch >/dev/null 2>&1; wait_effect kiri_desktop_switch
+fi
 dpos() { qdbus6 org.kde.KWin /KiriDesktopSwitch debugPosition; }
 go_desk() { qdbus6 org.kde.KWin /KWin org.kde.KWin.setCurrentDesktop "$1" >/dev/null 2>&1; }
 moving() { [ "$1" != idle ] && ! integral "$1"; }
 integral() { case "$1" in idle) true ;; *) python3 -I -c "import sys; a = '$1'.split(); sys.exit(0 if all(abs(float(v) - round(float(v))) < 1e-3 for v in a) else 1)" ;; esac; }
+if [ "$GON" = 1 ]; then
 go_desk 1; sleep 1
 for _text in "off" "linear 3000" "ease-out-expo 600" "spring 0.4 600 0.0001" "spring 3 1000 0.0001"; do
     w Script-kiri animWorkspaceSwitch "$_text"; reconf_all
@@ -1658,7 +1810,9 @@ else
 fi
 ensure_windows 3
 # window animations end, and ones that are running when the animations are turned off end at once (they used to stand still for good)
+fi
 mbusy() { qdbus6 org.kde.KWin /KiriMotion debugBusy; }
+if [ "$GON" = 1 ]; then
 ensure_windows 3
 for _text in "off" "linear 300" "ease-out-quad 150" "spring 0.4 600 0.0001" "spring 3 1000 0.0001"; do
     w Script-kiri animWindowClose "$_text"; reconf_all
@@ -1683,6 +1837,9 @@ w Script-kiri animationsOff false
 sed -i '/^animationsOff=/d; /^animationsSlowdown=/d; /^anim[A-Z]/d' "$HOME/.config/kwinrc"
 reload_fx
 ensure_windows 3
+fi
+grp out
+if [ "$GON" = 1 ]; then
 # two outputs at a fractional scale (the nested KWin restarts with them; the windows are opened again)
 stop_kwin
 KWIN_EXTRA="--output-count 2 --scale 1.5"; start_kwin
@@ -1712,6 +1869,7 @@ check "two outputs, scale 1.5: a committed pinch closes that window" eq "$(win_c
 ensure_windows 4
 # new windows open on the focused output (niri), so which output has them is set here: all on the first, one moved to the second
 mf_edge=$(jsprobe 'out = String(workspace.screens[0].geometry.x + workspace.screens[0].geometry.width);')
+fi
 mf_empty_second() { # every window onto the first output, the focus on one of them
     for _i in 1 2 3 4 5 6 7 8; do
         [ "$(jsprobe 'out = String(workspace.windowList().filter(function (w) { return w.normalWindow && w.frameGeometry.x >= '$mf_edge' && w.frameGeometry.y < 1000; }).length);')" = 0 ] && break
@@ -1719,14 +1877,17 @@ mf_empty_second() { # every window onto the first output, the focus on one of th
         key kiri column-move-to-monitor-left
     done
 }
+if [ "$GON" = 1 ]; then
 mf_empty_second
 key kiri column-move-to-monitor-right
 key kiri focus-monitor-left
 for _i in 1 2 3; do key kiri column-width-increase; key kiri focus-left; done
 sleep 1
+fi
 oh_probe() {
     echo $(jsprobe 'var e = workspace.screens[0].geometry.x + workspace.screens[0].geometry.width, over = null, vis = null; workspace.windowList().filter(function (w) { return w.normalWindow && w.frameGeometry.y < 500; }).forEach(function (w) { var g = w.frameGeometry; if (g.x < e && g.x + g.width > e) { over = w; } else if (g.x >= e) { vis = w; } }); out = over && vis ? [String(over.internalId), String(vis.internalId), e, vis.frameGeometry.x].join(" ") : "none";')
 }
+if [ "$GON" = 1 ]; then
 oh=$(oh_probe)
 set -- $oh
 oh_over=$1; oh_vis=$2; oh_edge=$3; oh_visx=$4
@@ -1744,7 +1905,9 @@ check "reload: and back again" eq "$(geo_all)" "$rl_before"
 w Windows FocusPolicy ClickToFocus; w Script-kiri focusFollowsMouse false
 qdbus6 org.kde.KWin /KWin org.kde.KWin.reconfigure >/dev/null 2>&1; sleep 3
 # two warps: the first one can start window activation (focus follows mouse), which makes KWin look the pointer focus up again
+fi
 pfocus() { qdbus6 org.kde.KWin /KiriDecorations warpPointer "$1,300" >/dev/null 2>&1; sleep 0.7; qdbus6 org.kde.KWin /KiriDecorations warpPointer "$1,301" >/dev/null 2>&1; sleep 0.3; qdbus6 org.kde.KWin /KiriDecorations pointerFocus; }
+if [ "$GON" = 1 ]; then
 set -- $(oh_probe)
 oh_over=$1; oh_vis=$2; oh_edge=$3; oh_visx=$4
 # the control first: with no clip known to the effect, KWin's own hit test gives the overhang the pointer (so the checks can fail);
@@ -1769,6 +1932,7 @@ echo "-- monitor focus: the pointer alone, then a click"
 w Windows FocusPolicy ClickToFocus; w Script-kiri focusFollowsMouse false
 qdbus6 org.kde.KWin /KWin org.kde.KWin.reconfigure >/dev/null 2>&1; sleep 3
 mf_empty_second
+fi
 mf_pointer_second() { qdbus6 org.kde.KWin /KiriDecorations warpPointer "$((mf_edge + 300)),300" >/dev/null 2>&1; sleep 1; }
 mf_new_window() { # waits for one more window, prints the output (first/second) it was tiled on
     _n=$(win_count)
@@ -1776,6 +1940,7 @@ mf_new_window() { # waits for one more window, prints the output (first/second) 
     sleep 2
     jsprobe 'out = workspace.activeWindow && workspace.activeWindow.frameGeometry.x >= '$mf_edge' ? "second" : "first";'
 }
+if [ "$GON" = 1 ]; then
 mf_pointer_second
 check "monitor focus: the pointer is on the empty output and KWin's active output follows it" eq "$(jsprobe 'out = workspace.activeScreen === workspace.screens[1] ? "yes" : "no";')" yes
 check "monitor focus: a new window opens on the focused output, not on the one under the pointer" eq "$(mf_new_window)" first
@@ -1861,6 +2026,7 @@ if len(data) < stride * height or width < 20 or height < 20: sys.exit("bad image
 px = lambda x, y: ",".join(str(v) for v in data[y * stride + x * 4:y * stride + x * 4 + 3])
 print(px(4, 4), px(width - 5, height - 5), width, height)
 PY
+fi
 ov_corner() { python3 -I "$HOME/ovshot.py" "$1"; }
 ov_fills() { # the overview paints the far corner of the output like the near one (and not black)
     key kiri overview
@@ -1875,12 +2041,15 @@ import sys
 a=[int(v) for v in sys.argv[1].split(",")]; b=[int(v) for v in sys.argv[2].split(",")]
 sys.exit(0 if max(abs(x-y) for x,y in zip(a,b)) <= 12 else 1)' "$1" "$2"
 }
+if [ "$GON" = 1 ]; then
 _out1=$(jsprobe 'out = workspace.screens[workspace.screens.length - 1].name;')
 echo "   second output: [$_out1]"
 check "overview before a rotation: the overview of an output fills it" ov_fills "$_out1"
 # kscreen-doctor is a Wayland client: with the offscreen platform of this script it sees no outputs
+fi
 out_rot() { QT_QPA_PLATFORM=wayland WAYLAND_DISPLAY=$WAYLAND_DISPLAY timeout 20 kscreen-doctor "output.$_out1.rotation.$1" >/dev/null 2>&1; sleep 3; }
 out_wh() { jsprobe "var g = workspace.screens[workspace.screens.length - 1].geometry; out = g.width + \"x\" + g.height;"; }
+if [ "$GON" = 1 ]; then
 if ! command -v kscreen-doctor >/dev/null 2>&1; then
     echo "skip overview after a rotation: no kscreen-doctor here (the Kubuntu image has no libkscreen)"
 else
@@ -1894,12 +2063,17 @@ fi
 stop_kwin
 KWIN_EXTRA=; start_kwin
 sleep 4
+fi
+grp post
+if [ "$GON" = 1 ]; then
 ensure_windows 3
 check "tile: the live state is clear afterwards" eq "$(qdbus6 org.kde.KWin /KiriSwipe org.kde.kwin.KWin.SwipeEffect.debugLive | python3 -c 'import sys,json;print(json.load(sys.stdin)["on"])')" False
 w Script-kiri gestureBinds ""
 sed -i '/^gestureBinds=/d' "$HOME/.config/kwinrc"
 reload_swipe
+fi
 kwin_is_old() { [ "$(printf '%s\n6.7.0\n' "$(kwin_wayland --version | sed -n 's/^kwin[a-z_]* \([0-9][0-9.]*\).*/\1/p')" | sort -V | head -1)" != 6.7.0 ]; }
+if [ "$GON" = 1 ]; then
 for how in "toggle" "kiri" "kglobalaccel"; do
     # KWin 6.6 (Kubuntu 26.04) does not make a kglobalaccel component of kiri-mode.desktop in the nested session: skip that way back there
     if [ $how = kglobalaccel ] && kwin_is_old && ! qdbus6 org.kde.kglobalaccel /component/kiri_mode_desktop >/dev/null 2>&1; then
@@ -1920,7 +2094,9 @@ done
 echo "-- a script KWin lists as loaded that does not run is replaced"
 kiri-mode plasma --no-osd; sleep 2
 echo '// does nothing' >"$HOME/dead.js"
+fi
 dead_script() { _i=$(qdbus6 org.kde.KWin /Scripting org.kde.kwin.Scripting.loadScript "$HOME/dead.js" kiri); qdbus6 org.kde.KWin /Scripting/Script$_i org.kde.kwin.Script.run >/dev/null; }
+if [ "$GON" = 1 ]; then
 dead_script
 check "dead script: left behind in Plasma mode" script_on
 kiri-mode toggle --no-osd; sleep 4
@@ -1949,7 +2125,9 @@ echo "-- animations off: a new window is held until Kiri has placed it, it is ne
 w Script-kiri animationsOff true; qdbus6 org.kde.KWin /KWin org.kde.KWin.reconfigure >/dev/null 2>&1; sleep 3
 tr_n=$(grep -c "TRACE open-" "$HOME/kwin.log")
 WAYLAND_DISPLAY=$WAYLAND_DISPLAY QT_QPA_PLATFORM=wayland konsole --separate >/dev/null 2>&1 & sleep 6
+fi
 tr_size() { grep -o 'frame=.*' | grep -o '[0-9]*x[0-9]*' | tail -1; }
+if [ "$GON" = 1 ]; then
 tr_final=$(jsprobe 'var g = workspace.activeWindow.frameGeometry; out = Math.round(g.width) + "x" + Math.round(g.height);')
 check "animations off: the new window is held (TRACE open-hold)" sh -c "tail -n +$((tr_n + 1)) '$HOME/kwin.log' | grep -q 'TRACE open-hold'"
 check "animations off: it is released at the size Kiri tiled it to ($tr_final)" eq "$(tail -n +$((tr_n + 1)) "$HOME/kwin.log" | grep 'TRACE open-release' | tail -1 | tr_size)" "$tr_final"
@@ -1973,6 +2151,9 @@ check "restart kiri: slide unloaded" not_loaded slide
 check "restart kiri: values saved" eq "$(rk Kiri-mode focusPolicy)" FocusUnderMouse
 kiri-mode plasma --no-osd; sleep 1
 plasma_state "after restart"
+fi
+grp tail
+if [ "$GON" = 1 ]; then
 echo "-- uninstall"
 kiri-mode kiri --no-osd; sleep 1
 (cd "$repo" && sh tools/uninstall.sh --yes </dev/null >"$HOME/uninstall.log" 2>&1); tail -2 "$HOME/uninstall.log"
@@ -2005,7 +2186,9 @@ check "migrated: plasma restores focus policy" eq "$(rk Windows FocusPolicy)" Fo
 check "migrated: plasma restores rollover" eq "$(rk Windows RollOverDesktops)" true
 echo "-- settings backup: a script removal in System Settings loses [Script-kiri], install.sh brings it back"
 backup=$HOME/.config/kiri-settings-backup
+fi
 bk() { kreadconfig6 --file "$backup" --group Script-kiri --key "$1"; }
+if [ "$GON" = 1 ]; then
 kiri-mode kiri --no-osd; sleep 3
 w Script-kiri animationsSlowdown 2.5; w Script-kiri gestureScroll false
 qdbus6 org.kde.KWin /KWin org.kde.KWin.reconfigure >/dev/null 2>&1; sleep 3
@@ -2048,5 +2231,9 @@ fi
 (cd "$repo" && sh tools/uninstall.sh --yes --purge </dev/null >"$HOME/uninstall2.log" 2>&1)
 check "uninstall --purge: backup removed" test ! -e "$backup"
 stop_kwin
+fi
+grp end
+echo "shard ${KIRI_SHARD:-all}: $okc ok, $fail FAIL"
+cp "$HOME/kwin.log" "$repo/kwin-shard-${KIRI_SHARD:-all}.log" 2>/dev/null
 echo "failures: $fail"
 exit $fail
