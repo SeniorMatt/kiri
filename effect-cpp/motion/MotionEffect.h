@@ -33,6 +33,7 @@ struct WindowState
 {
     // move: the window is painted at its real place plus from * spring(1 -> 0), per axis
     QPointF moveFrom;
+    NiriAnim::Anim moveAnim, resizeAnim, openAnim, closeAnim; // made when each one started: a settings change does not jump a running one
     bool viewMove = false; // a pure horizontal move: niri's horizontal-view-movement, not window-movement
     double moveStart = 0; // seconds on the effect's clock
     bool moving = false;
@@ -96,7 +97,19 @@ public:
     // test hook: the painted state of the previewed (or closing) window, one entry per frame, as JSON; recording starts with
     // debugFrames(true) and is read and cleared with debugFrames(false)
 public Q_SLOTS:
+    // tools/test-mode.sh: the animation setting this effect has loaded (a kwinrc key such as animWindowOpen), and its time factor
+    Q_SCRIPTABLE QString debugAnim(const QString &key) { return NiriAnim::debugAnim(key); }
+    Q_SCRIPTABLE double debugTimeFactor() { return NiriAnim::timeFactor(); }
     Q_SCRIPTABLE QString debugFrames(bool start);
+    // how many windows are animating (move, resize, open, close) now, for tools/test-mode.sh
+    Q_SCRIPTABLE int debugBusy() const
+    {
+        int n = 0;
+        for (const WindowState &s : m_windows) {
+            n += (s.moving || s.resizing || s.openStart >= 0 || s.closeStart >= 0) ? 1 : 0;
+        }
+        return n;
+    }
 
 public:
     bool isActive() const override;
@@ -110,6 +123,7 @@ private:
     void onAboutToChange(KWin::EffectWindow *w);
     void onClosed(KWin::EffectWindow *w);
     void onAdded(KWin::EffectWindow *w);
+    void animSettingsChanged();
     void releaseOpen(KWin::EffectWindow *w, WindowState &s);
     bool eventFilter(QObject *watched, QEvent *event) override;
     void stopWindow(KWin::EffectWindow *w, WindowState &s);

@@ -186,6 +186,9 @@ public:
     bool blocksDirectScanout() const override;
 
 public Q_SLOTS:
+    // tools/test-mode.sh: the animation setting this effect has loaded (a kwinrc key such as animWindowOpen), and its time factor
+    Q_SCRIPTABLE QString debugAnim(const QString &key) { return NiriAnim::debugAnim(key); }
+    Q_SCRIPTABLE double debugTimeFactor() { return NiriAnim::timeFactor(); }
     Q_SCRIPTABLE void debugWheel(int i);
     Q_SCRIPTABLE void setTabGroups(const QString &json);
     // where Kiri wants windows painted while KWin's interactive resize owns their real position: {"{uuid}": [x, y]}

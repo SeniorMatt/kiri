@@ -65,12 +65,7 @@ static bool onShownDesktop(const KWin::EffectWindow *w)
 
 Effect::Effect()
 {
-    m_animWatch = NiriAnim::watch(this, [this] {
-        qCDebug(KIRI_MOTION) << "animations settings changed";
-        reconfigure(ReconfigureAll);
-        KWin::effects->addRepaintFull();
-    });
-    reconfigure(ReconfigureAll);
+    m_animWatch = NiriAnim::watch(this, [this] { animSettingsChanged(); });
     KiriDBus::registerObject(QStringLiteral("/KiriMotion"), this);
     KWin::effects->setProperty("kiriMotionObject", QVariant::fromValue<QObject *>(this));
     connect(KWin::effects, &KWin::EffectsHandler::windowAdded, this, &Effect::onAdded);
@@ -121,10 +116,70 @@ bool Effect::supported()
 
 void Effect::reconfigure(ReconfigureFlags)
 {
-    NiriAnim::load();
+    NiriAnim::reload(); // runs animSettingsChanged()
+}
+
+// Every reload of the settings (the one place, see AnimConfig.h) comes here: the animations that are running go on at the same
+// point of their own time when the speed changes, and end at once when the animations are turned off
+void Effect::animSettingsChanged()
+{
     const double factor = NiriAnim::timeFactor();
-    m_speed = factor > 0 ? 1.0 / factor : 0;
+    const double speed = factor > 0 ? 1.0 / factor : 0;
     qCDebug(KIRI_MOTION) << "animation time factor" << factor;
+    const double old = m_speed;
+    m_speed = speed;
+    if (speed == old) {
+        return;
+    }
+    const double t = now();
+    if (speed <= 0) {
+        // nothing runs without time: every window is at its place, a closing one is gone, an opening one is there
+        for (auto it = m_windows.begin(); it != m_windows.end(); ++it) {
+            WindowState &s = it.value();
+            KWin::EffectWindow *w = it.key();
+            stopWindow(w, s);
+            if (s.openStart >= 0) {
+                s.openStart = -1;
+                w->setData(KWin::WindowAddedGrabRole, QVariant());
+            }
+            if (s.closeStart >= 0) {
+                s.closeStart = -1;
+                s.closeSpring.reset();
+                s.zoomCenter.reset();
+                w->setData(KWin::WindowClosedGrabRole, QVariant());
+                s.deletedRef.reset();
+            }
+            if (s.openStart < 0 && s.closeStart < 0 && !s.openHold) {
+                s.itemEffect.reset();
+            }
+        }
+        if (m_preview.state != PreviewState::Off) {
+            stopPreview();
+        }
+    } else if (old > 0) {
+        // the same time into the animation as before: start * old = start' * new
+        const double k = old / speed;
+        auto rebase = [t, k](double &start) {
+            if (start >= 0) {
+                start = t - (t - start) * k;
+            }
+        };
+        for (auto it = m_windows.begin(); it != m_windows.end(); ++it) {
+            WindowState &s = it.value();
+            if (s.moving) {
+                rebase(s.moveStart);
+            }
+            if (s.resizing) {
+                rebase(s.resizeStart);
+            }
+            rebase(s.openStart);
+            rebase(s.closeStart);
+        }
+        if (m_preview.state == PreviewState::Commit || m_preview.state == PreviewState::Cancel) {
+            rebase(m_preview.since);
+        }
+    }
+    KWin::effects->addRepaintFull();
 }
 
 double Effect::now() const
@@ -387,6 +442,7 @@ void Effect::releaseOpen(KWin::EffectWindow *w, WindowState &s)
         KWin::effects->addRepaintFull();
         return;
     }
+    s.openAnim = NiriAnim::openAnim();
     s.openStart = now();
     KWin::effects->addRepaintFull();
 }
@@ -409,6 +465,7 @@ void Effect::onClosed(KWin::EffectWindow *w)
         return;
     }
     s.deletedRef.emplace(w);
+    s.closeAnim = NiriAnim::closeAnim();
     s.closeStart = now();
     if (inFamily(w)) {
         // the window (or a dialog of it) closes after a gesture's preview: the close goes on from where the preview is (value
@@ -444,7 +501,7 @@ QPointF Effect::moveOffset(const WindowState &s, double t) const
     if (!s.moving) {
         return QPointF();
     }
-    const double k = (s.viewMove ? NiriAnim::viewMoveSpring() : NiriAnim::moveSpring()).value((t - s.moveStart) * m_speed);
+    const double k = s.moveAnim.value((t - s.moveStart) * m_speed);
     return s.moveFrom * k - QPointF(0, s.parkLift);
 }
 
@@ -453,7 +510,7 @@ QSizeF Effect::paintedSize(const WindowState &s, const KWin::RectF &frame, doubl
     if (!s.resizing) {
         return frame.size();
     }
-    const double p = NiriAnim::resizeSpring().value((t - s.resizeStart) * m_speed);
+    const double p = s.resizeAnim.value((t - s.resizeStart) * m_speed);
     return QSizeF(std::max(1.0, s.sizeFrom.width() + (frame.width() - s.sizeFrom.width()) * p),
                   std::max(1.0, s.sizeFrom.height() + (frame.height() - s.sizeFrom.height()) * p));
 }
@@ -526,6 +583,11 @@ void Effect::onGeometryChanged(KWin::EffectWindow *w, const KWin::RectF &old)
 
     qCDebug(KIRI_MOTION) << "geometry" << w->caption() << old << "->" << frame << "snapshot" << s.snapshot;
     const QPointF offset = moveOffset(s, t);
+    // the speeds of what is on screen now, per second of animation time, so that the new animations go on at them
+    const QPointF moveSpeed = s.moving ? s.moveFrom * s.moveAnim.velocity((t - s.moveStart) * m_speed) : QPointF();
+    const QSizeF sizeSpeed = s.resizing ? QSizeF((old.size().width() - s.sizeFrom.width()) * s.resizeAnim.velocity((t - s.resizeStart) * m_speed),
+                                                 (old.size().height() - s.sizeFrom.height()) * s.resizeAnim.velocity((t - s.resizeStart) * m_speed))
+                                       : QSizeF();
     static const bool trace = qEnvironmentVariableIsSet("KIRI_MOTION_TRACE");
     if (trace) {
         qCWarning(KIRI_MOTION).nospace() << "TRACE retarget " << qint64(QDateTime::currentMSecsSinceEpoch()) << " " << w->caption() << " old=" << old << " new=" << frame
@@ -552,10 +614,15 @@ void Effect::onGeometryChanged(KWin::EffectWindow *w, const KWin::RectF &old)
     }
     // a move that is only horizontal and keeps the size is the view moving: horizontal-view-movement; any other is window-movement
     const bool horizontalOnly = parkMove || (std::fabs(old.y() - frame.y()) < 0.5 && old.size() == frame.size());
-    const NiriAnim::Anim &moveAnim = horizontalOnly ? NiriAnim::viewMoveSpring() : NiriAnim::moveSpring();
+    // (the offset shrinks from newOffset to 0 as a multiplier 1 -> 0: the speed handed on is the part of the old one along it)
+    const double along = newOffset.x() * newOffset.x() + newOffset.y() * newOffset.y();
+    const double moveV = along > 0 ? (moveSpeed.x() * newOffset.x() + moveSpeed.y() * newOffset.y()) / along : 0.0;
+    const NiriAnim::Spec &moveSpec = horizontalOnly ? NiriAnim::config().horizontalViewMovement : NiriAnim::config().windowMovement;
+    const NiriAnim::Anim moveAnim = moveSpec.makeOnClock(1.0, 0.0, moveV, NiriAnim::timeFactor());
     if ((std::fabs(newOffset.x()) >= 0.5 || std::fabs(newOffset.y()) >= 0.5) && !moveAnim.isOff()) {
         s.moving = true;
         s.viewMove = horizontalOnly;
+        s.moveAnim = moveAnim;
         s.moveFrom = newOffset;
         s.moveStart = t;
     } else {
@@ -573,6 +640,10 @@ void Effect::onGeometryChanged(KWin::EffectWindow *w, const KWin::RectF &old)
     } else if (change > ResizeThreshold && !NiriAnim::resizeSpring().isOff() && s.snapshot && (s.resizing || t - s.snapshotSince < SnapshotWait)) {
         // the picture was saved when the size was requested, with the old buffer attached: the buffer of the new size is not taken as the old picture (a client that
         // commits it before it has painted it, like Firefox, would show as a squashed black frame)
+        const double dw = frame.width() - visualSize.width(), dh = frame.height() - visualSize.height();
+        const double span = dw * dw + dh * dh;
+        const double resizeV = span > 0 ? (sizeSpeed.width() * dw + sizeSpeed.height() * dh) / span : 0.0;
+        s.resizeAnim = NiriAnim::config().windowResize.makeOnClock(0.0, 1.0, resizeV, NiriAnim::timeFactor());
         s.resizing = true;
         s.sizeFrom = visualSize;
         s.resizeStart = t;
@@ -663,7 +734,7 @@ KIRI_PAINT_RET Effect::paintWindow(const KWin::RenderTarget &renderTarget, const
     double zoom = 1;
     if (s.closeStart >= 0) {
         const double passed = (t - s.closeStart) * m_speed;
-        const double p = std::clamp(s.closeSpring ? s.closeSpring->value(passed) : NiriAnim::closeAnim().clampedValue(passed), 0.0, 1.0);
+        const double p = std::clamp(s.closeSpring ? s.closeSpring->value(passed) : s.closeAnim.clampedValue(passed), 0.0, 1.0);
         opacity = 1 - p;
         zoom = std::max((1 - p) / 5 + 0.8, 0.0);
         if (s.zoomCenter) {
@@ -686,8 +757,8 @@ KIRI_PAINT_RET Effect::paintWindow(const KWin::RenderTarget &renderTarget, const
         const double passed = (t - s.openStart) * m_speed;
         // niri fades in over the whole open animation, so a dark window over a bright wallpaper shows the wallpaper
         // through it for ~4 frames (a flash of its colour); the fade here is done after about one frame, the scale stays niri's
-        opacity = std::clamp(NiriAnim::openAnim().clampedValue(passed) * 2, 0.0, 1.0);
-        zoom = std::max(NiriAnim::openAnim().value(passed) / 2 + 0.5, 0.0);
+        opacity = std::clamp(s.openAnim.clampedValue(passed) * 2, 0.0, 1.0);
+        zoom = std::max(s.openAnim.value(passed) / 2 + 0.5, 0.0);
     }
     if (zoom != 1) {
         if (center) {
@@ -715,7 +786,7 @@ KIRI_PAINT_RET Effect::paintWindow(const KWin::RenderTarget &renderTarget, const
     data.setYTranslation(data.yTranslation() + y - frame.y());
     data.multiplyOpacity(opacity);
     if (s.snapshot) {
-        data.setCrossFadeProgress(s.resizing ? NiriAnim::resizeSpring().clampedValue((t - s.resizeStart) * m_speed) : 1.0);
+        data.setCrossFadeProgress(s.resizing ? s.resizeAnim.clampedValue((t - s.resizeStart) * m_speed) : 1.0);
     }
     return KWin::effects->paintWindow(renderTarget, viewport, w, mask, deviceRegion, data);
 }
@@ -727,11 +798,11 @@ void Effect::postPaintScreen()
     for (auto it = m_windows.begin(); it != m_windows.end();) {
         WindowState &s = *it;
         KWin::EffectWindow *w = it.key();
-        if (s.moving && (t - s.moveStart) * m_speed >= (s.viewMove ? NiriAnim::viewMoveSpring() : NiriAnim::moveSpring()).duration()) {
+        if (s.moving && (t - s.moveStart) * m_speed >= s.moveAnim.duration()) {
             s.moving = false;
             again = true;
         }
-        if (s.resizing && (t - s.resizeStart) * m_speed >= NiriAnim::resizeSpring().duration()) {
+        if (s.resizing && (t - s.resizeStart) * m_speed >= s.resizeAnim.duration()) {
             s.resizing = false;
             again = true;
             if (s.snapshot) {
@@ -744,7 +815,7 @@ void Effect::postPaintScreen()
             s.snapshot = false;
             again = true;
         }
-        if (s.openStart >= 0 && (t - s.openStart) * m_speed >= NiriAnim::openAnim().duration()) {
+        if (s.openStart >= 0 && (t - s.openStart) * m_speed >= s.openAnim.duration()) {
             s.openStart = -1;
             if (s.closeStart < 0) {
                 s.itemEffect.reset();
@@ -752,7 +823,7 @@ void Effect::postPaintScreen()
             w->setData(KWin::WindowAddedGrabRole, QVariant());
             again = true;
         }
-        if (s.closeStart >= 0 && (t - s.closeStart) * m_speed >= (s.closeSpring ? s.closeSpring->duration() : NiriAnim::closeAnim().duration())) {
+        if (s.closeStart >= 0 && (t - s.closeStart) * m_speed >= (s.closeSpring ? s.closeSpring->duration() : s.closeAnim.duration())) {
             s.closeStart = -1;
             s.closeSpring.reset();
             s.zoomCenter.reset();

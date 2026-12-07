@@ -54,6 +54,7 @@ public:
     static bool supported();
 
     void reconfigure(ReconfigureFlags flags) override;
+    void animSettingsChanged();
     bool isActive() const override;
     int requestedEffectChainPosition() const override;
     void prePaintScreen(ScreenPrePaintData &data KIRI_PT_DECL) override;
@@ -83,6 +84,9 @@ public:
     Qt::KeyboardModifiers currentMods() const;
 
 public Q_SLOTS:
+    // tools/test-mode.sh: the animation setting this effect has loaded (a kwinrc key such as animWindowOpen), and its time factor
+    Q_SCRIPTABLE QString debugAnim(const QString &key) { return NiriAnim::debugAnim(key); }
+    Q_SCRIPTABLE double debugTimeFactor() { return NiriAnim::timeFactor(); }
     // {"id":<swipe number>,"f":<fingers>,"phase":"i|p|h|v","end":<bool>,"ev":[[ms, dx or dy], ...]}; drains the queue.
     // i idle (no 3-finger swipe), p pending (axis not chosen yet), h horizontal, v vertical.
     Q_SCRIPTABLE QString poll();
@@ -181,6 +185,7 @@ private:
     QColor m_accent;
     double m_radius = 0.0;
     double m_speed = 1.0; // the animations' clock rate (1 / time factor)
+    bool m_speedOn = true; // false while the animations are off
     QString m_dbgDecision;
     QStringList m_recorded;
     bool m_recording = false;

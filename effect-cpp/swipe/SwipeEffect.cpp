@@ -60,7 +60,13 @@ static constexpr double HeldTimeout = 0.5;
 static constexpr double BridgeTimeout = 0.4;
 // how long a window takes to glide from where it was painted to where it belongs when that changes at once (the
 // script's begin arrives with other windows or another scale, or the swipe is given up)
-static constexpr double CatchUpTime = 0.2;
+static constexpr double CatchUpSeconds = 0.2;
+// the time a window takes to glide to where it belongs: scaled like every animation, and none when they are off
+static double catchUpTime()
+{
+    const double factor = NiriAnim::timeFactor();
+    return factor > 0 ? CatchUpSeconds * factor : 0.001;
+}
 
 static QString plainId(const QString &id)
 {
@@ -360,7 +366,7 @@ SwipeEffect::SwipeEffect()
     KiriDBus::registerObject(QStringLiteral("/KiriSwipe"), this);
     // kiri_overview asks where the picture is (viewState) so that its strip moves with the very same motion
     effects->setProperty("kiriSwipeObject", QVariant::fromValue<QObject *>(this));
-    m_animWatch = NiriAnim::watch(this, [this] { reconfigure(ReconfigureAll); });
+    m_animWatch = NiriAnim::watch(this, [this] { animSettingsChanged(); });
     input()->installInputEventSpy(this);
     m_filter = std::make_unique<PointerFilter>(this);
     input()->installInputEventFilter(m_filter.get());
@@ -405,9 +411,9 @@ double SwipeEffect::glideValue(EffectWindow *w) const
     if (it == m_glide.constEnd()) {
         return 0.0;
     }
-    const double p = it->since < 0.0 ? 0.0 : std::clamp((m_frameTime - it->since) / CatchUpTime, 0.0, 1.0);
+    const double p = it->since < 0.0 ? 0.0 : std::clamp((m_frameTime - it->since) / catchUpTime(), 0.0, 1.0);
     const double h00 = 2 * p * p * p - 3 * p * p + 1, h10 = p * p * p - 2 * p * p + p, h01 = -2 * p * p * p + 3 * p * p;
-    return h00 * it->from + h10 * CatchUpTime * it->v0 + h01 * it->to;
+    return h00 * it->from + h10 * catchUpTime() * it->v0 + h01 * it->to;
 }
 
 double SwipeEffect::glideVelocity(EffectWindow *w) const
@@ -416,15 +422,15 @@ double SwipeEffect::glideVelocity(EffectWindow *w) const
     if (it == m_glide.constEnd() || it->since < 0.0) {
         return 0.0;
     }
-    const double p = std::clamp((m_frameTime - it->since) / CatchUpTime, 0.0, 1.0);
+    const double p = std::clamp((m_frameTime - it->since) / catchUpTime(), 0.0, 1.0);
     const double d00 = 6 * p * p - 6 * p, d10 = 3 * p * p - 4 * p + 1, d01 = -6 * p * p + 6 * p;
-    return (d00 * it->from + d10 * CatchUpTime * it->v0 + d01 * it->to) / CatchUpTime;
+    return (d00 * it->from + d10 * catchUpTime() * it->v0 + d01 * it->to) / catchUpTime();
 }
 
 bool SwipeEffect::glidesActive() const
 {
     for (auto it = m_glide.cbegin(); it != m_glide.cend(); ++it) {
-        if (it->since < 0.0 || m_frameTime - it->since < CatchUpTime) {
+        if (it->since < 0.0 || m_frameTime - it->since < catchUpTime()) {
             return true;
         }
     }
@@ -481,8 +487,31 @@ SwipeEffect::~SwipeEffect()
 
 void SwipeEffect::reconfigure(ReconfigureFlags)
 {
-    NiriAnim::load(); // niri's `animations` block
-    m_speed = NiriAnim::clockSpeed(NiriAnim::timeFactor());
+    NiriAnim::reload(); // niri's `animations` block; runs animSettingsChanged()
+}
+
+// every reload of the settings comes here (see AnimConfig.h): a preview that is running goes on at the same point of its own
+// time when the speed changes
+void SwipeEffect::animSettingsChanged()
+{
+    const double factor = NiriAnim::timeFactor();
+    const double speed = NiriAnim::clockSpeed(factor);
+    const double old = m_speed;
+    const bool wasOn = m_speedOn;
+    m_speed = speed;
+    m_speedOn = factor > 0;
+    if (wasOn && m_speedOn && speed != old) {
+        const double t = nowSeconds();
+        const double k = old / speed;
+        auto rebase = [t, k](double &since) { since = t - (t - since) * k; };
+        if (m_tile.state == Tile::State::Commit || m_tile.state == Tile::State::Cancel) {
+            rebase(m_tile.since);
+        }
+        if (m_drag.state == DragVis::State::Release) {
+            rebase(m_drag.since);
+        }
+    }
+    effects->addRepaintFull();
 }
 
 bool SwipeEffect::supported()
@@ -1708,7 +1737,7 @@ double SwipeEffect::windowOffset(EffectWindow *w) const
     const auto c = m_catch.constFind(w);
     if (c != m_catch.constEnd()) {
         // smoothstep: no step at its start or end, and at most 1.5 times the average speed in between
-        const double p = m_catchSince < 0.0 ? 0.0 : std::clamp((m_frameTime - m_catchSince) / CatchUpTime, 0.0, 1.0);
+        const double p = m_catchSince < 0.0 ? 0.0 : std::clamp((m_frameTime - m_catchSince) / catchUpTime(), 0.0, 1.0);
         offset += c.value() * (1.0 - p * p * (3.0 - 2.0 * p));
     }
     return offset;
@@ -1806,11 +1835,9 @@ bool SwipeEffect::command(const QString &json)
         qCDebug(KIRI_SWIPE) << "release" << std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
         // niri's horizontal-view-movement (a spring 1.0 / 800 / 0.0001 by default), slowed down or off like niri's clock
         // says
-        const double scale = NiriAnim::config().timeScale();
-        m_spring = NiriAnim::config().horizontalViewMovement.make(from, to, o.value(QStringLiteral("v")).toDouble(), scale > 0 ? 1.0 / scale : 1.0);
-        if (scale <= 0) {
-            m_spring = NiriAnim::Anim::off(to, to);
-        }
+        // (the time factor is KWin's animation speed times niri's slowdown, like for every other animation)
+        const double factor = NiriAnim::timeFactor();
+        m_spring = factor > 0 ? NiriAnim::config().horizontalViewMovement.make(from, to, o.value(QStringLiteral("v")).toDouble(), factor) : NiriAnim::Anim::off(to, to);
         m_springFrom = from;
         m_springTo = to;
         m_glide.clear();
@@ -1999,7 +2026,7 @@ void SwipeEffect::postPaintScreen()
         } else {
             stopVisual();
         }
-    } else if (m_visual == Visual::Fade && m_frameTime - m_catchSince >= CatchUpTime) {
+    } else if (m_visual == Visual::Fade && m_frameTime - m_catchSince >= catchUpTime()) {
         stopVisual(); // back where they are
     } else if (m_visual != Visual::Off) {
         effects->addRepaintFull();

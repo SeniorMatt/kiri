@@ -170,7 +170,7 @@ public:
     void reconfigure(ReconfigureFlags) override
     {
         loadHotCorner();
-        NiriAnim::load();
+        NiriAnim::reload();
     }
     void postPaintScreen() override;
     void prePaintWindow(RenderView *view, EffectWindow *w, WindowPrePaintData &data KIRI_PT_DECL) override;
@@ -201,6 +201,7 @@ public Q_SLOTS:
     Q_SCRIPTABLE QString debugState() { return m_styleSet ? QStringLiteral("style") : QStringLiteral("none"); }
     // the divisor of time the overview animates with now (0: animations off), for the tests of the settings
     Q_SCRIPTABLE double debugTimeFactor() { return NiriAnim::timeFactor(); }
+    Q_SCRIPTABLE QString debugAnim(const QString &key) { return NiriAnim::debugAnim(key); }
 
     // ---- from the QML scene
     // `output` is the name of the screen the overview scene belongs to; the events sent to the script carry it as "o"
@@ -356,6 +357,7 @@ private:
     void flushPointer();
     void pointerMoved(const QPointF &pos, const QPointF &, Qt::MouseButtons buttons, Qt::MouseButtons, Qt::KeyboardModifiers, Qt::KeyboardModifiers);
     KConfigWatcher::Ptr m_watcher;
+    KConfigWatcher::Ptr m_animWatch;
     KConfigWatcher::Ptr m_colorWatcher;
     // a focused game that grabs the keyboard (XGrabKeyboard, SDL, a shortcuts inhibitor) keeps KWin's global shortcuts from
     // firing; the keys it leaves over reach this filter, which opens the overview from them

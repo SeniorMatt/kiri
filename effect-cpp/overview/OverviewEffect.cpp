@@ -185,7 +185,7 @@ OverviewEffect::OverviewEffect()
     }
     m_accent = PlasmaAccent::load();
     loadHotCorner();
-    NiriAnim::load();
+    m_animWatch = NiriAnim::watch(this);
     // the Plasma accent can change at any time
     m_colorWatcher = KConfigWatcher::create(KSharedConfig::openConfig(QStringLiteral("kdeglobals")));
     connect(m_colorWatcher.data(), &KConfigWatcher::configChanged, this, [this](const KConfigGroup &group) {
@@ -201,7 +201,6 @@ OverviewEffect::OverviewEffect()
     connect(m_watcher.data(), &KConfigWatcher::configChanged, this, [this](const KConfigGroup &group) {
         if (group.name() == QLatin1String("Script-kiri") || group.name() == QLatin1String("Plugins")) {
             loadHotCorner();
-            NiriAnim::load();
         }
     });
     if (input()) {
@@ -630,7 +629,8 @@ void OverviewEffect::startProgress(double to, double velocity)
 void OverviewEffect::startWorkspace(Ws &ws, double to)
 {
     ws.target = to;
-    ws.spring = makeWorkspace(ws.index, to, 0);
+    // a new target while it moves carries the speed on
+    ws.spring = makeWorkspace(ws.index, to, ws.animating ? ws.spring.velocity(seconds(ws.start)) : 0.0);
     ws.start = animStart();
     ws.animating = true;
     effects->addRepaintFull();
@@ -995,7 +995,8 @@ void OverviewEffect::applyLayout(const QString &layout)
             } else if (std::abs(scroll - it->target) > 0.5) {
                 it->target = scroll;
                 if (!it->swiping) {
-                    it->spring = makeView(it->shown, scroll, 0);
+                    // a new target while it moves carries the speed on
+                    it->spring = makeView(it->shown, scroll, it->animating ? it->spring.velocity(seconds(it->start)) : 0.0);
                     it->start = animStart();
                     it->animating = true;
                 }

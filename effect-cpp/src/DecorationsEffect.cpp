@@ -1330,7 +1330,7 @@ void Effect::loadAccent()
 
 void Effect::loadSettings()
 {
-    NiriAnim::load();
+    NiriAnim::reload();
     auto config = KSharedConfig::openConfig(QStringLiteral("kwinrc"));
     config->reparseConfiguration();
     const bool enabled = config->group(QStringLiteral("Plugins")).readEntry("kiriEnabled", false);
