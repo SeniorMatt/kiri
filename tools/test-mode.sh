@@ -592,7 +592,19 @@ check "tile-right tiles a floating window" eq "$4" 1
 check "tile-right: half the work area wide" python3 -I -c "assert abs($3 - $6 / 2) <= $6 * 0.06, ($3, $6)"
 check "tile-right: against the right edge" python3 -I -c "assert abs(($2 + $3) - ($5 + $6)) <= 30, ($2, $3, $5, $6)"
 # the windows the later checks count on: the one that closed is replaced
-ensure_windows() { for _ in 1 2 3 4; do [ "$(act_info | cut -d' ' -f1)" -ge "${1:-3}" ] && return 0; WAYLAND_DISPLAY=$WAYLAND_DISPLAY QT_QPA_PLATFORM=wayland konsole --separate >/dev/null 2>&1 & sleep 4; done; }
+# (a Konsole can take longer than 4 s to show up on a busy machine: each one is waited for, up to 20 s, before the next is started)
+ensure_windows() {
+    for _ in 1 2 3 4; do
+        _n=$(act_info | cut -d' ' -f1)
+        [ "${_n:-0}" -ge "${1:-3}" ] && return 0
+        WAYLAND_DISPLAY=$WAYLAND_DISPLAY QT_QPA_PLATFORM=wayland konsole --separate >/dev/null 2>&1 &
+        for _w in $(seq 1 20); do
+            sleep 1
+            _m=$(act_info | cut -d' ' -f1)
+            [ "${_m:-0}" -gt "${_n:-0}" ] && break
+        done
+    done
+}
 ensure_windows 3
 echo "-- previews of focus, column moves and hints; dialogs, maximized and full-screen windows, desktop switch, mirror, ring"
 w Script-kiri gestureBinds "4+PinchIn=window-close
