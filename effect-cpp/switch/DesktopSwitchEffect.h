@@ -17,7 +17,6 @@
 // kwineffects
 #include "effect/effect.h"
 #include "effect/effectwindow.h"
-#include "SpringMotion.h"
 #include "input_event_spy.h"
 #include "../common/NiriSwipe.h"
 #include "../common/AnimConfig.h"
@@ -61,8 +60,6 @@ class DesktopSwitchScreen
 public:
     DesktopSwitchScreen(DesktopSwitchEffect *parent, LogicalOutput *screen);
     ~DesktopSwitchScreen();
-    void reconfigure();
-
     void prePaintScreen(ScreenPrePaintData &data KIRI_PT_DECL);
     void paintScreen();
     void postPaintScreen();
@@ -92,7 +89,7 @@ private:
     QPointF forcePositivePosition(QPointF p) const;
     void optimizePath();
 
-    void startAnimation(const QPointF &oldPos, VirtualDesktop *current, EffectWindow *movingWindow = nullptr);
+    void startAnimation(const QPointF &oldPos, const QPointF &velocity, VirtualDesktop *current, EffectWindow *movingWindow = nullptr);
     void prepareSwitching();
 
 private:
@@ -103,18 +100,19 @@ private:
     };
 
     State m_state = State::Inactive;
-    SpringMotion m_motionX;
-    SpringMotion m_motionY;
 
     // used when the desktop isn't desktopChanging(); desktops as a unit
     QPointF m_startPos;
     QPointF m_endPos;
 
     QPointF m_gesturePos;
-    NiriAnim::Anim m_niriSpring;
-    bool m_niriAnim = false;
-    double m_niriElapsed = 0.0;
-    double m_niriX = 0.0;
+    // the running animation (workspace-switch, whatever its kind), desktops as a unit; time is real seconds since it began
+    NiriAnim::Anim m_animX;
+    NiriAnim::Anim m_animY;
+    double m_animElapsed = 0.0;
+    // the speed (desktops per second of real time) of what is on screen now, for an animation that takes over
+    QPointF animVelocity() const;
+    NiriAnim::Anim makeAnim(double from, double to, double realVelocity) const;
     QPointF m_gestureBase;
 
     EffectWindow *m_movingWindow = nullptr;
@@ -177,6 +175,9 @@ public:
     bool slideBackground() const;
 
 public Q_SLOTS:
+    // tools/test-mode.sh: the animation setting this effect has loaded (a kwinrc key such as animWindowOpen), and its time factor
+    Q_SCRIPTABLE QString debugAnim(const QString &key) { return NiriAnim::debugAnim(key); }
+    Q_SCRIPTABLE double debugTimeFactor() { return NiriAnim::timeFactor(); }
     // debug interface (nested KWin has no touchpad): debugGesture, debugRelease and debugPosition drive the gesture by hand
     Q_SCRIPTABLE void debugGesture(double x, double y);
     Q_SCRIPTABLE void debugRelease();

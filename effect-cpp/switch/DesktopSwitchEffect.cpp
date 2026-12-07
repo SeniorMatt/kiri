@@ -51,7 +51,6 @@ DesktopSwitchScreen::DesktopSwitchScreen(DesktopSwitchEffect *parent, LogicalOut
     : m_parent(parent)
     , m_screen(screen)
 {
-    reconfigure();
 }
 
 DesktopSwitchEffect::DesktopSwitchEffect()
@@ -125,27 +124,11 @@ bool DesktopSwitchEffect::supported()
 
 void DesktopSwitchEffect::reconfigure(ReconfigureFlags)
 {
-    NiriAnim::load();
-    for (DesktopSwitchScreen &slideScreen : m_slideEffectScreens) {
-        slideScreen.reconfigure();
-    }
+    NiriAnim::reload();
 
     m_hGap = 0;
     m_vGap = 0;
     m_slideBackground = true;
-}
-
-void DesktopSwitchScreen::reconfigure()
-{
-    // niri's workspace-switch animation: by default a spring; an easing or `off` runs on the closed-form path
-    const qreal factor = std::max(NiriAnim::timeFactor(), 0.01);
-    const NiriAnim::Spec &spec = NiriAnim::config().workspaceSwitch;
-    const bool spring = spec.kind == NiriAnim::Spec::Kind::Spring;
-    const qreal springConstant = (spring ? spec.stiffness : NiriAnim::Defaults::workspaceStiffness) / (factor * factor);
-    const qreal dampingRatio = spring ? spec.damping : NiriAnim::Defaults::workspaceDamping;
-
-    m_motionX = SpringMotion(springConstant, dampingRatio);
-    m_motionY = SpringMotion(springConstant, dampingRatio);
 }
 
 inline Region buildClipRegion(const QPoint &pos, int w, int h)
@@ -194,16 +177,8 @@ void DesktopSwitchScreen::prePaintScreen(ScreenPrePaintData &data KIRI_PT_DECL)
     case State::ActiveAnimation: {
         const std::chrono::nanoseconds timeDelta = KIRI_TICK(m_clock, data);
 
-        if (m_niriAnim) {
-            m_niriElapsed += timeDelta.count() / 1e9;
-            m_paintCtx.position = visualPosition();
-            break;
-        }
-        m_motionX.advance(timeDelta);
-        m_motionY.advance(timeDelta);
-
-        const QSize virtualSpaceSize = effects->virtualScreenSize();
-        m_paintCtx.position = QPointF(m_motionX.position() / virtualSpaceSize.width(), m_motionY.position() / virtualSpaceSize.height());
+        m_animElapsed += timeDelta.count() / 1e9;
+        m_paintCtx.position = visualPosition();
         break;
     }
     case State::ActiveGesture:
@@ -403,9 +378,7 @@ void DesktopSwitchEffect::postPaintScreen()
 
 void DesktopSwitchScreen::postPaintScreen()
 {
-    if (m_state == State::ActiveAnimation && m_niriAnim && m_niriSpring.isDone(m_niriElapsed)) {
-        finishedSwitching();
-    } else if (m_state == State::ActiveAnimation && !m_niriAnim && !m_motionX.isMoving() && !m_motionY.isMoving()) {
+    if (m_state == State::ActiveAnimation && m_animX.isDone(m_animElapsed) && m_animY.isDone(m_animElapsed)) {
         finishedSwitching();
     }
 }
@@ -437,14 +410,13 @@ bool DesktopSwitchScreen::shouldElevate(const EffectWindow *w) const
  * Called AFTER the gesture is released.
  * Sets up animation to round off to the new current desktop.
  */
-void DesktopSwitchScreen::startAnimation(const QPointF &oldPos, VirtualDesktop *current, EffectWindow *movingWindow)
+void DesktopSwitchScreen::startAnimation(const QPointF &oldPos, const QPointF &velocity, VirtualDesktop *current, EffectWindow *movingWindow)
 {
     if (m_state == State::Inactive) {
         prepareSwitching();
     }
 
     m_state = State::ActiveAnimation;
-    m_niriAnim = false;
     m_movingWindow = movingWindow;
 
     m_startPos = oldPos;
@@ -453,44 +425,39 @@ void DesktopSwitchScreen::startAnimation(const QPointF &oldPos, VirtualDesktop *
         optimizePath();
     }
 
-    // niri's workspace-switch as an easing or `off`: the closed-form path, only along the rows
-    const NiriAnim::Spec &spec = NiriAnim::config().workspaceSwitch;
-    if (spec.kind != NiriAnim::Spec::Kind::Spring || NiriAnim::timeFactor() <= 0) {
-        const bool along = m_startPos.x() == m_endPos.x();
-        const double factor = std::max(NiriAnim::timeFactor(), 0.01);
-        const bool instant = spec.kind == NiriAnim::Spec::Kind::Off || !along || NiriAnim::timeFactor() <= 0;
-        m_niriSpring = instant ? NiriAnim::Anim::off(m_endPos.y(), m_endPos.y()) : spec.make(m_startPos.y(), m_endPos.y(), 0, factor);
-        m_niriElapsed = 0.0;
-        m_niriX = m_endPos.x();
-        m_niriAnim = true;
-        m_clock.reset();
-        effects->addRepaint(m_screen->geometry());
-        return;
-    }
-
-    const QSize virtualSpaceSize = effects->virtualScreenSize();
-    m_motionX.setAnchor(m_endPos.x() * virtualSpaceSize.width());
-    m_motionX.setPosition(m_startPos.x() * virtualSpaceSize.width());
-    m_motionY.setAnchor(m_endPos.y() * virtualSpaceSize.height());
-    m_motionY.setPosition(m_startPos.y() * virtualSpaceSize.height());
-    m_motionX.setVelocity(0);
-    m_motionY.setVelocity(0);
-    m_motionX.setEpsilon(0.0001 * virtualSpaceSize.width());
-    m_motionY.setEpsilon(0.0001 * virtualSpaceSize.height());
+    // niri's workspace-switch, whatever the setting is (spring, easing, off), carrying on at the speed of the animation it interrupts
+    m_animX = makeAnim(m_startPos.x(), m_endPos.x(), velocity.x());
+    m_animY = makeAnim(m_startPos.y(), m_endPos.y(), velocity.y());
+    m_animElapsed = 0.0;
     m_clock.reset();
 
     effects->addRepaint(m_screen->geometry());
+}
+
+NiriAnim::Anim DesktopSwitchScreen::makeAnim(double from, double to, double realVelocity) const
+{
+    // this effect's clock is real time: the animation is stretched by the time factor, and no time at all is immediate
+    const double factor = NiriAnim::timeFactor();
+    const NiriAnim::Spec &spec = NiriAnim::config().workspaceSwitch;
+    if (factor <= 0 || from == to) {
+        return NiriAnim::Anim::off(to, to);
+    }
+    return spec.make(from, to, realVelocity * factor, factor);
+}
+
+QPointF DesktopSwitchScreen::animVelocity() const
+{
+    if (m_state != State::ActiveAnimation) {
+        return QPointF();
+    }
+    return QPointF(m_animX.velocity(m_animElapsed), m_animY.velocity(m_animElapsed));
 }
 
 QPointF DesktopSwitchScreen::visualPosition() const
 {
     switch (m_state) {
     case State::ActiveAnimation: {
-        if (m_niriAnim) {
-            return QPointF(m_niriX, m_niriSpring.value(m_niriElapsed));
-        }
-        const QSize virtualSpaceSize = effects->virtualScreenSize();
-        return QPointF(m_motionX.position() / virtualSpaceSize.width(), m_motionY.position() / virtualSpaceSize.height());
+        return QPointF(m_animX.value(m_animElapsed), m_animY.value(m_animElapsed));
     }
     case State::ActiveGesture:
         return m_gesturePos;
@@ -604,6 +571,7 @@ void DesktopSwitchEffect::desktopChanged(VirtualDesktop *old, VirtualDesktop *cu
 void DesktopSwitchScreen::desktopChanged(VirtualDesktop *old, VirtualDesktop *current, EffectWindow *with)
 {
     QPointF previousPos;
+    QPointF velocity;
     switch (m_state) {
     case State::Inactive:
         previousPos = effects->desktopGridCoords(old);
@@ -611,6 +579,7 @@ void DesktopSwitchScreen::desktopChanged(VirtualDesktop *old, VirtualDesktop *cu
 
     case State::ActiveAnimation: {
         previousPos = visualPosition();
+        velocity = animVelocity();
         break;
     }
 
@@ -619,7 +588,7 @@ void DesktopSwitchScreen::desktopChanged(VirtualDesktop *old, VirtualDesktop *cu
         break;
     }
 
-    startAnimation(previousPos, current, with);
+    startAnimation(previousPos, velocity, current, with);
 }
 
 void DesktopSwitchEffect::desktopChanging(VirtualDesktop *old, QPointF desktopOffset, EffectWindow *with, LogicalOutput *output)
@@ -657,7 +626,6 @@ void DesktopSwitchScreen::desktopChanging(VirtualDesktop *old, QPointF desktopOf
         m_gestureBase = QPointF();
     }
     m_state = State::ActiveGesture;
-    m_niriAnim = false;
     m_movingWindow = with;
 
     m_gesturePos.setX(gridPos.x() + desktopOffset.x() + m_gestureBase.x());
@@ -714,7 +682,7 @@ void DesktopSwitchScreen::desktopChangingCancelled()
 {
     // only a gesture of ours can be cancelled: KWin sends the cancel at the end of every desktop swipe, also those it ignored
     if (m_state == State::ActiveGesture) {
-        startAnimation(m_gesturePos, kiriCurrentDesktop(m_screen), nullptr);
+        startAnimation(m_gesturePos, QPointF(), kiriCurrentDesktop(m_screen), nullptr);
     }
 }
 
@@ -862,7 +830,6 @@ void DesktopSwitchScreen::niriGesture(double row)
         prepareSwitching();
     }
     m_state = State::ActiveGesture;
-    m_niriAnim = false;
     m_movingWindow = nullptr;
     m_gesturePos = QPointF(effects->desktopGridCoords(kiriCurrentDesktop(m_screen)).x(), row);
     effects->addRepaint(m_screen->geometry());
@@ -873,13 +840,13 @@ void DesktopSwitchScreen::startNiriAnimation(double fromRow, int toRow, double v
     if (m_state == State::Inactive) {
         prepareSwitching();
     }
-    // the animation speed setting and niri's slowdown scale time, like in reconfigure()
-    const double factor = std::max<double>(NiriAnim::timeFactor(), 0.01);
+    // the animation speed setting and niri's slowdown scale time; `velocity` is per second of niri's time
+    const double factor = NiriAnim::timeFactor();
     const NiriAnim::Spec &spec = NiriAnim::config().workspaceSwitch;
-    m_niriSpring = spec.kind == NiriAnim::Spec::Kind::Off || NiriAnim::timeFactor() <= 0 ? NiriAnim::Anim::off(toRow, toRow) : spec.make(fromRow, toRow, velocity, factor);
-    m_niriElapsed = 0.0;
-    m_niriX = effects->desktopGridCoords(kiriCurrentDesktop(m_screen)).x();
-    m_niriAnim = true;
+    const double x = effects->desktopGridCoords(kiriCurrentDesktop(m_screen)).x();
+    m_animX = NiriAnim::Anim::off(x, x);
+    m_animY = factor <= 0 || fromRow == toRow ? NiriAnim::Anim::off(toRow, toRow) : spec.make(fromRow, toRow, velocity, factor);
+    m_animElapsed = 0.0;
     m_state = State::ActiveAnimation;
     m_movingWindow = nullptr;
     m_clock.reset();

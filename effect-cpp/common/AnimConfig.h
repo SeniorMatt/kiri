@@ -14,11 +14,15 @@
 #include <KConfigWatcher>
 #include <KSharedConfig>
 
+#include <QFileInfo>
 #include <QObject>
+#include <QStandardPaths>
 #include <effect/effecthandler.h>
 
 #include <algorithm>
+#include <chrono>
 #include <functional>
+#include <vector>
 
 namespace NiriAnim
 {
@@ -30,7 +34,10 @@ inline KiriGestures::Settings &gestures()
     return settings;
 }
 
-inline void load()
+namespace detail
+{
+
+inline void loadNow()
 {
     auto file = KSharedConfig::openConfig(QStringLiteral("kwinrc"));
     file->reparseConfiguration();
@@ -65,17 +72,89 @@ inline void load()
     c.rebuild();
 }
 
-// Loads the settings now and again whenever they change; `changed` runs after a reload. Keep the result alive.
+// what kwinrc looked like at the last load (modification time and size), and who wants to hear about a reload
+struct Reloads
+{
+    struct Listener
+    {
+        QObject *owner;
+        std::function<void()> run;
+    };
+    std::vector<Listener> listeners;
+    qint64 stamp = -1;
+    std::chrono::steady_clock::time_point lastCheck;
+    bool busy = false;
+};
+inline Reloads &reloads()
+{
+    static Reloads r;
+    return r;
+}
+inline qint64 kwinrcStamp()
+{
+    const QFileInfo info(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + QStringLiteral("/kwinrc"));
+    return info.exists() ? info.lastModified().toMSecsSinceEpoch() * 4099 + info.size() : 0;
+}
+
+} // namespace detail
+
+inline void refresh();
+
+// The one place the settings are read: loads them again now, and tells every effect (see watch()) so that what it derived
+// from them (clock speeds, caches) is made again. Effects call this from reconfigure() (the settings page sends it, see
+// ReconfigureEffects.h) and the kconfig watcher calls it; refresh() calls it when kwinrc changed behind everyone's back.
+inline void reload()
+{
+    detail::Reloads &r = detail::reloads();
+    if (r.busy) {
+        return;
+    }
+    refreshHook() = &refresh; // from the first load on, config() notices changes of kwinrc by itself
+    r.busy = true;
+    detail::loadNow();
+    r.stamp = detail::kwinrcStamp();
+    r.lastCheck = std::chrono::steady_clock::now();
+    const auto listeners = r.listeners;
+    for (const auto &l : listeners) {
+        l.run();
+    }
+    r.busy = false;
+}
+
+// reloads when kwinrc changed since the last load (checked at most every 40 ms); config() and timeFactor() call it
+inline void refresh()
+{
+    detail::Reloads &r = detail::reloads();
+    if (r.busy) {
+        return;
+    }
+    const auto now = std::chrono::steady_clock::now();
+    if (r.stamp >= 0 && now - r.lastCheck < std::chrono::milliseconds(40)) {
+        return;
+    }
+    r.lastCheck = now;
+    if (r.stamp < 0 || detail::kwinrcStamp() != r.stamp) {
+        reload();
+    }
+}
+
+// Loads the settings now and again whenever they change (by a kconfig notification, a reconfigure, or kwinrc changing on disk);
+// `changed` runs after every reload, to make again what the effect derived from the settings. Keep the result alive.
 inline KConfigWatcher::Ptr watch(QObject *parent, std::function<void()> changed = {})
 {
-    load();
+    detail::Reloads &r = detail::reloads();
+    if (changed) {
+        r.listeners.push_back({parent, changed});
+        QObject::connect(parent, &QObject::destroyed, [](QObject *gone) {
+            auto &l = detail::reloads().listeners;
+            l.erase(std::remove_if(l.begin(), l.end(), [gone](const detail::Reloads::Listener &x) { return x.owner == gone; }), l.end());
+        });
+    }
+    reload();
     KConfigWatcher::Ptr watcher = KConfigWatcher::create(KSharedConfig::openConfig(QStringLiteral("kwinrc")));
-    QObject::connect(watcher.data(), &KConfigWatcher::configChanged, parent, [changed](const KConfigGroup &group) {
+    QObject::connect(watcher.data(), &KConfigWatcher::configChanged, parent, [](const KConfigGroup &group) {
         if (group.name() == QLatin1String("Script-kiri")) {
-            load();
-            if (changed) {
-                changed();
-            }
+            reload();
         }
     });
     return watcher;
@@ -89,4 +168,13 @@ inline double timeFactor()
     return (factor <= 0 || scale <= 0) ? 0.0 : factor / scale;
 }
 
+} // namespace NiriAnim
+
+namespace NiriAnim
+{
+// for the debug D-Bus of every effect (tools/test-mode.sh): the setting this effect has loaded for an animation key, as text
+inline QString debugAnim(const QString &key)
+{
+    return QString::fromStdString(config().describe(key.toStdString()));
+}
 } // namespace NiriAnim

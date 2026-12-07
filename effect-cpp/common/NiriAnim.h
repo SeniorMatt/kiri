@@ -258,10 +258,13 @@ public:
     double value(double t) const
     {
         if (m_off) {
-            return t <= 0 ? m_from : m_to;
+            return m_to; // nothing to animate: not even the first frame shows the old value
         }
         if (m_isSpring) {
             return m_spring.value(t);
+        }
+        if (m_duration <= 0) {
+            return m_to; // an easing of 0 ms is the same
         }
         if (t <= 0) {
             return m_from;
@@ -272,6 +275,18 @@ public:
         return m_curve.y(t / m_duration) * (m_to - m_from) + m_from;
     }
     double clampedValue(double t) const { return m_isSpring ? m_spring.clampedValue(t) : value(t); }
+    // the speed at t (value units per second of this animation's own time), by a central difference; 0 before the start,
+    // after the end, and for `off`. For handing an interrupted animation's speed to the next one.
+    double velocity(double t) const
+    {
+        if (m_off || t < 0 || isDone(t)) {
+            return 0.0;
+        }
+        const double h = 1e-4;
+        const double a = std::max(t - h, 0.0);
+        const double b = std::min(t + h, duration());
+        return b > a ? (value(b) - value(a)) / (b - a) : 0.0;
+    }
     bool isDone(double t) const { return m_off || (m_isSpring ? m_spring.isDone(t) : t >= m_duration); }
     double from() const { return m_from; }
     double to() const { return m_to; }
@@ -347,6 +362,39 @@ struct Spec
         return s;
     }
 
+    // the text parse() reads
+    std::string toString() const
+    {
+        std::ostringstream out;
+        switch (kind) {
+        case Kind::Off:
+            return "off";
+        case Kind::Spring:
+            out << "spring " << damping << ' ' << stiffness << ' ' << epsilon;
+            return out.str();
+        case Kind::Easing:
+            switch (curve.kind) {
+            case Curve::Kind::Linear:
+                out << "linear " << ms;
+                break;
+            case Curve::Kind::EaseOutQuad:
+                out << "ease-out-quad " << ms;
+                break;
+            case Curve::Kind::EaseOutCubic:
+                out << "ease-out-cubic " << ms;
+                break;
+            case Curve::Kind::EaseOutExpo:
+                out << "ease-out-expo " << ms;
+                break;
+            case Curve::Kind::CubicBezier:
+                out << "cubic-bezier " << ms << ' ' << curve.x1 << ' ' << curve.y1 << ' ' << curve.x2 << ' ' << curve.y2;
+                break;
+            }
+            return out.str();
+        }
+        return "off";
+    }
+
     // `timeFactor` stretches the time (KWin's animation speed setting, niri's slowdown): a spring gets 1 / factor^2 of its
     // stiffness and the velocity per second shrinks with it, an easing lasts factor times as long
     Anim make(double from, double to, double initialVelocity = 0.0, double timeFactor = 1.0) const
@@ -396,6 +444,20 @@ struct Config
     Spec workspaceSwitch = Spec::springSpec(Defaults::workspaceDamping, Defaults::workspaceStiffness, Defaults::workspaceEpsilon);
     Spec overviewOpenClose = Spec::springSpec(1.0, 800, 0.0001);
 
+    // the setting an animation key (kwinrc's animWindowOpen, ...) has in this copy of the config, as text; "" for an unknown key
+    std::string describe(const std::string &key) const
+    {
+        const Spec *spec = key == "animWindowOpen" ? &windowOpen
+            : key == "animWindowClose" ? &windowClose
+            : key == "animHorizontalViewMovement" ? &horizontalViewMovement
+            : key == "animWindowMovement" ? &windowMovement
+            : key == "animWindowResize" ? &windowResize
+            : key == "animWorkspaceSwitch" ? &workspaceSwitch
+            : key == "animOverviewOpenClose" ? &overviewOpenClose
+                                             : nullptr;
+        return spec ? spec->toString() : std::string();
+    }
+
     // the clock rate niri gives every animation: 1 / slowdown, and no time at all when they are off
     double timeScale() const { return off ? 0.0 : 1.0 / std::max(slowdown, 0.001); }
 
@@ -416,9 +478,20 @@ struct Config
     Config() { rebuild(); }
 };
 
+// Set by AnimConfig.h (not in a plain test build): looks whether kwinrc changed since the last load and reloads when it did,
+// so that no effect can read stale settings, whichever way (reconfigure, kconfig watcher, a settings page) the change arrives.
+inline void (*&refreshHook())()
+{
+    static void (*hook)() = nullptr;
+    return hook;
+}
+
 inline Config &config()
 {
     static Config c;
+    if (refreshHook()) {
+        refreshHook()();
+    }
     return c;
 }
 
