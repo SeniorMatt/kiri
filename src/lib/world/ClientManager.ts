@@ -121,11 +121,13 @@ class ClientManager {
 
         const open = this.windowRuleEnforcer.resolve(kwinClient, true);
         let wantedDesktop: KwinDesktop|undefined;
+        let openOutput: Output|undefined;
         if (!existing && outputName === undefined && kwinClient.normalWindow && kwinClient.transientFor === null) {
             // KWin opens it on the output under the pointer; niri opens it on the focused monitor
             const focused = this.desktopManager.outputForNewWindow(kwinClient);
             const output = focused === null ? undefined : Workspace.screens.find(screen => screen.name === focused);
             if (output !== undefined) {
+                openOutput = output;
                 outputName = focused!;
                 if (kwinClient.desktops.length === 1) {
                     kwinClient.desktops = [currentDesktopOn(output)];
@@ -224,7 +226,7 @@ class ClientManager {
 
         this.applyContinuousRules(client, this.windowRuleEnforcer.resolve(kwinClient));
         if (!existing && !(client.stateManager.getState() instanceof ClientState.Shell)) {
-            this.applyOpenRules(client, open, wantedDesktop);
+            this.applyOpenRules(client, open, wantedDesktop, openOutput);
             if (!Clients.isShellUi(kwinClient)) {
                 KiriFocus.mark(kwinClient);
                 if (Workspace.activeWindow === kwinClient) {
@@ -248,7 +250,7 @@ class ClientManager {
     }
 
     // niri's open-fullscreen, open-maximized-to-edges, open-focused and default-floating-position
-    private applyOpenRules(client: ClientWrapper, open: ResolvedRules, wantedDesktop: KwinDesktop|undefined) {
+    private applyOpenRules(client: ClientWrapper, open: ResolvedRules, wantedDesktop: KwinDesktop|undefined, openOutput?: Output) {
         const kwinClient = client.kwinClient;
         const state = client.stateManager.getState();
         if (Clients.isKiriSettings(kwinClient)) {
@@ -256,7 +258,8 @@ class ClientManager {
             return;
         }
         if (state instanceof ClientState.Floating && !Clients.placesItself(kwinClient)) {
-            const area = Workspace.clientArea(ClientAreaOption.PlacementArea, kwinClient.output, Clients.getKwinDesktopApprox(kwinClient));
+            // a floating window opens on the focused output too (niri), centered there unless a rule says where
+            const area = Workspace.clientArea(ClientAreaOption.PlacementArea, openOutput ?? kwinClient.output, openOutput !== undefined ? currentDesktopOn(openOutput) : Clients.getKwinDesktopApprox(kwinClient));
             let size = this.windowRuleEnforcer.getFloatingSize(kwinClient, area, open);
             if (size?.width === undefined && size?.height === undefined) {
                 // no size from the rule: leave the window's own size and KWin's placement alone. At open the
@@ -265,7 +268,7 @@ class ClientManager {
             }
             const limits = client.ruleLimits;
             const limited = limits.minWidth > 0 || limits.minHeight > 0 || limits.maxWidth > 0 || limits.maxHeight > 0;
-            if (size !== null || open.floatingPosition !== undefined || limited) {
+            if (size !== null || open.floatingPosition !== undefined || limited || openOutput !== undefined) {
                 const frame = kwinClient.frameGeometry;
                 const fit = (value: number, minimum: number, maximum: number) => {
                     value = Math.max(1, Math.round(value));
@@ -276,7 +279,7 @@ class ClientManager {
                 let place: { x: number, y: number };
                 if (open.floatingPosition !== undefined) {
                     place = ClientManager.floatingPositionIn(area, open.floatingPosition, width, height);
-                } else if (size !== null) {
+                } else if (size !== null || openOutput !== undefined) {
                     place = ClientManager.centerInArea(area, width, height);
                 } else {
                     place = { x: frame.x.round(), y: frame.y.round() };

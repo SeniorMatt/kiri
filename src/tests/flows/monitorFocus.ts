@@ -133,6 +133,20 @@
         Assert.equal(onOutput(a, "DP-1"), true);
     });
 
+    tests.register("Monitor focus: a floating window opens on the focused output too", 4, () => {
+        const config = getDefaultConfig();
+        config.floatClasses = "app";
+        const { workspaceMock, world } = init(config);
+        workspaceMock.setOutputs(["DP-1", screen], ["DP-2", right()]);
+        workspaceMock.clickBeforeOpening = false;
+        const [a] = workspaceMock.createClientsWithWidths(300);
+        pointerTo(workspaceMock, 1200, 300);
+        const [c] = workspaceMock.createClientsWithFrames(new MockQmlRect(900, 100, 300, 300)); // KWin: under the pointer
+        world.do(clientManager => Assert.equal(clientManager.isFloating(c), true, { message: "it floats" }));
+        Assert.equal(onOutput(a, "DP-1"), true);
+        Assert.equal(onOutput(c, "DP-1"), true, { message: "on the focused output, not the pointer's" });
+    });
+
     tests.register("Monitor focus: focus-monitor to an empty output holds the new windows there", 4, () => {
         const { qtMock, workspaceMock } = setup();
         const [a] = workspaceMock.createClientsWithWidths(300);
