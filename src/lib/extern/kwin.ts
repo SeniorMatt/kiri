@@ -109,6 +109,7 @@ interface KwinClient {
     tile: Tile|null;
     opacity: number;
 
+    readonly keepAboveChanged: QSignal<[]>;
     readonly fullScreenChanged: QSignal<[]>;
     readonly demandsAttentionChanged: QSignal<[]>;
     readonly desktopsChanged: QSignal<[]>;

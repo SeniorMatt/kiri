@@ -127,7 +127,7 @@ tests.register("No layering", 10, () => {
         { keepBelow: false, keepAbove: false },
         { keepBelow: false, keepAbove: true },
         { keepBelow: true,  keepAbove: false },
-        { keepBelow: true,  keepAbove: true },
+        // both true cannot happen: KWin makes them exclusive
     ];
 
     for (const testCase of testCases) {
@@ -188,4 +188,30 @@ tests.register("No layering", 10, () => {
         Assert.equal(client.keepBelow, testCase.keepBelow, assertOptions);
         Assert.assert(!client.keepAbove, assertOptions);
     }
+});
+
+tests.register("keepAbove that the user sets on a tiled window stays when the focus moves", 10, () => {
+    const config = getDefaultConfig();
+    config.tiledKeepBelow = true;
+    config.floatingKeepAbove = true;
+    const { workspaceMock, world } = init(config);
+
+    const [first, second] = workspaceMock.createClients(2);
+    Assert.assert(first.keepBelow && !first.keepAbove);
+
+    first.keepAbove = true; // the user, from the title bar menu
+    Assert.assert(first.keepAbove);
+    for (let i = 0; i < 3; i++) {
+        workspaceMock.activeWindow = second;
+        Assert.assert(first.keepAbove, { message: "still above after the focus moved away" });
+        Assert.assert(second.keepBelow && !second.keepAbove);
+        workspaceMock.activeWindow = first;
+        Assert.assert(first.keepAbove, { message: "still above after the focus came back" });
+    }
+
+    first.keepAbove = false; // the user turns it off: Kiri's own layering again
+    Assert.assert(first.keepBelow && !first.keepAbove);
+    workspaceMock.activeWindow = second;
+    Assert.assert(first.keepBelow && !first.keepAbove);
+    world.destroy();
 });

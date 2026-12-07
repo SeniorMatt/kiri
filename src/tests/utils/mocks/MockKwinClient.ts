@@ -60,8 +60,39 @@ class MockKwinClient {
     public skipSwitcher = false;
     public skipTaskbar = false;
     public wantsInput = true;
-    public keepAbove = false;
-    public keepBelow = false;
+    private _keepAbove = false;
+    private _keepBelow = false;
+    public readonly keepAboveChanged = new MockQSignal<[]>();
+    // like KWin::Window::setKeepAbove/setKeepBelow: the two exclude each other
+    public get keepAbove() {
+        return this._keepAbove;
+    }
+
+    public set keepAbove(keepAbove: boolean) {
+        if (keepAbove === this._keepAbove) {
+            return;
+        }
+        this._keepAbove = keepAbove;
+        if (keepAbove) {
+            this._keepBelow = false;
+        }
+        this.keepAboveChanged.fire();
+    }
+
+    public get keepBelow() {
+        return this._keepBelow;
+    }
+
+    public set keepBelow(keepBelow: boolean) {
+        if (keepBelow === this._keepBelow) {
+            return;
+        }
+        this._keepBelow = keepBelow;
+        if (keepBelow && this._keepAbove) {
+            this._keepAbove = false;
+            this.keepAboveChanged.fire();
+        }
+    }
     private _minimized = false;
     private _desktops: KwinDesktop[] = [];
     private _tile: Tile|null = null;

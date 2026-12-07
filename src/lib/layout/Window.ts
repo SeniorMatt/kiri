@@ -8,6 +8,9 @@ class Window {
     public presetHeightIndex: number|null = null;
     public readonly focusedState: Window.State;
     private skipArrange: boolean;
+    // the user set keepAbove on this tiled window (an exemption from Dim Inactive, say): it stays until the user clears it
+    private userKeepAbove = false;
+    private writingLayering = false;
 
     constructor(client: ClientWrapper, column: Column, after?: Window|null) {
         this.client = client;
@@ -240,14 +243,29 @@ class Window {
         }
     }
 
+    public onKeepAboveChanged() {
+        if (this.writingLayering) {
+            return;
+        }
+        this.userKeepAbove = this.client.kwinClient.keepAbove;
+        this.updateLayering();
+    }
+
     private updateLayering() {
         const config = this.column.grid.config;
+        const kwinClient = this.client.kwinClient;
         const outsideGrid = this.isMaximizedOutsideGrid();
-        if (config.tiledKeepBelow) {
-            this.client.kwinClient.keepBelow = !outsideGrid && !(this.isFullScreenInGrid() && this.isFocused());
-        }
-        if (config.maximizedKeepAbove) {
-            this.client.kwinClient.keepAbove = outsideGrid;
+        this.writingLayering = true;
+        try {
+            // KWin makes keepBelow and keepAbove exclusive, so with the user's keepAbove neither is written
+            if (config.tiledKeepBelow && !this.userKeepAbove) {
+                kwinClient.keepBelow = !outsideGrid && !(this.isFullScreenInGrid() && this.isFocused());
+            }
+            if (config.maximizedKeepAbove && (outsideGrid || !this.userKeepAbove)) {
+                kwinClient.keepAbove = outsideGrid;
+            }
+        } finally {
+            this.writingLayering = false;
         }
     }
 

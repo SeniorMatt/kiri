@@ -383,6 +383,10 @@ namespace ClientState {
                 }
             });
 
+            manager.connect(kwinClient.keepAboveChanged, () => {
+                window.onKeepAboveChanged();
+            });
+
             manager.connect(kwinClient.fullScreenChanged, () => {
                 if (fullScreenFrame.pending) {
                     fullScreenFrame.pending = false;
