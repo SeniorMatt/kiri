@@ -1499,6 +1499,17 @@ ov_trace() { # label: the overview opens by a 4-finger swipe
     qdbus6 org.kde.KWin /KiriOverview org.kde.kiri.Overview.debugProgressTrace false >"$HOME/ov-$1.json"
     qdbus6 org.kde.KWin /KiriOverview org.kde.kiri.Overview.close >/dev/null; sleep 2
 }
+ovs_trace() { # label: a 2-finger touchpad scroll of the overview's strip, and the strip settling after it
+    qdbus6 org.kde.KWin /KiriOverview org.kde.kiri.Overview.close >/dev/null; sleep 2
+    key kiri overview; sleep 2
+    qdbus6 org.kde.KWin /KiriOverview org.kde.kiri.Overview.debugProgressTrace true >/dev/null
+    _i=0; while [ "$_i" -lt 6 ]; do qdbus6 org.kde.KWin /KiriOverview debugScroll 120 0 >/dev/null; sleep 0.04; _i=$((_i + 1)); done
+    sleep 2.5
+    qdbus6 org.kde.KWin /KiriOverview org.kde.kiri.Overview.debugProgressTrace false | python3 -I -c "
+import json, sys
+json.dump([[x[0], x[2]] for x in json.load(sys.stdin)], open('$HOME/ovs-$1.json', 'w'))"
+    qdbus6 org.kde.KWin /KiriOverview org.kde.kiri.Overview.close >/dev/null; sleep 2
+}
 ws_trace() { # label: the 3-finger vertical swipe switches the desktop
     go_desk 1; sleep 3
     qdbus6 org.kde.KWin /KiriDesktopSwitch debugPositionTrace true >/dev/null
@@ -1532,9 +1543,9 @@ json.dump(f, open('$HOME/sl-$1.json', 'w'))"
 ws_trace warm # the first 3-finger vertical swipe after the effect was loaded is only a warm-up
 for _v in on off zero; do
     variant $_v
-    swipe_trace $_v; ov_trace $_v; ws_trace $_v; slide_trace $_v
+    swipe_trace $_v; ov_trace $_v; ovs_trace $_v; ws_trace $_v; slide_trace $_v
 done
-for _g in sw ov ws sl; do
+for _g in sw ov ovs ws sl; do
     _on=$(settle_ms "$HOME/$_g-on.json" 0); _off=$(settle_ms "$HOME/$_g-off.json" 0); _zero=$(settle_ms "$HOME/$_g-zero.json" 0)
     echo "   gesture release $_g: on $_on ms, off $_off ms, duration factor 0: $_zero ms"
     check "gesture release $_g: lasts as long with animations off" same_ms "$_on" "$_off"

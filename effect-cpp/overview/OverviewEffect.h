@@ -207,7 +207,7 @@ public Q_SLOTS:
     Q_SCRIPTABLE double debugProgress() { return m_progress; }
     // the time factor of the gesture-driven animations (niri's slowdown only)
     Q_SCRIPTABLE double debugGestureTimeFactor() { return NiriAnim::gestureTimeFactor(); }
-    // the overview's progress at every painted frame, [ms, progress] (the tests of the gesture release)
+    // the overview's progress at every painted frame, [ms, progress, the first strip's shown scroll] (the tests of the gesture release)
     Q_SCRIPTABLE QString debugProgressTrace(bool start)
     {
         if (start) {
@@ -233,7 +233,7 @@ public Q_SLOTS:
     void dropFloating(const QString &windowId, const QString &desktopId, qreal x, qreal y, const QString &output);
     void goToDesktop(int index, const QString &output);
     void stepDesktop(int direction, const QString &output);
-    void scrollView(const QString &desktopId, qreal delta, const QString &output);
+    void scrollView(const QString &desktopId, qreal delta, const QString &output, bool gesture = false);
     void requestClose();
     // niri focus-column-left/right-under-mouse (wheel, Shift+wheel in the overview)
     void focusColumn(const QString &desktopId, int direction, const QString &output);
@@ -291,6 +291,7 @@ private:
         NiriAnim::Anim spring;
         qint64 start = 0; // ms
         double factor = 1.0; // the time factor the spring was made with
+        bool gesture = false; // the last scroll was a touchpad one: its settle runs on the gestures' clock
         bool animating = false;
         double target = 0;
         double shown = 0;

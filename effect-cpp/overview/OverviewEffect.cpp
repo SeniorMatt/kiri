@@ -55,9 +55,9 @@ NiriAnim::Anim makeWorkspace(double from, double to, double velocity, double fac
 {
     return NiriAnim::config().workspaceSwitch.makeOnClock(from, to, velocity, factor);
 }
-NiriAnim::Anim makeView(double from, double to, double velocity)
+NiriAnim::Anim makeView(double from, double to, double velocity, double factor)
 {
-    return NiriAnim::config().horizontalViewMovement.makeOnClock(from, to, velocity, NiriAnim::timeFactor());
+    return NiriAnim::config().horizontalViewMovement.makeOnClock(from, to, velocity, factor);
 }
 
 QString jsonString(const QJsonObject &object)
@@ -963,8 +963,9 @@ bool OverviewEffect::tick()
             sc.target = sc.published;
         }
         if (!sc.animating && t >= sc.localUntil && std::abs(sc.shown - sc.target) > 0.5) {
-            sc.spring = makeView(sc.shown, sc.target, 0);
-            sc.factor = NiriAnim::timeFactor();
+            // after a touchpad scroll the settle is the fingers' own: the same with the animations on or off
+            sc.factor = sc.gesture ? NiriAnim::gestureTimeFactor() : NiriAnim::timeFactor();
+            sc.spring = makeView(sc.shown, sc.target, 0, sc.factor);
             sc.start = animStart();
             sc.animating = true;
         }
@@ -1050,7 +1051,7 @@ void OverviewEffect::prePaintScreen(ScreenPrePaintData &data KIRI_PT_DECL)
         m_moving = false;
     }
     if (m_progTraceOn) {
-        m_progTrace << QStringLiteral("[%1,%2]").arg(now()).arg(m_progress, 0, 'f', 4);
+        m_progTrace << QStringLiteral("[%1,%2,%3]").arg(now()).arg(m_progress, 0, 'f', 4).arg(m_scrolls.isEmpty() ? 0.0 : m_scrolls.cbegin()->shown, 0, 'f', 2);
     }
     flushPointer();
     QuickSceneEffect::prePaintScreen(data KIRI_PT_ARG);
@@ -1147,8 +1148,9 @@ void OverviewEffect::applyLayout(const QString &layout)
                 it->target = scroll;
                 if (!it->swiping) {
                     // a new target while it moves carries the speed on
-                    it->spring = makeView(it->shown, scroll, it->animating ? it->spring.velocity(seconds(it->start, it->factor)) : 0.0);
-                    it->factor = NiriAnim::timeFactor();
+                    const double velocity = it->animating ? it->spring.velocity(seconds(it->start, it->factor)) : 0.0;
+                    it->factor = it->gesture ? NiriAnim::gestureTimeFactor() : NiriAnim::timeFactor();
+                    it->spring = makeView(it->shown, scroll, velocity, it->factor);
                     it->start = animStart();
                     it->animating = true;
                 }
@@ -1557,7 +1559,7 @@ void OverviewEffect::dropFloating(const QString &windowId, const QString &deskto
     queue(jsonString({{"t", "dropf"}, {"w", windowId}, {"d", desktopId}, {"x", x}, {"y", y}, {"o", output}}));
 }
 
-void OverviewEffect::scrollView(const QString &desktopId, qreal delta, const QString &output)
+void OverviewEffect::scrollView(const QString &desktopId, qreal delta, const QString &output, bool gesture)
 {
     const QString key = output + QLatin1Char('/') + desktopId;
     auto it = m_scrolls.find(key);
@@ -1569,6 +1571,7 @@ void OverviewEffect::scrollView(const QString &desktopId, qreal delta, const QSt
     it->hasPublished = true;
     it->animating = false;
     it->localUntil = now() + 400;
+    it->gesture = gesture;
     m_viewOffsets.insert(key, it->shown);
     queue(jsonString({{"t", "scroll"}, {"d", desktopId}, {"x", it->target}, {"o", output}}));
     Q_EMIT viewOffsetsChanged();
@@ -1766,7 +1769,7 @@ void OverviewEffect::touchpadScroll(qreal right, qreal down, const QString &desk
         Q_EMIT wsIndexChanged();
         effects->addRepaintFull();
     } else {
-        scrollView(m_swipeDesktop, right, output);
+        scrollView(m_swipeDesktop, right, output, true);
     }
 }
 
