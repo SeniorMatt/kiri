@@ -5,7 +5,7 @@
 repo=${1:-/m}
 [ -n "$KIRI_TEST_INNER" ] || exec env KIRI_TEST_INNER=1 dbus-run-session sh "$0" "$@"
 export XDG_RUNTIME_DIR=/tmp/xdg-kiri-mode HOME=/tmp/kiri-mode-home
-export KWIN_WAYLAND_NO_PERMISSION_CHECKS=1 QT_QPA_PLATFORM=offscreen KIRI_OPEN_TRACE=1 QT_FORCE_STDERR_LOGGING=1
+export KWIN_WAYLAND_NO_PERMISSION_CHECKS=1 KWIN_SCREENSHOT_NO_PERMISSION_CHECKS=1 QT_QPA_PLATFORM=offscreen KIRI_OPEN_TRACE=1 QT_FORCE_STDERR_LOGGING=1
 export PATH=$HOME/.local/bin:/usr/sbin:/usr/bin:/bin
 rm -rf "$XDG_RUNTIME_DIR" "$HOME"
 mkdir -p "$XDG_RUNTIME_DIR" "$HOME/.config"
@@ -1557,49 +1557,107 @@ pfocus $((oh_visx + 20)) >/dev/null; sleep 1
 check "overhang: focus follows mouse activates the visible window, not the overhang" eq "$(act_id)" "$oh_vis"
 # the overview keeps its views between openings: when an output changes its scale, mode or rotation they must be built
 # again, or the overview fills only a part of the output (or spills over it). A pixel in the far corner tells.
-ov_corner() { # output -> "first last" pixel (corner colours of the output while the overview is open)
-    python3 -I - "$1" <<'PY'
-import os, sys, threading
-from gi.repository import Gio, GLib
-bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+cat >"$HOME/ovshot.py" <<'PY'
+# ovshot.py OUTPUT: "first last" pixel (r,g,b) of the CaptureScreen image of an output at its native size, over a raw D-Bus socket
+# (no python-gi): the near corner (4, 4) and the far corner (width - 5, height - 5). Exits 1 on any failure or after 15 s.
+import os, select, socket, struct, sys, threading, time
+name = sys.argv[1]
+deadline = time.time() + 15
+kind, addr = os.environ["DBUS_SESSION_BUS_ADDRESS"].split(",")[0].split(":", 1)[1].split("=", 1)
+s = socket.socket(socket.AF_UNIX); s.settimeout(10); s.connect("\0" + addr if kind == "abstract" else addr)
+s.sendall(b"\0AUTH EXTERNAL " + str(os.getuid()).encode().hex().encode() + b"\r\n"); s.recv(4096)
+s.sendall(b"NEGOTIATE_UNIX_FD\r\n"); s.recv(4096)
+s.sendall(b"BEGIN\r\n")
+def pad(b, n): return b + b"\0" * (-len(b) % n)
+def st(v): return struct.pack("<I", len(v)) + v.encode() + b"\0"
+def sg(v): return bytes([len(v)]) + v.encode() + b"\0"
+def msg(serial, path, iface, member, dest, sig, body, nfd):
+    f = b""
+    for code, vsig, val in ((1, "o", st(path)), (2, "s", st(iface)), (3, "s", st(member)), (6, "s", st(dest))):
+        f = pad(f, 8) + bytes([code]) + sg(vsig) + val
+    if sig: f = pad(f, 8) + bytes([8]) + sg("g") + sg(sig)
+    if nfd: f = pad(f, 8) + bytes([9]) + sg("u") + struct.pack("<I", nfd)
+    return pad(struct.pack("<BBBBIII", ord("l"), 1, 0, 1, len(body), serial, len(f)) + f, 8) + body
+hello = msg(1, "/org/freedesktop/DBus", "org.freedesktop.DBus", "Hello", "org.freedesktop.DBus", "", b"", 0)
 r, w = os.pipe()
-buf = []
+# the array length is 4 aligned, its first element 8 aligned (offsets are counted from the start of the body)
+head = st(name)
+head += b"\0" * (-len(head) % 4)
+off = len(head) + 4
+epad = b"\0" * (-off % 8)
+# the entry's key must itself start on an 8 byte boundary of the body: the offset is known, so its inner padding is exact
+k = st("native-resolution"); sigb = sg("b")
+inner = k + sigb
+inner += b"\0" * (-(off + len(epad) + len(inner)) % 4) + struct.pack("<I", 1)
+body = head + struct.pack("<I", len(inner)) + epad + inner
+body += b"\0" * (-len(body) % 4) + struct.pack("<I", 0)  # the fd index 0
+call = msg(2, "/org/kde/KWin/ScreenShot2", "org.kde.KWin.ScreenShot2", "CaptureScreen", "org.kde.KWin", "sa{sv}h", body, 1)
+s.sendall(hello)
+socket.send_fds(s, [call], [w]); os.close(w)
+chunks = []
 def reader():
-    with os.fdopen(r, 'rb') as f:
-        buf.append(f.read())
-t = threading.Thread(target=reader, daemon=True)
-t.start()
-fdl = Gio.UnixFDList.new_from_array([w])
-try:
-    res, _ = bus.call_with_unix_fd_list_sync('org.kde.KWin', '/org/kde/KWin/ScreenShot2', 'org.kde.KWin.ScreenShot2', 'CaptureScreen',
-        GLib.Variant('(sa{sv}h)', (sys.argv[1], {'native-resolution': GLib.Variant('b', True)}, 0)), GLib.VariantType('(a{sv})'), Gio.DBusCallFlags.NONE, 5000, fdl, None)
-finally:
-    os.close(w)
-t.join(5)
-if not buf:
-    sys.exit(1)
-m = res.unpack()[0]
-data, width, height, stride = buf[0], m['width'], m['height'], m.get('stride', m['width'] * 4)
-px = lambda x, y: ','.join(str(v) for v in data[y * stride + x * 4:y * stride + x * 4 + 3])
-print(px(4, 4), px(width - 5, height - 5))
+    while time.time() < deadline:
+        if not select.select([r], [], [], 0.5)[0]: continue
+        c = os.read(r, 1 << 20)
+        if not c: break
+        chunks.append(c)
+t = threading.Thread(target=reader, daemon=True); t.start()
+buf = b""; reply = None
+while reply is None:
+    if time.time() > deadline: sys.exit("timeout")
+    try: c = s.recv(1 << 16)
+    except socket.timeout: sys.exit("socket timeout")
+    if not c: sys.exit("socket closed")
+    buf += c
+    while len(buf) >= 16:
+        blen, flen = struct.unpack("<I", buf[4:8])[0], struct.unpack("<I", buf[12:16])[0]
+        total = 16 + flen + (-flen % 8) + blen
+        if len(buf) < total: break
+        m, buf = buf[:total], buf[total:]
+        mtype = m[1]
+        if mtype == 3: sys.exit("D-Bus error: " + repr(m[16:]))  # an error reply
+        if mtype == 2 and b"width" in m: reply = m
+t.join(max(0.1, deadline - time.time()))
+if t.is_alive() or not chunks: sys.exit("no image data")
+def u32(key):
+    i = reply.index(struct.pack("<I", len(key)) + key.encode() + b"\0")
+    j = i + 4 + len(key) + 1
+    assert reply[j:j + 3] == b"\x01u\0"
+    j += 3
+    j += -j % 4
+    return struct.unpack("<I", reply[j:j + 4])[0]
+data = b"".join(chunks)
+width, height, stride = u32("width"), u32("height"), u32("stride")
+if len(data) < stride * height or width < 20 or height < 20: sys.exit("bad image %s %s %s %s" % (len(data), width, height, stride))
+px = lambda x, y: ",".join(str(v) for v in data[y * stride + x * 4:y * stride + x * 4 + 3])
+print(px(4, 4), px(width - 5, height - 5), width, height)
 PY
-}
+ov_corner() { python3 -I "$HOME/ovshot.py" "$1"; }
 ov_fills() { # the overview paints the far corner of the output like the near one (and not black)
     key kiri overview
     sleep 2.5
     _c=$(ov_corner "$1")
     key kiri overview
     sleep 1.5
-    echo "$_c" >&2
-    [ -n "$_c" ] && [ "${_c% *}" = "${_c#* }" ] && [ "${_c% *}" != 0,0,0 ]
+    echo "   corners: $_c" >&2
+    set -- $_c
+    [ -n "$2" ] && [ "$1" = "$2" ] && [ "$1" != 0,0,0 ]
 }
-_out1=$(WAYLAND_DISPLAY=$WAYLAND_DISPLAY kscreen-doctor -o 2>/dev/null | sed 's/\x1b\[[0-9;]*m//g' | sed -n 's/^Output: [0-9]* \(Virtual-[0-9]*\).*/\1/p' | tail -1)
+_out1=$(jsprobe 'out = workspace.screens[workspace.screens.length - 1].name;')
+echo "   second output: [$_out1]"
 check "overview before a rotation: the overview of an output fills it" ov_fills "$_out1"
-WAYLAND_DISPLAY=$WAYLAND_DISPLAY kscreen-doctor "output.$_out1.rotation.left" >/dev/null 2>&1
-sleep 3
+# kscreen-doctor is a Wayland client: with the offscreen platform of this script it sees no outputs
+out_rot() { QT_QPA_PLATFORM=wayland WAYLAND_DISPLAY=$WAYLAND_DISPLAY timeout 20 kscreen-doctor "output.$_out1.rotation.$1" >/dev/null 2>&1; sleep 3; }
+out_wh() { jsprobe "var g = workspace.screens[workspace.screens.length - 1].geometry; out = g.width + \"x\" + g.height;"; }
+if ! command -v kscreen-doctor >/dev/null 2>&1; then
+    echo "skip overview after a rotation: no kscreen-doctor here (the Kubuntu image has no libkscreen)"
+else
+_wh0=$(out_wh)
+out_rot left
+check "the second output rotated: its size turned around" test "$(out_wh)" != "$_wh0"
 check "overview after a rotation: the cached views are built again for the new size" ov_fills "$_out1"
-WAYLAND_DISPLAY=$WAYLAND_DISPLAY kscreen-doctor "output.$_out1.rotation.normal" >/dev/null 2>&1
-sleep 3
+out_rot normal
+fi
 # the control: with no clipping known to the effect KWin's own hit test gives the overhang the pointer (so the checks can fail)
 stop_kwin
 KWIN_EXTRA=; start_kwin
