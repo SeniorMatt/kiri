@@ -144,8 +144,8 @@ private:
     QElapsedTimer m_checked;
 };
 
-// While the overview is open, no global shortcut may act on something the overview hides (the launcher, Klipper, KRunner,
-// a command, a floating toggle): the key goes to the overview's scene instead, as KWin's own effects filter would do, but
+// While the overview is open, plain typing and the keys without a shortcut go to the overview's scene, and Meta alone does not
+// open the launcher; every shortcut with Ctrl, Alt or Meta works as outside the overview (niri). The key goes to the scene, as KWin's own effects filter would do, but
 // before KWin's shortcut filter (which runs first and would fire the shortcut). Let through to the shortcuts: the overview's
 // own toggles, the keys of the session (lock, logout), power, audio and media, and the screenshot shortcuts (read from
 // kglobalshortcutsrc), every XF86 key (volume, brightness, media, power, mic mute, backlight...), Print and Ctrl+Alt+Del.
@@ -171,6 +171,17 @@ public:
         }
         if (event->state == KeyboardKeyState::Pressed) {
             m_gated.insert(event->nativeScanCode);
+        }
+        // niri: every bind works in the overview. A key with Ctrl, Alt or Meta held goes to the global shortcuts as usual
+        // (Meta+1 switches the desktop, Meta+Shift+C or Ctrl+Alt+T start a terminal); only plain typing goes to the search,
+        // and Meta alone stays here so that releasing it cannot open the launcher
+        const bool modifierKey = event->key == Qt::Key_Meta || event->key == Qt::Key_Super_L || event->key == Qt::Key_Super_R
+            || event->key == Qt::Key_Control || event->key == Qt::Key_Alt || event->key == Qt::Key_Shift || event->key == Qt::Key_AltGr;
+        if (event->state == KeyboardKeyState::Pressed && !modifierKey
+            && (event->modifiersRelevantForGlobalShortcuts & (Qt::ControlModifier | Qt::AltModifier | Qt::MetaModifier))) {
+            m_gated.remove(event->nativeScanCode);
+            m_passed.insert(event->nativeScanCode);
+            return false;
         }
         if (event->state == KeyboardKeyState::Pressed && isAllowed(event)) {
             m_gated.remove(event->nativeScanCode);

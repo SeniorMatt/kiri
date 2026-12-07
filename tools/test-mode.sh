@@ -1367,7 +1367,7 @@ check "meta + an unbound swipe and a pinch: no launcher shortcut either" eq "$(l
 fkey $KMETA true 0; fkey $KMETA false 0
 check "meta alone still fires it after the gestures" eq "$(launcher_count)" $((lc1 + 1))
 lc2=$(launcher_count)
-# the overview open: nothing opens behind it; its own toggle and keys work
+# the overview open: Meta alone opens nothing behind it; every other shortcut works as in niri
 fl0=$(act_info | cut -d' ' -f4)
 key kiri overview-open; sleep 2
 check "overview shortcuts: the overview is open" ov_open
@@ -1375,10 +1375,11 @@ fkey $KMETA true 0; fkey $KMETA false 0
 check "overview open: Meta alone does not fire the launcher shortcut" eq "$(launcher_count)" "$lc2"
 check "overview open: ... and the overview stays open" ov_open
 fkey $KV true $MMETA; fkey $KV false $MMETA
-check "overview open: Meta+V (toggle floating) does nothing" eq "$(act_info | cut -d' ' -f4)" "$fl0"
+check "overview open: Meta+V (toggle floating) works like outside it (niri)" test "$(act_info | cut -d' ' -f4)" != "$fl0"
 check "overview open: ... the overview stays open" ov_open
 fkey $KMETA true 0; fkey $KV true $MMETA; fkey $KV false $MMETA; fkey $KMETA false 0
 check "overview open: Meta held, Meta+V, Meta let go: no launcher either" eq "$(launcher_count)" "$lc2"
+check "overview open: ... and Meta+V toggled floating back" eq "$(act_info | cut -d' ' -f4)" "$fl0"
 key kiri overview-close; sleep 2
 check "overview closed: the overview is closed" test "$(ov_open && echo y || echo n)" = n
 fkey $KMETA true 0; fkey $KMETA false 0
@@ -1387,8 +1388,8 @@ fkey $KV true $MMETA; fkey $KV false $MMETA
 check "overview closed: Meta+V toggles floating again" test "$(act_info | cut -d' ' -f4)" != "$fl0"
 fkey $KV true $MMETA; fkey $KV false $MMETA
 check "overview closed: ... and back" eq "$(act_info | cut -d' ' -f4)" "$fl0"
-# keys of the session, audio and media still reach the global shortcuts with the overview open; everything else stays blocked
 fi
+# keys of the session, audio and media and every Meta shortcut reach the global shortcuts with the overview open (niri)
 count_of() { sleep 1; grep -c "$1" "$HOME/lm.out"; }
 if [ "$GON" = 1 ]; then
 KVOL=16777330; KF11=16777274; KF12=16777275; XVOL=269025043
@@ -1400,7 +1401,7 @@ check "overview open: a volume key (XF86AudioRaiseVolume) still reaches the glob
 fkey $KF11 true $MMETA 65480; fkey $KF11 false $MMETA 65480
 check "overview open: the lock shortcut read from kglobalshortcutsrc (ksmserver) still works" eq "$(count_of LOCK)" $((k0 + 1))
 fkey $KF12 true $MMETA 65481; fkey $KF12 false $MMETA 65481
-check "overview open: another Meta shortcut is blocked" eq "$(count_of OTHER)" "$o0"
+check "overview open: another Meta shortcut works too" eq "$(count_of OTHER)" $((o0 + 1))
 check "overview open: ... the overview is still open" ov_open
 # typing goes into the overview's search
 fkey 65 true 0 97 a; fkey 65 false 0 97 a
@@ -1411,7 +1412,7 @@ check "overview open: ... and the overview stays open" ov_open
 # Meta+Q is not a Kiri shortcut here: it must reach the overview's scene only (nothing to observe but the overview staying open)
 key kiri overview-open; sleep 2
 fkey $KQ true $MMETA; fkey $KQ false $MMETA
-check "overview open: an unknown Meta+Q is swallowed, the overview stays open" ov_open
+check "overview open: an unknown Meta+Q changes nothing, the overview stays open" ov_open
 fkey 16777216 true 0; fkey 16777216 false 0
 sleep 1.5
 check "overview open: Escape (the scene's own key) closes it" test "$(ov_open && echo y || echo n)" = n
@@ -1419,21 +1420,22 @@ check "overview open: Escape (the scene's own key) closes it" test "$(ov_open &&
 # gesture, and after the overview was open and closed again (this is what the user's terminal shortcut is)
 ei_keys() { python3 -I "$(dirname "$0")/test/eikey.py"; }
 chord() { printf 'w 200\nk 125 1\nw 50\nk 42 1\nw 50\nk 46 1\nw 50\nk 46 0\nw 50\nk 42 0\nw 50\nk 125 0\nw 300\n' | ei_keys; }
+c0=$(count_of CHORD)
 chord; ei_rc=$?
 if [ "$ei_rc" = 2 ]; then
     echo "skip real-key shortcuts: no libei or python-gi here"
 else
-    c0=$(count_of CHORD)
     check "real keys: Meta+Shift+C fires its global shortcut with the overview closed" eq "$(count_of CHORD)" $((c0 + 1))
     swipe 3 '20,0;30,0;40,0;end' >/dev/null; sleep 1
     chord
     check "real keys: ... after a touchpad gesture" eq "$(count_of CHORD)" $((c0 + 2))
     key kiri overview-open; sleep 2
     chord
-    check "real keys: ... not while the overview is open" eq "$(count_of CHORD)" $((c0 + 2))
+    check "real keys: ... and while the overview is open (niri: binds work there)" eq "$(count_of CHORD)" $((c0 + 3))
+    check "real keys: ... the C did not go into the overview's search" eq "$(qdbus6 org.kde.KWin /KiriOverview org.kde.kiri.Overview.debugSearch)" ""
     key kiri overview-close; sleep 2
     chord
-    check "real keys: ... and again after the overview was open and closed" eq "$(count_of CHORD)" $((c0 + 3))
+    check "real keys: ... and again after the overview was open and closed" eq "$(count_of CHORD)" $((c0 + 4))
     printf 'w 200\nk 125 1\nw 80\nk 125 0\nw 300\n' | ei_keys
     check "real keys: Meta alone fires the launcher shortcut after all that" eq "$(launcher_count)" $((lc2 + 2))
 fi
