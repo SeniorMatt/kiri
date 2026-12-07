@@ -429,6 +429,7 @@ private:
     bool m_moving = false; // an animation runs: ask for the next frame (see postPaintScreen)
     // the scene was built once (see warm()); later calls do nothing
     bool m_warmed = false;
+    bool m_viewsStale = false; // an output changed its size or scale since the cached views were built
     int m_warmRetries = 0;
     bool m_repaintAfter = false; // one more full repaint after the hand-back frame
     bool m_closedZoom = false; // the zoom is back at 0, the hand-back waits for the desktops to settle

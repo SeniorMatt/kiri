@@ -144,6 +144,16 @@ OverviewEffect::OverviewEffect()
     // keep the views alive after the overview closes, so opening it again right away reuses them
 #ifndef KIRI_KWIN_66 // KWin 6.6 has no view caching: the views are built again at every opening
     setViewCachingEnabled(true);
+    // a cached view keeps the size and scale its output had when it was built: after the scale, the mode or the
+    // rotation of an output changed, the overview would fill only a part of it (or too much)
+    const auto watchOutput = [this](LogicalOutput *output) {
+        connect(output, &LogicalOutput::geometryChanged, this, [this]() { m_viewsStale = true; });
+        connect(output, &LogicalOutput::scaleChanged, this, [this]() { m_viewsStale = true; });
+    };
+    for (LogicalOutput *output : effects->screens()) {
+        watchOutput(output);
+    }
+    connect(effects, &EffectsHandler::screenAdded, this, watchOutput);
 #endif
     m_clock.start();
     KiriDBus::registerObject(QStringLiteral("/KiriOverview"), this);
@@ -1059,6 +1069,16 @@ bool OverviewEffect::acquire()
     effects->setProperty("kiriSwitchVisual", QVariant());
     m_openCall = now();
     m_closedZoom = false;
+#ifndef KIRI_KWIN_66
+    if (m_viewsStale) {
+        // start and stop the scene once without caching: that drops the views of the old size, run() below builds new ones
+        m_viewsStale = false;
+        setViewCachingEnabled(false);
+        setRunning(true);
+        setRunning(false);
+        setViewCachingEnabled(true);
+    }
+#endif
     // a search typed in an earlier opening would leave every other window at a fifth of its opacity
     setSearchText(QString());
     m_events.clear();
