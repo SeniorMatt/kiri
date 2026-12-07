@@ -768,7 +768,13 @@ for r in rows:
     cx = int(r[1]) + int(r[3]) / 2
     if 100 <= cx <= 1180 and (best is None or abs(cx - ax) < abs(best[0] - ax)):
         best = (cx, int(r[2]) + int(r[4]) * 0.8, r[0], int(r[1]))
-print(best[0], best[1], best[2], best[3])
+# the drop point is the window's centre pushed ahead in the carried direction (ClientManager.gestureDragCursor: up to 0.34 of its
+# width, eased in over half a width of travel): aim so that this point, not the pointer, is over the middle of the neighbour column
+w = int(a[3])
+tx = best[0]
+for _ in range(60):
+    tx = best[0] - max(-1, min(1, (tx - ax) / (w / 2))) * w * 0.34
+print(round(tx, 1), best[1], best[2], best[3])
 ")
 nx=$1; ny=$2; nid=$3; nleft=$4
 DRAG_HOOK='dec_hint >"$HOME/hint2.txt"'
