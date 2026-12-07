@@ -2218,7 +2218,7 @@ QString SwipeEffect::debugGesture(const QString &kind, const QString &phase, int
     return debugReport(QString());
 }
 
-void SwipeEffect::debugKey(int key, bool pressed, int modifiers)
+void SwipeEffect::debugKey(int key, bool pressed, int modifiers, int keysym, const QString &text)
 {
     static quint32 scan = 0;
     static QHash<int, quint32> down;
@@ -2229,7 +2229,8 @@ void SwipeEffect::debugKey(int key, bool pressed, int modifiers)
     event.state = pressed ? KeyboardKeyState::Pressed : KeyboardKeyState::Released;
     event.key = Qt::Key(key);
     event.nativeScanCode = down.value(key, 199);
-    event.nativeVirtualKey = key;
+    event.nativeVirtualKey = keysym ? keysym : key;
+    event.text = text;
     event.modifiers = Qt::KeyboardModifiers(modifiers);
     event.modifiersRelevantForGlobalShortcuts = Qt::KeyboardModifiers(modifiers);
     event.timestamp = std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now().time_since_epoch());

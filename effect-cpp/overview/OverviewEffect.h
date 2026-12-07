@@ -195,6 +195,7 @@ public Q_SLOTS:
     // {"open":bool,"p":progress,"events":[...]}; drains the events
     Q_SCRIPTABLE QString poll();
     // whether the overview is open (without poll(), which takes the script's events)
+    Q_SCRIPTABLE QString debugSearch() { return m_searchText; }
     Q_SCRIPTABLE bool debugOpen() { return isRunning() && m_open; }
     // differs between two loads of the effect: the script sends its state again when it changes
     // for tools/test-mode.sh: a touchpad scroll event on the first desktop of the first screen; "<axis> <view offset>"

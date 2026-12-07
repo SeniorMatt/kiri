@@ -111,7 +111,7 @@ public Q_SLOTS:
     // step: "dx,dy" or the pinch's scale; phase "begin", "update", "end" or "cancel"
     // a synthetic key press or release (Qt::Key, down or up, the modifiers held) through the real filter chain, for the tests of
     // Meta alone and the overview; modifiers are what KWin calls "relevant for global shortcuts"
-    Q_SCRIPTABLE void debugKey(int key, bool pressed, int modifiers = 0);
+    Q_SCRIPTABLE void debugKey(int key, bool pressed, int modifiers = 0, int keysym = 0, const QString &text = QString());
     Q_SCRIPTABLE QString debugGesture(const QString &kind, const QString &phase, int fingers, const QString &value, int modifiers = 0);
     // the live preview as JSON: {live, preview, p, v, fired}
     Q_SCRIPTABLE QString debugLive();

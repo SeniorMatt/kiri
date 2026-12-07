@@ -1161,7 +1161,18 @@ cat >"$HOME/launcher.js" <<'JS'
 registerShortcut("kiri-test-launcher", "Kiri test: Meta alone", "Meta", function () {
     callDBus("org.kiri.Probe", "/p", "org.kiri.Probe", "report", "LAUNCHER");
 });
+registerShortcut("kiri-test-volume", "Kiri test: volume up", "Volume Up", function () {
+    callDBus("org.kiri.Probe", "/p", "org.kiri.Probe", "report", "VOLUME");
+});
+registerShortcut("kiri-test-lock", "Kiri test: the lock shortcut", "Meta+F11", function () {
+    callDBus("org.kiri.Probe", "/p", "org.kiri.Probe", "report", "LOCK");
+});
+registerShortcut("kiri-test-other", "Kiri test: a shortcut that is not allowed", "Meta+F12", function () {
+    callDBus("org.kiri.Probe", "/p", "org.kiri.Probe", "report", "OTHER");
+});
 JS
+# what the session component binds to lock the screen is read from kglobalshortcutsrc, not guessed
+kwriteconfig6 --file kglobalshortcutsrc --group ksmserver --key "Lock Session" "$(printf 'Meta+F11\tScreensaver,Meta+F11\tScreensaver,Lock Session')"
 _id=$(qdbus6 org.kde.KWin /Scripting org.kde.kwin.Scripting.loadScript "$HOME/launcher.js" kiri-test-launcher)
 qdbus6 org.kde.KWin /Scripting/Script$_id org.kde.kwin.Script.run >/dev/null
 sleep 2
@@ -1179,10 +1190,7 @@ lc1=$(launcher_count)
 w Script-kiri gestureBinds "4+SwipeVertical=overview"
 reload_swipe
 fkey $KMETA true 0
-gest swipe begin 4 ""
-for _i in 1 2 3 4 5 6 7 8 9 10 11 12; do gest swipe update 4 "0,30"; sleep 0.05; done
-sleep 0.3
-gest swipe end 4 ""
+check "meta held, 4-finger swipe: the bound gesture (the overview) ran" eq "$(swf 4 '0,20;0,30;end' "d['poll']['a'] + d['poll']['phase']")" "ov"
 sleep 2
 fkey $KMETA false 0
 check "meta held, 4-finger swipe: letting go of Meta does not fire the launcher shortcut" eq "$(launcher_count)" "$lc1"
@@ -1217,6 +1225,25 @@ fkey $KV true $MMETA; fkey $KV false $MMETA
 check "overview closed: Meta+V toggles floating again" test "$(act_info | cut -d' ' -f4)" != "$fl0"
 fkey $KV true $MMETA; fkey $KV false $MMETA
 check "overview closed: ... and back" eq "$(act_info | cut -d' ' -f4)" "$fl0"
+# keys of the session, audio and media still reach the global shortcuts with the overview open; everything else stays blocked
+count_of() { sleep 1; grep -c "$1" "$HOME/lm.out"; }
+KVOL=16777330; KF11=16777274; KF12=16777275; XVOL=269025043
+v0=$(count_of VOLUME); k0=$(count_of LOCK); o0=$(count_of OTHER)
+key kiri overview-open; sleep 2
+sleep 1.2
+fkey $KVOL true 0 $XVOL; fkey $KVOL false 0 $XVOL
+check "overview open: a volume key (XF86AudioRaiseVolume) still reaches the global shortcuts" eq "$(count_of VOLUME)" $((v0 + 1))
+fkey $KF11 true $MMETA 65480; fkey $KF11 false $MMETA 65480
+check "overview open: the lock shortcut read from kglobalshortcutsrc (ksmserver) still works" eq "$(count_of LOCK)" $((k0 + 1))
+fkey $KF12 true $MMETA 65481; fkey $KF12 false $MMETA 65481
+check "overview open: another Meta shortcut is blocked" eq "$(count_of OTHER)" "$o0"
+check "overview open: ... the overview is still open" ov_open
+# typing goes into the overview's search
+fkey 65 true 0 97 a; fkey 65 false 0 97 a
+check "overview open: a typed letter reaches the search field" eq "$(qdbus6 org.kde.KWin /KiriOverview org.kde.kiri.Overview.debugSearch)" a
+fkey 16777216 true 0; fkey 16777216 false 0
+check "overview open: Escape clears the search first" eq "$(qdbus6 org.kde.KWin /KiriOverview org.kde.kiri.Overview.debugSearch)" ""
+check "overview open: ... and the overview stays open" ov_open
 # Meta+Q is not a Kiri shortcut here: it must reach the overview's scene only (nothing to observe but the overview staying open)
 key kiri overview-open; sleep 2
 fkey $KQ true $MMETA; fkey $KQ false $MMETA
@@ -1226,6 +1253,7 @@ sleep 1.5
 check "overview open: Escape (the scene's own key) closes it" test "$(ov_open && echo y || echo n)" = n
 kill $lm_mon 2>/dev/null; wait $lm_mon 2>/dev/null
 qdbus6 org.kde.KWin /Scripting org.kde.kwin.Scripting.unloadScript kiri-test-launcher >/dev/null 2>&1
+kwriteconfig6 --file kglobalshortcutsrc --group ksmserver --key "Lock Session" --delete
 key kiri column-display-normal
 w Script-kiri gestureBinds "4+PinchIn=window-close
 5+SwipeLeft=focus-left

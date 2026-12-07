@@ -15,6 +15,8 @@
 #include "input.h"
 #include "input_event.h"
 #include "ModifierOnly.h"
+#include "main.h"
+#include "inputmethod.h"
 
 #include <KConfigGroup>
 #include <KSharedConfig>
@@ -143,8 +145,11 @@ private:
 
 // While the overview is open, no global shortcut may act on something the overview hides (the launcher, Klipper, KRunner,
 // a command, a floating toggle): the key goes to the overview's scene instead, as KWin's own effects filter would do, but
-// before KWin's shortcut filter (which runs first and would fire the shortcut). Only the overview's own toggles are let
-// through. Meta pressed and released alone is swallowed too, and the launcher's modifier-only state is reset.
+// before KWin's shortcut filter (which runs first and would fire the shortcut). Let through to the shortcuts: the overview's
+// own toggles, the keys of the session (lock, logout), power, audio and media, and the screenshot shortcuts (read from
+// kglobalshortcutsrc), every XF86 key (volume, brightness, media, power, mic mute, backlight...), Print and Ctrl+Alt+Del.
+// Meta pressed and released alone is swallowed, and the launcher's modifier-only state is reset. While an input method
+// grabs the keyboard, plain typing is left to KWin's own path (which hands it to the input method).
 class OverviewKeyGate : public InputEventFilter
 {
 public:
@@ -166,12 +171,18 @@ public:
         if (event->state == KeyboardKeyState::Pressed) {
             m_gated.insert(event->nativeScanCode);
         }
-        if (event->state == KeyboardKeyState::Pressed && isToggle(event)) {
+        if (event->state == KeyboardKeyState::Pressed && isAllowed(event)) {
             m_gated.remove(event->nativeScanCode);
             m_passed.insert(event->nativeScanCode);
             return false;
         }
         if (event->state == KeyboardKeyState::Repeated && m_passed.contains(event->nativeScanCode)) {
+            return false;
+        }
+        // typing with an input method active: KWin's effects filter gives it to the input method first
+        if (!event->text.isEmpty() && !(event->modifiers & (Qt::ControlModifier | Qt::AltModifier | Qt::MetaModifier))
+            && kwinApp()->inputMethod() && kwinApp()->inputMethod()->keyboardGrab()) {
+            m_gated.remove(event->nativeScanCode);
             return false;
         }
         KiriModifierOnly::cancel();
@@ -189,10 +200,20 @@ public:
     }
 
 private:
-    bool isToggle(KeyboardKeyEvent *event)
+    bool isAllowed(KeyboardKeyEvent *event)
     {
-        reload();
         const Qt::KeyboardModifiers mods = event->modifiersRelevantForGlobalShortcuts;
+        // the XF86 keysyms (0x1008FF00 to 0x1008FFFF) pressed alone: volume, brightness, media, power, mic mute, backlight...
+        if (mods == Qt::NoModifier && event->nativeVirtualKey >= 0x1008FF00 && event->nativeVirtualKey <= 0x1008FFFF) {
+            return true;
+        }
+        if (mods == Qt::NoModifier && event->key == Qt::Key_Print) {
+            return true;
+        }
+        if (mods == (Qt::ControlModifier | Qt::AltModifier) && (event->key == Qt::Key_Delete)) {
+            return true;
+        }
+        reload();
         for (const auto &b : std::as_const(m_bindings)) {
             if (b.first == event->key && b.second == mods) {
                 return true;
@@ -216,19 +237,28 @@ private:
         m_modified = modified;
         m_bindings.clear();
         KConfig config(path, KConfig::SimpleConfig);
-        const KConfigGroup group = config.group(QStringLiteral("kiri"));
-        for (const char *action : {"overview", "overview-open", "overview-close"}) {
-            const QStringList entry = group.readEntry(action, QStringList());
-            if (entry.isEmpty()) {
-                continue;
-            }
-            for (const QString &text : entry.first().split(QLatin1Char('\t'), Qt::SkipEmptyParts)) {
-                const QKeySequence seq = QKeySequence::fromString(text, QKeySequence::PortableText);
-                if (seq.count() == 1 && seq[0].key() != Qt::Key_unknown) {
-                    m_bindings.push_back({seq[0].key(), seq[0].keyboardModifiers()});
+        auto addGroup = [this](const KConfigGroup &group, const QStringList &only) {
+            const QStringList keys = only.isEmpty() ? group.keyList() : only;
+            for (const QString &name : keys) {
+                const QStringList entry = group.readEntry(name, QStringList());
+                if (entry.isEmpty()) {
+                    continue;
+                }
+                for (const QString &text : entry.first().split(QLatin1Char('\t'), Qt::SkipEmptyParts)) {
+                    const QKeySequence seq = QKeySequence::fromString(text, QKeySequence::PortableText);
+                    if (seq.count() == 1 && seq[0].key() != Qt::Key_unknown) {
+                        m_bindings.push_back({seq[0].key(), seq[0].keyboardModifiers()});
+                    }
                 }
             }
+        };
+        addGroup(config.group(QStringLiteral("kiri")), {QStringLiteral("overview"), QStringLiteral("overview-open"), QStringLiteral("overview-close")});
+        // the session (lock, logout), power, audio, media and screenshots: every shortcut of these components
+        for (const QString &component : {QStringLiteral("ksmserver"), QStringLiteral("kmix"), QStringLiteral("org_kde_powerdevil"), QStringLiteral("mediacontrol")}) {
+            addGroup(config.group(component), {});
         }
+        addGroup(config.group(QStringLiteral("services")).group(QStringLiteral("org.kde.spectacle.desktop")), {});
+        addGroup(config.group(QStringLiteral("org.kde.spectacle.desktop")), {});
     }
 
     OverviewEffect *m_effect;
