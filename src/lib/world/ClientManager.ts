@@ -1557,6 +1557,10 @@ class ClientManager {
             }
             const frame = kwinClient.frameGeometry;
             this.floatingFrames.set(kwinClient, { x: frame.x.round(), y: frame.y.round(), width: frame.width.round(), height: frame.height.round() });
+            if (clientState instanceof ClientState.Floating && frame.width.round() > 0) {
+                // niri's floating remove_tile: the column is as wide as the floating window is now
+                client.preferredWidth = frame.width.round();
+            }
             client.stateManager.setState(() => new ClientState.Tiled(this.world, client, desktop.grid), FocusPassing.Type.None);
         } else if (clientState instanceof ClientState.Tiled) {
             const saved = this.floatingFrames.get(kwinClient);
