@@ -1567,13 +1567,17 @@ buf = []
 def reader():
     with os.fdopen(r, 'rb') as f:
         buf.append(f.read())
-t = threading.Thread(target=reader)
+t = threading.Thread(target=reader, daemon=True)
 t.start()
 fdl = Gio.UnixFDList.new_from_array([w])
-res, _ = bus.call_with_unix_fd_list_sync('org.kde.KWin', '/org/kde/KWin/ScreenShot2', 'org.kde.KWin.ScreenShot2', 'CaptureScreen',
-    GLib.Variant('(sa{sv}h)', (sys.argv[1], {'native-resolution': GLib.Variant('b', True)}, 0)), GLib.VariantType('(a{sv})'), Gio.DBusCallFlags.NONE, 5000, fdl, None)
-os.close(w)
-t.join()
+try:
+    res, _ = bus.call_with_unix_fd_list_sync('org.kde.KWin', '/org/kde/KWin/ScreenShot2', 'org.kde.KWin.ScreenShot2', 'CaptureScreen',
+        GLib.Variant('(sa{sv}h)', (sys.argv[1], {'native-resolution': GLib.Variant('b', True)}, 0)), GLib.VariantType('(a{sv})'), Gio.DBusCallFlags.NONE, 5000, fdl, None)
+finally:
+    os.close(w)
+t.join(5)
+if not buf:
+    sys.exit(1)
 m = res.unpack()[0]
 data, width, height, stride = buf[0], m['width'], m['height'], m.get('stride', m['width'] * 4)
 px = lambda x, y: ','.join(str(v) for v in data[y * stride + x * 4:y * stride + x * 4 + 3])
@@ -1587,7 +1591,7 @@ ov_fills() { # the overview paints the far corner of the output like the near on
     key kiri overview
     sleep 1.5
     echo "$_c" >&2
-    [ "${_c% *}" = "${_c#* }" ] && [ "${_c% *}" != 0,0,0 ]
+    [ -n "$_c" ] && [ "${_c% *}" = "${_c#* }" ] && [ "${_c% *}" != 0,0,0 ]
 }
 _out1=$(WAYLAND_DISPLAY=$WAYLAND_DISPLAY kscreen-doctor -o 2>/dev/null | sed 's/\x1b\[[0-9;]*m//g' | sed -n 's/^Output: [0-9]* \(Virtual-[0-9]*\).*/\1/p' | tail -1)
 check "overview before a rotation: the overview of an output fills it" ov_fills "$_out1"
