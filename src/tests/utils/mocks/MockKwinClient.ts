@@ -15,7 +15,15 @@ class MockKwinClient {
     public move = false;
     public resize = false;
     public fullScreenable = true;
-    public maximizable = true;
+    private _maximizable = true;
+    // like KWin: a full-screen window cannot be maximized
+    public get maximizable() {
+        return this._maximizable && !this._fullScreen;
+    }
+
+    public set maximizable(maximizable: boolean) {
+        this._maximizable = maximizable;
+    }
     private readonly firstOutput: Output = Workspace.activeScreen;
 
     // like KWin: the output that has the center of the frame (with several outputs)
@@ -100,6 +108,9 @@ class MockKwinClient {
     get maximizedHorizontally() { return this._maximizedHorizontally; }
 
     setMaximize(vertically: boolean, horizontally: boolean) {
+        if (this._fullScreen) {
+            return; // like KWin: a full-screen window is not resizable, the request is ignored
+        }
         this.windowed = !(vertically || horizontally);
 
         if (vertically === this._maximizedVertically && horizontally === this._maximizedHorizontally) {
@@ -116,10 +127,17 @@ class MockKwinClient {
             ),
         );
 
+        this.frameGeometry = this.restoredFrameGeometry();
+    }
+
+    // where the window goes when it is not full-screen: maximized as far as it is, else where it was
+    private restoredFrameGeometry() {
         // KWin itself maximizes against a live desktop, even while it is still removing the current one
         const current = (Workspace as MockWorkspace).currentDesktopForScreen(this.output);
         const area = Workspace.clientArea(ClientAreaOption.MaximizeArea, this.output, Workspace.desktops.includes(current) ? current : Workspace.desktops[0]);
-        this.frameGeometry = new MockQmlRect(
+        const horizontally = this._maximizedHorizontally;
+        const vertically = this._maximizedVertically;
+        return new MockQmlRect(
             horizontally ? area.x        : this.windowedFrameGeometry.x,
             vertically   ? area.y        : this.windowedFrameGeometry.y,
             horizontally ? area.width    : this.windowedFrameGeometry.width,
@@ -188,7 +206,7 @@ class MockKwinClient {
         }
         this.hasBorder = !fullScreen;
         const screen = this.outputRect; // the output the window is on
-        const targetFrameGeometry = fullScreen ? screen : this.windowedFrameGeometry;
+        const targetFrameGeometry = fullScreen ? screen : this.restoredFrameGeometry();
         if (fullScreen) {
             // Kwin remembers the windowed geometry before entering full-screen mode,
             // so moving the full-screen window doesn't change the geometry it's restored to
@@ -212,7 +230,7 @@ class MockKwinClient {
                 if (oldFullScreen && !fullScreen) {
                     // when switching from full-screen to windowed, Kwin sometimes first adds the frame before changing
                     // the frameGeometry to the final value
-                    if (!rectEquals(this.frameGeometry, screen)) {
+                    if (!rectEquals(this.frameGeometry, screen) || this._maximizedHorizontally || this._maximizedVertically) {
                         // already has windowed frame geometry, don't undo that
                         return;
                     }
@@ -238,8 +256,8 @@ class MockKwinClient {
                 }
             },
             () => {
-                this.windowed = !fullScreen;
-                this.setFrameByKwin(targetFrameGeometry);
+                this.windowed = !fullScreen && !this._maximizedVertically && !this._maximizedHorizontally;
+                this.setFrameByKwin(fullScreen ? targetFrameGeometry : this.restoredFrameGeometry());
             },
         );
     }

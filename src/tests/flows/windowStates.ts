@@ -52,6 +52,14 @@
         return { qtMock, workspaceMock, world, a, b, client };
     }
 
+    tests.register("Opens full-screen, leaves full-screen: the column has the window's own width", 10, () => {
+        const { client, world } = openFullScreen(cfg(), 250);
+        Assert.assert(client.fullScreen);
+        Assert.tiledClient(getClientManager(world), client);
+        client.fullScreen = false;
+        Assert.equal(client.getActualFrameGeometry().width, 250, { message: "own width" });
+    });
+
     tests.register("Opens full-screen, leaves full-screen: the default column width applies", 10, () => {
         const config = cfg();
         config.defaultColumnWidth = "0.5";
@@ -59,4 +67,56 @@
         client.fullScreen = false;
         Assert.equal(client.getActualFrameGeometry().width, Math.floor((tilingArea.width - gapH) / 2), { message: "default width" });
     });
+
+    for (const tileFullScreen of [true, false]) {
+        tests.register("Maximize while full-screen: full-screen wins, leaving it shows maximized (tileFullScreen " + tileFullScreen + ")", 10, () => {
+            const config = cfg();
+            config.tileFullScreen = tileFullScreen;
+            const { qtMock, workspaceMock } = init(config);
+            const [a, b, c] = workspaceMock.createClientsWithWidths(300, 300, 300);
+            workspaceMock.activeWindow = a;
+            a.setMaximize(true, true); // the control: maximized without full-screen
+            const maximizedFrame = a.getActualFrameGeometry().clone();
+            workspaceMock.activeWindow = b;
+            b.fullScreen = true;
+            const fullScreenFrame = b.getActualFrameGeometry().clone();
+            qtMock.fireShortcut("window-set-maximized-to-edges");
+            Assert.assert(b.fullScreen, { message: "still full-screen" });
+            Assert.equalRects(b.getActualFrameGeometry(), fullScreenFrame, { message: "the frame stays full-screen" });
+            b.fullScreen = false;
+            Assert.assert(b.maximizedHorizontally && b.maximizedVertically, { message: "maximized after full-screen" });
+            Assert.equal(b.getActualFrameGeometry().width, maximizedFrame.width, { message: "maximized width" });
+            Assert.equal(b.getActualFrameGeometry().height, maximizedFrame.height, { message: "maximized height" });
+            qtMock.fireShortcut("window-unset-maximized-to-edges");
+            Assert.assert(!b.maximizedHorizontally && !b.maximizedVertically);
+            Assert.equal(b.getActualFrameGeometry().height, tilingArea.height, { message: "back to a tile" });
+        });
+
+        tests.register("Maximize while full-screen: unset before leaving cancels it (tileFullScreen " + tileFullScreen + ")", 10, () => {
+            const config = cfg();
+            config.tileFullScreen = tileFullScreen;
+            const { qtMock, workspaceMock } = init(config);
+            const [a, b] = workspaceMock.createClientsWithWidths(300, 300);
+            workspaceMock.activeWindow = b;
+            b.fullScreen = true;
+            qtMock.fireShortcut("window-set-maximized-to-edges");
+            qtMock.fireShortcut("window-unset-maximized-to-edges");
+            b.fullScreen = false;
+            Assert.assert(!b.maximizedHorizontally && !b.maximizedVertically);
+            Assert.equal(b.getActualFrameGeometry().width, 300, { message: "its own width" });
+        });
+
+        tests.register("Maximize while full-screen: a script call on the client is ignored like KWin does (tileFullScreen " + tileFullScreen + ")", 10, () => {
+            const config = cfg();
+            config.tileFullScreen = tileFullScreen;
+            const { workspaceMock } = init(config);
+            const [a, b] = workspaceMock.createClientsWithWidths(300, 300);
+            workspaceMock.activeWindow = b;
+            b.fullScreen = true;
+            b.setMaximize(true, true);
+            b.fullScreen = false;
+            Assert.assert(!b.maximizedHorizontally && !b.maximizedVertically);
+            Assert.equal(b.getActualFrameGeometry().width, 300, { message: "back as a tile" });
+        });
+    }
 }

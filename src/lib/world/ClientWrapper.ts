@@ -374,7 +374,25 @@ class ClientWrapper {
         Workspace.raiseWindow(this.kwinClient);
     }
 
+    // maximized-to-edges requested while the window is full-screen: niri keeps it and shows it when the window leaves
+    // full-screen (KWin itself ignores the request)
+    private maximizeAfterFullScreen: { horizontally: boolean, vertically: boolean } | null = null;
+
+    public isMaximizeRequested() {
+        const pending = this.maximizeAfterFullScreen;
+        if (this.kwinClient.fullScreen && pending !== null) {
+            return pending.horizontally && pending.vertically;
+        }
+        return this.getMaximizedMode() === MaximizedMode.Maximized;
+    }
+
     public setMaximize(horizontally: boolean, vertically: boolean) {
+        if (this.kwinClient.fullScreen && this.kwinClient.fullScreenable) {
+            this.maximizedMode ??= MaximizedMode.Unmaximized;
+            this.maximizeAfterFullScreen = horizontally || vertically ? { horizontally, vertically } : null;
+            return;
+        }
+
         if (!this.kwinClient.maximizable) {
             this.maximizedMode = MaximizedMode.Unmaximized;
             return;
@@ -546,6 +564,11 @@ class ClientWrapper {
                 client.fullScreenSeen = true;
             } else {
                 client.windowedFullScreen = false;
+                const pending = client.maximizeAfterFullScreen;
+                client.maximizeAfterFullScreen = null;
+                if (pending !== null) {
+                    client.setMaximize(pending.horizontally, pending.vertically);
+                }
                 client.holdUntil = Date.now() + ClientWrapper.holdDefaultWidthMs;
             }
         });

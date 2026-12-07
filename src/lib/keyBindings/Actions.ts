@@ -525,7 +525,7 @@ class Actions {
     };
 
     public readonly windowSetMaximizedToEdges = (maximize: boolean, cm: ClientManager, dm: DesktopManager, window: Window, column: Column, grid: Grid) => {
-        if ((window.client.getMaximizedMode() === MaximizedMode.Maximized) !== maximize) {
+        if (window.client.isMaximizeRequested() !== maximize) {
             window.client.setMaximize(maximize, maximize);
         }
     };
@@ -628,7 +628,7 @@ class Actions {
 
     // like niri's maximize-window-to-edges
     public readonly windowMaximizeToEdges = (cm: ClientManager, dm: DesktopManager, window: Window, column: Column, grid: Grid) => {
-        const maximized = window.client.getMaximizedMode() === MaximizedMode.Maximized;
+        const maximized = window.client.isMaximizeRequested();
         window.client.setMaximize(!maximized, !maximized);
     };
 
