@@ -166,7 +166,12 @@ public:
     QVariantMap drag() const { return m_drag; }
 
     void prePaintScreen(ScreenPrePaintData &data KIRI_PT_DECL) override;
-    void reconfigure(ReconfigureFlags) override { loadHotCorner(); }
+    // the settings page sends no kconfig change notification (see ReconfigureEffects.h): this is how a new animation setting arrives
+    void reconfigure(ReconfigureFlags) override
+    {
+        loadHotCorner();
+        NiriAnim::load();
+    }
     void postPaintScreen() override;
     void prePaintWindow(RenderView *view, EffectWindow *w, WindowPrePaintData &data KIRI_PT_DECL) override;
     int requestedEffectChainPosition() const override { return 70; }
@@ -194,6 +199,8 @@ public Q_SLOTS:
     Q_SCRIPTABLE int generation() { return m_generation; }
     // "style" once the script has sent its style to this instance (for tools/test-mode.sh)
     Q_SCRIPTABLE QString debugState() { return m_styleSet ? QStringLiteral("style") : QStringLiteral("none"); }
+    // the divisor of time the overview animates with now (0: animations off), for the tests of the settings
+    Q_SCRIPTABLE double debugTimeFactor() { return NiriAnim::timeFactor(); }
 
     // ---- from the QML scene
     // `output` is the name of the screen the overview scene belongs to; the events sent to the script carry it as "o"

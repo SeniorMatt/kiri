@@ -1170,6 +1170,15 @@ sleep 1.5
 mframes false >"$HOME/fr-off.json"
 check "animation settings: with animations off no preview is painted" eq "$(pframes "$HOME/fr-off.json")" 0
 check "animation settings: ... and the action still runs on release" eq "$(win_count)" "$((n_off - 1))"
+# the settings page sends no kconfig notification, only reconfigureEffect: the overview has to pick the setting up from that
+reconf_ov() { qdbus6 org.kde.KWin /Effects org.kde.kwin.Effects.reconfigureEffect kiri_overview >/dev/null 2>&1; sleep 1; }
+w Script-kiri animationsOff true
+reconf_ov
+check "animation settings: the overview takes animations off on the settings page's reconfigure" eq "$(qdbus6 org.kde.KWin /KiriOverview org.kde.kiri.Overview.debugTimeFactor)" 0
+w Script-kiri animationsOff false
+w Script-kiri animationsSlowdown 4
+reconf_ov
+check "animation settings: ... and a slowdown of 4 stretches its time 4 times" eq "$(qdbus6 org.kde.KWin /KiriOverview org.kde.kiri.Overview.debugTimeFactor)" 4
 w Script-kiri animationsOff false
 sed -i '/^animationsOff=/d; /^animationsSlowdown=/d' "$HOME/.config/kwinrc"
 reload_fx
