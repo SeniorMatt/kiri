@@ -612,6 +612,7 @@ w Script-kiri gestureBinds "4+PinchIn=window-close
 5+SwipeRight=focus-right
 5+SwipeUp=column-move-left
 5+SwipeDown=column-move-right
+4+SwipeUp=column-center-visible
 4+SwipeDown=focus-down"
 reload_swipe
 sleep 1
@@ -673,10 +674,10 @@ check "focus slide cancel: the focus stays" eq "$(act_id)" "$a1"
 live_swipe 5 "-14,0" 9 end 0.05
 sleep 1.5
 check "focus slide commit: the focus moved" test "$(act_id)" != "$a1"
-# a hint for an action without a visual
+# an action on the window without a visual of its own: the window lifts a little (preview kind lift)
 vframes true >/dev/null
-gest swipe begin 4 ""; for _i in 1 2 3 4; do gest swipe update 4 "0,10"; sleep 0.05; done
-check "hint: a live preview of kind hint runs while the fingers are down" eq "$(qdbus6 org.kde.KWin /KiriSwipe debugLive | python3 -c 'import sys,json;print(json.load(sys.stdin)["kind"])')" hint
+gest swipe begin 4 ""; for _i in 1 2 3 4; do gest swipe update 4 "0,-10"; sleep 0.05; done
+check "hint: a live preview of kind lift runs while the fingers are down" eq "$(qdbus6 org.kde.KWin /KiriSwipe debugLive | python3 -c 'import sys,json;print(json.load(sys.stdin)["kind"])')" lift
 gest swipe cancel 4 ""
 sleep 1.2; vframes false >"$HOME/vf-hint.json"
 set -- $(vis_stats "$HOME/vf-hint.json")
