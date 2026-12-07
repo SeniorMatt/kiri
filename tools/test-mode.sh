@@ -911,9 +911,13 @@ check "3 fingers vertical: the desktop switches when nothing came before" test "
 sw_dy=$_dy
 three $((0 - sw_dy)); sleep 2.5
 check "3 fingers vertical: and back again" eq "$(cur_desk)" "$cd0"
+# the window sits at the top edge from the drag above (it cannot be carried higher there): bring it to mid-screen first
+drag_run end "cx,360"
+sleep 1
 set -- $(geo_of "$(geo_all)" "$(act_short)"); wy0=$2; wx0=$1
 gest swipe begin 4 ""; for _i in 1 2 3 4 5; do gest swipe update 4 "0,-10"; sleep 0.05; done
 sleep 0.3
+echo "   carried: window $(geo_of "$(geo_all)" "$(act_short)")"
 gest swipe cancel 4 ""
 sleep 0.05
 three $sw_dy
