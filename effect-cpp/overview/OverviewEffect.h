@@ -311,6 +311,7 @@ private:
     };
 
     void run(bool on);
+    void syncKeyGrab();
     void loadHotCorner();
     QJsonObject m_style;
     bool m_styleSet = false;
@@ -433,6 +434,7 @@ private:
     QStringList m_events;
 
     bool m_open = false;
+    bool m_keysFreed = false;
     bool m_progTraceOn = false;
     QStringList m_progTrace;
     bool m_gesture = false;

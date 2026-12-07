@@ -697,8 +697,34 @@ void OverviewEffect::invokeKiriAction(const QString &action)
 }
 
 // KWin hides the windows of other desktops, which freezes their clients: while the overview runs every window stays visible to KWin
+// niri: the closing animation never blocks input. Once it starts, the keyboard grab of the scene is let go, so keys and focus
+// take the normal path (a launcher or window that gets focus keeps it); opening it again takes the grab back. The scene's
+// own stop releases the grab, so it is handed back just before that.
+void OverviewEffect::syncKeyGrab()
+{
+    if (!isRunning() || !effects) {
+        return;
+    }
+    const bool want = m_open || m_gesture;
+    if (!want && !m_keysFreed && effects->hasKeyboardGrab()) {
+        effects->ungrabKeyboard();
+        m_keysFreed = true;
+    } else if (want && m_keysFreed) {
+        if (!effects->hasKeyboardGrab()) {
+            effects->grabKeyboard(this);
+        }
+        m_keysFreed = false;
+    }
+}
+
 void OverviewEffect::run(bool on)
 {
+    if (m_keysFreed) {
+        m_keysFreed = false;
+        if (!effects->hasKeyboardGrab()) {
+            effects->grabKeyboard(this);
+        }
+    }
     setRunning(on);
     if (!on) {
         m_visibleRefs.clear();
@@ -1287,6 +1313,7 @@ void OverviewEffect::startOpen(bool gesture)
         Q_EMIT progressChanged();
     }
     startProgress(1.0, progressVelocity(), gesture);
+    syncKeyGrab();
     Q_EMIT closingChanged();
 }
 
@@ -1408,6 +1435,7 @@ QString OverviewEffect::close()
         m_open = false;
         m_gesture = false;
         startProgress(0.0, progressVelocity());
+        syncKeyGrab();
         Q_EMIT closingChanged();
     } else if (!isRunning()) {
         m_open = false;
@@ -1457,6 +1485,7 @@ QString OverviewEffect::gesture(const QString &json)
         m_open = true;
         m_progressAnimating = false;
         m_progress = p;
+        syncKeyGrab();
         Q_EMIT progressChanged();
         Q_EMIT closingChanged();
         effects->addRepaintFull();
@@ -1473,6 +1502,7 @@ QString OverviewEffect::gesture(const QString &json)
         } else {
             m_open = false;
         }
+        syncKeyGrab();
         Q_EMIT closingChanged();
     }
     return QStringLiteral("ok");

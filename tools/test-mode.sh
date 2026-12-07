@@ -1460,6 +1460,57 @@ else
     printf 'w 200\nk 125 1\nw 80\nk 125 0\nw 300\n' | ei_keys
     check "real keys: Meta alone fires the launcher shortcut after all that" eq "$(launcher_count)" $((lc2 + 2))
 fi
+ov_search() { qdbus6 org.kde.KWin /KiriOverview org.kde.kiri.Overview.debugSearch; }
+echo "-- overview closing: input is not blocked while the close animation plays (niri)"
+w Script-kiri animationsSlowdown 12
+qdbus6 org.kde.KWin /KWin org.kde.KWin.reconfigure >/dev/null 2>&1; sleep 3
+rm -f "$HOME/typed"
+WAYLAND_DISPLAY=$WAYLAND_DISPLAY QT_QPA_PLATFORM=wayland konsole --separate -e sh -c "printf '\\033]0;kiri-reader\\007'; read x; echo \$x > $HOME/typed; sleep 100" >/dev/null 2>&1 &
+sleep 6
+act_cap() { jsprobe 'out = String(workspace.activeWindow ? workspace.activeWindow.caption : "none");'; }
+focus_reader() { jsprobe 'workspace.windowList().forEach(function (w) { if (String(w.caption).indexOf("kiri-reader") >= 0) { workspace.activeWindow = w; } }); out = "ok";' >/dev/null; }
+focus_other() { jsprobe 'workspace.windowList().forEach(function (w) { if (w.normalWindow && String(w.caption).indexOf("kiri-reader") < 0) { workspace.activeWindow = w; } }); out = "ok";' >/dev/null; }
+focus_other; sleep 1
+check "overview closing: the reader window exists and is not active" test "$(act_cap)" != kiri-reader
+printf 'w 100\n' | ei_keys; ei_rc=$?
+if [ "$ei_rc" = 2 ]; then
+    echo "skip overview closing keys: no libei or python-gi here"
+    key kiri overview-open; sleep 3
+    qdbus6 org.kde.kglobalaccel /component/kiri org.kde.kglobalaccel.Component.invokeShortcut overview-close >/dev/null 2>&1
+    focus_reader
+    sleep 10
+    check "overview closing: the window activated mid-close is still active after the animation" eq "$(act_cap | grep -o ": sh")" ": sh"
+    check "overview closing: the overview is closed" test "$(ov_open && echo y || echo n)" = n
+else
+    key kiri overview-open; sleep 3
+    check "overview closing: opened" ov_open
+    # opening behaves as open: plain typing reaches the search
+    printf 'w 100\nk 30 1\nw 50\nk 30 0\nw 200\n' | ei_keys
+    check "overview open: a plain key reaches the search" eq "$(ov_search)" a
+    qdbus6 org.kde.kglobalaccel /component/kiri org.kde.kglobalaccel.Component.invokeShortcut overview-close >/dev/null 2>&1
+    # the close animation is slowed down: activate the reader now, and type into it (a, Enter)
+    focus_reader
+    t1=$(date +%s)
+    printf 'w 100\nk 30 1\nw 50\nk 30 0\nw 100\nk 28 1\nw 50\nk 28 0\nw 300\n' | ei_keys
+    t2=$(date +%s)
+    echo "   closing: window now: $(act_cap); typing took $((t2 - t1)) s"
+    check "overview closing: a key typed during the close animation reached the window activated meanwhile" eq "$(cat "$HOME/typed" 2>/dev/null)" a
+    check "overview closing: ... and not the overview's search (still only the first a)" eq "$(ov_search)" a
+    sleep 8
+    check "overview closing: the window activated mid-close is still active after the animation" eq "$(act_cap | grep -o sleep)" sleep
+    check "overview closing: the overview is closed" test "$(ov_open && echo y || echo n)" = n
+    # re-open during the close animation, smoothly
+    key kiri overview-open; sleep 3
+    qdbus6 org.kde.kglobalaccel /component/kiri org.kde.kglobalaccel.Component.invokeShortcut overview-close >/dev/null 2>&1
+    sleep 0.5
+    qdbus6 org.kde.kglobalaccel /component/kiri org.kde.kglobalaccel.Component.invokeShortcut overview-open >/dev/null 2>&1
+    sleep 4
+    check "overview closing: opening again during the close animation re-opens it" ov_open
+    printf 'w 100\nk 31 1\nw 50\nk 31 0\nw 300\n' | ei_keys
+    check "overview closing: ... and keys go to the search again (the grab is back)" eq "$(ov_search)" s
+    key kiri overview-close; sleep 10
+fi
+kwriteconfig6 --file kwinrc --group Script-kiri --key animationsSlowdown --delete; qdbus6 org.kde.KWin /KWin org.kde.KWin.reconfigure >/dev/null 2>&1
 kill $lm_mon 2>/dev/null; wait $lm_mon 2>/dev/null
 qdbus6 org.kde.KWin /Scripting org.kde.kwin.Scripting.unloadScript kiri-test-launcher >/dev/null 2>&1
 kwriteconfig6 --file kglobalshortcutsrc --group ksmserver --key "Lock Session" --delete
