@@ -1038,15 +1038,15 @@ Item {
     // what was last handed to the store (QC.Settings' own value is not touched while running: setting it makes Qt write the
     // file, with an fsync, on this thread, which is KWin's compositor thread)
     property string stateSaved: ""
-    function saveState(final) {
+    function saveState(atExit) {
         try {
             const json = qmlBase.karouselInstance.saveState();
             // the last write, at the end of the script, is made here and now; the file may have an older state by then
-            if (final === true ? json === stateStore.state : json === qmlBase.stateSaved) {
+            if (atExit === true ? json === stateStore.state : json === qmlBase.stateSaved) {
                 return;
             }
             qmlBase.stateSaved = json;
-            if (final !== true && qmlBase.overviewEffect) {
+            if (atExit !== true && qmlBase.overviewEffect) {
                 // the overview effect writes the file on a thread of its own: an fsync on a busy disk (a compile) held the
                 // compositor, and every frame with it, for up to a second or two
                 qmlBase.dbusCall(
