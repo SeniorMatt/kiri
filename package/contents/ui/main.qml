@@ -847,8 +847,24 @@ Item {
         );
     }
 
+    // Plasma's Overview is only given up once kiri_overview is loaded to replace it: the light (KDE Store) version has no
+    // compiled effects, and unloading Overview there left Meta+W / Plasma's own shortcut dead until it was toggled again
+    function unloadPlasmaEffect(name) {
+        effectCall("isEffectLoaded", name, (loaded) => {
+            if (loaded) {
+                if (!qmlBase.unloadedPlasmaEffects.includes(name)) {
+                    qmlBase.unloadedPlasmaEffects.push(name);
+                }
+                qmlBase.effectCall("unloadEffect", name, null);
+            }
+        });
+    }
+
     function unloadPlasmaEffects() {
         for (const name of plasmaEffects) {
+            if (name === "overview" && !effectEverLoaded["kiri_overview"]) {
+                continue;
+            }
             effectCall("isEffectLoaded", name, (loaded) => {
                 if (loaded) {
                     if (!qmlBase.unloadedPlasmaEffects.includes(name)) {
@@ -889,6 +905,9 @@ Item {
                 }
                 if (name === "kiri_decorations") {
                     qmlBase.checkDecorationsEffect(false);
+                }
+                if (name === "kiri_overview") {
+                    qmlBase.unloadPlasmaEffect("overview");
                 }
             } else {
                 qmlBase.effectFailed[name] = (qmlBase.effectFailed[name] || 0) + 1;

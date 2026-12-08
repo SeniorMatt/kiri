@@ -308,6 +308,11 @@ plasma_now() {
         is_loaded fade && is_loaded overview && eq "$(rk Windows FocusPolicy)" FocusUnderMouse
 }
 if [ "$GON" = 1 ]; then
+kiri-mode kiri --no-osd; sleep 8
+check "full install: Kiri mode swaps Plasma's Overview for kiri_overview" kiri_now
+qdbus6 org.kde.kglobalaccel /component/kiri org.kde.kglobalaccel.Component.invokeShortcut overview >/dev/null 2>&1; sleep 3
+check "full install: Kiri's overview bind opens kiri_overview" sh -c "qdbus6 org.kde.KWin /Effects org.kde.kwin.Effects.activeEffects 2>/dev/null | grep -qx kiri_overview"
+qdbus6 org.kde.kglobalaccel /component/kiri org.kde.kglobalaccel.Component.invokeShortcut overview >/dev/null 2>&1; sleep 2
 max_ms=700
 hold_others
 sleep 3
@@ -2269,6 +2274,21 @@ check "uninstall: PATH files removed" sh -c '! test -e "$1" && ! test -e "$2"' -
 check "uninstall: script not loaded" script_off
 check "uninstall: kiri_motion unloaded" not_loaded kiri_motion
 check "uninstall: slide loaded" is_loaded slide
+echo "-- store edition (script only, no compiled effects), issue 133: Plasma's Overview survives a new login"
+rm -rf "$HOME/lightpkg"; cp -r "$repo/package" "$HOME/lightpkg"
+sed -i 's#readonly property bool light: false#readonly property bool light: true#' "$HOME/lightpkg/contents/ui/Edition.qml"
+kpackagetool6 --type=KWin/Script --install "$HOME/lightpkg" >/dev/null 2>&1 || kpackagetool6 --type=KWin/Script --upgrade "$HOME/lightpkg" >/dev/null 2>&1
+w Plugins kiriEnabled true; w Script-kiri hotkeyOverlaySkipAtStartup true
+relogin
+sleep 14
+check "store edition: script loaded after a new login" script_on
+check "store edition: no compiled overview effect" not_loaded kiri_overview
+check "store edition: Plasma's Overview is still loaded 14 s after the login" is_loaded overview
+qdbus6 org.kde.kglobalaccel /component/kwin org.kde.kglobalaccel.Component.invokeShortcut Overview >/dev/null 2>&1; sleep 2
+check "store edition: Plasma's Overview shortcut opens it" sh -c "qdbus6 org.kde.KWin /Effects org.kde.kwin.Effects.activeEffects 2>/dev/null | grep -qx overview"
+qdbus6 org.kde.kglobalaccel /component/kwin org.kde.kglobalaccel.Component.invokeShortcut Overview >/dev/null 2>&1; sleep 1
+w Plugins kiriEnabled false; qdbus6 org.kde.KWin /Scripting org.kde.kwin.Scripting.unloadScript kiri >/dev/null 2>&1
+kpackagetool6 --type=KWin/Script --remove kiri >/dev/null 2>&1; sleep 1
 echo "-- migration of a 0.10.5 install"
 w Windows FocusPolicy ClickToFocus; w Windows RollOverDesktops false; w Desktops Rows 3
 kwriteconfig6 --file kwinrc --group Kiri-install --key modeSwitch --delete
