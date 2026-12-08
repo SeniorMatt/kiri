@@ -176,6 +176,12 @@ public:
     void postPaintScreen() override;
     void prePaintWindow(RenderView *view, EffectWindow *w, WindowPrePaintData &data KIRI_PT_DECL) override;
     int requestedEffectChainPosition() const override { return 70; }
+    // QuickSceneEffect takes every touch while it holds views, and the cached views of a closed overview stay (see warm()):
+    // only a running overview, or a finger that went down while it was open, may take touches (issue 134)
+    bool touchDown(qint32 id, const QPointF &pos, std::chrono::microseconds time) override;
+    bool touchMotion(qint32 id, const QPointF &pos, std::chrono::microseconds time) override;
+    bool touchUp(qint32 id, std::chrono::microseconds time) override;
+    void touchCancel() override;
 
 
 public Q_SLOTS:
@@ -392,6 +398,7 @@ private:
     bool m_hotCorner = true;
     bool m_insideCorner = false;
     QPointF m_pointerPos;
+    QSet<qint32> m_screenTouches; // the fingers of the touchscreen that went down while the overview was running
     bool m_touch = false;
     QPointF m_touchPos;
     bool m_pointerPending = false;

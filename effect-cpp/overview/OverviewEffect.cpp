@@ -803,6 +803,38 @@ void OverviewEffect::holdWindow(EffectWindow *w)
     }
 }
 
+bool OverviewEffect::touchDown(qint32 id, const QPointF &pos, std::chrono::microseconds time)
+{
+    if (!isRunning()) {
+        return false;
+    }
+    const bool taken = QuickSceneEffect::touchDown(id, pos, time);
+    if (taken) {
+        m_screenTouches.insert(id);
+    }
+    return taken;
+}
+
+bool OverviewEffect::touchMotion(qint32 id, const QPointF &pos, std::chrono::microseconds time)
+{
+    return (isRunning() || m_screenTouches.contains(id)) && QuickSceneEffect::touchMotion(id, pos, time);
+}
+
+bool OverviewEffect::touchUp(qint32 id, std::chrono::microseconds time)
+{
+    const bool known = m_screenTouches.remove(id);
+    return (isRunning() || known) && QuickSceneEffect::touchUp(id, time);
+}
+
+void OverviewEffect::touchCancel()
+{
+    const bool known = !m_screenTouches.isEmpty();
+    m_screenTouches.clear();
+    if (isRunning() || known) {
+        QuickSceneEffect::touchCancel();
+    }
+}
+
 OverviewEffect::~OverviewEffect()
 {
     if (m_keyFilter && input()) {

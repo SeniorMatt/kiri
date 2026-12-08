@@ -1257,6 +1257,39 @@ for mag_delay in 0.4 4; do
 done
 sleep 1
 fi
+# issue 134: the overview keeps its views while closed (the warm-up above built them), and KWin's QuickSceneEffect takes every touch
+# while it holds views: with Kiri loaded a touchscreen was dead (no taps, no swipes). A real touchscreen through libei (eitouch.py)
+# taps a full-screen client, which must see the tap, and after an opening and closing of the overview too
+if [ "$GON" = 1 ]; then
+echo "-- touchscreen: taps reach the windows while the overview is closed (issue 134)"
+cat >"$HOME/tap.qml" <<'QML'
+import QtQuick
+import QtQuick.Window
+Window {
+    visible: true; visibility: Window.FullScreen; title: "kiri-tap"; color: "#335577"
+    TapHandler { onTapped: console.log("TAPPED") }
+}
+QML
+rm -f "$HOME/tin"; mkfifo "$HOME/tin"; exec 9<>"$HOME/tin"
+python3 -I "$(dirname "$0")/test/eitouch.py" <&9 >"$HOME/eitouch.log" 2>&1 &
+eit_pid=$!
+sleep 3
+if kill -0 $eit_pid 2>/dev/null; then
+    QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=wayland WAYLAND_DISPLAY=$WAYLAND_DISPLAY /usr/lib/qt6/bin/qml "$HOME/tap.qml" >"$HOME/tap.log" 2>&1 &
+    tap_pid=$!
+    sleep 5
+    tap() { printf 'd 1 %s %s\nw 100\nu 1\nw 300\n' "$1" "$2" >&9; sleep 1.5; grep -c TAPPED "$HOME/tap.log"; }
+    check "touchscreen: the overview has views built while it is closed (what took the touches)" python3 -I -c "assert $(warmed) > 0"
+    check "touchscreen: a tap reaches the client" eq "$(tap 300 200)" 1
+    qdbus6 org.kde.kglobalaccel /component/kiri org.kde.kglobalaccel.Component.invokeShortcut overview >/dev/null 2>&1
+    sleep 2; key kiri overview-close; sleep 2
+    check "touchscreen: a tap reaches the client after the overview was open and closed" eq "$(tap 640 360)" 2
+    kill $tap_pid 2>/dev/null; sleep 1
+else
+    echo "skip touchscreen: no libei, python-gi or touch device here"
+fi
+exec 9<&-; kill $eit_pid 2>/dev/null; rm -f "$HOME/tin"
+fi
 prep_std_binds() { # the gesture binds the sequential run has from the tabs group on (ring, fs, gtime and out count on them)
     w Script-kiri gestureBinds "4+PinchIn=window-close
 5+SwipeLeft=focus-left
