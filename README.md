@@ -77,6 +77,8 @@ after a KWin update it rebuilds them by itself (then log out and in). `kiri-upda
 
     make package
 
+Show off your setup in the [Setup Showcase](https://github.com/SeniorMatt/kiri/discussions/135).
+
 If you enjoy Kiri, you can support it on [Ko-fi](https://ko-fi.com/seniormatthew) <3
 
 ## License
