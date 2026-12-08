@@ -151,13 +151,14 @@ ${B}Files:${N}
   ~/.local/share/kiri/version      Installed version.
   ~/.local/share/kiri/update.log   Log of checks and installs.
   ~/.local/share/kiri/updates-off  Exists while automatic updates are off.
-  ~/.local/share/kiri/support-*    When the support notice was first due and last shown;
-                                   support-off exists while it is turned off.
+  ~/.local/share/kiri/support-*    When the support notice was first due and
+                                   last shown; support-off exists while it is
+                                   turned off.
   ~/.config/systemd/user/kiri-update*   The timer and path units.
 
 ${B}Environment:${N}
   KIRI_UPDATE_API   Replaces the GitHub release URL (for tests).
-  KIRI_UPDATE_NOW   Replaces the clock of the support notice (seconds, for tests).
+  KIRI_UPDATE_NOW   Replaces the support notice's clock (seconds, for tests).
   NO_COLOR          Disables colour when --color=auto.
 
 ${B}See also:${N}
