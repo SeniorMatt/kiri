@@ -31,6 +31,10 @@
 #include <QDBusPendingCallWatcher>
 #include <QJsonArray>
 #include <QJsonDocument>
+#include <QMutex>
+#include <QMutexLocker>
+#include <QSettings>
+#include <QThreadPool>
 #include <QJsonObject>
 #include <QLoggingCategory>
 #include <QRegularExpression>
@@ -1846,6 +1850,60 @@ QVariantMap OverviewEffect::blurPasses() const
             {QStringLiteral("offset"), passes.offset},
             {QStringLiteral("saturation"), passes.saturation},
             {QStringLiteral("noise"), passes.noise}};
+}
+
+QString OverviewEffect::storeState(const QString &json)
+{
+    // the newest state wins: a write that has not begun when the next one arrives is replaced, one thread writes at a time
+    struct Slot
+    {
+        QMutex lock;
+        QString path;
+        QString state;
+        bool pending = false;
+        bool writing = false;
+    };
+    static Slot slot;
+    const QJsonObject obj = QJsonDocument::fromJson(json.toUtf8()).object();
+    QString path = obj.value(QStringLiteral("path")).toString();
+    if (path.startsWith(QLatin1String("file:"))) {
+        path = QUrl(path).toLocalFile();
+    }
+    if (path.isEmpty() || !obj.contains(QStringLiteral("state"))) {
+        return QStringLiteral("bad");
+    }
+    {
+        const QMutexLocker locker(&slot.lock);
+        slot.path = path;
+        slot.state = obj.value(QStringLiteral("state")).toString();
+        slot.pending = true;
+        if (slot.writing) {
+            return QStringLiteral("ok");
+        }
+        slot.writing = true;
+    }
+    QThreadPool::globalInstance()->start([] {
+        for (;;) {
+            QString path, state;
+            {
+                const QMutexLocker locker(&slot.lock);
+                if (!slot.pending) {
+                    slot.writing = false;
+                    return;
+                }
+                slot.pending = false;
+                path = slot.path;
+                state = slot.state;
+            }
+            // the same file and key the script's own QtCore.Settings reads (group KiriState, key state)
+            QSettings settings(path, QSettings::IniFormat);
+            settings.beginGroup(QStringLiteral("KiriState"));
+            settings.setValue(QStringLiteral("state"), state);
+            settings.endGroup();
+            settings.sync();
+        }
+    });
+    return QStringLiteral("ok");
 }
 
 QString OverviewEffect::setStyle(const QString &json)

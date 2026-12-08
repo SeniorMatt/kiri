@@ -190,6 +190,9 @@ public Q_SLOTS:
     Q_SCRIPTABLE QString setLayout(const QString &layout);
     // the script's appearance settings (the same JSON the decorations get): the ring and the insert hint
     Q_SCRIPTABLE QString setStyle(const QString &json);
+    // the script's saved state ({"path": the file, "state": the text}), written on a thread of its own: an fsync on the
+    // compositor's thread, with a compile busy on the disk, froze every frame for up to a second or two
+    Q_SCRIPTABLE QString storeState(const QString &json);
     // {"p":0..1,"layout":{...}} follows the fingers; {"settle":true|false,"v":units/s} lets go
     Q_SCRIPTABLE QString gesture(const QString &json);
     // {"open":bool,"p":progress,"events":[...]}; drains the events

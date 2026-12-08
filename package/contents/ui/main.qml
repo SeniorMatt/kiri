@@ -1035,13 +1035,36 @@ Item {
         location: QC.StandardPaths.writableLocation(QC.StandardPaths.GenericConfigLocation) + "/kglobalshortcutsrc"
     }
 
-    function saveState() {
+    // what was last handed to the store (QC.Settings' own value is not touched while running: setting it makes Qt write the
+    // file, with an fsync, on this thread, which is KWin's compositor thread)
+    property string stateSaved: ""
+    function saveState(final) {
         try {
             const json = qmlBase.karouselInstance.saveState();
-            if (json !== stateStore.state) {
-                stateStore.state = json;
-                stateStore.sync();
+            // the last write, at the end of the script, is made here and now; the file may have an older state by then
+            if (final === true ? json === stateStore.state : json === qmlBase.stateSaved) {
+                return;
             }
+            qmlBase.stateSaved = json;
+            if (final !== true && qmlBase.overviewEffect) {
+                // the overview effect writes the file on a thread of its own: an fsync on a busy disk (a compile) held the
+                // compositor, and every frame with it, for up to a second or two
+                qmlBase.dbusCall(
+                    {
+                        service: "org.kde.KWin",
+                        path: "/KiriOverview",
+                        iface: "org.kde.kiri.Overview",
+                        member: "storeState",
+                        arguments: [new DBus.string(JSON.stringify({ path: String(stateStore.location), state: json }))],
+                        signature: "(s)",
+                    },
+                    () => {},
+                    (error) => { stateStore.state = json; stateStore.sync(); },
+                );
+                return;
+            }
+            stateStore.state = json;
+            stateStore.sync();
         } catch (error) {
             console.log("Kiri: could not save the state:", error);
         }
@@ -1069,12 +1092,13 @@ Item {
         if (qmlBase.kiriModeWanted()) {
             qmlBase.applyWindowSettings(false);
         }
+        qmlBase.stateSaved = stateStore.state;
         qmlBase.karouselInstance = Karousel.init(stateStore.state);
         qmlBase.enterKiriMode();
     }
 
     Component.onDestruction: {
-        qmlBase.saveState();
+        qmlBase.saveState(true);
         qmlBase.karouselInstance.destroy();
         qmlBase.leaveKiriMode();
     }
