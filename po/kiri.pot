@@ -6,7 +6,7 @@
 #, fuzzy
 msgid ""
 msgstr ""
-"Project-Id-Version: kiri 1.3\n"
+"Project-Id-Version: kiri 1.4\n"
 "Report-Msgid-Bugs-To: https://github.com/SeniorMatt/kiri/issues\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
@@ -3061,17 +3061,17 @@ msgid "window's own width"
 msgstr ""
 
 #. i18n: a notification; the name in the text is the setting of the same name in Kiri's settings, translate it the same way
-#: package/contents/ui/main.qml:1129
+#: package/contents/ui/main.qml:1172
 msgid "Your Tiled Desktops regex is malformed, please review your Kiri configuration"
 msgstr ""
 
 #. i18n: a notification; the name in the text is the setting of the same name in Kiri's settings, translate it the same way
-#: package/contents/ui/main.qml:1140
+#: package/contents/ui/main.qml:1183
 msgid "Your Window Rules JSON is malformed, please review your Kiri configuration"
 msgstr ""
 
 #. i18n: a notification; the name in the text is the setting of the same name in Kiri's settings, translate it the same way
-#: package/contents/ui/main.qml:1151
+#: package/contents/ui/main.qml:1194
 msgid "Your preset widths are malformed, please review your Kiri configuration"
 msgstr ""
 
@@ -3877,103 +3877,103 @@ msgstr ""
 msgid "Plasma mode"
 msgstr ""
 
-#: tools/kiri-update:518
+#: tools/kiri-update:520
 msgid "Support"
 msgstr ""
 
-#: tools/kiri-update:520
+#: tools/kiri-update:522
 msgid "Later"
 msgstr ""
 
-#: tools/kiri-update:520
+#: tools/kiri-update:522
 msgid "Update"
 msgstr ""
 
-#: tools/kiri-update:526
+#: tools/kiri-update:528
 msgid "Run: kiri-update install"
 msgstr ""
 
-#: tools/kiri-update:586
+#: tools/kiri-update:588
 msgid "%1. Log: %2"
 msgstr ""
 
-#: tools/kiri-update:586
+#: tools/kiri-update:588
 msgid "Kiri update failed"
 msgstr ""
 
-#: tools/kiri-update:610
+#: tools/kiri-update:612
 msgid "Kiri %1 needs install.sh"
 msgstr ""
 
-#: tools/kiri-update:610
+#: tools/kiri-update:612
 msgid "Kiri %1 needs packages or a one-time cleanup that takes sudo. Run: cd %2 && ./install.sh"
 msgstr ""
 
-#: tools/kiri-update:617
+#: tools/kiri-update:619
 msgid "Kiri %1 is installed. Log out and in so KWin loads the new effects."
 msgstr ""
 
-#: tools/kiri-update:617
+#: tools/kiri-update:619
 msgid "Kiri updated"
 msgstr ""
 
-#: tools/kiri-update:635
+#: tools/kiri-update:637
 msgid "KWin %1 needs packages that take sudo. Run: %2"
 msgstr ""
 
-#: tools/kiri-update:635
+#: tools/kiri-update:637
 msgid "Kiri's effects need a rebuild"
 msgstr ""
 
-#: tools/kiri-update:640
+#: tools/kiri-update:642
 msgid "Kiri's effects were not rebuilt"
 msgstr ""
 
-#: tools/kiri-update:640
+#: tools/kiri-update:642
 msgid "Rebuilding for KWin %1 failed. Log: %2"
 msgstr ""
 
-#: tools/kiri-update:649
+#: tools/kiri-update:651
 msgid "Kiri's effects were rebuilt"
 msgstr ""
 
-#: tools/kiri-update:649
+#: tools/kiri-update:651
 msgid "Kiri's effects were rebuilt for KWin %1, log out and in"
 msgstr ""
 
-#: tools/kiri-update:664
+#: tools/kiri-update:666
 msgid "Its script is gone, so Kiri's effects, commands and updater are being removed too."
 msgstr ""
 
-#: tools/kiri-update:664
+#: tools/kiri-update:666
 msgid "Kiri was removed"
 msgstr ""
 
-#: tools/kiri-update:671
+#: tools/kiri-update:673
 msgid "Kiri could not be removed completely"
 msgstr ""
 
-#: tools/kiri-update:671
+#: tools/kiri-update:673
 msgid "Run the uninstaller yourself. Log: %1"
 msgstr ""
 
-#: tools/kiri-update:675
+#: tools/kiri-update:677
 msgid "Kiri was removed completely"
 msgstr ""
 
-#: tools/kiri-update:675
+#: tools/kiri-update:677
 msgid "Log out and in so KWin lets go of Kiri's effects."
 msgstr ""
 
-#: tools/kiri-update:695
+#: tools/kiri-update:698
 msgid "If you enjoyed using Kiri, consider supporting us! <3"
 msgstr ""
 
-#: tools/kiri-update:724
+#: tools/kiri-update:727
 msgid "Kiri %1 is out"
 msgstr ""
 
-#: tools/kiri-update:724
+#: tools/kiri-update:727
 msgid "You have Kiri %1. Update now?"
 msgstr ""
 

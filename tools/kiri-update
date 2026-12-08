@@ -158,7 +158,7 @@ ${B}Files:${N}
 
 ${B}Environment:${N}
   KIRI_UPDATE_API   Replaces the GitHub release URL (for tests).
-  KIRI_UPDATE_NOW   Replaces the support notice's clock (seconds, for tests).
+  KIRI_UPDATE_NOW   Replaces the clock of the support notice (for tests).
   NO_COLOR          Disables colour when --color=auto.
 
 ${B}See also:${N}
