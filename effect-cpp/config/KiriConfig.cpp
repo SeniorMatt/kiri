@@ -11,6 +11,7 @@
 #include <KGlobalAccel>
 #include <KGlobalShortcutInfo>
 #include <KKeySequenceWidget>
+#include "KeyNone.h"
 #include <KPluginFactory>
 #include <KSharedConfig>
 
@@ -289,7 +290,9 @@ public:
 
     void save() override
     {
+        const auto unbound = KeyNone::unboundBeforeSave(emptyKeyItems());
         KCModule::save();
+        KeyNone::restoreNone(unbound, m_loader);
         // KConfigLoader sends no change notification: tell the effects, or they keep the old values until KWin restarts
         ReconfigureEffects::send();
         // a reset to the defaults can leave the group empty: that is deliberate, so install.sh must not bring the old settings back
@@ -306,6 +309,11 @@ public:
     {
         buildShortcuts(); // its fields must go back to the defaults too
         KCModule::defaults();
+        for (KConfigSkeletonItem *item : emptyKeyItems()) {
+            if (KeyNone::isNone(item)) {
+                item->setProperty(item->getDefault()); // "none" does not survive a reset
+            }
+        }
         refreshAll();
     }
 
@@ -330,6 +338,13 @@ public Q_SLOTS:
 private Q_SLOTS:
     void keyChanged()
     {
+        // a key typed into a field that was "none" is a key now
+        if (auto *w = qobject_cast<QWidget *>(sender()); w && !KeyNone::blank(w->property("keySequence").value<QKeySequence>())) {
+            const auto s = m_settings.constFind(w);
+            if (s != m_settings.constEnd() && KeyNone::isNone(s->item)) {
+                s->item->setProperty(s->item->getDefault());
+            }
+        }
         const auto it = m_keyRowOf.constFind(sender());
         if (it != m_keyRowOf.constEnd()) {
             refreshKeyRow(*it);
@@ -1987,9 +2002,26 @@ private:
         return qobject_cast<const QComboBox *>(w) || qobject_cast<const QAbstractSpinBox *>(w) || qobject_cast<const QSlider *>(w);
     }
 
+    // the items of the key fields (key1_*, key2_*) that show no key
+    QList<KConfigSkeletonItem *> emptyKeyItems() const
+    {
+        QList<KConfigSkeletonItem *> result;
+        for (auto it = m_settings.constBegin(); it != m_settings.constEnd(); ++it) {
+            const QString name = it.key()->objectName();
+            if ((name.startsWith(QLatin1String("kcfg_key1_")) || name.startsWith(QLatin1String("kcfg_key2_")))
+                && KeyNone::blank(it.key()->property("keySequence").value<QKeySequence>())) {
+                result << it.value().item;
+            }
+        }
+        return result;
+    }
+
     bool isDefault(const QWidget *w) const
     {
         const Setting &s = m_settings[w];
+        if (KeyNone::isNone(s.item) && KeyNone::blank(w->property("keySequence").value<QKeySequence>())) {
+            return false; // "none" is a setting of its own: the reset button brings the default key back
+        }
         return sameValue(w->property(s.prop.name.constData()), s.item->getDefault());
     }
 
@@ -2052,6 +2084,9 @@ private:
                 def = QColor(def.toString());
             }
             w->setProperty(s.prop.name.constData(), def);
+            if (KeyNone::isNone(s.item)) {
+                s.item->setProperty(s.item->getDefault());
+            }
         }
         refreshUnit(u);
         refreshPage(m_units[u].page);
