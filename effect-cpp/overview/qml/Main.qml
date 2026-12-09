@@ -1467,6 +1467,11 @@ FocusScope {
                 }
                 onTapped: root.effect.activateWindow(tile.wid, tile.did, tile.di, root.outName)
             }
+            // a middle click closes the window, as in Plasma's overview
+            TapHandler {
+                acceptedButtons: Qt.MiddleButton
+                onTapped: tile.kwinWindow?.closeWindow()
+            }
             // only takes the grab so that a drag is not also a click; the drag itself follows KWin's pointer
             DragHandler {
                 target: null
