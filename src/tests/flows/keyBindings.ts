@@ -91,8 +91,13 @@
         Assert.equal(keys["focus-right"], undefined);
         const unbound = readShortcutKeys(name => ({ key1_focus_right: "none" } as Record<string, string>)[name] ?? "");
         Assert.equalArrays(unbound["focus-right"], []); // "none": no key, not the default
+        const listed = readShortcutKeys(name => ({ unboundShortcuts: "focus-right, desktop_2 ", key1_desktop_3: "Meta+F3" } as Record<string, string>)[name] ?? "");
+        Assert.equalArrays(listed["focus-right"], []);
+        Assert.equalArrays(listed["desktop-2"], []);
+        Assert.equalArrays(listed["desktop-3"], ["Meta+F3"]);
+        Assert.equal(listed["focus-left"], undefined);
         const names = getShortcutConfigDef().map(entry => entry.name);
-        Assert.assert(names.includes("key1_column_move_to_desktop_12") && names.includes("key2_focus_left"));
+        Assert.assert(names.includes("key1_column_move_to_desktop_12") && names.includes("key2_focus_left") && names.includes("unboundShortcuts"));
     });
 
     tests.register("Switch desktop", 1, () => {

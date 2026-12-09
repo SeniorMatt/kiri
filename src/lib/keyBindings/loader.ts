@@ -141,7 +141,9 @@ namespace KGlobalAccel {
 }
 
 // every action has two key fields (primary and alternate), "key1_<name>" and "key2_<name>"; a key typed there wins over
-// the Shortcuts page; "none" in them (and no key) leaves the action without a key, even if it has a default
+// the Shortcuts page; "none" in them (and no key) leaves the action without a key, even if it has a default.
+// "unboundShortcuts" (action names, separated by commas or spaces) does the same: the settings page saves "none" as an
+// empty field, which brings the default key back
 function shortcutConfigName(slot: number, shortcutName: string) {
     return `key${slot}_${shortcutName.replace(/-/g, "_")}`;
 }
@@ -154,19 +156,21 @@ function getShortcutConfigDef() {
             entries.push({ name: shortcutConfigName(slot, shortcut.name), type: "String", default: "" });
         }
     }
+    entries.push({ name: "unboundShortcuts", type: "String", default: "" });
     return entries;
 }
 
 function readShortcutKeys(readConfig: (name: string) => string): Record<string, string[]> {
     const empty: any = {};
     const result: Record<string, string[]> = {};
+    // the action names, also in the key fields' form (focus_right)
+    const unbound = new Set(String(readConfig("unboundShortcuts") ?? "").split(/[\s,]+/).filter(name => name !== "").map(name => name.replace(/_/g, "-")));
     for (const shortcut of getShortcuts(empty, empty)) {
-        const keys = [1, 2]
-            .map(slot => String(readConfig(shortcutConfigName(slot, shortcut.name)) ?? "").trim())
-            .filter(key => key !== "" && key.toLowerCase() !== "none");
+        const fields = [1, 2].map(slot => String(readConfig(shortcutConfigName(slot, shortcut.name)) ?? "").trim());
+        const keys = fields.filter(key => key !== "" && key.toLowerCase() !== "none");
         if (keys.length > 0) {
             result[shortcut.name] = keys;
-        } else if ([1, 2].some(slot => String(readConfig(shortcutConfigName(slot, shortcut.name)) ?? "").trim().toLowerCase() === "none")) {
+        } else if (unbound.has(shortcut.name) || fields.some(key => key.toLowerCase() === "none")) {
             result[shortcut.name] = [];
         }
     }
