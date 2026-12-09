@@ -31,6 +31,7 @@ uniform float outlineWidth;      // device pixels of the decoration's outline, j
 uniform vec4 opaqueRect;         // x, y, width, height of the area the client declared opaque, relative to the frame (empty: none)
 uniform float windowOpacity;     // the window's own opacity in KWin, already in the texture
 uniform float hideShadow;        // 1: Kiri draws its own shadow, so the one in the texture (decoration's, client's) is dropped
+uniform float grow;              // device pixels the corner reaches past the frame's rounded edge, under an opaque border or ring drawn over it
 
 #ifdef HAS_POSITION0
 bool yInverted = true;
@@ -72,7 +73,7 @@ void main(void)
         tex = mix(old, tex, mixProgress);
     }
 
-    if (dist > -0.5) {
+    if (!inFrame || dist > grow - 0.5) {
         // Outside the rounded shape (the cut corners of the frame, and everything around it: the decoration's shadow
         // and its 1px outline, both drawn for the decoration's own small radius). niri has no outline, and its shadow
         // follows the corner radius. Paint what lies outside the shape as the shadow's profile a straight edge has at that
@@ -101,7 +102,7 @@ void main(void)
         if (hideShadow < 0.5 && uv.x >= 0.0 && uv.x <= 1.0 && uv.y >= 0.0 && uv.y <= 1.0) {
             behind = texture(sampler, vec2(uv.x, yInverted ? uv.y : 1.0 - uv.y));
         }
-        float cover = inFrame ? clamp(0.5 - dist, 0.0, 1.0) : 0.0;
+        float cover = inFrame ? clamp(0.5 - dist + grow, 0.0, 1.0) : 0.0;
         tex = tex * cover + behind * (1.0 - cover);
     }
 

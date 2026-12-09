@@ -962,6 +962,7 @@ void Effect::syncBlurRadius(KWin::EffectWindow *w)
     } else {
         restoreBlurRadius(w);
     }
+    syncItemRadius(w, radiusFor(w) > 0);
 }
 
 void Effect::restoreBlurRadius(KWin::EffectWindow *w)
@@ -972,6 +973,20 @@ void Effect::restoreBlurRadius(KWin::EffectWindow *w)
             w->window()->setBorderRadius(*it);
         }
         m_ownRadius.erase(it);
+    }
+}
+
+// KWin clips the window's items with its radius too: drop that while Kiri's shader rounds the window, or the corner is cut twice
+void Effect::syncItemRadius(KWin::EffectWindow *w, bool kiriRounds)
+{
+    KWin::WindowItem *item = w->windowItem();
+    KWin::Window *window = w->window();
+    if (!item || !window || !item->windowContainer()) {
+        return;
+    }
+    const KWin::BorderRadius wanted = kiriRounds ? KWin::BorderRadius() : window->borderRadius();
+    if (item->windowContainer()->borderRadius() != wanted) {
+        item->windowContainer()->setBorderRadius(wanted);
     }
 }
 #endif
@@ -994,6 +1009,7 @@ Effect::~Effect()
 #ifdef KIRI_BORDER_RADIUS
     for (KWin::EffectWindow *w : KWin::effects->stackingOrder()) {
         restoreBlurRadius(w);
+        syncItemRadius(w, false);
     }
 #endif
     for (KWin::EffectWindow *w : KWin::effects->stackingOrder()) {
@@ -2228,6 +2244,29 @@ double Effect::radiusFor(KWin::EffectWindow *w) const
     return decorated(w) ? lookOf(w).cornerRadius * (1.0 - expandedProgress(w)) : 0;
 }
 
+// an opaque border or ring covers the corner's edge, so the corner can reach under it without a seam between them
+bool Effect::edgeCovered(KWin::EffectWindow *w) const
+{
+    const Look &look = lookOf(w);
+    const bool active = w == m_active;
+    const bool urgent = m_urgent.contains(w->internalId());
+    const bool border = look.border.enabled && look.border.width > 0;
+    const bool ring = active && look.ring.enabled && look.ring.width > 0;
+    const auto opaque = [](const Gradient &g) {
+        return g.from.alpha() == 255 && g.to.alpha() == 255;
+    };
+    if (!border && !ring) {
+        return false;
+    }
+    if (border && !opaque(look.border.colors[urgent ? 2 : (active ? 0 : 1)])) {
+        return false;
+    }
+    if (ring && !opaque(look.ring.colors[urgent ? 2 : 0])) {
+        return false;
+    }
+    return (border ? look.border.width : 0) + (ring ? look.ring.width : 0) >= 2;
+}
+
 KWin::RectF Effect::outerBounds(KWin::EffectWindow *w) const
 {
     const double reach = this->reach();
@@ -2416,6 +2455,9 @@ KIRI_PAINT_RET Effect::drawWindow(const KWin::RenderTarget &renderTarget, const 
         m_cornerShader->setUniform("windowTopLeft", QVector2D(frame.x() - expanded.x(), frame.y() - expanded.y()));
         m_cornerShader->setUniform("outlineWidth", float(std::ceil(scale)));
         m_cornerShader->setUniform("hideShadow", hideShadow ? 1.0f : 0.0f);
+        // a fading border or ring no longer covers the corner, which then has to end at the rounded edge
+        const bool covered = radius > 0 && data.opacity() * w->opacity() * (1.0 - expandedProgress(w)) >= 0.999 && edgeCovered(w);
+        m_cornerShader->setUniform("grow", covered ? 1.0f : 0.0f);
         {
             // the part of the frame the client declared opaque (one rectangle, the usual case): its alpha is not shown
             QVector4D opaque(0, 0, 0, 0);

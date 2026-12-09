@@ -252,6 +252,7 @@ private:
     QSet<QUuid> m_tiledSent; // windows that have been told they are tiled
     bool m_tiledPending = false;
     double radiusFor(KWin::EffectWindow *w) const;
+    bool edgeCovered(KWin::EffectWindow *w) const;
     double expandedProgress(KWin::EffectWindow *w) const;
     double tabProgress(const TabGroup &group) const;
     double clock() const;
@@ -287,6 +288,7 @@ private:
     QHash<QUuid, KWin::BorderRadius> m_ownRadius;
     void syncBlurRadius(KWin::EffectWindow *w);
     void restoreBlurRadius(KWin::EffectWindow *w);
+    void syncItemRadius(KWin::EffectWindow *w, bool kiriRounds);
 #endif
     struct TabHit
     {
