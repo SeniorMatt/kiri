@@ -2545,6 +2545,10 @@ msgid "Sizes for the \"Width: preset N\" keys"
 msgstr "Розміри для клавіш «Width: preset N»"
 
 #: package/contents/ui/config.ui
+msgid "Slide the wallpaper with the desktops"
+msgstr "Зсувати шпалери разом зі стільницями"
+
+#: package/contents/ui/config.ui
 msgid "Slow down by"
 msgstr "Уповільнити в"
 
@@ -2851,6 +2855,10 @@ msgstr "Під час перетягування краю стовпця нав�
 #: package/contents/ui/config.ui
 msgid "When off, the pasted text is kept but not used"
 msgstr "Якщо вимкнено, вставлений текст зберігається, але не використовується"
+
+#: package/contents/ui/config.ui
+msgid "When off, the wallpaper stays still and only the windows slide while the desktops switch"
+msgstr "Якщо вимкнено, шпалери лишаються на місці й під час перемикання стільниць зсуваються лише вікна"
 
 #: package/contents/ui/config.ui
 msgid "Width"

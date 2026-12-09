@@ -2544,6 +2544,10 @@ msgid "Sizes for the \"Width: preset N\" keys"
 msgstr "Größen für die Tasten „Width: preset N“"
 
 #: package/contents/ui/config.ui
+msgid "Slide the wallpaper with the desktops"
+msgstr "Hintergrundbild mit den Arbeitsflächen verschieben"
+
+#: package/contents/ui/config.ui
 msgid "Slow down by"
 msgstr "Verlangsamen um"
 
@@ -2850,6 +2854,10 @@ msgstr "Beim Ziehen des Spaltenrands die Spalte auf der anderen Seite entgegenge
 #: package/contents/ui/config.ui
 msgid "When off, the pasted text is kept but not used"
 msgstr "Wenn aus, bleibt der eingefügte Text erhalten, wird aber nicht verwendet"
+
+#: package/contents/ui/config.ui
+msgid "When off, the wallpaper stays still and only the windows slide while the desktops switch"
+msgstr "Wenn aus, bleibt das Hintergrundbild stehen und beim Wechsel der Arbeitsflächen gleiten nur die Fenster"
 
 #: package/contents/ui/config.ui
 msgid "Width"

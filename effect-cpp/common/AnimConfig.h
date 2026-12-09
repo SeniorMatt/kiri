@@ -52,6 +52,7 @@ inline void loadNow()
     c.gestureScroll = g.readEntry("gestureScroll", true);
     c.gestureDesktopSwitch = g.readEntry("gestureDesktopSwitch", true);
     c.gestureOverview = g.readEntry("gestureOverview", true);
+    c.desktopSwitchSlideWallpaper = g.readEntry("desktopSwitchSlideWallpaper", true);
     {
         KiriGestures::Settings parsed = KiriGestures::parse(KiriGestures::migrate(g.readEntry("gestureBinds", KiriGestures::defaultBinds()),
                                                                                     c.gestureScroll, c.gestureDesktopSwitch, c.gestureOverview));

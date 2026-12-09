@@ -2529,6 +2529,10 @@ msgid "Sizes for the \"Width: preset N\" keys"
 msgstr ""
 
 #: package/contents/ui/config.ui
+msgid "Slide the wallpaper with the desktops"
+msgstr ""
+
+#: package/contents/ui/config.ui
 msgid "Slow down by"
 msgstr ""
 
@@ -2834,6 +2838,10 @@ msgstr ""
 
 #: package/contents/ui/config.ui
 msgid "When off, the pasted text is kept but not used"
+msgstr ""
+
+#: package/contents/ui/config.ui
+msgid "When off, the wallpaper stays still and only the windows slide while the desktops switch"
 msgstr ""
 
 #: package/contents/ui/config.ui

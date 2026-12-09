@@ -594,6 +594,11 @@ const configDef = [
         default: "spring 1 1000 0.0001",
     },
     {
+        name: "desktopSwitchSlideWallpaper",
+        type: "Bool",
+        default: true,
+    },
+    {
         name: "animOverviewOpenClose",
         type: "String",
         default: "spring 1 800 0.0001",

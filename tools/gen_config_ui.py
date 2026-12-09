@@ -67,7 +67,7 @@ def F(key, tab, group, label, tip="", **o):
 #     drag to another desktop: effect only
 EFFECT_ONLY = {
     "animationsOff", "animationsSlowdown", "animWindowOpen", "animWindowClose", "animWindowMovement", "animWindowResize",
-    "animHorizontalViewMovement", "animWorkspaceSwitch", "animOverviewOpenClose",
+    "animHorizontalViewMovement", "animWorkspaceSwitch", "desktopSwitchSlideWallpaper", "animOverviewOpenClose",
     "backgroundColor", "fullscreenBackdropColor", "cornerRadius",
     "focusRingInactiveColor", "focusRingUrgentColor", "focusRingActiveGradient", "focusRingInactiveGradient", "focusRingUrgentGradient",
     "borderUrgentColor", "borderActiveGradient", "borderInactiveGradient", "borderUrgentGradient",
@@ -153,6 +153,7 @@ FIELDS = [
     F("animWindowResize", "Animations", "Windows", "Windows resize", "How windows change size", placeholder="spring 1 800 0.0001"),
     F("animHorizontalViewMovement", "Animations", "View and desktops", "View scrolls", "How the columns scroll sideways", placeholder="spring 1 800 0.0001"),
     F("animWorkspaceSwitch", "Animations", "View and desktops", "Desktop switch", "How the desktops switch", placeholder="spring 1 1000 0.0001"),
+    F("desktopSwitchSlideWallpaper", "Animations", "View and desktops", "", "When off, the wallpaper stays still and only the windows slide while the desktops switch", label_text="Slide the wallpaper with the desktops"),
     F("animOverviewOpenClose", "Animations", "View and desktops", "Overview opens and closes", "How the overview opens and closes", placeholder="spring 1 800 0.0001"),
 
     # Appearance

@@ -436,6 +436,7 @@ struct Config
     bool gestureScroll = true;        // 3 fingers horizontal
     bool gestureDesktopSwitch = true; // 3 fingers vertical
     bool gestureOverview = true;      // 4 fingers vertical
+    bool desktopSwitchSlideWallpaper = true; // off: only the windows slide when the desktops switch
     Spec windowOpen = Spec::easingSpec(Curve::Kind::EaseOutExpo, Defaults::openMs);
     Spec windowClose = Spec::easingSpec(Curve::Kind::EaseOutQuad, Defaults::closeMs);
     Spec horizontalViewMovement = Spec::springSpec(1.0, 800, 0.0001);
