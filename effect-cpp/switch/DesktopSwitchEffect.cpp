@@ -128,7 +128,7 @@ void DesktopSwitchEffect::reconfigure(ReconfigureFlags)
 
     m_hGap = 0;
     m_vGap = 0;
-    m_slideBackground = true;
+    m_slideBackground = NiriAnim::config().desktopSwitchSlideWallpaper;
 }
 
 inline Region buildClipRegion(const QPoint &pos, int w, int h)
