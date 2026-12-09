@@ -49,6 +49,8 @@ public:
     KIRI_PAINT_RET paintScreen(const RenderTarget &renderTarget, const RenderViewport &viewport, int mask, const Region &deviceRegion, LogicalOutput *screen) override;
     void postPaintScreen() override;
     int requestedEffectChainPosition() const override { return 0; }
+    // only a recording needs the composited frame; otherwise fullscreen windows may go straight to the plane
+    bool blocksDirectScanout() const override { return !m_casts.isEmpty(); }
 
 private:
     struct Mirror

@@ -256,6 +256,8 @@ KIRI_PAINT_RET MirrorEffect::paintMirrored(const RenderTarget &renderTarget, con
             for (auto &[s, mirror] : m_mirrors) {
                 mirror.generation = 0;
             }
+            // the output may be in direct scanout now: repaint it, so it composites and gives a frame to copy
+            effects->addRepaintFull();
         }
         m_casts.insert(view);
     }
