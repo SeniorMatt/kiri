@@ -1901,9 +1901,6 @@ FocusScope {
                 root.effect.requestClose();
             }
             event.accepted = true;
-        } else if (event.key === Qt.Key_O && (event.modifiers & Qt.MetaModifier)) {
-            root.effect.requestClose();
-            event.accepted = true;
         } else if (event.key === Qt.Key_Left && (event.modifiers & ~Qt.KeypadModifier) === Qt.NoModifier) {
             root.effect.invokeKiriAction("focus-left");
             event.accepted = true;
