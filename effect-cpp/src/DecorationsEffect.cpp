@@ -2443,7 +2443,7 @@ KIRI_PAINT_RET Effect::drawWindow(const KWin::RenderTarget &renderTarget, const 
     if (isActive() && !w->data(CaptureRole).toBool() && (w->isNormalWindow() || w->isDialog()) && !isPlasmaShell(w) && !isPhantom(w)) {
         const KWin::RectF f = w->frameGeometry();
         const KWin::RectF painted(f.x() + data.xTranslation(), f.y() + data.yTranslation(), f.width() * data.xScale(), f.height() * data.yScale());
-        drawBackdrop(renderTarget, viewport, w, painted, deviceRegion, data.opacity());
+        drawBackdrop(renderTarget, viewport, w, painted, deviceRegion, data.opacity() * w->opacity());
         if (decorated(w) && lookOf(w).shadow.on) {
             if (shadowUnderTiled(w) && !w->isDeleted() && data.opacity() >= 0.999) {
                 // "Shadows stay under tiled windows": the first tiled window painted in this screen paint draws the shadows of all
@@ -2455,12 +2455,12 @@ KIRI_PAINT_RET Effect::drawWindow(const KWin::RenderTarget &renderTarget, const 
                             || !other->isVisible() || isParked(other)) {
                             continue;
                         }
-                        drawShadow(renderTarget, viewport, other, paintedFrameOf(other), deviceRegion, alphaOf(other->internalId()) * (1.0 - expandedProgress(other)));
+                        drawShadow(renderTarget, viewport, other, paintedFrameOf(other), deviceRegion, alphaOf(other->internalId()) * other->opacity() * (1.0 - expandedProgress(other)));
                     }
-                    drawShadow(renderTarget, viewport, w, painted, deviceRegion, alphaOf(w->internalId()) * (1.0 - expandedProgress(w)));
+                    drawShadow(renderTarget, viewport, w, painted, deviceRegion, alphaOf(w->internalId()) * w->opacity() * (1.0 - expandedProgress(w)));
                 }
             } else {
-                drawShadow(renderTarget, viewport, w, painted, deviceRegion, data.opacity() * (1.0 - expandedProgress(w)));
+                drawShadow(renderTarget, viewport, w, painted, deviceRegion, data.opacity() * w->opacity() * (1.0 - expandedProgress(w)));
             }
         }
     }
@@ -2483,7 +2483,7 @@ KIRI_PAINT_RET Effect::drawWindow(const KWin::RenderTarget &renderTarget, const 
             const KWin::RectF visual(frame.x() + data.xTranslation(), frame.y() + data.yTranslation(),
                                      frame.width() * data.xScale(), frame.height() * data.yScale());
             m_lastRing.insert(w->internalId(), QRectF(visual));
-            drawRing(renderTarget, viewport, w, visual, deviceRegion, data.opacity() * (1.0 - expandedProgress(w)), true);
+            drawRing(renderTarget, viewport, w, visual, deviceRegion, data.opacity() * w->opacity() * (1.0 - expandedProgress(w)), true);
         }
     }
     // Kiri's dimming of the window itself, after KWin's blur (which runs before this effect) and without the ring or shadow,
@@ -2532,7 +2532,8 @@ KIRI_PAINT_RET Effect::drawWindow(const KWin::RenderTarget &renderTarget, const 
         m_painted.insert(w, painted);
     }
 
-    const double fade = decorated(w) ? 1.0 - expandedProgress(w) : 0.0;
+    // KWin applies the window's own opacity (a script fading it) inside its item, not in data
+    const double fade = decorated(w) ? (1.0 - expandedProgress(w)) * w->opacity() : 0.0;
     const Look &look = lookOf(w);
     if (decorated(w) && ((look.border.enabled && look.border.width > 0) || (w == m_active && look.ring.enabled && look.ring.width > 0))) {
         const KWin::RectF frame = w->frameGeometry();
