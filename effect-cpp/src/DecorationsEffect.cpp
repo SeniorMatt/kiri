@@ -1508,6 +1508,8 @@ void Effect::setDesktopRows(const QString &rows)
     auto *manager = KWin::VirtualDesktopManager::self();
     if (ok && n > 0 && n <= manager->count() && manager->rows() != n) {
         manager->setRows(n);
+        // setRows alone leaves kwinrc's Rows one change behind, and the next login lays the desktops out by it
+        manager->save();
     }
 }
 
