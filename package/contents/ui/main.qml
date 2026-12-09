@@ -1220,9 +1220,8 @@ Item {
                 if (modelData.k === "s" && !qmlBase.swipeEffect) {
                     qmlBase.karouselInstance.gestureScrollFinish(false);
                 } else if (modelData.k === "d" && Workspace.desktopGridHeight <= 1) {
-                    const offset = modelData.d === "u" ? 1 : -1;
-                    // the swipe follows natural scrolling like the effect's own (a single column) does
-                    qmlBase.askNatural((natural) => qmlBase.karouselInstance.gestureSwitchDesktop(offset, natural));
+                    // same direction as the effect's own swipe (a single column): fingers down go below, natural scrolling flips it
+                    qmlBase.askNatural((natural) => qmlBase.karouselInstance.gestureSwipeDesktop(modelData.d === "d", natural));
                 }
             }
             onCancelled: if (modelData.k === "s" && !qmlBase.swipeEffect) qmlBase.karouselInstance.gestureScrollFinish(true)

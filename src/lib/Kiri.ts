@@ -680,8 +680,8 @@ class Kiri {
         this.world.overviewPoll(json);
     }
 
-    public gestureSwitchDesktop(offset: number, natural = false) {
-        this.world.gestureSwitchDesktop(offset, natural);
+    public gestureSwipeDesktop(down: boolean, natural: boolean) {
+        this.world.gestureSwipeDesktop(down, natural);
     }
 
     // re-reads the settings and rebuilds the World with the same layout if any changed

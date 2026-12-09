@@ -441,6 +441,24 @@ tests.register("Gesture: the desktop swipe follows natural scrolling", 1, () => 
     Assert.equal(workspaceMock.currentDesktop, workspaceMock.desktops[1], { message: "on: the other swipe goes on" });
 });
 
+// the row layout swipe goes the way the effect's own does: fingers down go below, natural scrolling reverses that (issue 119)
+tests.register("Gesture: the row layout swipe direction with and without natural scrolling", 1, () => {
+    const config = getDefaultConfig();
+    config.gestureScroll = true;
+    config.gestureDesktopSwitch = true;
+    const { workspaceMock, world } = init(config, { width: 1600, height: 900 });
+    workspaceMock.createClientsWithWidths(800);
+    workspaceMock.currentDesktop = workspaceMock.desktops[0];
+    world.gestureSwipeDesktop(true, false);
+    Assert.equal(workspaceMock.currentDesktop, workspaceMock.desktops[1], { message: "off, down: below" });
+    world.gestureSwipeDesktop(false, false);
+    Assert.equal(workspaceMock.currentDesktop, workspaceMock.desktops[0], { message: "off, up: above" });
+    world.gestureSwipeDesktop(false, true);
+    Assert.equal(workspaceMock.currentDesktop, workspaceMock.desktops[1], { message: "natural, up: below" });
+    world.gestureSwipeDesktop(true, true);
+    Assert.equal(workspaceMock.currentDesktop, workspaceMock.desktops[0], { message: "natural, down: above" });
+});
+
 // niri never wraps around: the last workspace is the last one, however KWin's "navigation wraps around" is set
 tests.register("Gesture: switching desktops never wraps around", 1, () => {
     const config = getDefaultConfig();

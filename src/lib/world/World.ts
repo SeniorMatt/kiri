@@ -1067,6 +1067,11 @@ class World {
         });
     }
 
+    // the fingers moved down: without natural scrolling that goes to the desktop below, like niri (up goes above)
+    public gestureSwipeDesktop(down: boolean, natural: boolean) {
+        this.gestureSwitchDesktop(down ? 1 : -1, natural);
+    }
+
     // natural: the touchpad has natural scrolling on, which flips the swipe like it flips the view scroll (niri)
     public gestureSwitchDesktop(offset: number, natural = false) {
         if (!this.gestureDesktopSwitch) {
