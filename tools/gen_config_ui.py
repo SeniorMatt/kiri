@@ -270,6 +270,7 @@ NOTES = {
     ("Window Rules", "Simple rules"): "Window classes can be regular expressions. To find a window's class, run: qdbus6 org.kde.KWin /KWin org.kde.KWin.queryWindowInfo and click the window",
     ("Window Rules", "JSON rules"): "Rules like niri's window-rule: what a window matches, and what it gets.",
     ("Advanced", "Import niri config"): "Kiri applies the pasted config on top of the other tabs.",
+    ("Appearance", "Focus ring"): "Every color can be #RRGGBB[AA], a CSS color, or a role of the Plasma color scheme that follows it: accent, highlight, text, window, link, focus, positive... An opacity can follow: text 20%",
 }
 
 # ---------------------------------------------------------------- reading the definition files
