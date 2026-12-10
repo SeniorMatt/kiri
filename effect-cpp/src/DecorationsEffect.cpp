@@ -1053,7 +1053,14 @@ void Effect::syncBlurRadius(KWin::EffectWindow *w)
         if (!m_ownRadius.contains(w->internalId())) {
             m_ownRadius.insert(w->internalId(), window->borderRadius());
         }
-        const KWin::BorderRadius wanted(radius);
+        // the side an attached tab bar sits on stays square, as the corner shader paints it
+        const bool attached = attachedBarOf(w) > 0;
+        const bool squareLeft = attached && tabsVertical();
+        const bool squareTop = attached && !tabsVertical();
+        const KWin::BorderRadius wanted(squareTop || squareLeft ? 0 : radius,
+                                        squareTop ? 0 : radius,
+                                        radius,
+                                        squareLeft ? 0 : radius);
         if (window->borderRadius() != wanted) {
             window->setBorderRadius(wanted);
         }
