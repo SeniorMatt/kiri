@@ -111,7 +111,7 @@ Action list = niri `Action` enum, `niri-config/src/binds.rs` 240-540 (every vari
 | toggle-window-floating, move-window-to-floating, move-window-to-tiling | | layout/mod.rs | done | `window-toggle-floating`, `window-move-to-floating/tiling` | floatingKeys |
 | move-floating-window -x -y (relative or absolute) | position a floating window | binds.rs `MoveFloatingWindowById` | n/a | `MoveFloatingWindowById` is `knuffel(skip)`: only `niri msg action move-floating-window` (IPC) has it, a config bind cannot; the arrow keys move floating windows by 50 px | floatingKeys |
 | close-window | | | done | `window-close` | closePick |
-| toggle-overview, open-overview, close-overview |  | layout/mod.rs | done | `overview` toggles, `overview-open` and `overview-close` do nothing when the overview is already in that state | overview, niriSizeActions |
+| toggle-overview, open-overview, close-overview |  | layout/mod.rs | done | `overview` toggles, `overview-open` and `overview-close` do nothing when the overview is already in that state; `overviewEffect` + `overviewEffectShortcut` hand them (and the 4-finger swipe) to another overview effect as toggles, kiri_overview then stays unloaded | overview, niriSizeActions |
 | toggle-window-rule-opacity | flips the rule's opacity | binds.rs | done | `window-toggle-rule-opacity` (no default key, like niri) | windowRules |
 | set-dynamic-cast-window/monitor, clear-dynamic-cast-target, stop-cast | screencast target | binds.rs | n/a | Plasma screencasts through KWin/xdg-portal | - |
 | switch-layout | keyboard layout | binds.rs | n/a | Plasma keyboard KCM | - |

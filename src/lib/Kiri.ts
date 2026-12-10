@@ -59,6 +59,11 @@ function setRingConfig(config: Config) {
     for (const error of gestures.errors) {
         log("gestureBinds, skipped:", error);
     }
+    if ((config.overviewEffect === "") !== (config.overviewEffectShortcut === "")) {
+        log("overviewEffect and overviewEffectShortcut work only together: Kiri's own overview is used");
+    }
+    // the overviewEffect setting: qml keeps kiri_overview unloaded while that effect is enabled (externalOverview)
+    (qmlBase as any).overviewEffectId = config.overviewEffectShortcut !== "" ? config.overviewEffect : "";
     (qmlBase as any).gestureConfig = {
         handlers: GestureBinds.handlers(gestures.binds),
     };
@@ -369,7 +374,20 @@ function swipeCall(member: string, arg: object) {
     (qmlBase as any).swipeCall = JSON.stringify({ m: member, a: JSON.stringify(Object.assign({ m: member }, arg)), n: ++swipeCallSeq });
 }
 
+// true while the effect of the overviewEffect setting is enabled and replaces kiri_overview (qml checks kwinrc and KWin)
+let externalOverviewFlag = false;
+// the tests set it; the script reads it from qml
+function setExternalOverviewForTests(on: boolean) {
+    externalOverviewFlag = on;
+}
+function externalOverviewActive() {
+    return typeof qmlBase === "undefined" ? externalOverviewFlag : (qmlBase as any).externalOverview === true;
+}
+
 function overviewEffectLoaded() {
+    if (externalOverviewActive()) {
+        return false;
+    }
     return typeof qmlBase === "undefined" ? true : (qmlBase as any).overviewEffect === true;
 }
 
@@ -671,6 +689,10 @@ class Kiri {
         this.world.overviewWarm();
     }
 
+    public overviewReplaced() {
+        this.world.overviewReplaced();
+    }
+
     // the decorations effect was loaded or unloaded: the window opacities move between it and KWin
     public decorationsEffectChanged() {
         this.world.reapplyOpacities();
@@ -682,6 +704,10 @@ class Kiri {
 
     public gestureSwipeDesktop(down: boolean, natural: boolean) {
         this.world.gestureSwipeDesktop(down, natural);
+    }
+
+    public toggleOverview() {
+        this.world.toggleOverview();
     }
 
     // re-reads the settings and rebuilds the World with the same layout if any changed
@@ -790,6 +816,7 @@ function resetModuleStateForTests() {
     cursorWarpHolds = 0;
     showingDesktopFlag = false;
     plasmaEditModeFlag = false;
+    externalOverviewFlag = false;
     kiriSwitchOutput = null;
     kwinSwitch = null;
     desktopCause = null;

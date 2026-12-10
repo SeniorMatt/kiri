@@ -84,6 +84,10 @@ Item {
     // true while the compiled effect kiri_overview (niri's overview) is loaded. The script drives it: a call is a
     // JSON {m: method, a: string argument, n: counter}, and while it is open the script polls it for what happened
     property bool overviewEffect: false
+    // the overviewEffect setting: another effect's id (set by the script). While that effect is enabled (externalOverview)
+    // kiri_overview stays unloaded and the overview action runs the other effect's shortcut
+    property string overviewEffectId: ""
+    property bool externalOverview: false
     property string overviewCall: ""
     property bool overviewPolling: false
     // true while Plasma's panel or desktop edit mode is on: the overview does not open then
@@ -829,7 +833,7 @@ Item {
     readonly property var plasmaEffects: ["slide", "overview", "kwin4_effect_geometry_change", "fade", "scale", "glide", "maximize", "fullscreen"]
     readonly property var kiriEffects: ["kiri_decorations", "kiri_desktop_switch", "kiri_motion", "kiri_swipe", "kiri_mirror", "kiri_overview"]
 
-    function effectCall(member, name, callback) {
+    function effectCall(member, name, callback, onError) {
         qmlBase.dbusCall(
             {
                 service: "org.kde.KWin",
@@ -843,13 +847,18 @@ Item {
                 const value = reply && reply.value !== undefined && reply.value !== null && typeof reply.value === "object" && "value" in reply.value ? reply.value.value : reply.value;
                 if (callback) { callback(value === true); }
             },
-            (error) => { if (callback) { callback(false); } },
+            (error) => {
+                if (onError) { onError(); } else if (callback) { callback(false); }
+            },
         );
     }
 
     // Plasma's Overview is only given up once kiri_overview is loaded to replace it: the light (KDE Store) version has no
     // compiled effects, and unloading Overview there left Meta+W / Plasma's own shortcut dead until it was toggled again
     function unloadPlasmaEffect(name) {
+        if (name === overviewEffectId) {
+            return;
+        }
         effectCall("isEffectLoaded", name, (loaded) => {
             if (loaded) {
                 if (!qmlBase.unloadedPlasmaEffects.includes(name)) {
@@ -862,17 +871,10 @@ Item {
 
     function unloadPlasmaEffects() {
         for (const name of plasmaEffects) {
-            if (name === "overview" && !effectEverLoaded["kiri_overview"]) {
+            if (name === "overview" && !effectEverLoaded["kiri_overview"] && !externalOverview) {
                 continue;
             }
-            effectCall("isEffectLoaded", name, (loaded) => {
-                if (loaded) {
-                    if (!qmlBase.unloadedPlasmaEffects.includes(name)) {
-                        qmlBase.unloadedPlasmaEffects.push(name);
-                    }
-                    qmlBase.effectCall("unloadEffect", name, null);
-                }
-            });
+            unloadPlasmaEffect(name);
         }
     }
 
@@ -897,6 +899,9 @@ Item {
     property int healTicks: 0
 
     function loadKiriEffect(name) {
+        if (name === "kiri_overview" && externalOverview) {
+            return; // the overviewEffect setting's effect replaces it
+        }
         effectCall("loadEffect", name, (ok) => {
             if (ok) {
                 qmlBase.effectEverLoaded[name] = true;
@@ -925,11 +930,18 @@ Item {
     // just left that unloads late, a KWin reload, a failed first load) is loaded again. An effect that never loaded is tried
     // a few times only, so a script-only install does not retry for ever.
     function healKiriEffects() {
+        checkExternalOverview();
         if (healTicks++ < 1) {
             return; // the loads of enterKiriMode are still on their way
         }
         for (const name of kiriEffects.concat(["kiri_animations"])) {
             if (name === "kiri_animations" && !effectEverLoaded[name]) {
+                continue;
+            }
+            if (name === "kiri_overview" && externalOverview) {
+                if (overviewEffect) {
+                    effectCall("unloadEffect", name, null); // something else loaded it
+                }
                 continue;
             }
             if (!effectEverLoaded[name] && (effectFailed[name] || 0) >= 3) {
@@ -944,9 +956,47 @@ Item {
     }
 
     function enterKiriMode() {
+        externalOverview = externalOverviewEnabled();
         unloadPlasmaEffects();
         for (const name of kiriEffects) {
             loadKiriEffect(name);
+        }
+    }
+
+    // the effect of the overviewEffect setting counts as enabled when KWin has it loaded, or in the first 15 s when kwinrc
+    // enables it (KWin may load it after the scripts at login; later a key left behind by an uninstalled effect must not count)
+    function externalOverviewEnabled() {
+        return overviewEffectId !== "" && pluginEnabled(overviewEffectId);
+    }
+    function checkExternalOverview() {
+        const id = overviewEffectId;
+        if (id === "") {
+            externalOverview = false;
+            return;
+        }
+        effectCall("isEffectLoaded", id, (loaded) => {
+            if (id === qmlBase.overviewEffectId) {
+                qmlBase.externalOverview = loaded || (qmlBase.healTicks < 5 && qmlBase.externalOverviewEnabled());
+            }
+        }, () => {}); // a busy compositor times out: keep what is known
+    }
+    onOverviewEffectIdChanged: checkExternalOverview()
+    // a change of the setting at runtime takes effect at once, not with the next heal tick
+    onExternalOverviewChanged: {
+        if (externalOverview) {
+            if (karouselInstance) {
+                karouselInstance.overviewReplaced();
+            }
+            effectCall("unloadEffect", "kiri_overview", null);
+            unloadPlasmaEffect("overview");
+        } else if (healTicks > 0) {
+            const plasmaOverview = unloadedPlasmaEffects.indexOf("overview");
+            if (!effectEverLoaded["kiri_overview"] && plasmaOverview >= 0) {
+                // nothing replaced Plasma's Overview yet: back until kiri_overview loads and unloads it again
+                unloadedPlasmaEffects.splice(plasmaOverview, 1);
+                effectCall("loadEffect", "overview", null);
+            }
+            loadKiriEffect("kiri_overview");
         }
     }
 
@@ -956,13 +1006,16 @@ Item {
         category: "Plugins"
         location: QC.StandardPaths.writableLocation(QC.StandardPaths.GenericConfigLocation) + "/kwinrc"
     }
-    function kiriModeWanted() {
+    function pluginEnabled(id) {
         try {
             kwinrcPlugins.sync();
-            return String(kwinrcPlugins.value("kiriEnabled", "false")) === "true";
+            return String(kwinrcPlugins.value(id + "Enabled", "false")) === "true";
         } catch (error) {
             return false;
         }
+    }
+    function kiriModeWanted() {
+        return pluginEnabled("kiri");
     }
 
     // The settings kiri-mode switches in kwinrc (focus policy, wrap-around, snapping, edge tiling) are set in KWin here:
@@ -1219,6 +1272,8 @@ Item {
             onActivated: {
                 if (modelData.k === "s" && !qmlBase.swipeEffect) {
                     qmlBase.karouselInstance.gestureScrollFinish(false);
+                } else if (modelData.k === "o" && qmlBase.externalOverview) {
+                    qmlBase.karouselInstance.toggleOverview(); // the other effect cannot follow the fingers
                 } else if (modelData.k === "d" && Workspace.desktopGridHeight <= 1) {
                     // same direction as the effect's own swipe (a single column): fingers down go below, natural scrolling flips it
                     qmlBase.askNatural((natural) => qmlBase.karouselInstance.gestureSwipeDesktop(modelData.d === "d", natural));
@@ -1228,7 +1283,7 @@ Item {
             onProgressChanged: {
                 if (modelData.k === "s") {
                     if (qmlBase.swipeEffect) qmlBase.startSwipePoll(); else qmlBase.karouselInstance.gestureScroll(modelData.d === "l" ? -progress : progress);
-                } else {
+                } else if (modelData.k !== "o" || !qmlBase.externalOverview) {
                     qmlBase.startSwipePoll();
                 }
             }

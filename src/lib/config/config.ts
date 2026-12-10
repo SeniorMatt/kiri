@@ -68,6 +68,8 @@ interface Config {
     gestureSettleDuration: number;
     gestureDesktopSwitch: boolean;
     gestureOverview: boolean;
+    overviewEffect: string;
+    overviewEffectShortcut: string;
     closeRelayoutDelay: number;
     animationsOff: boolean;
     animationsSlowdown: number;

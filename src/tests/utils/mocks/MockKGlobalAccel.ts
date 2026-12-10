@@ -14,6 +14,7 @@ class MockKGlobalAccel {
     // kglobalshortcutsrc, group [kwin]: name -> [current, default, description], keys of an entry joined by a tab
     public readonly rc = new Map<string, string[]>();
     public readonly inactive = new Set<string>();
+    public readonly invoked: string[] = []; // invokeShortcut: the names of the actions run
     public readonly failing = new Set<string>(); // D-Bus members whose call fails (the reply is undefined)
     private readonly stored = new Map<string, number[]>(); // like kglobalshortcutsrc
 
@@ -94,6 +95,10 @@ class MockKGlobalAccel {
             resolve(infos);
             break;
         }
+        case "invokeShortcut":
+            this.invoked.push(args[0]);
+            resolve(undefined);
+            break;
         case "setInactive":
             this.inactive.add(args[0][0] + "/" + args[0][1]);
             resolve(undefined);

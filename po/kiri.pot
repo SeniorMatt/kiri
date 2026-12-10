@@ -1689,6 +1689,10 @@ msgid "How windows move to a new place"
 msgstr ""
 
 #: package/contents/ui/config.ui
+msgid "Id of another KWin effect to use instead of Kiri's overview, e.g. karousel_overview. While that effect is enabled, Kiri's overview effect stays unloaded, and Kiri's overview shortcut and gesture open the other effect. Kiri's hot corners and the overview settings below then do nothing: use the other effect's own"
+msgstr ""
+
+#: package/contents/ui/config.ui
 msgid "If every column fits on screen, center them instead of aligning to the left"
 msgstr ""
 
@@ -1730,6 +1734,10 @@ msgstr ""
 
 #: package/contents/ui/config.ui
 msgid "Invert the swipe direction"
+msgstr ""
+
+#: package/contents/ui/config.ui
+msgid "Its shortcut"
 msgstr ""
 
 #: package/contents/ui/config.ui
@@ -2213,6 +2221,10 @@ msgid "Other"
 msgstr ""
 
 #: package/contents/ui/config.ui
+msgid "Other overview effect"
+msgstr ""
+
+#: package/contents/ui/config.ui
 msgid "Outer gaps"
 msgstr ""
 
@@ -2630,6 +2642,10 @@ msgstr ""
 
 #: package/contents/ui/config.ui
 msgid "The color follows the accent color chosen in System Settings, keeping the transparency set below. A gradient below still wins"
+msgstr ""
+
+#: package/contents/ui/config.ui
+msgid "The name of the other effect's toggle action among KWin's shortcuts (its key in the [kwin] group of kglobalshortcutsrc), e.g. Karousel Overview. Needed with the effect id"
 msgstr ""
 
 #: package/contents/ui/config.ui

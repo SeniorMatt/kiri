@@ -958,10 +958,17 @@ NL='
 '
 effects_kiri() {
     loaded=$(loaded_effects) || loaded=
+    # the overviewEffect setting (with its shortcut): that effect stays, and while it is enabled kiri_overview is not loaded
+    ext=$(r Script-kiri overviewEffect)
+    [ -n "$(r Script-kiri overviewEffectShortcut)" ] || ext=
+    ext_on=false
+    if [ -n "$ext" ] && { has "$ext" || [ "$(slow_r Plugins "${ext}Enabled" false)" = true ]; }; then ext_on=true; fi
     for pair in $PLASMA_EFFECTS; do
+        [ "${pair%%:*}" != "$ext" ] || continue
         if [ -z "$loaded" ] || has "${pair%%:*}"; then fx unloadEffect "${pair%%:*}" || true; fi
     done
     for e in kiri_decorations kiri_desktop_switch kiri_motion kiri_swipe kiri_mirror kiri_overview; do
+        if [ "$e" = kiri_overview ] && $ext_on; then continue; fi
         has $e || fx loadEffect $e || true
     done
     if ! has kiri_motion && ! has kiri_animations; then

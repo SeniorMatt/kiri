@@ -1705,6 +1705,10 @@ msgid "How windows move to a new place"
 msgstr "Як вікна переміщуються на нове місце"
 
 #: package/contents/ui/config.ui
+msgid "Id of another KWin effect to use instead of Kiri's overview, e.g. karousel_overview. While that effect is enabled, Kiri's overview effect stays unloaded, and Kiri's overview shortcut and gesture open the other effect. Kiri's hot corners and the overview settings below then do nothing: use the other effect's own"
+msgstr "ID іншого ефекту KWin, який використовується замість огляду Kiri, наприклад karousel_overview. Поки цей ефект увімкнено, ефект огляду Kiri не завантажується, а комбінація клавіш і жест огляду Kiri відкривають інший ефект. Активні кути Kiri та налаштування огляду нижче тоді не діють: використовуйте налаштування іншого ефекту"
+
+#: package/contents/ui/config.ui
 msgid "If every column fits on screen, center them instead of aligning to the left"
 msgstr "Якщо всі стовпці вміщуються на екрані, центрувати їх, а не притискати до лівого краю"
 
@@ -1747,6 +1751,10 @@ msgstr "Підказка вставлення"
 #: package/contents/ui/config.ui
 msgid "Invert the swipe direction"
 msgstr "Інвертувати напрям змаху"
+
+#: package/contents/ui/config.ui
+msgid "Its shortcut"
+msgstr "Його комбінація клавіш"
 
 #: package/contents/ui/config.ui
 msgid "JSON rules"
@@ -2229,6 +2237,10 @@ msgid "Other"
 msgstr "Інше"
 
 #: package/contents/ui/config.ui
+msgid "Other overview effect"
+msgstr "Інший ефект огляду"
+
+#: package/contents/ui/config.ui
 msgid "Outer gaps"
 msgstr "Зовнішні проміжки"
 
@@ -2647,6 +2659,10 @@ msgstr "Колір активного слідує за акцентним ко�
 #: package/contents/ui/config.ui
 msgid "The color follows the accent color chosen in System Settings, keeping the transparency set below. A gradient below still wins"
 msgstr "Колір слідує за акцентним кольором із системних параметрів, зберігаючи прозорість, задану нижче. Градієнт нижче все одно важливіший"
+
+#: package/contents/ui/config.ui
+msgid "The name of the other effect's toggle action among KWin's shortcuts (its key in the [kwin] group of kglobalshortcutsrc), e.g. Karousel Overview. Needed with the effect id"
+msgstr "Назва дії перемикання іншого ефекту серед комбінацій клавіш KWin (її ключ у групі [kwin] файлу kglobalshortcutsrc), наприклад Karousel Overview. Потрібна разом з ID ефекту"
 
 #: package/contents/ui/config.ui
 msgid "The names the \"Desktop: focus named N\" shortcuts go to, Nth name for N (a JSON list). The niri import fills it"

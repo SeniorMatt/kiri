@@ -215,6 +215,16 @@ const configDef = [
         default: false,
     },
     {
+        name: "overviewEffect",
+        type: "String",
+        default: "",
+    },
+    {
+        name: "overviewEffectShortcut",
+        type: "String",
+        default: "",
+    },
+    {
         name: "overviewZoom",
         type: "Double",
         default: 0.5,

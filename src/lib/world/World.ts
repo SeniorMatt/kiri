@@ -38,6 +38,7 @@ class World {
     private readonly shortcutKeys: Record<string, string[]>;
     private readonly layoutProfiles: LayoutProfiles;
     private readonly presetStrings: { widths: string, heights: string };
+    private readonly overviewEffectShortcut: string;
 
     private readonly viewAnimationConfig: { animHorizontalViewMovement: string, animationsOff: boolean, animationsSlowdown: number };
 
@@ -46,6 +47,7 @@ class World {
         this.presetStrings = { widths: config.presetWidths, heights: config.presetHeights };
         this.viewAnimationConfig = config;
         this.shortcutKeys = config.shortcutKeys;
+        this.overviewEffectShortcut = config.overviewEffectShortcut;
         const focusPasser = new FocusPassing.Passer();
         this.focusPasser = focusPasser;
         this.workspaceSignalManager = initWorkspaceSignalHandlers(this, focusPasser);
@@ -920,7 +922,8 @@ class World {
             return;
         }
         if (!this.overview.toggle()) {
-            kglobalaccel.call("/component/kwin", "org.kde.kglobalaccel.Component", "invokeShortcut", ["s"], ["Overview"], () => {});
+            const shortcut = externalOverviewActive() ? this.overviewEffectShortcut : "Overview";
+            kglobalaccel.call("/component/kwin", KGlobalAccel.componentIface, "invokeShortcut", ["s"], [shortcut], () => {});
         }
     }
 
@@ -958,7 +961,8 @@ class World {
     }
 
     public closeOverview() {
-        if (this.overview.isOpen()) {
+        // the other effect's open state is unknown: its shortcut toggles it
+        if (this.overview.isOpen() || externalOverviewActive()) {
             this.toggleOverview();
         }
     }
@@ -969,6 +973,12 @@ class World {
 
     public overviewWarmSoon() {
         this.overview.warmSoon();
+    }
+
+    // another overview effect replaces kiri_overview (overviewEffect): Kiri's overview, if it was open, is gone with it
+    public overviewReplaced() {
+        this.overview.close();
+        setOverviewPolling(false);
     }
 
     public overviewWarm() {

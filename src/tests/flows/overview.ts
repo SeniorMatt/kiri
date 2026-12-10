@@ -759,3 +759,34 @@ tests.register("Overview: a window that appears or a desktop switch asks the eff
         qmlBase = originalQmlBase;
     }
 });
+
+tests.register("Overview: another overview effect (overviewEffect) takes the overview action", 1, () => {
+    const config = getDefaultConfig();
+    config.overviewEffect = "karousel_overview";
+    config.overviewEffectShortcut = "Karousel Overview";
+    const { qtMock, workspaceMock, world } = init(config);
+    const accel = kglobalaccel as MockKGlobalAccel;
+    workspaceMock.createClients(2);
+    overviewCalls.length = 0;
+    accel.invoked.length = 0;
+    try {
+        setExternalOverviewForTests(true);
+        qtMock.fireShortcut("overview");
+        qtMock.fireShortcut("overview");
+        const swipe = { phase: "v", end: false, f: 4, ev: [[0, -100], [10, -100], [20, -100]] };
+        world.gestureRaw(JSON.stringify(swipe));
+        world.gestureRaw(JSON.stringify({ ...swipe, end: true }));
+        // its open state is unknown: open and close toggle it too
+        qtMock.fireShortcut("overview-open");
+        qtMock.fireShortcut("overview-close");
+        Assert.equalArrays(accel.invoked, ["Karousel Overview", "Karousel Overview", "Karousel Overview", "Karousel Overview"]);
+        Assert.equal(overviewCalls.filter(c => c.member === "toggle" || c.member === "gesture").length, 0);
+        // the effect turned off: Kiri's own overview again
+        setExternalOverviewForTests(false);
+        qtMock.fireShortcut("overview");
+        Assert.equal(overviewCalls[overviewCalls.length - 1].member, "toggle");
+        Assert.equal(accel.invoked.length, 4);
+    } finally {
+        setExternalOverviewForTests(false);
+    }
+});
