@@ -1435,6 +1435,8 @@ Settings Effect::parseSettings(const QVariantMap &m, bool kiriEnabled) const
     const QString style = str(m, "tabIndicatorStyle");
     s.tabAttached = style == QLatin1String("attached") || style == QLatin1String("2");
     s.tabBar = s.tabAttached || style == QLatin1String("tabs") || style == QLatin1String("1");
+    parseColor(str(m, "tabIndicatorTitleActiveColor"), s.tabTitleActive);
+    parseColor(str(m, "tabIndicatorTitleInactiveColor"), s.tabTitleInactive);
     s.insertHintEnabled = flag(m, "insertHintEnabled", true);
     s.insertHint = paint(m, QStringLiteral("insertHintColor"), QStringLiteral("insertHintGradient"), QColor(127, 200, 255, 128));
     // the accent gives the colour and the configured colour keeps its transparency; a gradient still wins
@@ -2565,7 +2567,8 @@ KIRI_PAINT_RET Effect::drawWindow(const KWin::RenderTarget &renderTarget, const 
         m_cornerShader->setUniform("windowTopLeft", QVector2D(frame.x() - expanded.x(), frame.y() - expanded.y()));
         m_cornerShader->setUniform("outlineWidth", float(std::ceil(scale)));
         m_cornerShader->setUniform("hideShadow", hideShadow ? 1.0f : 0.0f);
-        m_cornerShader->setUniform("squareTop", attachedBarOf(w) > 0 ? 1.0f : 0.0f);
+        const bool attached = attachedBarOf(w) > 0;
+        m_cornerShader->setUniform("square", QVector2D(attached && tabsVertical() ? 1 : 0, attached && !tabsVertical() ? 1 : 0));
         // a fading border or ring no longer covers the corner, which then has to end at the rounded edge
         const bool covered = radius > 0 && data.opacity() * w->opacity() * (1.0 - expandedProgress(w)) >= 0.999 && edgeCovered(w);
         m_cornerShader->setUniform("grow", covered ? 1.0f : 0.0f);
@@ -2807,7 +2810,8 @@ void Effect::drawTabIndicator(const KWin::RenderTarget &renderTarget, const KWin
         appendQuads(vertices, viewport, deviceRegion, KWin::RectF(rect).adjusted(-1, -1, 1, 1));
         renderBlended(vertices);
         if (labels) {
-            labelled.push_back({tabWindow, tabTextColor(QColor::fromRgbF((g.from.redF() + g.to.redF()) / 2, (g.from.greenF() + g.to.greenF()) / 2, (g.from.blueF() + g.to.blueF()) / 2))});
+            const QColor &own = i == group.active ? m_settings.tabTitleActive : m_settings.tabTitleInactive;
+            labelled.push_back({tabWindow, own.isValid() ? own : tabTextColor(QColor::fromRgbF((g.from.redF() + g.to.redF()) / 2, (g.from.greenF() + g.to.greenF()) / 2, (g.from.blueF() + g.to.blueF()) / 2))});
         }
     }
     KWin::ShaderManager::instance()->popShader();
@@ -2820,17 +2824,21 @@ void Effect::drawTabIndicator(const KWin::RenderTarget &renderTarget, const KWin
 
 void Effect::drawTabLabel(const KWin::RenderTarget &renderTarget, const KWin::RenderViewport &viewport, KWin::EffectWindow *w, const QRectF &rect, double scale, const QColor &text, bool left, const KWin::Region &deviceRegion, double opacity)
 {
+    const bool vertical = tabsVertical();
     // whole device pixels, so the text stays sharp
     const QRectF device(std::round(rect.x() * scale), std::round(rect.y() * scale), std::round(rect.width() * scale), std::round(rect.height() * scale));
     const KWin::RectF place(device.x() / scale, device.y() / scale, device.width() / scale, device.height() / scale);
-    const TabLabel *label = tabLabel(w, device.size().toSize(), scale, text, left);
+    const TabLabel *label = tabLabel(w, device.size().toSize(), scale, text, left, vertical);
     if (!label || !label->texture) {
         return;
     }
-    // a label of another size (the column is being resized) keeps its own size, centred or on the left, until the size settles
+    // a label of another size (the column is being resized) keeps its own size, centred or at its start (the left, or the
+    // bottom of a vertical tab), until the size settles
     const QSizeF size = QSizeF(label->pixels) / scale;
-    const double x = left ? place.x() : std::round((place.center().x() - size.width() / 2) * scale) / scale;
-    const KWin::RectF at(x, place.y(), size.width(), size.height());
+    auto snap = [scale](double v) { return std::round(v * scale) / scale; };
+    const KWin::RectF at = vertical
+        ? KWin::RectF(place.x(), left ? place.bottom() - size.height() : snap(place.center().y() - size.height() / 2), size.width(), size.height())
+        : KWin::RectF(left ? place.x() : snap(place.center().x() - size.width() / 2), place.y(), size.width(), size.height());
     drawTexture(renderTarget, viewport, label->texture.get(), at, at.intersected(place), deviceRegion, opacity);
 }
 
@@ -2959,46 +2967,68 @@ void Effect::fillRounded(const KWin::RenderTarget &renderTarget, const KWin::Ren
     KWin::ShaderManager::instance()->popShader();
 }
 
-// the attached tab bar (browser tabs): a strip on top of the shown window `frame`, rounded like it at the top, a bit darker
-// than the window; the active tab has the window's colour and runs into it, thin lines part the other tabs. The ring and
-// border go around the strip and the window together (attachedBarOf)
+bool Effect::tabsVertical() const
+{
+    return m_settings.tabPosition == QLatin1String("left") || m_settings.tabPosition == QLatin1String("right");
+}
+
+// `frame` (where the window is painted) with its attached tab bar: the shape the ring, border and shadow go around
+KWin::RectF Effect::withAttachedBar(KWin::EffectWindow *w, const KWin::RectF &frame) const
+{
+    const double bar = attachedBarOf(w);
+    return tabsVertical() ? frame.adjusted(-bar, 0, 0, 0) : frame.adjusted(0, -bar, 0, 0);
+}
+
+// the attached tab bar (browser tabs): a strip on top of the shown window `frame` (or on its left), rounded like it on its
+// outer corners, a bit darker than the window; the active tab has the window's colour and runs into it, thin lines part the
+// other tabs. The ring and border go around the strip and the window together (withAttachedBar)
 void Effect::drawAttachedTabs(const KWin::RenderTarget &renderTarget, const KWin::RenderViewport &viewport, const TabGroup &group, KWin::EffectWindow *active, const KWin::RectF &frame, const KWin::Region &deviceRegion, double opacity)
 {
     const int count = group.windows.size();
     const double scale = active->screen() ? active->screen()->scale() : 1.0;
-    const double height = attachedBarOf(active);
-    if (count == 0 || height <= 0) {
+    const double thickness = attachedBarOf(active);
+    if (count == 0 || thickness <= 0) {
         return;
     }
-    const QRectF bar(frame.x(), frame.y() - height, frame.width(), height);
+    const bool vertical = tabsVertical();
+    const QRectF bar = vertical ? QRectF(frame.x() - thickness, frame.y(), thickness, frame.height()) : QRectF(frame.x(), frame.y() - thickness, frame.width(), thickness);
+    auto snap = [scale](double v) { return std::round(v * scale) / scale; };
+    // the tabs share the bar's length, in whole device pixels
+    const double start = vertical ? bar.top() : bar.left();
+    const double length = vertical ? bar.height() : bar.width();
     QList<QRectF> rects;
     for (int i = 0; i < count; ++i) {
-        const double left = i == 0 ? bar.left() : std::round((bar.left() + bar.width() * i / count) * scale) / scale;
-        const double right = i == count - 1 ? bar.right() : std::round((bar.left() + bar.width() * (i + 1) / count) * scale) / scale;
-        rects.push_back(QRectF(left, bar.top(), right - left, height));
+        const double from = i == 0 ? start : snap(start + length * i / count);
+        const double to = i == count - 1 ? start + length : snap(start + length * (i + 1) / count);
+        rects.push_back(vertical ? QRectF(bar.left(), from, thickness, to - from) : QRectF(from, bar.top(), to - from, thickness));
     }
     TabHit &hit = m_tabHits[group.windows.first()];
     hit.windows = group.windows;
     hit.rects = rects;
     hit.shown = active->internalId();
 
-    const double radius = std::min({radiusFor(active), height, bar.width() / 2});
-    const QVector4D top(radius, radius, 0, 0);
-    fillRounded(renderTarget, viewport, bar, top, solid(m_tabStrip), deviceRegion, opacity);
+    const double radius = std::min({radiusFor(active), thickness, length / 2});
+    // top-left, top-right, bottom-right, bottom-left: the corners away from the window
+    const QVector4D outer = vertical ? QVector4D(radius, 0, 0, radius) : QVector4D(radius, radius, 0, 0);
+    fillRounded(renderTarget, viewport, bar, outer, solid(m_tabStrip), deviceRegion, opacity);
     const double line = 1 / scale;
     for (int i = 0; i < count; ++i) {
         KWin::EffectWindow *tabWindow = KWin::effects->findWindow(group.windows[i]);
         if (i == group.active) {
-            fillRounded(renderTarget, viewport, rects[i], top, solid(m_tabWindow), deviceRegion, opacity);
+            fillRounded(renderTarget, viewport, rects[i], outer, solid(m_tabWindow), deviceRegion, opacity);
         } else if (m_urgent.contains(group.windows[i])) {
-            fillRounded(renderTarget, viewport, rects[i], top, tabGradient(tabWindow ? lookOf(tabWindow) : m_settings.look, 2, 0.4), deviceRegion, opacity);
+            fillRounded(renderTarget, viewport, rects[i], outer, tabGradient(tabWindow ? lookOf(tabWindow) : m_settings.look, 2, 0.4), deviceRegion, opacity);
         }
         if (i > 0 && i != group.active && i - 1 != group.active) {
-            const double x = std::round(rects[i].left() * scale) / scale;
-            fillRect(renderTarget, viewport, KWin::RectF(x - line, bar.top() + std::round(height * 0.25), line, std::round(height * 0.5)), m_tabSeparator, deviceRegion, opacity);
+            const KWin::RectF separator = vertical
+                ? KWin::RectF(bar.left() + snap(thickness * 0.25), snap(rects[i].top()) - line, snap(thickness * 0.5), line)
+                : KWin::RectF(snap(rects[i].left()) - line, bar.top() + snap(thickness * 0.25), line, snap(thickness * 0.5));
+            fillRect(renderTarget, viewport, separator, m_tabSeparator, deviceRegion, opacity);
         }
         if (tabWindow) {
-            drawTabLabel(renderTarget, viewport, tabWindow, rects[i], scale, i == group.active ? m_tabText : m_tabTextInactive, true, deviceRegion, opacity);
+            drawTabLabel(renderTarget, viewport, tabWindow, rects[i], scale, i == group.active ? (m_settings.tabTitleActive.isValid() ? m_settings.tabTitleActive : m_tabText)
+                                                                                    : (m_settings.tabTitleInactive.isValid() ? m_settings.tabTitleInactive : m_tabTextInactive),
+                         true, deviceRegion, opacity);
         }
     }
 }
@@ -3006,7 +3036,7 @@ void Effect::drawAttachedTabs(const KWin::RenderTarget &renderTarget, const KWin
 // the window's icon and title (elided; centred when it fits, or on the left), drawn into a texture of the tab's size. While
 // the size changes from frame to frame (a column resized or animated) the old texture is kept: it is drawn again once the
 // same size comes twice in a row
-const Effect::TabLabel *Effect::tabLabel(KWin::EffectWindow *w, const QSize &pixels, double scale, const QColor &text, bool left)
+const Effect::TabLabel *Effect::tabLabel(KWin::EffectWindow *w, const QSize &pixels, double scale, const QColor &text, bool left, bool vertical)
 {
     if (pixels.isEmpty()) {
         return nullptr;
@@ -3017,7 +3047,7 @@ const Effect::TabLabel *Effect::tabLabel(KWin::EffectWindow *w, const QSize &pix
     }
     const QString caption = label.texture ? label.caption : tabTitle(w);
     const QIcon icon = w->icon();
-    const bool same = label.texture && label.caption == caption && label.icon == icon.cacheKey() && label.color == text && label.left == left;
+    const bool same = label.texture && label.caption == caption && label.icon == icon.cacheKey() && label.color == text && label.left == left && label.vertical == vertical;
     if (same && label.pixels == pixels) {
         return &label;
     }
@@ -3028,7 +3058,9 @@ const Effect::TabLabel *Effect::tabLabel(KWin::EffectWindow *w, const QSize &pix
     }
     label.color = text;
     label.left = left;
-    const QSizeF size = QSizeF(pixels) / scale;
+    label.vertical = vertical;
+    // laid out along the tab: a vertical one is drawn turned a quarter left, reading upwards from its bottom
+    const QSizeF size = vertical ? QSizeF(pixels).transposed() / scale : QSizeF(pixels) / scale;
     QImage image(pixels, QImage::Format_ARGB32_Premultiplied);
     image.setDevicePixelRatio(scale);
     image.fill(Qt::transparent);
@@ -3037,6 +3069,10 @@ const Effect::TabLabel *Effect::tabLabel(KWin::EffectWindow *w, const QSize &pix
         painter.setRenderHint(QPainter::Antialiasing);
         painter.setRenderHint(QPainter::SmoothPixmapTransform);
         painter.setFont(m_tabFont);
+        if (vertical) {
+            painter.translate(0, size.width());
+            painter.rotate(-90);
+        }
         const double h = size.height();
         const double pad = std::round(h * 0.3);
         const double iconSize = std::min(32.0, std::round(h * 0.57));
@@ -3202,11 +3238,15 @@ bool Effect::dragOnTabBar(const QPointF &pos)
         return true; // the tabs changed and are not drawn again yet
     }
     const QRectF strip = tabStrip(hit->rects);
-    if (strip.adjusted(0, -strip.height(), 0, strip.height()).contains(pos)) {
+    // near the bar the drag stays a reorder: as far again on both sides across it
+    const bool vertical = tabsVertical();
+    const QRectF near = vertical ? strip.adjusted(-strip.width(), 0, strip.width(), 0) : strip.adjusted(0, -strip.height(), 0, strip.height());
+    if (near.contains(pos)) {
         const int from = hit->windows.indexOf(m_tabDrag->window);
         int to = from;
         for (int i = 0; i < hit->rects.size(); ++i) {
-            if (pos.x() >= hit->rects[i].left() && pos.x() < hit->rects[i].right()) {
+            const QRectF &rect = hit->rects[i];
+            if (vertical ? (pos.y() >= rect.top() && pos.y() < rect.bottom()) : (pos.x() >= rect.left() && pos.x() < rect.right())) {
                 to = i;
             }
         }
@@ -3277,7 +3317,7 @@ void Effect::wheelOnTab(const QPointF &pos, int step)
 // niri's focus ring and border: the border is a band along the window's rounded frame, the ring a band around it
 void Effect::drawRing(const KWin::RenderTarget &renderTarget, const KWin::RenderViewport &viewport, KWin::EffectWindow *w, const KWin::RectF &windowFrame, const KWin::Region &deviceRegion, double opacity, bool fill)
 {
-    const KWin::RectF frame = windowFrame.adjusted(0, -attachedBarOf(w), 0, 0);
+    const KWin::RectF frame = withAttachedBar(w, windowFrame);
     const Look &look = lookOf(w);
     const bool active = w == m_active;
     const bool urgent = m_urgent.contains(w->internalId());
@@ -3339,7 +3379,7 @@ void Effect::drawRing(const KWin::RenderTarget &renderTarget, const KWin::Render
 
 void Effect::drawShadow(const KWin::RenderTarget &renderTarget, const KWin::RenderViewport &viewport, KWin::EffectWindow *w, const KWin::RectF &windowFrame, const KWin::Region &deviceRegion, double opacity)
 {
-    const KWin::RectF frame = windowFrame.adjusted(0, -attachedBarOf(w), 0, 0);
+    const KWin::RectF frame = withAttachedBar(w, windowFrame);
     const Look &look = lookOf(w);
     const ShadowStyle &sh = look.shadow;
     const bool active = w == m_active;

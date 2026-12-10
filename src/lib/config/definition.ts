@@ -324,6 +324,13 @@ const configDef = [
         default: 28,
     },
     {
+        // the tab bar's side of the column; on the left the titles read upwards
+        name: "tabIndicatorBarPosition",
+        type: "Enum",
+        default: "top",
+        choices: ["top", "left"],
+    },
+    {
         name: "tabIndicatorWidth",
         type: "UInt",
         default: 4,
@@ -371,6 +378,17 @@ const configDef = [
     },
     {
         name: "tabIndicatorInactiveColor",
+        type: "String",
+        default: "",
+    },
+    {
+        // the tab bar's titles; empty: Plasma's text colours
+        name: "tabIndicatorTitleActiveColor",
+        type: "String",
+        default: "",
+    },
+    {
+        name: "tabIndicatorTitleInactiveColor",
         type: "String",
         default: "",
     },

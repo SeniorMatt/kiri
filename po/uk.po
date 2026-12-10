@@ -1013,8 +1013,8 @@ msgid "A strip next to a tabbed column showing its windows"
 msgstr "Смуга поруч зі стовпцем із вкладками, що показує його вікна"
 
 #: package/contents/ui/config.ui
-msgid "A thin strip beside the column, or a bar on top of it with a tab per window showing its icon and title: separate tiles in the tab indicator colors, or attached to the window like a browser's tabs, in the window's colors with the focus ring around bar and window. On the bar a click shows the window, a middle click closes it, the wheel switches tabs, and dragging a tab moves it along the bar or, dragged away, takes the window out of the column. The tab bar always sits on top inside the column, so position, length and placement below do not apply to it"
-msgstr "Тонка смужка поряд зі стовпцем або панель над ним із вкладкою для кожного вікна, що показує його піктограму й заголовок: окремі плитки в кольорах індикатора вкладок або, як вкладки браузера, панель, прилегла до вікна, у кольорах вікна, з кільцем фокуса навколо панелі й вікна. На панелі клацання показує вікно, клацання середньою кнопкою закриває його, коліщатко перемикає вкладки, а перетягування вкладки пересуває її вздовж панелі або, якщо відтягнути її вбік, виймає вікно зі стовпця. Панель вкладок завжди розташована вгорі всередині стовпця, тож положення, довжина й розміщення нижче до неї не застосовуються"
+msgid "A thin strip beside the column, or a bar on top of it with a tab per window showing its icon and title: separate tiles in the tab indicator colors, or attached to the window like a browser's tabs, in the window's colors with the focus ring around bar and window. On the bar a click shows the window, a middle click closes it, the wheel switches tabs, and dragging a tab moves it along the bar or, dragged away, takes the window out of the column. The tab bar always sits inside the column, on top or on the left (Tab bar position), so position, length and placement below do not apply to it"
+msgstr "Тонка смужка поряд зі стовпцем або панель над ним із вкладкою для кожного вікна, що показує його піктограму й заголовок: окремі плитки в кольорах індикатора вкладок або, як вкладки браузера, панель, прилегла до вікна, у кольорах вікна, з кільцем фокуса навколо панелі й вікна. На панелі клацання показує вікно, клацання середньою кнопкою закриває його, коліщатко перемикає вкладки, а перетягування вкладки пересуває її вздовж панелі або, якщо відтягнути її вбік, виймає вікно зі стовпця. Панель вкладок завжди розташована всередині стовпця, вгорі або ліворуч (положення панелі вкладок), тож положення, довжина й розміщення нижче до неї не застосовуються"
 
 #: package/contents/ui/config.ui
 msgid "Active color"
@@ -1023,6 +1023,10 @@ msgstr "Колір активного"
 #: package/contents/ui/config.ui
 msgid "Active gradient"
 msgstr "Градієнт активного"
+
+#: package/contents/ui/config.ui
+msgid "Active title color"
+msgstr "Колір активного заголовка"
 
 #: package/contents/ui/config.ui
 msgid "Advanced"
@@ -1599,8 +1603,8 @@ msgid "Height"
 msgstr "Висота"
 
 #: package/contents/ui/config.ui
-msgid "Height of the tab bar. Thickness is used by the thin strip only"
-msgstr "Висота панелі вкладок. Товщина стосується лише тонкої смужки"
+msgid "Height of the tab bar, or its width on the left. Thickness is used by the thin strip only"
+msgstr "Висота панелі вкладок або її ширина ліворуч. Товщина стосується лише тонкої смужки"
 
 #: package/contents/ui/config.ui
 msgid "Heights to set"
@@ -1737,6 +1741,10 @@ msgstr "Колір неактивного"
 #: package/contents/ui/config.ui
 msgid "Inactive gradient"
 msgstr "Градієнт неактивного"
+
+#: package/contents/ui/config.ui
+msgid "Inactive title color"
+msgstr "Колір неактивних заголовків"
 
 #: package/contents/ui/config.ui
 msgid "Increase"
@@ -2556,6 +2564,10 @@ msgid "Side of the column where the indicator is drawn"
 msgstr "Сторона стовпця, де малюється індикатор"
 
 #: package/contents/ui/config.ui
+msgid "Side of the column where the tab bar sits. On the left the tabs share the column's height and their titles read upwards"
+msgstr "Бік стовпця, де розташована панель вкладок. Ліворуч вкладки ділять висоту стовпця, а їхні заголовки читаються знизу вгору"
+
+#: package/contents/ui/config.ui
 msgid "Side width"
 msgstr "Ширина біля боків"
 
@@ -2672,6 +2684,10 @@ msgid "Tab bar height"
 msgstr "Висота панелі вкладок"
 
 #: package/contents/ui/config.ui
+msgid "Tab bar position"
+msgstr "Положення панелі вкладок"
+
+#: package/contents/ui/config.ui
 msgid "Tab bar with titles"
 msgstr "Панель вкладок із заголовками"
 
@@ -2754,6 +2770,14 @@ msgstr "Плиткові вікна"
 #: package/contents/ui/config.ui
 msgid "Time between further steps while the pointer stays at the edge"
 msgstr "Час між подальшими кроками, доки вказівник лишається біля краю"
+
+#: package/contents/ui/config.ui
+msgid "Title of the shown window on the tab bar. Empty uses Plasma's text color"
+msgstr "Заголовок показаного вікна на панелі вкладок. Порожньо — колір тексту Plasma"
+
+#: package/contents/ui/config.ui
+msgid "Titles of the other windows on the tab bar. Empty uses Plasma's text color"
+msgstr "Заголовки інших вікон на панелі вкладок. Порожньо — колір тексту Plasma"
 
 #: package/contents/ui/config.ui
 msgid "To end"

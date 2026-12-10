@@ -1012,8 +1012,8 @@ msgid "A strip next to a tabbed column showing its windows"
 msgstr "Ein Streifen neben einer Spalte mit Reitern, der ihre Fenster zeigt"
 
 #: package/contents/ui/config.ui
-msgid "A thin strip beside the column, or a bar on top of it with a tab per window showing its icon and title: separate tiles in the tab indicator colors, or attached to the window like a browser's tabs, in the window's colors with the focus ring around bar and window. On the bar a click shows the window, a middle click closes it, the wheel switches tabs, and dragging a tab moves it along the bar or, dragged away, takes the window out of the column. The tab bar always sits on top inside the column, so position, length and placement below do not apply to it"
-msgstr "Ein schmaler Streifen neben der Spalte oder eine Leiste darüber mit einem Reiter pro Fenster, der dessen Symbol und Titel zeigt: einzelne Kacheln in den Farben der Reiteranzeige oder wie die Reiter eines Browsers am Fenster angesetzt, in den Farben des Fensters, mit dem Fokusring um Leiste und Fenster. Auf der Leiste zeigt ein Klick das Fenster, ein Mittelklick schließt es, das Mausrad wechselt die Reiter, und ein gezogener Reiter wandert entlang der Leiste oder nimmt, weggezogen, das Fenster aus der Spalte. Die Reiterleiste sitzt immer oben in der Spalte, daher gelten Position, Länge und Platzierung unten nicht für sie"
+msgid "A thin strip beside the column, or a bar on top of it with a tab per window showing its icon and title: separate tiles in the tab indicator colors, or attached to the window like a browser's tabs, in the window's colors with the focus ring around bar and window. On the bar a click shows the window, a middle click closes it, the wheel switches tabs, and dragging a tab moves it along the bar or, dragged away, takes the window out of the column. The tab bar always sits inside the column, on top or on the left (Tab bar position), so position, length and placement below do not apply to it"
+msgstr "Ein schmaler Streifen neben der Spalte oder eine Leiste darüber mit einem Reiter pro Fenster, der dessen Symbol und Titel zeigt: einzelne Kacheln in den Farben der Reiteranzeige oder wie die Reiter eines Browsers am Fenster angesetzt, in den Farben des Fensters, mit dem Fokusring um Leiste und Fenster. Auf der Leiste zeigt ein Klick das Fenster, ein Mittelklick schließt es, das Mausrad wechselt die Reiter, und ein gezogener Reiter wandert entlang der Leiste oder nimmt, weggezogen, das Fenster aus der Spalte. Die Reiterleiste sitzt immer in der Spalte, oben oder links (Position der Reiterleiste), daher gelten Position, Länge und Platzierung unten nicht für sie"
 
 #: package/contents/ui/config.ui
 msgid "Active color"
@@ -1022,6 +1022,10 @@ msgstr "Aktive Farbe"
 #: package/contents/ui/config.ui
 msgid "Active gradient"
 msgstr "Aktiver Verlauf"
+
+#: package/contents/ui/config.ui
+msgid "Active title color"
+msgstr "Farbe des aktiven Titels"
 
 #: package/contents/ui/config.ui
 msgid "Advanced"
@@ -1598,8 +1602,8 @@ msgid "Height"
 msgstr "Höhe"
 
 #: package/contents/ui/config.ui
-msgid "Height of the tab bar. Thickness is used by the thin strip only"
-msgstr "Höhe der Reiterleiste. Die Stärke gilt nur für den schmalen Streifen"
+msgid "Height of the tab bar, or its width on the left. Thickness is used by the thin strip only"
+msgstr "Höhe der Reiterleiste bzw. ihre Breite links. Die Dicke gilt nur für den schmalen Streifen"
 
 #: package/contents/ui/config.ui
 msgid "Heights to set"
@@ -1736,6 +1740,10 @@ msgstr "Inaktive Farbe"
 #: package/contents/ui/config.ui
 msgid "Inactive gradient"
 msgstr "Inaktiver Verlauf"
+
+#: package/contents/ui/config.ui
+msgid "Inactive title color"
+msgstr "Farbe der inaktiven Titel"
 
 #: package/contents/ui/config.ui
 msgid "Increase"
@@ -2555,6 +2563,10 @@ msgid "Side of the column where the indicator is drawn"
 msgstr "Seite der Spalte, auf der die Anzeige gezeichnet wird"
 
 #: package/contents/ui/config.ui
+msgid "Side of the column where the tab bar sits. On the left the tabs share the column's height and their titles read upwards"
+msgstr "Seite der Spalte, an der die Reiterleiste sitzt. Links teilen sich die Reiter die Höhe der Spalte, und ihre Titel laufen nach oben"
+
+#: package/contents/ui/config.ui
 msgid "Side width"
 msgstr "Seitenbreite"
 
@@ -2671,6 +2683,10 @@ msgid "Tab bar height"
 msgstr "Höhe der Reiterleiste"
 
 #: package/contents/ui/config.ui
+msgid "Tab bar position"
+msgstr "Position der Reiterleiste"
+
+#: package/contents/ui/config.ui
 msgid "Tab bar with titles"
 msgstr "Reiterleiste mit Titeln"
 
@@ -2753,6 +2769,14 @@ msgstr "Gekachelte Fenster"
 #: package/contents/ui/config.ui
 msgid "Time between further steps while the pointer stays at the edge"
 msgstr "Zeit zwischen weiteren Schritten, solange der Zeiger am Rand bleibt"
+
+#: package/contents/ui/config.ui
+msgid "Title of the shown window on the tab bar. Empty uses Plasma's text color"
+msgstr "Titel des gezeigten Fensters auf der Reiterleiste. Leer nimmt die Textfarbe von Plasma"
+
+#: package/contents/ui/config.ui
+msgid "Titles of the other windows on the tab bar. Empty uses Plasma's text color"
+msgstr "Titel der übrigen Fenster auf der Reiterleiste. Leer nimmt die Textfarbe von Plasma"
 
 #: package/contents/ui/config.ui
 msgid "To end"

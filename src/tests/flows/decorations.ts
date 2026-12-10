@@ -194,6 +194,53 @@ tests.register("Decorations: attached tab bar style", 10, () => {
     Assert.equal(tiles.tabIndicatorGapsBetweenTabs, 6);
 });
 
+tests.register("Decorations: tab bar on the left", 10, () => {
+    Assert.equal(getDefaultConfig().tabIndicatorBarPosition, "top");
+    const tabbed = (config: Config) => {
+        const { qtMock, workspaceMock } = init(config);
+        const [a, b] = workspaceMock.createClients(2);
+        workspaceMock.activeWindow = b;
+        qtMock.fireShortcut("window-move-left");
+        qtMock.fireShortcut("column-toggle-tabbed");
+        return [a.getActualFrameGeometry(), b.getActualFrameGeometry()];
+    };
+    for (const style of ["tabs", "attached"]) {
+        const config = getDefaultConfig();
+        config.tabIndicatorStyle = style;
+        config.tabIndicatorBarHeight = 30;
+        const [onTop] = tabbed(config);
+        config.tabIndicatorBarPosition = "left";
+        const [frame, other] = tabbed(config);
+        // the bar and its gap (none when attached) come off the column's left side, the windows keep its height
+        const extra = style === "attached" ? 30 : 35;
+        Assert.equal(frame.x, onTop.x + extra);
+        Assert.equal(frame.width, onTop.width - extra);
+        Assert.equal(frame.y, tilingArea.y);
+        Assert.equal(frame.height, tilingArea.height);
+        Assert.equalRects(other, frame);
+        // the tabs share the column's height, left of the windows
+        const tabs = Column.tabRects(resolveTabIndicator(config), 2, frame.x, frame.y, frame.width, frame.height);
+        Assert.equal(tabs[0].width, 30);
+        Assert.equal(tabs[0].x + tabs[0].width <= frame.x, true);
+        Assert.equal(tabs[1].y > tabs[0].y, true);
+        Assert.equal(Math.abs(tabs[1].y + tabs[1].height - (frame.y + frame.height)) <= 1, true);
+        setRingConfig(config);
+        Assert.equal(JSON.parse(lastDecorationsConfigJson).tabIndicatorPosition, "left");
+    }
+    // a global choice: desktop and output layouts can't move the bar
+    Assert.equal(LayoutProfiles.KEYS.test("tabIndicatorBarPosition"), false);
+
+    // the title colours go to the effect, which parses them like its other colours
+    const titled = getDefaultConfig();
+    titled.tabIndicatorStyle = "tabs";
+    titled.tabIndicatorTitleActiveColor = "#112233";
+    init(titled);
+    setRingConfig(titled);
+    Assert.equal(JSON.parse(lastDecorationsConfigJson).tabIndicatorTitleActiveColor, "#112233");
+    Assert.equal(getDefaultConfig().tabIndicatorTitleInactiveColor, "");
+    Assert.equal(LayoutProfiles.KEYS.test("tabIndicatorTitleActiveColor"), false);
+});
+
 tests.register("Decorations: niri config import", 5, () => {
     const result = NiriImport.parse(`
         layout {

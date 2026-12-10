@@ -32,7 +32,7 @@ uniform vec4 opaqueRect;         // x, y, width, height of the area the client d
 uniform float windowOpacity;     // the window's own opacity in KWin, already in the texture
 uniform float hideShadow;        // 1: Kiri draws its own shadow, so the one in the texture (decoration's, client's) is dropped
 uniform float grow;              // device pixels the corner reaches past the frame's rounded edge, under an opaque border or ring drawn over it
-uniform float squareTop;         // 1: the top corners stay square (an attached tab bar above the window is rounded instead)
+uniform vec2 square;             // 1: the left (x) or top (y) corners stay square: an attached tab bar there is rounded instead
 
 #ifdef HAS_POSITION0
 bool yInverted = true;
@@ -57,7 +57,7 @@ void main(void)
 
     // distance to the rounded frame, negative inside
     vec2 half_size = windowSize * 0.5;
-    float rad = squareTop > 0.5 && p.y < half_size.y ? 0.0 : radius;
+    float rad = (square.x > 0.5 && p.x < half_size.x) || (square.y > 0.5 && p.y < half_size.y) ? 0.0 : radius;
     vec2 d = abs(p - half_size) - (half_size - vec2(rad));
     float dist = length(max(d, 0.0)) + min(max(d.x, d.y), 0.0) - rad;
     bool inFrame = p.x >= 0.0 && p.y >= 0.0 && p.x < windowSize.x && p.y < windowSize.y;

@@ -997,7 +997,7 @@ msgid "A strip next to a tabbed column showing its windows"
 msgstr ""
 
 #: package/contents/ui/config.ui
-msgid "A thin strip beside the column, or a bar on top of it with a tab per window showing its icon and title: separate tiles in the tab indicator colors, or attached to the window like a browser's tabs, in the window's colors with the focus ring around bar and window. On the bar a click shows the window, a middle click closes it, the wheel switches tabs, and dragging a tab moves it along the bar or, dragged away, takes the window out of the column. The tab bar always sits on top inside the column, so position, length and placement below do not apply to it"
+msgid "A thin strip beside the column, or a bar on top of it with a tab per window showing its icon and title: separate tiles in the tab indicator colors, or attached to the window like a browser's tabs, in the window's colors with the focus ring around bar and window. On the bar a click shows the window, a middle click closes it, the wheel switches tabs, and dragging a tab moves it along the bar or, dragged away, takes the window out of the column. The tab bar always sits inside the column, on top or on the left (Tab bar position), so position, length and placement below do not apply to it"
 msgstr ""
 
 #: package/contents/ui/config.ui
@@ -1006,6 +1006,10 @@ msgstr ""
 
 #: package/contents/ui/config.ui
 msgid "Active gradient"
+msgstr ""
+
+#: package/contents/ui/config.ui
+msgid "Active title color"
 msgstr ""
 
 #: package/contents/ui/config.ui
@@ -1583,7 +1587,7 @@ msgid "Height"
 msgstr ""
 
 #: package/contents/ui/config.ui
-msgid "Height of the tab bar. Thickness is used by the thin strip only"
+msgid "Height of the tab bar, or its width on the left. Thickness is used by the thin strip only"
 msgstr ""
 
 #: package/contents/ui/config.ui
@@ -1720,6 +1724,10 @@ msgstr ""
 
 #: package/contents/ui/config.ui
 msgid "Inactive gradient"
+msgstr ""
+
+#: package/contents/ui/config.ui
+msgid "Inactive title color"
 msgstr ""
 
 #: package/contents/ui/config.ui
@@ -2540,6 +2548,10 @@ msgid "Side of the column where the indicator is drawn"
 msgstr ""
 
 #: package/contents/ui/config.ui
+msgid "Side of the column where the tab bar sits. On the left the tabs share the column's height and their titles read upwards"
+msgstr ""
+
+#: package/contents/ui/config.ui
 msgid "Side width"
 msgstr ""
 
@@ -2656,6 +2668,10 @@ msgid "Tab bar height"
 msgstr ""
 
 #: package/contents/ui/config.ui
+msgid "Tab bar position"
+msgstr ""
+
+#: package/contents/ui/config.ui
 msgid "Tab bar with titles"
 msgstr ""
 
@@ -2737,6 +2753,14 @@ msgstr ""
 
 #: package/contents/ui/config.ui
 msgid "Time between further steps while the pointer stays at the edge"
+msgstr ""
+
+#: package/contents/ui/config.ui
+msgid "Title of the shown window on the tab bar. Empty uses Plasma's text color"
+msgstr ""
+
+#: package/contents/ui/config.ui
+msgid "Titles of the other windows on the tab bar. Empty uses Plasma's text color"
 msgstr ""
 
 #: package/contents/ui/config.ui
