@@ -2353,7 +2353,13 @@ void Effect::syncTiledState(KWin::EffectWindow *w, bool off)
 
 double Effect::radiusFor(KWin::EffectWindow *w) const
 {
-    return decorated(w) ? lookOf(w).cornerRadius * (1.0 - expandedProgress(w)) : 0;
+    if (!decorated(w)) {
+        return 0;
+    }
+    const double radius = lookOf(w).cornerRadius * (1.0 - expandedProgress(w));
+    // an attached tab bar and its window are one rounded shape: no rounder than the bar is thick
+    const double bar = attachedBarOf(w);
+    return bar > 0 ? std::min(radius, bar) : radius;
 }
 
 // an opaque border or ring covers the corner's edge, so the corner can reach under it without a seam between them
@@ -2886,7 +2892,13 @@ QColor Effect::tabTextColor(const QColor &background) const
 // the caption without a trailing " — <app>" naming the window's own app ("~ : dv@nuc:~ — Konsole"): the icon shows the app
 QString Effect::tabTitle(KWin::EffectWindow *w)
 {
-    const QString caption = w->caption();
+    // KWin numbers windows of the same caption ("… — Konsole <2>"): the number stays, after the cut title
+    static const QRegularExpression numbered(QStringLiteral(" <\\d+>$"));
+    QString caption = w->caption();
+    const QRegularExpressionMatch number = numbered.match(caption);
+    if (number.hasMatch()) {
+        caption.chop(number.capturedLength());
+    }
     int cut = -1, length = 0;
     for (const QLatin1String dash : {QLatin1String(" — "), QLatin1String(" – "), QLatin1String(" - ")}) {
         if (const int at = caption.lastIndexOf(dash); at > cut) {
@@ -2895,7 +2907,7 @@ QString Effect::tabTitle(KWin::EffectWindow *w)
         }
     }
     if (cut <= 0) {
-        return caption;
+        return w->caption();
     }
     // only letters and digits, lower case: "Mozilla Firefox" -> "mozillafirefox"
     auto squash = [](const QString &text) {
@@ -2907,9 +2919,11 @@ QString Effect::tabTitle(KWin::EffectWindow *w)
         }
         return out;
     };
-    const QString suffix = squash(caption.mid(cut + length));
-    if (suffix.isEmpty()) {
-        return caption;
+    // the suffix's last words, squashed: "Mozilla Firefox" -> "firefox", "mozillafirefox"
+    const QStringList words = caption.mid(cut + length).split(QLatin1Char(' '), Qt::SkipEmptyParts);
+    QStringList endings;
+    for (int i = words.size() - 1; i >= 0; --i) {
+        endings << squash(words.mid(i).join(QLatin1Char(' ')));
     }
     QStringList names;
     if (KWin::Window *window = w->window()) {
@@ -2925,13 +2939,11 @@ QString Effect::tabTitle(KWin::EffectWindow *w)
         }
     }
     for (const QString &name : std::as_const(names)) {
-        const QString app = squash(name);
-        // "Mozilla Firefox" for the class firefox
-        if (app.size() >= 3 && (suffix == app || suffix.endsWith(app))) {
-            return caption.left(cut);
+        if (const QString app = squash(name); app.size() >= 3 && endings.contains(app)) {
+            return caption.left(cut) + number.captured();
         }
     }
-    return caption;
+    return w->caption();
 }
 
 // the height of the attached tab bar drawn on top of `w` (0: none), the shown window of a tabbed column
