@@ -1375,6 +1375,11 @@ bool OverviewEffect::acquire()
     if (isRunning()) {
         return true;
     }
+    // Kiri's own desktop switch is taken over below; KWin's effects (its overview, window switcher, screenshot) keep the screen
+    if (const Effect *active = effects->activeFullScreenEffect();
+        active && active != this && QByteArrayView(active->metaObject()->className()) != QByteArrayView("KWin::DesktopSwitchEffect")) {
+        return false;
+    }
     if (m_zoom != m_zoomConfig) {
         m_zoom = m_zoomConfig;
         Q_EMIT optionsChanged();
