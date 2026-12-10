@@ -33,14 +33,14 @@ inline Qt::KeyboardModifier modifier()
     return Qt::MetaModifier;
 }
 
-// niri checks the binds first: Mod+MouseMiddle bound to something wins over the drag (kiri's `pointerBinds` setting)
-inline bool middleIsBound(Qt::KeyboardModifier mod)
+// niri checks the binds first: a MouseMiddle bind (kiri's `pointerBinds` setting) for exactly the modifiers held wins over
+// the drag, as KWin matches pointer shortcuts on the exact modifiers (Meta+Shift+MouseMiddle leaves Meta+middle to the drag)
+inline bool middleIsBound(const QString &binds, Qt::KeyboardModifiers held)
 {
-    auto config = KSharedConfig::openConfig(QStringLiteral("kwinrc"));
-    const QString binds = config->group(QStringLiteral("Script-kiri")).readEntry("pointerBinds", QString());
+    held &= Qt::MetaModifier | Qt::AltModifier | Qt::ControlModifier | Qt::ShiftModifier;
     for (const QString &entry : binds.split(QRegularExpression(QStringLiteral("[;\r\n]")), Qt::SkipEmptyParts)) {
         const int equals = entry.indexOf(QLatin1Char('='));
-        if (equals < 0) {
+        if (equals < 0 || entry.mid(equals + 1).section(QLatin1Char('@'), 0, 0).trimmed().isEmpty()) {
             continue;
         }
         QStringList keys = entry.left(equals).trimmed().split(QLatin1Char('+'));
@@ -48,7 +48,9 @@ inline bool middleIsBound(Qt::KeyboardModifier mod)
             continue;
         }
         Qt::KeyboardModifiers modifiers;
-        for (const QString &key : std::as_const(keys)) {
+        bool valid = true;
+        for (QString key : std::as_const(keys)) {
+            key = key.trimmed();
             if (key == QLatin1String("Meta")) {
                 modifiers |= Qt::MetaModifier;
             } else if (key == QLatin1String("Alt")) {
@@ -57,13 +59,22 @@ inline bool middleIsBound(Qt::KeyboardModifier mod)
                 modifiers |= Qt::ControlModifier;
             } else if (key == QLatin1String("Shift")) {
                 modifiers |= Qt::ShiftModifier;
+            } else {
+                valid = false; // registerPointerBinds skips such an entry, so it takes nothing from the drag
             }
         }
-        if (modifiers.testFlag(mod)) {
+        if (valid && modifiers == held) {
             return true;
         }
     }
     return false;
+}
+
+inline bool middleIsBound(Qt::KeyboardModifiers held)
+{
+    auto config = KSharedConfig::openConfig(QStringLiteral("kwinrc"));
+    config->reparseConfiguration();
+    return middleIsBound(config->group(QStringLiteral("Script-kiri")).readEntry("pointerBinds", QString()), held);
 }
 
 // kiri's `middleDragScroll` setting (kwinrc [Script-kiri], default on): off gives Mod+middle back to Plasma's window actions
@@ -104,7 +115,7 @@ inline bool mayStart(Qt::KeyboardModifiers modifiers)
             return false;
         }
     }
-    return !middleIsBound(mod);
+    return !middleIsBound(modifiers);
 }
 
 } // namespace PointerGrab
