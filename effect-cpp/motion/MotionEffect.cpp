@@ -153,6 +153,8 @@ void Effect::animSettingsChanged()
     if (speed <= 0) {
         // nothing runs without time: every window is at its place, a closing one is gone, an opening one is there.
         // (A close that goes on from a gesture's preview is the fingers' own and runs on: see gestureSpeed())
+        // letting go of a closed window can delete it at once, and its entry with it (windowDeleted): not while iterating
+        QList<KWin::EffectWindowDeletedRef> released;
         for (auto it = m_windows.begin(); it != m_windows.end(); ++it) {
             WindowState &s = it.value();
             KWin::EffectWindow *w = it.key();
@@ -168,12 +170,16 @@ void Effect::animSettingsChanged()
                 s.closeSpring.reset();
                 s.zoomCenter.reset();
                 w->setData(KWin::WindowClosedGrabRole, QVariant());
-                s.deletedRef.reset();
+                if (s.deletedRef) {
+                    released.append(*s.deletedRef);
+                    s.deletedRef.reset();
+                }
             }
             if (s.openStart < 0 && s.closeStart < 0 && !s.openHold) {
                 s.itemEffect.reset();
             }
         }
+        released.clear();
     } else if (old > 0) {
         // the same time into the animation as before: start * old = start' * new
         const double k = old / speed;
