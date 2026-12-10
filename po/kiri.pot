@@ -997,7 +997,7 @@ msgid "A strip next to a tabbed column showing its windows"
 msgstr ""
 
 #: package/contents/ui/config.ui
-msgid "A thin strip beside the column, or a bar on top of it with a tab per window showing its icon and title. On the bar a click shows the window, a middle click closes it, the wheel switches tabs, and dragging a tab moves it along the bar or, dragged away, takes the window out of the column. The tab bar always sits on top inside the column, so position, length and placement below do not apply to it"
+msgid "A thin strip beside the column, or a bar on top of it with a tab per window showing its icon and title: separate tiles in the tab indicator colors, or attached to the window like a browser's tabs, in the window's colors with the focus ring around bar and window. On the bar a click shows the window, a middle click closes it, the wheel switches tabs, and dragging a tab moves it along the bar or, dragged away, takes the window out of the column. The tab bar always sits on top inside the column, so position, length and placement below do not apply to it"
 msgstr ""
 
 #: package/contents/ui/config.ui
@@ -2645,6 +2645,10 @@ msgstr ""
 
 #: package/contents/ui/config.ui
 msgid "Switching to the desktop you are on goes back to the previous one (niri: workspace-auto-back-and-forth)"
+msgstr ""
+
+#: package/contents/ui/config.ui
+msgid "Tab bar attached to the window"
 msgstr ""
 
 #: package/contents/ui/config.ui

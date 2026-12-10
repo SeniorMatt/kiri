@@ -311,11 +311,12 @@ const configDef = [
         default: false,
     },
     {
-        // "tabs": a tab bar with the icon and title of every window on top of the column, instead of the thin strip
+        // "tabs": a tab bar with the icon and title of every window on top of the column, instead of the thin strip;
+        // "attached": the same bar as part of the window's frame, like a browser's tabs
         name: "tabIndicatorStyle",
         type: "Enum",
         default: "indicator",
-        choices: ["indicator", "tabs"],
+        choices: ["indicator", "tabs", "attached"],
     },
     {
         name: "tabIndicatorBarHeight",

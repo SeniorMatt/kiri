@@ -28,6 +28,7 @@
 #endif
 
 #include <QColor>
+#include <QVector4D>
 #include <QFont>
 #include <QHash>
 #include <QList>
@@ -121,6 +122,8 @@ struct Settings
     bool tabWheel = false;
     // tabIndicatorStyle "tabs": a bar of titled tabs on top of the column; the indicator settings above are set to fit it
     bool tabBar = false;
+    // tabIndicatorStyle "attached": the bar is part of the shown window's frame, like a browser's tabs
+    bool tabAttached = false;
     bool insertHintEnabled = true;
     Gradient insertHint;
     QColor fullscreenBackdrop = QColor(Qt::black);
@@ -313,22 +316,32 @@ private:
     // the icon and title of a window on its tab, drawn again only when one of these changes
     struct TabLabel
     {
-        QString caption;
+        QString caption; // without the app's name (tabTitle)
+        QString rawCaption;
         qint64 icon = 0;
         QSize pixels;
         QSize pending; // a new size seen once: drawn when it comes again
-        QColor background;
         QColor color;
+        bool left = false;
         std::shared_ptr<KWin::GLTexture> texture;
     };
     QHash<QUuid, TabLabel> m_tabLabels;
+    QHash<QString, QString> m_appNames; // desktop file -> its Name
     QFont m_tabFont;
     QColor m_tabText;
-    QColor m_tabTextAlt;
+    QColor m_tabTextInactive;
+    QColor m_tabWindow;
+    QColor m_tabStrip;
+    QColor m_tabSeparator;
     void loadTabLabelStyle();
     void dropTabLabels(const std::function<bool(const QUuid &)> &drop);
     QColor tabTextColor(const QColor &background) const;
-    const TabLabel *tabLabel(KWin::EffectWindow *w, const QSize &pixels, double scale, const QColor &background);
+    QString tabTitle(KWin::EffectWindow *w);
+    const TabLabel *tabLabel(KWin::EffectWindow *w, const QSize &pixels, double scale, const QColor &text, bool left);
+    void drawTabLabel(const KWin::RenderTarget &renderTarget, const KWin::RenderViewport &viewport, KWin::EffectWindow *w, const QRectF &rect, double scale, const QColor &text, bool left, const KWin::Region &deviceRegion, double opacity);
+    double attachedBarOf(KWin::EffectWindow *w) const;
+    void drawAttachedTabs(const KWin::RenderTarget &renderTarget, const KWin::RenderViewport &viewport, const TabGroup &group, KWin::EffectWindow *active, const KWin::RectF &frame, const KWin::Region &deviceRegion, double opacity);
+    void fillRounded(const KWin::RenderTarget &renderTarget, const KWin::RenderViewport &viewport, const QRectF &rect, const QVector4D &radii, const Gradient &g, const KWin::Region &deviceRegion, double opacity);
     void drawTexture(const KWin::RenderTarget &renderTarget, const KWin::RenderViewport &viewport, KWin::GLTexture *texture, const KWin::RectF &rect, const KWin::RectF &clip, const KWin::Region &deviceRegion, double opacity);
     struct TabDrag
     {

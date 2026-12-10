@@ -155,6 +155,45 @@ tests.register("Decorations: tab bar style", 10, () => {
     Assert.equal(lone.getActualFrameGeometry().height, tilingArea.height);
 });
 
+tests.register("Decorations: attached tab bar style", 10, () => {
+    // the bar sits right on the windows: no gap to them and none between the tabs, whatever those settings say
+    const config = getDefaultConfig();
+    config.tabIndicatorStyle = "attached";
+    config.tabIndicatorGap = 9;
+    config.tabIndicatorGapsBetweenTabs = 6;
+    config.cornerRadius = 12;
+    const { qtMock, workspaceMock } = init(config);
+    const [a, b, c] = workspaceMock.createClients(3);
+    workspaceMock.activeWindow = b;
+    qtMock.fireShortcut("window-move-left");
+    workspaceMock.activeWindow = c;
+    qtMock.fireShortcut("window-move-left");
+    qtMock.fireShortcut("column-toggle-tabbed");
+    const frame = a.getActualFrameGeometry();
+    Assert.equal(frame.y, tilingArea.y + 28);
+    Assert.equal(frame.height, tilingArea.height - 28);
+    Assert.equalRects(c.getActualFrameGeometry(), frame);
+    // the tabs touch each other and fill the strip between the column's top and the windows
+    const resolved = resolveTabIndicator(config);
+    const tabs = Column.tabRects(resolved, 3, frame.x, frame.y, frame.width, frame.height);
+    Assert.equal(tabs[1].x, tabs[0].x + tabs[0].width);
+    Assert.equal(tabs[2].x, tabs[1].x + tabs[1].width);
+    Assert.equal(tabs[0].height, 28);
+    Assert.equal(frame.y - (tabs[0].y + tabs[0].height) <= 1, true);
+    // the effect draws the ring around bar and window from the style, the bar height and the radius
+    setRingConfig(config);
+    const json = JSON.parse(lastDecorationsConfigJson);
+    Assert.equal(json.tabIndicatorStyle, "attached");
+    Assert.equal(json.tabIndicatorWidth, 28);
+    Assert.equal(json.tabIndicatorGap, 0);
+    Assert.equal(json.tabIndicatorGapsBetweenTabs, 0);
+    Assert.equal(json.tabIndicatorCornerRadius, 12);
+    // the separate tiles keep their gaps
+    const tiles = resolveTabIndicator(Object.assign({}, config, { tabIndicatorStyle: "tabs" }));
+    Assert.equal(tiles.tabIndicatorGap, 9);
+    Assert.equal(tiles.tabIndicatorGapsBetweenTabs, 6);
+});
+
 tests.register("Decorations: niri config import", 5, () => {
     const result = NiriImport.parse(`
         layout {

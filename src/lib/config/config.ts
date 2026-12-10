@@ -1,7 +1,9 @@
-// the tab bar style is the tab indicator on top, inside the column, as wide as it and as thick as the bar, rounded like the
-// windows unless it has a radius of its own; the layout and the effects get these values
+// the tab bar styles are the tab indicator on top, inside the column, as wide as it and as thick as the bar, rounded like the
+// windows unless it has a radius of its own; the attached bar (browser tabs) also sits right on the window, with no gaps.
+// The layout and the effects get these values
 function resolveTabIndicator(config: Config): Config {
-    if (config.tabIndicatorStyle !== "tabs") {
+    const attached = config.tabIndicatorStyle === "attached";
+    if (config.tabIndicatorStyle !== "tabs" && !attached) {
         return config;
     }
     return Object.assign({}, config, {
@@ -10,7 +12,7 @@ function resolveTabIndicator(config: Config): Config {
         tabIndicatorPlaceWithinColumn: true,
         tabIndicatorWidth: config.tabIndicatorBarHeight,
         tabIndicatorCornerRadius: config.tabIndicatorCornerRadius > 0 ? config.tabIndicatorCornerRadius : config.cornerRadius,
-    });
+    }, attached ? { tabIndicatorGap: 0, tabIndicatorGapsBetweenTabs: 0 } : {});
 }
 
 interface Config {
