@@ -630,7 +630,10 @@ void OverviewEffect::pointerMoved(const QPointF &pos, const QPointF &, Qt::Mouse
             effects->addRepaintFull();
         } else {
             m_pointerPending = false;
-            Q_EMIT pointerChanged();
+            // the cached scene stays loaded while the overview is closed: only a running one follows the pointer
+            if (isRunning()) {
+                Q_EMIT pointerChanged();
+            }
         }
     }
     if (held != m_leftHeld) {
