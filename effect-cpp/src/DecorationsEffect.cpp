@@ -770,7 +770,7 @@ Effect::Effect()
         qCCritical(KIRI_DECO) << "Kiri decorations: shaders not found or not valid, the effect does nothing";
     } else {
         // kiri_motion mixes the old picture of a translucent window into the corner shader while it cross-fades
-        KWin::effects->setProperty("kiriCornerMix", true);
+        KWin::effects->setProperty("kiriCornerMix", QVariant::fromValue<QObject *>(this));
     }
 
     loadAccent();
@@ -993,7 +993,10 @@ void Effect::syncItemRadius(KWin::EffectWindow *w, bool kiriRounds)
 
 Effect::~Effect()
 {
-    KWin::effects->setProperty("kiriCornerMix", QVariant());
+    // a reload builds the new instance before this one is deleted
+    if (KWin::effects->property("kiriCornerMix").value<QObject *>() == this) {
+        KWin::effects->setProperty("kiriCornerMix", QVariant());
+    }
     for (const QUuid &id : std::as_const(m_inputShaped)) {
         if (KWin::EffectWindow *w = KWin::effects->findWindow(id)) {
             setInputShape(w, false);

@@ -98,7 +98,10 @@ Effect::Effect()
 
 Effect::~Effect()
 {
-    KWin::effects->setProperty("kiriMotionObject", QVariant());
+    // a reload builds the new instance before this one is deleted
+    if (KWin::effects->property("kiriMotionObject").value<QObject *>() == this) {
+        KWin::effects->setProperty("kiriMotionObject", QVariant());
+    }
     if (m_mixTexture) {
         KWin::effects->makeOpenGLContextCurrent();
         m_mixFramebuffer.reset();
@@ -885,7 +888,7 @@ KIRI_PAINT_RET Effect::drawWindow(const KWin::RenderTarget &renderTarget, const 
 {
     const auto it = m_windows.constFind(w);
     const double p = data.crossFadeProgress();
-    if (m_capturing || it == m_windows.constEnd() || !it->snapshot || !(p > 0.0 && p < 1.0) || !KWin::effects->property("kiriCornerMix").toBool()
+    if (m_capturing || it == m_windows.constEnd() || !it->snapshot || !(p > 0.0 && p < 1.0) || !KWin::effects->property("kiriCornerMix").value<QObject *>()
         || (data.opacity() >= 0.999 && declaresOpaque(w))) {
         return KWin::CrossFadeEffect::drawWindow(renderTarget, viewport, w, mask, deviceRegion, data);
     }
