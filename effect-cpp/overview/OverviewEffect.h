@@ -14,7 +14,7 @@
 #include "AnimConfig.h"
 #include "BlurMatch.h"
 #include "NiriSwipe.h"
-#include "PlasmaAccent.h"
+#include "KiriColor.h"
 #include "KiriDBus.h"
 #include "effect/effectwindow.h"
 #include "effect/quickeffect.h"
@@ -371,7 +371,6 @@ private:
     QColor m_borderActive = QColor(0xff, 0xc8, 0x7f);
     QColor m_borderInactive = QColor(0x50, 0x50, 0x50);
     QColor m_hintColor = QColor(127, 200, 255, 128);
-    QColor m_accent;
     // niri's hot-corners: top-left, top-right, bottom-left, bottom-right
     bool m_corners[4] = {true, false, false, false};
     bool m_cornersOn = true; // the global hot-corners are not off
@@ -391,6 +390,7 @@ private:
     KConfigWatcher::Ptr m_watcher;
     KConfigWatcher::Ptr m_animWatch;
     KConfigWatcher::Ptr m_colorWatcher;
+    QTimer m_colorReload;
     // a focused game that grabs the keyboard (XGrabKeyboard, SDL, a shortcuts inhibitor) keeps KWin's global shortcuts from
     // firing; the keys it leaves over reach this filter, which opens the overview from them
     std::unique_ptr<InhibitedKeyFilter> m_keyFilter;

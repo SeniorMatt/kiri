@@ -4,6 +4,7 @@ import org.kde.kwin 3.0
 import org.kde.notification 1.0
 import QtCore as QC
 import org.kde.plasma.workspace.dbus as DBus
+import org.kde.kirigami as Kirigami
 import "../code/main.js" as Karousel
 
 Item {
@@ -11,6 +12,29 @@ Item {
 
     // the Plasma accent colour, for the rings when the decorations effect is not there
     SystemPalette { id: accentPalette }
+
+    // the colour scheme roles a colour setting can name ("accent", "text 20%"), for the plain rings; the effects read
+    // them from the colour scheme itself (effect-cpp/common/KiriColor.h)
+    readonly property var schemeRoles: ({
+        "accent": accentPalette.highlight, "highlight": accentPalette.highlight, "highlighted-text": accentPalette.highlightedText,
+        "window": accentPalette.window, "header": accentPalette.window, "titlebar": accentPalette.window, "inactive-titlebar": accentPalette.window,
+        "window-text": accentPalette.windowText, "header-text": accentPalette.windowText, "titlebar-text": accentPalette.windowText,
+        "view": accentPalette.base, "text": accentPalette.text, "inactive-text": Kirigami.Theme.disabledTextColor,
+        "inactive-titlebar-text": Kirigami.Theme.disabledTextColor,
+        "button": accentPalette.button, "button-text": accentPalette.buttonText,
+        "link": Kirigami.Theme.linkColor, "visited-link": Kirigami.Theme.visitedLinkColor,
+        "focus": Kirigami.Theme.focusColor, "hover": Kirigami.Theme.hoverColor,
+        "negative": Kirigami.Theme.negativeTextColor, "neutral": Kirigami.Theme.neutralTextColor, "positive": Kirigami.Theme.positiveTextColor,
+    })
+
+    function schemeColor(value) {
+        const m = /^\s*([a-z][a-z-]*)(?:\s+(\d*\.?\d+)(%?))?\s*$/.exec(String(value ?? "").toLowerCase());
+        if (m === null || !(m[1] in schemeRoles)) {
+            return value;
+        }
+        const c = schemeRoles[m[1]];
+        return m[2] === undefined ? c : Qt.alpha(c, Math.min(1, Number(m[2]) / (m[3] === "%" ? 100 : 1)));
+    }
 
     property var karouselInstance
     property var ringConfig: ({})
@@ -43,8 +67,8 @@ Item {
             tag: String(index)
             info: qmlBase.tabIndicators[index] ?? ({ x: 0, y: 0, width: 1, height: 1, vertical: true, count: 0, active: 0 })
             wanted: info.count >= 1 && (info.count >= 2 || qmlBase.ringConfig.tabIndicatorHideWhenSingleTab !== true)
-            activeColor: qmlBase.ringConfig.tabIndicatorActiveColor
-            inactiveColor: qmlBase.ringConfig.tabIndicatorInactiveColor
+            activeColor: qmlBase.schemeColor(qmlBase.ringConfig.tabIndicatorActiveColor)
+            inactiveColor: qmlBase.schemeColor(qmlBase.ringConfig.tabIndicatorInactiveColor)
             cornerRadius: qmlBase.ringConfig.tabIndicatorCornerRadius ?? 0
         }
     }
@@ -56,7 +80,7 @@ Item {
         target: Workspace.activeWindow
         ringWidth: qmlBase.ringConfig.focusRingWidth ?? 0
         inset: qmlBase.ringInset
-        ringColor: qmlBase.ringConfig.focusRingUseAccent === true ? accentPalette.highlight : qmlBase.ringConfig.focusRingActiveColor
+        ringColor: qmlBase.schemeColor(qmlBase.ringConfig.focusRingUseAccent === true ? "accent" : qmlBase.ringConfig.focusRingActiveColor)
     }
 
     Component {
@@ -74,7 +98,7 @@ Item {
             }
             wanted: qmlBase.ringConfig.borderEnabled === true && !coveredByActive && !qmlBase.decorationsEffect
             ringWidth: qmlBase.ringConfig.borderWidth ?? 0
-            ringColor: isActive ? (qmlBase.ringConfig.borderUseAccent === true ? accentPalette.highlight : qmlBase.ringConfig.borderActiveColor) : qmlBase.ringConfig.borderInactiveColor
+            ringColor: qmlBase.schemeColor(isActive ? (qmlBase.ringConfig.borderUseAccent === true ? "accent" : qmlBase.ringConfig.borderActiveColor) : qmlBase.ringConfig.borderInactiveColor)
         }
     }
 
