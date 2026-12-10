@@ -1,3 +1,18 @@
+// the tab bar style is the tab indicator on top, inside the column, as wide as it and as thick as the bar, rounded like the
+// windows unless it has a radius of its own; the layout and the effects get these values
+function resolveTabIndicator(config: Config): Config {
+    if (config.tabIndicatorStyle !== "tabs") {
+        return config;
+    }
+    return Object.assign({}, config, {
+        tabIndicatorPosition: "top",
+        tabIndicatorLength: 1,
+        tabIndicatorPlaceWithinColumn: true,
+        tabIndicatorWidth: config.tabIndicatorBarHeight,
+        tabIndicatorCornerRadius: config.tabIndicatorCornerRadius > 0 ? config.tabIndicatorCornerRadius : config.cornerRadius,
+    });
+}
+
 interface Config {
     gapsOuterTop: number;
     gapsOuterBottom: number;
@@ -27,6 +42,8 @@ interface Config {
     tabbedColumnsByDefault: boolean;
     tabIndicatorEnabled: boolean;
     tabIndicatorWheelSwitches: boolean;
+    tabIndicatorStyle: string;
+    tabIndicatorBarHeight: number;
     tabIndicatorWidth: number;
     tabIndicatorGap: number;
     tabIndicatorLength: number;

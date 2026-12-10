@@ -22,7 +22,7 @@ msgstr ""
 msgid "Remove"
 msgstr ""
 
-#: KiriConfig.cpp:429 effect-cpp/config/KiriConfig.cpp:395
+#: KiriConfig.cpp:444 effect-cpp/config/KiriConfig.cpp:410
 msgid "Error loading the settings page: %1"
 msgstr ""
 
@@ -258,11 +258,11 @@ msgstr ""
 msgid "kept: "
 msgstr ""
 
-#: effect-cpp/config/KiriConfig.cpp:371
+#: effect-cpp/config/KiriConfig.cpp:386
 msgid "Could not locate the Kiri package"
 msgstr ""
 
-#: effect-cpp/config/KiriConfig.cpp:378
+#: effect-cpp/config/KiriConfig.cpp:393
 msgid ""
 "Could not read %1\n"
 "\n"
@@ -270,134 +270,134 @@ msgid ""
 "Install kiri_<version>.tar.gz from https://github.com/SeniorMatt/kiri/releases with ./install.sh."
 msgstr ""
 
-#: effect-cpp/config/KiriConfig.cpp:923
+#: effect-cpp/config/KiriConfig.cpp:938
 msgid "No shortcut matches"
 msgstr ""
 
-#: effect-cpp/config/KiriConfig.cpp:925
+#: effect-cpp/config/KiriConfig.cpp:940
 msgid "%1 more matches, type more to narrow them down"
 msgstr ""
 
-#: effect-cpp/config/KiriConfig.cpp:1108
+#: effect-cpp/config/KiriConfig.cpp:1123
 msgid "Programs with a shortcut in System Settings. The hotkey overlay lists the ones with a Meta key as \"Spawn <name>\"; tick or untick one to change that."
 msgstr ""
 
-#: effect-cpp/config/KiriConfig.cpp:1113
+#: effect-cpp/config/KiriConfig.cpp:1128
 msgid "Program"
 msgstr ""
 
-#: effect-cpp/config/KiriConfig.cpp:1138
+#: effect-cpp/config/KiriConfig.cpp:1153
 msgid "Programs"
 msgstr ""
 
-#: effect-cpp/config/KiriConfig.cpp:1208
+#: effect-cpp/config/KiriConfig.cpp:1223
 msgid "Windows of these classes are never tiled."
 msgstr ""
 
-#: effect-cpp/config/KiriConfig.cpp:1211
+#: effect-cpp/config/KiriConfig.cpp:1226
 msgid "Windows of these classes are always tiled."
 msgstr ""
 
-#: effect-cpp/config/KiriConfig.cpp:1215
+#: effect-cpp/config/KiriConfig.cpp:1230
 msgid "Desktops that always exist, at the top, in this order."
 msgstr ""
 
-#: effect-cpp/config/KiriConfig.cpp:1218
+#: effect-cpp/config/KiriConfig.cpp:1233
 msgid "The first name is what \"Desktop: focus named 1\" goes to, the second is for 2, and so on."
 msgstr ""
 
-#: effect-cpp/config/KiriConfig.cpp:1294
+#: effect-cpp/config/KiriConfig.cpp:1309
 msgid "Import niri config..."
 msgstr ""
 
-#: effect-cpp/config/KiriConfig.cpp:1295
+#: effect-cpp/config/KiriConfig.cpp:1310
 msgid "Convert a niri config.kdl into this dialog's settings, shortcuts and window rules, once. Nothing is saved until you press Apply. Things Kiri has no use for are listed afterwards."
 msgstr ""
 
-#: effect-cpp/config/KiriConfig.cpp:1330
+#: effect-cpp/config/KiriConfig.cpp:1345
 msgid "The converter niri2kiri was not found. It is installed by Kiri's install.sh (as ~/.local/bin/niri2kiri); run ./install.sh again from the release, or copy tools/niri2kiri.py to ~/.local/bin/niri2kiri."
 msgstr ""
 
-#: effect-cpp/config/KiriConfig.cpp:1338
+#: effect-cpp/config/KiriConfig.cpp:1353
 msgid "Import the config pasted in the box below (Yes), or choose a file (No)?"
 msgstr ""
 
-#: effect-cpp/config/KiriConfig.cpp:1347
+#: effect-cpp/config/KiriConfig.cpp:1362
 msgid "Choose a niri config"
 msgstr ""
 
-#: effect-cpp/config/KiriConfig.cpp:1348
+#: effect-cpp/config/KiriConfig.cpp:1363
 msgid "niri config (*.kdl);;All files (*)"
 msgstr ""
 
-#: effect-cpp/config/KiriConfig.cpp:1356
+#: effect-cpp/config/KiriConfig.cpp:1371
 msgid ""
 "niri2kiri failed:\n"
 "%1"
 msgstr ""
 
-#: effect-cpp/config/KiriConfig.cpp:1362
+#: effect-cpp/config/KiriConfig.cpp:1377
 msgid "niri2kiri printed something unexpected (%1)."
 msgstr ""
 
-#: effect-cpp/config/KiriConfig.cpp:1439
+#: effect-cpp/config/KiriConfig.cpp:1454
 msgid "Filled in %1 settings and %2 shortcut keys in this dialog (%3 of them already had that value). Press Apply to save them."
 msgstr ""
 
-#: effect-cpp/config/KiriConfig.cpp:1442
+#: effect-cpp/config/KiriConfig.cpp:1457
 msgid ""
 "\n"
 "\n"
 "%1 binds that start programs were not imported. To turn them into Plasma shortcuts, run: niri2kiri --apply <your config.kdl>"
 msgstr ""
 
-#: effect-cpp/config/KiriConfig.cpp:1444
+#: effect-cpp/config/KiriConfig.cpp:1459
 msgid ""
 "\n"
 "\n"
 "Skipped: %1 things Kiri has no use for (details below)."
 msgstr ""
 
-#: effect-cpp/config/KiriConfig.cpp:1445
+#: effect-cpp/config/KiriConfig.cpp:1460
 msgid ""
 "\n"
 "\n"
 "\"Use this niri config\" was switched off, so the pasted text no longer overrides your settings."
 msgstr ""
 
-#: effect-cpp/config/KiriConfig.cpp:1449
+#: effect-cpp/config/KiriConfig.cpp:1464
 msgid "%1: no setting on this page"
 msgstr ""
 
-#: effect-cpp/config/KiriConfig.cpp:1473
+#: effect-cpp/config/KiriConfig.cpp:1488
 msgid "focus=false only for numbers up to %1"
 msgstr ""
 
-#: effect-cpp/config/KiriConfig.cpp:1477
+#: effect-cpp/config/KiriConfig.cpp:1492
 msgid "more than %1 different sizes"
 msgstr ""
 
-#: effect-cpp/config/KiriConfig.cpp:1607
+#: effect-cpp/config/KiriConfig.cpp:1622
 msgid "The key System Settings has for this action"
 msgstr ""
 
-#: effect-cpp/config/KiriConfig.cpp:1717
+#: effect-cpp/config/KiriConfig.cpp:1732
 msgid "%1 is also %2"
 msgstr ""
 
-#: effect-cpp/config/KiriConfig.cpp:1733
+#: effect-cpp/config/KiriConfig.cpp:1748
 msgid "Both actions use this key; only one of them gets it. Change one of them in System Settings > Shortcuts."
 msgstr ""
 
-#: effect-cpp/config/KiriConfig.cpp:1825
+#: effect-cpp/config/KiriConfig.cpp:1840
 msgid "Reset page"
 msgstr ""
 
-#: effect-cpp/config/KiriConfig.cpp:1826
+#: effect-cpp/config/KiriConfig.cpp:1841
 msgid "Reset every setting on this page to its default"
 msgstr ""
 
-#: effect-cpp/config/KiriConfig.cpp:1852
+#: effect-cpp/config/KiriConfig.cpp:1867
 msgid "Reset to default"
 msgstr ""
 
@@ -997,6 +997,10 @@ msgid "A strip next to a tabbed column showing its windows"
 msgstr ""
 
 #: package/contents/ui/config.ui
+msgid "A thin strip beside the column, or a bar on top of it with a tab per window showing its icon and title. On the bar a click shows the window, a middle click closes it, the wheel switches tabs, and dragging a tab moves it along the bar or, dragged away, takes the window out of the column. The tab bar always sits on top inside the column, so position, length and placement below do not apply to it"
+msgstr ""
+
+#: package/contents/ui/config.ui
 msgid "Active color"
 msgstr ""
 
@@ -1225,14 +1229,17 @@ msgid "Column to end, keep the focus in place"
 msgstr ""
 
 #: package/contents/ui/config.ui
+#, c++-format
 msgid "Column to position {}"
 msgstr ""
 
 #: package/contents/ui/config.ui
+#, c++-format
 msgid "Column to position {}, keep focus"
 msgstr ""
 
 #: package/contents/ui/config.ui
+#, c++-format
 msgid "Column to position {}, keep the focus in place"
 msgstr ""
 
@@ -1253,6 +1260,7 @@ msgid "Column width"
 msgstr ""
 
 #: package/contents/ui/config.ui
+#, c++-format
 msgid "Column {}"
 msgstr ""
 
@@ -1549,6 +1557,7 @@ msgid "Go to last used"
 msgstr ""
 
 #: package/contents/ui/config.ui
+#, c++-format
 msgid "Go to named desktop {}"
 msgstr ""
 
@@ -1561,6 +1570,7 @@ msgid "Go to previous"
 msgstr ""
 
 #: package/contents/ui/config.ui
+#, c++-format
 msgid "Go to {}"
 msgstr ""
 
@@ -1570,6 +1580,10 @@ msgstr ""
 
 #: package/contents/ui/config.ui
 msgid "Height"
+msgstr ""
+
+#: package/contents/ui/config.ui
+msgid "Height of the tab bar. Thickness is used by the thin strip only"
 msgstr ""
 
 #: package/contents/ui/config.ui
@@ -1933,6 +1947,7 @@ msgid "Move column right"
 msgstr ""
 
 #: package/contents/ui/config.ui
+#, c++-format
 msgid "Move column to named desktop {}"
 msgstr ""
 
@@ -1977,14 +1992,17 @@ msgid "Move column to previous, stay on this one"
 msgstr ""
 
 #: package/contents/ui/config.ui
+#, c++-format
 msgid "Move column to {}"
 msgstr ""
 
 #: package/contents/ui/config.ui
+#, c++-format
 msgid "Move column to {}, stay here"
 msgstr ""
 
 #: package/contents/ui/config.ui
+#, c++-format
 msgid "Move column to {}, stay on this one"
 msgstr ""
 
@@ -1997,6 +2015,7 @@ msgid "Move down"
 msgstr ""
 
 #: package/contents/ui/config.ui
+#, c++-format
 msgid "Move the current desktop to position {}"
 msgstr ""
 
@@ -2017,6 +2036,7 @@ msgid "Move this and later columns to previous"
 msgstr ""
 
 #: package/contents/ui/config.ui
+#, c++-format
 msgid "Move this and later columns to {}"
 msgstr ""
 
@@ -2029,6 +2049,7 @@ msgid "Move this and later to previous"
 msgstr ""
 
 #: package/contents/ui/config.ui
+#, c++-format
 msgid "Move this and later to {}"
 msgstr ""
 
@@ -2065,6 +2086,7 @@ msgid "Move window right"
 msgstr ""
 
 #: package/contents/ui/config.ui
+#, c++-format
 msgid "Move window to named desktop {}"
 msgstr ""
 
@@ -2109,14 +2131,17 @@ msgid "Move window to previous, stay on this one"
 msgstr ""
 
 #: package/contents/ui/config.ui
+#, c++-format
 msgid "Move window to {}"
 msgstr ""
 
 #: package/contents/ui/config.ui
+#, c++-format
 msgid "Move window to {}, stay here"
 msgstr ""
 
 #: package/contents/ui/config.ui
+#, c++-format
 msgid "Move window to {}, stay on this one"
 msgstr ""
 
@@ -2125,6 +2150,7 @@ msgid "Move window up"
 msgstr ""
 
 #: package/contents/ui/config.ui
+#, c++-format
 msgid "Name this desktop with name {}"
 msgstr ""
 
@@ -2269,6 +2295,7 @@ msgid "Preset widths"
 msgstr ""
 
 #: package/contents/ui/config.ui
+#, c++-format
 msgid "Preset {}"
 msgstr ""
 
@@ -2345,7 +2372,7 @@ msgid "Ring color when the screen is not active"
 msgstr ""
 
 #: package/contents/ui/config.ui
-msgid "Rounding of each tab"
+msgid "Rounding of each tab. At 0 the tab bar is rounded like the windows"
 msgstr ""
 
 #: package/contents/ui/config.ui
@@ -2573,6 +2600,10 @@ msgid "Step when making a window taller or shorter with the up/down resize keys"
 msgstr ""
 
 #: package/contents/ui/config.ui
+msgid "Style"
+msgstr ""
+
+#: package/contents/ui/config.ui
 msgid "Swap window left"
 msgstr ""
 
@@ -2617,6 +2648,14 @@ msgid "Switching to the desktop you are on goes back to the previous one (niri: 
 msgstr ""
 
 #: package/contents/ui/config.ui
+msgid "Tab bar height"
+msgstr ""
+
+#: package/contents/ui/config.ui
+msgid "Tab bar with titles"
+msgstr ""
+
+#: package/contents/ui/config.ui
 msgid "Tab indicator"
 msgstr ""
 
@@ -2658,6 +2697,10 @@ msgstr ""
 
 #: package/contents/ui/config.ui
 msgid "Thickness of the ring"
+msgstr ""
+
+#: package/contents/ui/config.ui
+msgid "Thin strip"
 msgstr ""
 
 #: package/contents/ui/config.ui
@@ -2941,6 +2984,7 @@ msgid "Window rules like niri's window-rule"
 msgstr ""
 
 #: package/contents/ui/config.ui
+#, c++-format
 msgid "Window to column {}"
 msgstr ""
 
@@ -2989,6 +3033,7 @@ msgid "Window up, keep the focus in place"
 msgstr ""
 
 #: package/contents/ui/config.ui
+#, c++-format
 msgid "Window {} in column"
 msgstr ""
 

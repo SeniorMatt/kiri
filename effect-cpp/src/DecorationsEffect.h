@@ -9,6 +9,7 @@
 
 #pragma once
 
+#include <functional>
 #include <optional>
 #include "KwinCompat.h"
 
@@ -20,12 +21,14 @@
 #include <vector>
 #include <effect/globals.h>
 #include <effect/offscreeneffect.h>
+#include <opengl/gltexture.h>
 #if __has_include(<scene/borderradius.h>)
 #include <scene/borderradius.h>
 #define KIRI_BORDER_RADIUS 1
 #endif
 
 #include <QColor>
+#include <QFont>
 #include <QHash>
 #include <QList>
 #include <QSet>
@@ -116,6 +119,8 @@ struct Settings
     QString tabPosition = QStringLiteral("left");
     bool tabHideWhenSingle = false;
     bool tabWheel = false;
+    // tabIndicatorStyle "tabs": a bar of titled tabs on top of the column; the indicator settings above are set to fit it
+    bool tabBar = false;
     bool insertHintEnabled = true;
     Gradient insertHint;
     QColor fullscreenBackdrop = QColor(Qt::black);
@@ -150,6 +155,7 @@ struct PointerChord
 
 class PointerChordFilter;
 class OverhangFilter;
+class TabBarFilter;
 
 class Effect final : public KWin::OffscreenEffect
 {
@@ -171,6 +177,11 @@ public:
     bool tabWheelEnabled() const;
     bool tabIndicatorAt(const QPointF &pos) const;
     void wheelOnTab(const QPointF &pos, int step);
+    // for TabBarFilter: a press on a tab of a tab bar (false: not on one), the pointer moving while the left button
+    // holds a tab (false once it became KWin's move of the window), and the release
+    bool pressOnTabBar(Qt::MouseButton button, const QPointF &pos);
+    bool dragOnTabBar(const QPointF &pos);
+    void releaseOnTabBar(Qt::MouseButton button, const QPointF &pos);
 
     void reconfigure(ReconfigureFlags flags) override;
     void prePaintScreen(KWin::ScreenPrePaintData &data KIRI_PT_DECL) override;
@@ -294,9 +305,40 @@ private:
     {
         QList<QUuid> windows;
         QList<QRectF> rects;
+        QUuid shown;
     };
     QHash<QUuid, TabHit> m_tabHits;
     const TabHit *tabHitAt(const QPointF &pos) const;
+    QUuid tabBarAt(const QPointF &pos) const;
+    // the icon and title of a window on its tab, drawn again only when one of these changes
+    struct TabLabel
+    {
+        QString caption;
+        qint64 icon = 0;
+        QSize pixels;
+        QSize pending; // a new size seen once: drawn when it comes again
+        QColor background;
+        QColor color;
+        std::shared_ptr<KWin::GLTexture> texture;
+    };
+    QHash<QUuid, TabLabel> m_tabLabels;
+    QFont m_tabFont;
+    QColor m_tabText;
+    QColor m_tabTextAlt;
+    void loadTabLabelStyle();
+    void dropTabLabels(const std::function<bool(const QUuid &)> &drop);
+    QColor tabTextColor(const QColor &background) const;
+    const TabLabel *tabLabel(KWin::EffectWindow *w, const QSize &pixels, double scale, const QColor &background);
+    void drawTexture(const KWin::RenderTarget &renderTarget, const KWin::RenderViewport &viewport, KWin::GLTexture *texture, const KWin::RectF &rect, const KWin::RectF &clip, const KWin::Region &deviceRegion, double opacity);
+    struct TabDrag
+    {
+        QUuid window;
+        QPointF press;
+        bool dragging = false;
+        QList<QUuid> sentOrder; // the tab order when the last reorder step was asked for: one step at a time
+    };
+    std::optional<TabDrag> m_tabDrag;
+    std::unique_ptr<TabBarFilter> m_tabBarFilter;
     std::unique_ptr<KWin::GLShader> m_shadowShader;
     KConfigWatcher::Ptr m_watcher;
     KConfigWatcher::Ptr m_colorWatcher;

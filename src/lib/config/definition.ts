@@ -311,6 +311,18 @@ const configDef = [
         default: false,
     },
     {
+        // "tabs": a tab bar with the icon and title of every window on top of the column, instead of the thin strip
+        name: "tabIndicatorStyle",
+        type: "Enum",
+        default: "indicator",
+        choices: ["indicator", "tabs"],
+    },
+    {
+        name: "tabIndicatorBarHeight",
+        type: "UInt",
+        default: 28,
+    },
+    {
         name: "tabIndicatorWidth",
         type: "UInt",
         default: 4,

@@ -102,6 +102,59 @@ tests.register("Decorations: tab indicator placed within the column", 10, () => 
     Assert.equal(lone.getActualFrameGeometry().height, tilingArea.height);
 });
 
+tests.register("Decorations: tab bar style", 10, () => {
+    const defaults = getDefaultConfig();
+    Assert.equal(defaults.tabIndicatorStyle, "indicator");
+    Assert.equal(defaults.tabIndicatorBarHeight, 28);
+
+    // the bar sits on top inside the column, whatever the indicator's own position, length and placement say
+    const config = getDefaultConfig();
+    config.tabIndicatorStyle = "tabs";
+    config.tabIndicatorPosition = "left";
+    config.tabIndicatorLength = 0.3;
+    config.cornerRadius = 12;
+    const { qtMock, workspaceMock } = init(config);
+    const [a, b] = workspaceMock.createClients(2);
+    workspaceMock.activeWindow = b;
+    qtMock.fireShortcut("window-move-left");
+    qtMock.fireShortcut("column-toggle-tabbed");
+    const frame = a.getActualFrameGeometry();
+    // the bar (28 px) and its gap (5 px) come off the top of the column, the windows keep the column's width
+    Assert.equal(frame.y, tilingArea.y + 33);
+    Assert.equal(frame.height, tilingArea.height - 33);
+    Assert.equalRects(b.getActualFrameGeometry(), frame);
+    // two tabs across the width of the column (less niri's 1 px, see above), in the space above the windows
+    const tabs = Column.tabRects(resolveTabIndicator(config), 2, frame.x, frame.y, frame.width, frame.height);
+    Assert.equal(Math.abs(tabs[0].x - frame.x) <= 1, true);
+    Assert.equal(Math.abs(tabs[1].x + tabs[1].width - (frame.x + frame.width)) <= 1, true);
+    Assert.equal(tabs[0].y, tilingArea.y);
+    Assert.equal(tabs[0].height, 28);
+    // the effect gets the style and the bar height with the other tab indicator settings
+    setRingConfig(config);
+    const json = JSON.parse(lastDecorationsConfigJson);
+    Assert.equal(json.tabIndicatorStyle, "tabs");
+    Assert.equal(json.tabIndicatorPosition, "top");
+    Assert.equal(json.tabIndicatorWidth, 28);
+    // the bar is rounded like the windows unless it has a radius of its own
+    Assert.equal(json.tabIndicatorCornerRadius, 12);
+    Assert.equal(resolveTabIndicator(Object.assign({}, config, { tabIndicatorCornerRadius: 3 })).tabIndicatorCornerRadius, 3);
+    // the indicator style keeps its own settings
+    Assert.equal(resolveTabIndicator(defaults), defaults);
+    // a desktop or output layout can't switch the style: the effect paints with the global one
+    Assert.equal(LayoutProfiles.KEYS.test("tabIndicatorStyle"), false);
+    Assert.equal(LayoutProfiles.KEYS.test("tabIndicatorBarHeight"), false);
+    Assert.equal(LayoutProfiles.KEYS.test("tabIndicatorGap"), true);
+
+    // hide-when-single-tab: a single tab takes no room
+    const single = getDefaultConfig();
+    single.tabIndicatorStyle = "tabs";
+    single.tabIndicatorHideWhenSingleTab = true;
+    const mock = init(single);
+    const [lone] = mock.workspaceMock.createClients(1);
+    mock.qtMock.fireShortcut("column-toggle-tabbed");
+    Assert.equal(lone.getActualFrameGeometry().height, tilingArea.height);
+});
+
 tests.register("Decorations: niri config import", 5, () => {
     const result = NiriImport.parse(`
         layout {

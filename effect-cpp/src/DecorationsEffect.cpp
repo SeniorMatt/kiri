@@ -13,6 +13,7 @@
 #include <virtualdesktops.h>
 #include <workspace.h>
 #include <main.h>
+#include <options.h>
 #include <window.h>
 #include <scene/surfaceitem.h>
 #include <scene/windowitem.h>
@@ -30,7 +31,12 @@
 
 
 #include <QDateTime>
+#include <QFontMetricsF>
+#include <QGuiApplication>
+#include <QIcon>
+#include <QPainter>
 #include <QPointer>
+#include <QStyleHints>
 #include <QProcess>
 #include <QProcessEnvironment>
 #include <QScopedValueRollback>
@@ -300,7 +306,8 @@ void appendQuads(std::vector<QVector2D> &vertices, const KWin::RenderViewport &v
     }
 }
 
-void renderBlended(const std::vector<QVector2D> &vertices)
+template<typename Vertex>
+void renderBlended(const std::vector<Vertex> &vertices)
 {
     if (vertices.empty()) {
         return;
@@ -758,6 +765,60 @@ private:
     int m_tabSum = 0;
 };
 
+// The tab bar (tabIndicatorStyle "tabs") takes the presses on its tabs, so they do not reach what is under the bar (a click
+// on Plasma's desktop, a middle click that pastes a note there): left switches tabs and drags them, middle closes the
+// window. A drag that leaves the bar becomes KWin's move of the window, whose filter comes before this one and takes
+// the rest of it, the release included.
+class TabBarFilter : public KWin::InputEventFilter
+{
+public:
+    // after KWin's popups (a click outside closes them) and its window move
+    explicit TabBarFilter(Effect *effect)
+        : KWin::InputEventFilter(KWin::InputFilterOrder::Decoration)
+        , m_effect(effect)
+    {
+    }
+
+    bool pointerButton(KWin::PointerButtonEvent *event) override
+    {
+        if (event->state == KWin::PointerButtonState::Pressed) {
+            if (event->buttons == event->button) {
+                // the first button down: a release KWin's move took before this filter ends nothing here
+                m_button = Qt::NoButton;
+            }
+            if (m_button == Qt::NoButton && (event->button == Qt::LeftButton || event->button == Qt::MiddleButton)
+                && event->buttons == event->button && m_effect->pressOnTabBar(event->button, event->position)) {
+                m_button = event->button;
+                m_moving = false;
+                return true;
+            }
+            return false;
+        }
+        if (m_button == Qt::NoButton || event->button != m_button) {
+            return false;
+        }
+        m_button = Qt::NoButton;
+        if (m_moving) {
+            return false;
+        }
+        m_effect->releaseOnTabBar(event->button, event->position);
+        return true;
+    }
+
+    bool pointerMotion(KWin::PointerMotionEvent *event) override
+    {
+        if (m_button == Qt::LeftButton && !m_moving && !m_effect->dragOnTabBar(event->position)) {
+            m_moving = true;
+        }
+        return false;
+    }
+
+private:
+    Effect *m_effect;
+    Qt::MouseButton m_button = Qt::NoButton;
+    bool m_moving = false;
+};
+
 Effect::Effect()
 {
     m_cornerShader = KWin::ShaderManager::instance()->generateShaderFromFile(
@@ -774,6 +835,7 @@ Effect::Effect()
     }
 
     loadAccent();
+    loadTabLabelStyle();
     loadSettings();
     if (!KiriDBus::registerObject(QStringLiteral("/KiriDecorations"), this)) {
         qCWarning(KIRI_DECO) << "could not register the debug D-Bus object";
@@ -790,6 +852,9 @@ Effect::Effect()
     m_colorWatcher = KConfigWatcher::create(KSharedConfig::openConfig(QStringLiteral("kdeglobals")));
     connect(m_colorWatcher.data(), &KConfigWatcher::configChanged, this, [this](const KConfigGroup &group) {
         if (PlasmaAccent::isAccentGroup(group.name())) {
+            loadTabLabelStyle();
+            dropTabLabels([](const QUuid &) { return true; });
+            KWin::effects->addRepaintFull();
             const QColor old = m_accent;
             loadAccent();
             if (m_accent != old) {
@@ -815,6 +880,18 @@ Effect::Effect()
             connect(w->window(), &KWin::Window::requestedTileChanged, this, [this]() {
                 queueTiledSync();
             });
+            // a tab shows the window's title and icon
+            auto relabel = [this, w]() {
+                if (m_settings.tabBar && m_tabGroupOf.contains(w->internalId())) {
+                    repaintAround(w);
+                    const TabGroup *group = tabGroupOf(w);
+                    if (KWin::EffectWindow *shown = KWin::effects->findWindow(group->windows.value(group->active))) {
+                        repaintAround(shown);
+                    }
+                }
+            };
+            connect(w->window(), &KWin::Window::captionChanged, this, relabel);
+            connect(w->window(), &KWin::Window::iconChanged, this, relabel);
         }
         queueTiledSync();
         connect(w, &KWin::EffectWindow::windowDamaged, this, [this](KWin::EffectWindow *w) {
@@ -876,7 +953,8 @@ Effect::Effect()
         }
         // niri: a click on an output with no window focuses that output. The script is asked only when the press is on
         // no window, or on another output than the active window's, or right after such a press (it may have to undo it)
-        if ((buttons & ~oldButtons).toInt() != 0 && m_settings.kiriEnabled && KWin::effects->screens().size() > 1) {
+        // a press on a tab bar is the bar's (TabBarFilter), not a click on the output
+        if ((buttons & ~oldButtons).toInt() != 0 && m_settings.kiriEnabled && KWin::effects->screens().size() > 1 && tabBarAt(pos).isNull()) {
             bool onWindow = false;
             const auto stack = KWin::effects->stackingOrder();
             for (auto it = stack.crbegin(); it != stack.crend() && !onWindow; ++it) {
@@ -895,7 +973,7 @@ Effect::Effect()
             if (!m_park.isEmpty()) {
                 clickOnParked(pos);
             }
-            if (!m_tabHits.isEmpty() && isActive()) {
+            if (!m_tabHits.isEmpty() && isActive() && !m_settings.tabBar) {
                 clickOnTab(pos);
             }
         }
@@ -926,6 +1004,7 @@ Effect::Effect()
         m_painted.remove(w);
         m_alpha.remove(w->internalId());
         m_expanded.remove(w);
+        dropTabLabels([id = w->internalId()](const QUuid &label) { return label == id; });
 #ifdef KIRI_BORDER_RADIUS
         m_ownRadius.remove(w->internalId());
 #endif
@@ -934,6 +1013,8 @@ Effect::Effect()
     KWin::input()->installInputEventFilter(m_chordFilter.get());
     m_overhangFilter = std::make_unique<OverhangFilter>(this);
     KWin::input()->installInputEventFilter(m_overhangFilter.get());
+    m_tabBarFilter = std::make_unique<TabBarFilter>(this);
+    KWin::input()->installInputEventFilter(m_tabBarFilter.get());
 }
 
 bool Effect::blurredBehind(KWin::EffectWindow *w)
@@ -1026,6 +1107,11 @@ Effect::~Effect()
     if (m_overhangFilter) {
         KWin::input()->uninstallInputEventFilter(m_overhangFilter.get());
     }
+    if (m_tabBarFilter) {
+        KWin::input()->uninstallInputEventFilter(m_tabBarFilter.get());
+    }
+    KWin::effects->makeOpenGLContextCurrent();
+    m_tabLabels.clear();
     KiriDBus::unregisterObject(QStringLiteral("/KiriDecorations"), this);
 }
 
@@ -1328,6 +1414,9 @@ Settings Effect::parseSettings(const QVariantMap &m, bool kiriEnabled) const
     s.tabPosition = isNumber ? positions.value(number, QStringLiteral("left")) : (positions.contains(position) ? position : QStringLiteral("left"));
     s.tabHideWhenSingle = flag(m, "tabIndicatorHideWhenSingleTab", false);
     s.tabWheel = flag(m, "tabIndicatorWheelSwitches", false);
+    // the script sends the indicator settings the bar needs (resolveTabIndicator in config.ts)
+    const QString style = str(m, "tabIndicatorStyle");
+    s.tabBar = style == QLatin1String("tabs") || style == QLatin1String("1");
     s.insertHintEnabled = flag(m, "insertHintEnabled", true);
     s.insertHint = paint(m, QStringLiteral("insertHintColor"), QStringLiteral("insertHintGradient"), QColor(127, 200, 255, 128));
     // the accent gives the colour and the configured colour keeps its transparency; a gradient still wins
@@ -1827,10 +1916,9 @@ void Effect::setTabGroups(const QString &json)
         }
         m_tabGroups = groups;
         m_tabGroupOf = index;
-        for (auto it = m_tabHits.begin(); it != m_tabHits.end();) {
-            const bool alive = std::any_of(groups.begin(), groups.end(), [&](const TabGroup &g) { return g.windows.first() == it.key(); });
-            it = alive ? std::next(it) : m_tabHits.erase(it);
-        }
+        // the tabs changed: they can be clicked again once they are drawn
+        m_tabHits.clear();
+        dropTabLabels([&index](const QUuid &id) { return !index.contains(id); });
         repaint(m_tabGroups);
     }
 }
@@ -2586,13 +2674,15 @@ KIRI_PAINT_RET Effect::drawWindow(const KWin::RenderTarget &renderTarget, const 
                                  frame.width() * data.xScale(), frame.height() * data.yScale());
         drawRing(renderTarget, viewport, w, visual, deviceRegion, data.opacity() * fade);
     }
-    if (m_settings.tabEnabled && isActive() && fade > 0) {
-        if (const TabGroup *group = tabGroupOf(w); group && group->windows.value(group->active) == w->internalId()
-            && (group->windows.size() >= 2 || !m_settings.tabHideWhenSingle)) {
+    if (const TabGroup *group = tabGroupOf(w); group && group->windows.value(group->active) == w->internalId()) {
+        if (m_settings.tabEnabled && isActive() && fade > 0 && (group->windows.size() >= 2 || !m_settings.tabHideWhenSingle)) {
             const KWin::RectF frame = w->frameGeometry();
             const KWin::RectF visual(frame.x() + data.xTranslation(), frame.y() + data.yTranslation(),
                                      frame.width() * data.xScale(), frame.height() * data.yScale());
             drawTabIndicator(renderTarget, viewport, *group, w, visual, deviceRegion, data.opacity() * fade, tabProgress(*group));
+        } else {
+            // not drawn (full screen, maximized, a single tab hidden): nothing there to click
+            m_tabHits.remove(group->windows.first());
         }
     }
     KIRI_RET(result);
@@ -2639,6 +2729,10 @@ void Effect::drawTabIndicator(const KWin::RenderTarget &renderTarget, const KWin
     TabHit &hit = m_tabHits[group.windows.first()];
     hit.windows = group.windows;
     hit.rects = rects;
+    hit.shown = active->internalId();
+    // the tab bar's labels go over the tabs once they are fully open
+    const bool labels = m_settings.tabBar && progress >= 1.0;
+    QList<std::pair<KWin::EffectWindow *, QColor>> labelled;
 
     const bool columnActive = m_active && group.windows.contains(m_active->internalId());
     const bool vertical = m_settings.tabPosition == QLatin1String("left") || m_settings.tabPosition == QLatin1String("right");
@@ -2692,7 +2786,152 @@ void Effect::drawTabIndicator(const KWin::RenderTarget &renderTarget, const KWin
         std::vector<QVector2D> vertices;
         appendQuads(vertices, viewport, deviceRegion, KWin::RectF(rect).adjusted(-1, -1, 1, 1));
         renderBlended(vertices);
+        if (labels) {
+            labelled.push_back({tabWindow, QColor::fromRgbF((g.from.redF() + g.to.redF()) / 2, (g.from.greenF() + g.to.greenF()) / 2, (g.from.blueF() + g.to.blueF()) / 2)});
+        }
     }
+    KWin::ShaderManager::instance()->popShader();
+    for (int i = 0; i < labelled.size(); ++i) {
+        if (!labelled[i].first) {
+            continue;
+        }
+        // whole device pixels, so the text stays sharp
+        const QRectF device(std::round(rects[i].x() * scale), std::round(rects[i].y() * scale), std::round(rects[i].width() * scale), std::round(rects[i].height() * scale));
+        const KWin::RectF place(device.x() / scale, device.y() / scale, device.width() / scale, device.height() / scale);
+        const TabLabel *label = tabLabel(labelled[i].first, device.size().toSize(), scale, labelled[i].second);
+        if (!label || !label->texture) {
+            continue;
+        }
+        // a label of another size (the column is being resized) keeps its own size, centred, until the size settles
+        const QSizeF size = QSizeF(label->pixels) / scale;
+        const KWin::RectF at(std::round((place.center().x() - size.width() / 2) * scale) / scale, place.y(), size.width(), size.height());
+        drawTexture(renderTarget, viewport, label->texture.get(), at, at.intersected(place), deviceRegion, opacity);
+    }
+}
+
+void Effect::loadTabLabelStyle()
+{
+    auto config = KSharedConfig::openConfig(QStringLiteral("kdeglobals"));
+    config->reparseConfiguration();
+    // the title bar font
+    m_tabFont = QGuiApplication::font();
+    if (QFont font; font.fromString(config->group(QStringLiteral("WM")).readEntry("activeFont", QString()))) {
+        m_tabFont = font;
+    }
+    const QPalette palette = QGuiApplication::palette();
+    const KConfigGroup colors = config->group(QStringLiteral("Colors:Window"));
+    m_tabText = colors.readEntry("ForegroundNormal", palette.windowText().color());
+    m_tabTextAlt = colors.readEntry("BackgroundNormal", palette.window().color());
+}
+
+// labels are GL textures: freed with the context current
+void Effect::dropTabLabels(const std::function<bool(const QUuid &)> &drop)
+{
+    if (std::none_of(m_tabLabels.keyBegin(), m_tabLabels.keyEnd(), drop) || !KWin::effects->makeOpenGLContextCurrent()) {
+        return;
+    }
+    m_tabLabels.removeIf([&](const auto &it) { return drop(it.key()); });
+}
+
+// the colour scheme's text colour, or its window colour where that stands out more from the tab
+QColor Effect::tabTextColor(const QColor &background) const
+{
+    // WCAG's contrast ratio of two sRGB colours
+    auto luminance = [](const QColor &c) {
+        auto linear = [](double v) { return v <= 0.04045 ? v / 12.92 : std::pow((v + 0.055) / 1.055, 2.4); };
+        return 0.2126 * linear(c.redF()) + 0.7152 * linear(c.greenF()) + 0.0722 * linear(c.blueF());
+    };
+    auto contrast = [&](const QColor &a) {
+        const double x = luminance(a), y = luminance(background);
+        return (std::max(x, y) + 0.05) / (std::min(x, y) + 0.05);
+    };
+    return contrast(m_tabText) >= contrast(m_tabTextAlt) ? m_tabText : m_tabTextAlt;
+}
+
+// the window's icon and title (elided, centred when it fits), drawn into a texture of the tab's size. While the size
+// changes from frame to frame (a column resized or animated) the old texture is kept: it is drawn again once the same
+// size comes twice in a row
+const Effect::TabLabel *Effect::tabLabel(KWin::EffectWindow *w, const QSize &pixels, double scale, const QColor &background)
+{
+    if (pixels.isEmpty()) {
+        return nullptr;
+    }
+    TabLabel &label = m_tabLabels[w->internalId()];
+    if (!label.texture || background != label.background) {
+        label.color = tabTextColor(background);
+    }
+    const QString caption = w->caption();
+    const QIcon icon = w->icon();
+    const bool same = label.texture && label.caption == caption && label.icon == icon.cacheKey() && label.background == background;
+    if (same && label.pixels == pixels) {
+        return &label;
+    }
+    if (same && label.pending != pixels) {
+        label.pending = pixels;
+        KWin::effects->addRepaintFull();
+        return &label;
+    }
+    label.background = background;
+    const QSizeF size = QSizeF(pixels) / scale;
+    QImage image(pixels, QImage::Format_ARGB32_Premultiplied);
+    image.setDevicePixelRatio(scale);
+    image.fill(Qt::transparent);
+    {
+        QPainter painter(&image);
+        painter.setRenderHint(QPainter::Antialiasing);
+        painter.setRenderHint(QPainter::SmoothPixmapTransform);
+        painter.setFont(m_tabFont);
+        const double h = size.height();
+        const double pad = std::round(h * 0.3);
+        const double iconSize = std::min(32.0, std::round(h * 0.57));
+        const double spacing = std::round(h * 0.2);
+        const bool showIcon = !icon.isNull() && iconSize >= 8 && size.width() >= iconSize + 2 * pad;
+        const double iconRoom = showIcon ? iconSize + spacing : 0;
+        const QFontMetricsF metrics(m_tabFont);
+        const double room = size.width() - 2 * pad - iconRoom;
+        const QString text = room > metrics.averageCharWidth() ? metrics.elidedText(caption, Qt::ElideRight, room) : QString();
+        double x = std::max(pad, std::round((size.width() - iconRoom - metrics.horizontalAdvance(text)) / 2));
+        if (showIcon) {
+            const QPixmap pixmap = icon.pixmap(QSize(iconSize, iconSize), scale);
+            painter.drawPixmap(QRectF(x, std::round((h - iconSize) / 2), iconSize, iconSize), pixmap, QRectF(pixmap.rect()));
+            x += iconRoom;
+        }
+        painter.setPen(label.color);
+        painter.drawText(QRectF(x, 0, std::max(0.0, size.width() - x - pad / 2), h), Qt::AlignLeft | Qt::AlignVCenter | Qt::TextSingleLine, text);
+    }
+    label.caption = caption;
+    label.icon = icon.cacheKey();
+    label.pixels = pixels;
+    label.pending = pixels;
+    label.texture = KWin::GLTexture::upload(image);
+    if (label.texture) {
+        label.texture->setFilter(GL_LINEAR);
+    }
+    return &label;
+}
+
+// a premultiplied texture over `rect` (logical px), only inside `clip` and where the frame is repainted
+void Effect::drawTexture(const KWin::RenderTarget &renderTarget, const KWin::RenderViewport &viewport, KWin::GLTexture *texture, const KWin::RectF &rect, const KWin::RectF &clip, const KWin::Region &deviceRegion, double opacity)
+{
+    std::vector<QVector2D> positions;
+    appendQuads(positions, viewport, deviceRegion, clip.intersected(rect));
+    if (positions.empty()) {
+        return;
+    }
+    const QMatrix4x4 toTexture = texture->matrix(KWin::NormalizedCoordinates);
+    std::vector<KWin::GLVertex2D> vertices;
+    vertices.reserve(positions.size());
+    for (const QVector2D &p : positions) {
+        const QPointF uv = toTexture.map(QPointF((p.x() - rect.x()) / rect.width(), (p.y() - rect.y()) / rect.height()));
+        vertices.push_back(KWin::GLVertex2D{p, QVector2D(uv)});
+    }
+    KWin::GLShader *shader = KWin::ShaderManager::instance()->pushShader(KWin::ShaderTrait::MapTexture | KWin::ShaderTrait::Modulate | KWin::ShaderTrait::TransformColorspace);
+    setOutputColorspace(shader, renderTarget);
+    shader->setUniform(KWin::GLShader::Mat4Uniform::ModelViewProjectionMatrix, logicalProjection(viewport));
+    shader->setUniform(KWin::GLShader::Vec4Uniform::ModulationConstant, QVector4D(opacity, opacity, opacity, opacity));
+    texture->bind();
+    renderBlended(vertices);
+    texture->unbind();
     KWin::ShaderManager::instance()->popShader();
 }
 
@@ -2715,27 +2954,133 @@ void Effect::clickOnTab(const QPointF &pos)
     }
 }
 
-// the tab indicator of a tabbed column under `pos`: the strip around all its tabs, gaps between them included
+// the strip around all tabs of an indicator, gaps between them included
+static QRectF tabStrip(const QList<QRectF> &rects)
+{
+    QRectF strip;
+    for (const QRectF &rect : rects) {
+        strip = strip.united(rect);
+    }
+    return strip;
+}
+
+// the tab indicator of a tabbed column under `pos`
 const Effect::TabHit *Effect::tabHitAt(const QPointF &pos) const
 {
     for (auto it = m_tabHits.constBegin(); it != m_tabHits.constEnd(); ++it) {
-        QRectF strip;
-        for (const QRectF &rect : it->rects) {
-            strip = strip.united(rect);
+        if (!tabStrip(it->rects).contains(pos)) {
+            continue;
         }
-        if (strip.contains(pos)) {
-            KWin::EffectWindow *shown = KWin::effects->findWindow(it->windows.first());
-            if (shown && !shown->isDeleted() && !shown->isMinimized() && shown->isOnCurrentDesktop() && shown->isVisible()) {
-                return &*it;
-            }
+        KWin::EffectWindow *shown = KWin::effects->findWindow(it->shown);
+        if (!shown || shown->isDeleted() || shown->isMinimized() || !shown->isOnCurrentDesktop() || !shown->isVisible() || shown->frameGeometry().contains(pos)) {
+            continue;
+        }
+        // the indicator is painted with its window: one stacked above that window covers it there
+        const auto stack = KWin::effects->stackingOrder();
+        const bool covered = std::any_of(stack.begin() + stack.indexOf(shown) + 1, stack.end(), [&](KWin::EffectWindow *w) {
+            return !w->isDesktop() && !w->isMinimized() && w->isOnCurrentDesktop() && w->isVisible() && w->frameGeometry().contains(pos);
+        });
+        if (!covered) {
+            return &*it;
         }
     }
     return nullptr;
 }
 
+// the window of the tab bar's tab under `pos`; null for none (a gap between tabs, or the thin indicator)
+QUuid Effect::tabBarAt(const QPointF &pos) const
+{
+    if (!m_settings.kiriEnabled || !m_settings.tabEnabled || !m_settings.tabBar || !isActive() || KWin::effects->hasActiveFullScreenEffect()) {
+        return QUuid();
+    }
+    if (const TabHit *hit = tabHitAt(pos)) {
+        for (int i = 0; i < hit->rects.size(); ++i) {
+            if (hit->rects[i].contains(pos)) {
+                return hit->windows[i];
+            }
+        }
+    }
+    return QUuid();
+}
+
+bool Effect::pressOnTabBar(Qt::MouseButton button, const QPointF &pos)
+{
+    const QUuid window = tabBarAt(pos);
+    if (window.isNull()) {
+        return false;
+    }
+    m_tabDrag = TabDrag{window, pos, false, {}};
+    if (button == Qt::LeftButton) {
+        if (KWin::EffectWindow *target = KWin::effects->findWindow(window); target && target != KWin::effects->activeWindow()) {
+            KWin::effects->activateWindow(target);
+        }
+    }
+    return true;
+}
+
+// along the bar the tab trades places with its neighbours (Kiri's move up and down in the column, one step at a time);
+// away from it the window is dragged like by its title bar, which takes it out of the column
+bool Effect::dragOnTabBar(const QPointF &pos)
+{
+    if (!m_tabDrag) {
+        return true;
+    }
+    if (!m_tabDrag->dragging) {
+        if ((pos - m_tabDrag->press).manhattanLength() < QGuiApplication::styleHints()->startDragDistance()) {
+            return true;
+        }
+        m_tabDrag->dragging = true;
+    }
+    const TabGroup *group = nullptr;
+    KWin::EffectWindow *w = KWin::effects->findWindow(m_tabDrag->window);
+    if (w) {
+        group = tabGroupOf(w);
+    }
+    const auto hit = group ? m_tabHits.constFind(group->windows.first()) : m_tabHits.constEnd();
+    if (!w) {
+        m_tabDrag.reset();
+        return true;
+    }
+    if (hit == m_tabHits.constEnd() || hit->rects.isEmpty()) {
+        return true; // the tabs changed and are not drawn again yet
+    }
+    const QRectF strip = tabStrip(hit->rects);
+    if (strip.adjusted(0, -strip.height(), 0, strip.height()).contains(pos)) {
+        const int from = hit->windows.indexOf(m_tabDrag->window);
+        int to = from;
+        for (int i = 0; i < hit->rects.size(); ++i) {
+            if (pos.x() >= hit->rects[i].left() && pos.x() < hit->rects[i].right()) {
+                to = i;
+            }
+        }
+        if (to != from && hit->windows != m_tabDrag->sentOrder) {
+            m_tabDrag->sentOrder = hit->windows;
+            invokeShortcut(to < from ? QStringLiteral("window-move-up") : QStringLiteral("window-move-down"));
+        }
+        return true;
+    }
+    m_tabDrag.reset();
+    if (KWin::Window *window = w->window()) {
+        window->performMousePressCommand(KWin::Options::MouseMove, pos);
+    }
+    return false;
+}
+
+void Effect::releaseOnTabBar(Qt::MouseButton button, const QPointF &pos)
+{
+    const std::optional<TabDrag> drag = std::exchange(m_tabDrag, std::nullopt);
+    // a middle click closes the window of the tab it was pressed and let go on
+    if (drag && button == Qt::MiddleButton && tabBarAt(pos) == drag->window) {
+        if (KWin::EffectWindow *w = KWin::effects->findWindow(drag->window)) {
+            w->closeWindow();
+        }
+    }
+}
+
 bool Effect::tabWheelEnabled() const
 {
-    return m_settings.kiriEnabled && m_settings.tabWheel && !m_tabHits.isEmpty() && isActive();
+    // the wheel over a tab bar always switches its tabs
+    return m_settings.kiriEnabled && (m_settings.tabWheel || m_settings.tabBar) && !m_tabHits.isEmpty() && isActive();
 }
 
 bool Effect::tabIndicatorAt(const QPointF &pos) const

@@ -22,7 +22,7 @@ msgstr ""
 msgid "Remove"
 msgstr "Вилучити"
 
-#: KiriConfig.cpp:429 effect-cpp/config/KiriConfig.cpp:395
+#: KiriConfig.cpp:444 effect-cpp/config/KiriConfig.cpp:410
 msgid "Error loading the settings page: %1"
 msgstr "Не вдалося завантажити сторінку налаштувань: %1"
 
@@ -258,11 +258,11 @@ msgstr "Почати заново (очистить)"
 msgid "kept: "
 msgstr "збережено: "
 
-#: effect-cpp/config/KiriConfig.cpp:371
+#: effect-cpp/config/KiriConfig.cpp:386
 msgid "Could not locate the Kiri package"
 msgstr "Не вдалося знайти пакунок Kiri"
 
-#: effect-cpp/config/KiriConfig.cpp:378
+#: effect-cpp/config/KiriConfig.cpp:393
 msgid ""
 "Could not read %1\n"
 "\n"
@@ -274,67 +274,67 @@ msgstr ""
 "Так буває, коли Kiri встановлено з початкового коду, а не з випуску.\n"
 "Встановіть kiri_<версія>.tar.gz з https://github.com/SeniorMatt/kiri/releases за допомогою ./install.sh."
 
-#: effect-cpp/config/KiriConfig.cpp:923
+#: effect-cpp/config/KiriConfig.cpp:938
 msgid "No shortcut matches"
 msgstr "Немає відповідних скорочень"
 
-#: effect-cpp/config/KiriConfig.cpp:925
+#: effect-cpp/config/KiriConfig.cpp:940
 msgid "%1 more matches, type more to narrow them down"
 msgstr "Ще збігів: %1, уточніть запит"
 
-#: effect-cpp/config/KiriConfig.cpp:1108
+#: effect-cpp/config/KiriConfig.cpp:1123
 msgid "Programs with a shortcut in System Settings. The hotkey overlay lists the ones with a Meta key as \"Spawn <name>\"; tick or untick one to change that."
 msgstr "Програми зі скороченням у системних параметрах. У списку гарячих клавіш ті з них, що мають Meta, показано як «Запустити <назва>»; позначте або зніміть позначку, щоб це змінити."
 
-#: effect-cpp/config/KiriConfig.cpp:1113
+#: effect-cpp/config/KiriConfig.cpp:1128
 msgid "Program"
 msgstr "Програма"
 
-#: effect-cpp/config/KiriConfig.cpp:1138
+#: effect-cpp/config/KiriConfig.cpp:1153
 msgid "Programs"
 msgstr "Програми"
 
-#: effect-cpp/config/KiriConfig.cpp:1208
+#: effect-cpp/config/KiriConfig.cpp:1223
 msgid "Windows of these classes are never tiled."
 msgstr "Вікна цих класів ніколи не розміщуються в плитках."
 
-#: effect-cpp/config/KiriConfig.cpp:1211
+#: effect-cpp/config/KiriConfig.cpp:1226
 msgid "Windows of these classes are always tiled."
 msgstr "Вікна цих класів завжди розміщуються в плитках."
 
-#: effect-cpp/config/KiriConfig.cpp:1215
+#: effect-cpp/config/KiriConfig.cpp:1230
 msgid "Desktops that always exist, at the top, in this order."
 msgstr "Стільниці, що існують завжди, угорі, у цьому порядку."
 
-#: effect-cpp/config/KiriConfig.cpp:1218
+#: effect-cpp/config/KiriConfig.cpp:1233
 msgid "The first name is what \"Desktop: focus named 1\" goes to, the second is for 2, and so on."
 msgstr "Перша назва — та, на яку переходить «Стільниця: перейти на іменовану 1», друга — для 2 і так далі."
 
-#: effect-cpp/config/KiriConfig.cpp:1294
+#: effect-cpp/config/KiriConfig.cpp:1309
 msgid "Import niri config..."
 msgstr "Імпорт конфігурації niri…"
 
-#: effect-cpp/config/KiriConfig.cpp:1295
+#: effect-cpp/config/KiriConfig.cpp:1310
 msgid "Convert a niri config.kdl into this dialog's settings, shortcuts and window rules, once. Nothing is saved until you press Apply. Things Kiri has no use for are listed afterwards."
 msgstr "Один раз перетворює config.kdl з niri на налаштування, скорочення та правила вікон цього вікна. Нічого не зберігається, доки ви не натиснете «Застосувати». Усе, що Kiri не використовує, буде перелічено після."
 
-#: effect-cpp/config/KiriConfig.cpp:1330
+#: effect-cpp/config/KiriConfig.cpp:1345
 msgid "The converter niri2kiri was not found. It is installed by Kiri's install.sh (as ~/.local/bin/niri2kiri); run ./install.sh again from the release, or copy tools/niri2kiri.py to ~/.local/bin/niri2kiri."
 msgstr "Перетворювач niri2kiri не знайдено. Його встановлює install.sh з Kiri (як ~/.local/bin/niri2kiri); запустіть ./install.sh з випуску ще раз або скопіюйте tools/niri2kiri.py до ~/.local/bin/niri2kiri."
 
-#: effect-cpp/config/KiriConfig.cpp:1338
+#: effect-cpp/config/KiriConfig.cpp:1353
 msgid "Import the config pasted in the box below (Yes), or choose a file (No)?"
 msgstr "Імпортувати конфігурацію, вставлену в поле нижче (Так), чи вибрати файл (Ні)?"
 
-#: effect-cpp/config/KiriConfig.cpp:1347
+#: effect-cpp/config/KiriConfig.cpp:1362
 msgid "Choose a niri config"
 msgstr "Виберіть конфігурацію niri"
 
-#: effect-cpp/config/KiriConfig.cpp:1348
+#: effect-cpp/config/KiriConfig.cpp:1363
 msgid "niri config (*.kdl);;All files (*)"
 msgstr "Конфігурація niri (*.kdl);;Усі файли (*)"
 
-#: effect-cpp/config/KiriConfig.cpp:1356
+#: effect-cpp/config/KiriConfig.cpp:1371
 msgid ""
 "niri2kiri failed:\n"
 "%1"
@@ -342,15 +342,15 @@ msgstr ""
 "Помилка niri2kiri:\n"
 "%1"
 
-#: effect-cpp/config/KiriConfig.cpp:1362
+#: effect-cpp/config/KiriConfig.cpp:1377
 msgid "niri2kiri printed something unexpected (%1)."
 msgstr "niri2kiri повернув щось несподіване (%1)."
 
-#: effect-cpp/config/KiriConfig.cpp:1439
+#: effect-cpp/config/KiriConfig.cpp:1454
 msgid "Filled in %1 settings and %2 shortcut keys in this dialog (%3 of them already had that value). Press Apply to save them."
 msgstr "У цьому вікні заповнено налаштувань: %1, клавіш скорочень: %2 (з них уже мали це значення: %3). Натисніть «Застосувати», щоб зберегти."
 
-#: effect-cpp/config/KiriConfig.cpp:1442
+#: effect-cpp/config/KiriConfig.cpp:1457
 msgid ""
 "\n"
 "\n"
@@ -360,7 +360,7 @@ msgstr ""
 "\n"
 "Програми, що запускаються прив’язками (%1), не імпортовано. Щоб зробити з них скорочення Plasma, виконайте: niri2kiri --apply <ваш config.kdl>"
 
-#: effect-cpp/config/KiriConfig.cpp:1444
+#: effect-cpp/config/KiriConfig.cpp:1459
 msgid ""
 "\n"
 "\n"
@@ -370,7 +370,7 @@ msgstr ""
 "\n"
 "Пропущено: %1 (Kiri вони не потрібні), подробиці нижче."
 
-#: effect-cpp/config/KiriConfig.cpp:1445
+#: effect-cpp/config/KiriConfig.cpp:1460
 msgid ""
 "\n"
 "\n"
@@ -380,39 +380,39 @@ msgstr ""
 "\n"
 "Параметр «Використовувати цю конфігурацію niri» було вимкнено, тому вставлений текст більше не перевизначає ваші налаштування."
 
-#: effect-cpp/config/KiriConfig.cpp:1449
+#: effect-cpp/config/KiriConfig.cpp:1464
 msgid "%1: no setting on this page"
 msgstr "%1: на цій сторінці немає такого налаштування"
 
-#: effect-cpp/config/KiriConfig.cpp:1473
+#: effect-cpp/config/KiriConfig.cpp:1488
 msgid "focus=false only for numbers up to %1"
 msgstr "focus=false лише для номерів до %1"
 
-#: effect-cpp/config/KiriConfig.cpp:1477
+#: effect-cpp/config/KiriConfig.cpp:1492
 msgid "more than %1 different sizes"
 msgstr "понад %1 різних розмірів"
 
-#: effect-cpp/config/KiriConfig.cpp:1607
+#: effect-cpp/config/KiriConfig.cpp:1622
 msgid "The key System Settings has for this action"
 msgstr "Клавіша для цієї дії в системних параметрах"
 
-#: effect-cpp/config/KiriConfig.cpp:1717
+#: effect-cpp/config/KiriConfig.cpp:1732
 msgid "%1 is also %2"
 msgstr "%1 також використовується для «%2»"
 
-#: effect-cpp/config/KiriConfig.cpp:1733
+#: effect-cpp/config/KiriConfig.cpp:1748
 msgid "Both actions use this key; only one of them gets it. Change one of them in System Settings > Shortcuts."
 msgstr "Цю клавішу використовують обидві дії; вона дістанеться лише одній. Змініть одну з них у «Системні параметри» > «Скорочення»."
 
-#: effect-cpp/config/KiriConfig.cpp:1825
+#: effect-cpp/config/KiriConfig.cpp:1840
 msgid "Reset page"
 msgstr "Скинути сторінку"
 
-#: effect-cpp/config/KiriConfig.cpp:1826
+#: effect-cpp/config/KiriConfig.cpp:1841
 msgid "Reset every setting on this page to its default"
 msgstr "Скинути всі налаштування на цій сторінці до типових значень"
 
-#: effect-cpp/config/KiriConfig.cpp:1852
+#: effect-cpp/config/KiriConfig.cpp:1867
 msgid "Reset to default"
 msgstr "Скинути до типового значення"
 
@@ -1013,6 +1013,10 @@ msgid "A strip next to a tabbed column showing its windows"
 msgstr "Смуга поруч зі стовпцем із вкладками, що показує його вікна"
 
 #: package/contents/ui/config.ui
+msgid "A thin strip beside the column, or a bar on top of it with a tab per window showing its icon and title. On the bar a click shows the window, a middle click closes it, the wheel switches tabs, and dragging a tab moves it along the bar or, dragged away, takes the window out of the column. The tab bar always sits on top inside the column, so position, length and placement below do not apply to it"
+msgstr "Тонка смужка поряд зі стовпцем або панель над ним із вкладкою для кожного вікна, що показує його піктограму й заголовок. На панелі клацання показує вікно, клацання середньою кнопкою закриває його, коліщатко перемикає вкладки, а перетягування вкладки пересуває її вздовж панелі або, якщо відтягнути її вбік, виймає вікно зі стовпця. Панель вкладок завжди розташована вгорі всередині стовпця, тож положення, довжина й розміщення нижче до неї не застосовуються"
+
+#: package/contents/ui/config.ui
 msgid "Active color"
 msgstr "Колір активного"
 
@@ -1241,14 +1245,17 @@ msgid "Column to end, keep the focus in place"
 msgstr "Стовпець у кінець, фокус лишається"
 
 #: package/contents/ui/config.ui
+#, c++-format
 msgid "Column to position {}"
 msgstr "Стовпець на позицію {}"
 
 #: package/contents/ui/config.ui
+#, c++-format
 msgid "Column to position {}, keep focus"
 msgstr "Стовпець на позицію {}, фокус лишається"
 
 #: package/contents/ui/config.ui
+#, c++-format
 msgid "Column to position {}, keep the focus in place"
 msgstr "Стовпець на позицію {}, фокус лишається"
 
@@ -1269,6 +1276,7 @@ msgid "Column width"
 msgstr "Ширина стовпця"
 
 #: package/contents/ui/config.ui
+#, c++-format
 msgid "Column {}"
 msgstr "Стовпець {}"
 
@@ -1565,6 +1573,7 @@ msgid "Go to last used"
 msgstr "До останньої використаної"
 
 #: package/contents/ui/config.ui
+#, c++-format
 msgid "Go to named desktop {}"
 msgstr "Стільниця: перейти на іменовану {}"
 
@@ -1577,6 +1586,7 @@ msgid "Go to previous"
 msgstr "Попередня"
 
 #: package/contents/ui/config.ui
+#, c++-format
 msgid "Go to {}"
 msgstr "Перейти на {}"
 
@@ -1587,6 +1597,10 @@ msgstr "Градієнт"
 #: package/contents/ui/config.ui
 msgid "Height"
 msgstr "Висота"
+
+#: package/contents/ui/config.ui
+msgid "Height of the tab bar. Thickness is used by the thin strip only"
+msgstr "Висота панелі вкладок. Товщина стосується лише тонкої смужки"
 
 #: package/contents/ui/config.ui
 msgid "Heights to set"
@@ -1949,6 +1963,7 @@ msgid "Move column right"
 msgstr "Стовпець на екран праворуч"
 
 #: package/contents/ui/config.ui
+#, c++-format
 msgid "Move column to named desktop {}"
 msgstr "Стільниця: стовпець на іменовану {}"
 
@@ -1993,14 +2008,17 @@ msgid "Move column to previous, stay on this one"
 msgstr "Стовпець на попередню, лишитися на цій"
 
 #: package/contents/ui/config.ui
+#, c++-format
 msgid "Move column to {}"
 msgstr "Стовпець на {}"
 
 #: package/contents/ui/config.ui
+#, c++-format
 msgid "Move column to {}, stay here"
 msgstr "Стовпець на {}, лишитися тут"
 
 #: package/contents/ui/config.ui
+#, c++-format
 msgid "Move column to {}, stay on this one"
 msgstr "Стовпець на {}, лишитися на цій"
 
@@ -2013,6 +2031,7 @@ msgid "Move down"
 msgstr "Перемістити вниз"
 
 #: package/contents/ui/config.ui
+#, c++-format
 msgid "Move the current desktop to position {}"
 msgstr "Стільниця: перемістити поточну на позицію {}"
 
@@ -2033,6 +2052,7 @@ msgid "Move this and later columns to previous"
 msgstr "Цей і наступні стовпці на попередню"
 
 #: package/contents/ui/config.ui
+#, c++-format
 msgid "Move this and later columns to {}"
 msgstr "Цей і наступні стовпці на {}"
 
@@ -2045,6 +2065,7 @@ msgid "Move this and later to previous"
 msgstr "Цей і наступні стовпці на попередню"
 
 #: package/contents/ui/config.ui
+#, c++-format
 msgid "Move this and later to {}"
 msgstr "Цей і наступні стовпці на {}"
 
@@ -2081,6 +2102,7 @@ msgid "Move window right"
 msgstr "Вікно на екран праворуч"
 
 #: package/contents/ui/config.ui
+#, c++-format
 msgid "Move window to named desktop {}"
 msgstr "Стільниця: вікно на іменовану {}"
 
@@ -2125,14 +2147,17 @@ msgid "Move window to previous, stay on this one"
 msgstr "Вікно на попередню, лишитися на цій"
 
 #: package/contents/ui/config.ui
+#, c++-format
 msgid "Move window to {}"
 msgstr "Вікно на {}"
 
 #: package/contents/ui/config.ui
+#, c++-format
 msgid "Move window to {}, stay here"
 msgstr "Вікно на {}, лишитися тут"
 
 #: package/contents/ui/config.ui
+#, c++-format
 msgid "Move window to {}, stay on this one"
 msgstr "Вікно на {}, лишитися на цій"
 
@@ -2141,6 +2166,7 @@ msgid "Move window up"
 msgstr "Вікно на екран вище"
 
 #: package/contents/ui/config.ui
+#, c++-format
 msgid "Name this desktop with name {}"
 msgstr "Стільниця: дати цій назву {}"
 
@@ -2285,6 +2311,7 @@ msgid "Preset widths"
 msgstr "Наперед задані ширини"
 
 #: package/contents/ui/config.ui
+#, c++-format
 msgid "Preset {}"
 msgstr "Варіант {}"
 
@@ -2361,8 +2388,8 @@ msgid "Ring color when the screen is not active"
 msgstr "Колір рамки, коли екран не активний"
 
 #: package/contents/ui/config.ui
-msgid "Rounding of each tab"
-msgstr "Заокруглення кожної вкладки"
+msgid "Rounding of each tab. At 0 the tab bar is rounded like the windows"
+msgstr "Заокруглення кожної вкладки. При 0 панель вкладок заокруглюється як вікна"
 
 #: package/contents/ui/config.ui
 msgid "Rounds window corners, needs the Kiri decorations effect (0 = square, like niri's default)"
@@ -2589,6 +2616,10 @@ msgid "Step when making a window taller or shorter with the up/down resize keys"
 msgstr "Крок під час збільшення чи зменшення висоти вікна клавішами зміни розміру вгору/вниз"
 
 #: package/contents/ui/config.ui
+msgid "Style"
+msgstr "Стиль"
+
+#: package/contents/ui/config.ui
 msgid "Swap window left"
 msgstr "Поміняти вікно з лівим"
 
@@ -2633,6 +2664,14 @@ msgid "Switching to the desktop you are on goes back to the previous one (niri: 
 msgstr "Перемикання на поточну стільницю повертає на попередню (niri: workspace-auto-back-and-forth)"
 
 #: package/contents/ui/config.ui
+msgid "Tab bar height"
+msgstr "Висота панелі вкладок"
+
+#: package/contents/ui/config.ui
+msgid "Tab bar with titles"
+msgstr "Панель вкладок із заголовками"
+
+#: package/contents/ui/config.ui
 msgid "Tab indicator"
 msgstr "Індикатор вкладок"
 
@@ -2675,6 +2714,10 @@ msgstr "Товщина смуги індикатора"
 #: package/contents/ui/config.ui
 msgid "Thickness of the ring"
 msgstr "Товщина кільця"
+
+#: package/contents/ui/config.ui
+msgid "Thin strip"
+msgstr "Тонка смужка"
 
 #: package/contents/ui/config.ui
 msgid "Three-finger swipe up/down changes the virtual desktop"
@@ -2957,6 +3000,7 @@ msgid "Window rules like niri's window-rule"
 msgstr "Правила вікон, як window-rule в niri"
 
 #: package/contents/ui/config.ui
+#, c++-format
 msgid "Window to column {}"
 msgstr "Вікно в стовпець {}"
 
@@ -3005,6 +3049,7 @@ msgid "Window up, keep the focus in place"
 msgstr "Вікно вгору, фокус лишається"
 
 #: package/contents/ui/config.ui
+#, c++-format
 msgid "Window {} in column"
 msgstr "Вікно {} у стовпці"
 
