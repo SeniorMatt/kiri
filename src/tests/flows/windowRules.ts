@@ -82,6 +82,30 @@ tests.register("A floating window hidden from the task bar keeps its place (Yaku
     Assert.equalRects(yakuake.getActualFrameGeometry(), frame);
 });
 
+tests.register("default-floating-position places a window hidden from the task bar (picture-in-picture)", 3, () => {
+    const config = getDefaultConfig();
+    config.windowRules = JSON.stringify([
+        { class: "browser", caption: "Picture in picture", tile: false, floatingPosition: { x: 16, y: 16, relativeTo: "bottom-right" } },
+        { class: "other", tile: false },
+    ]);
+    const { workspaceMock, world } = init(config);
+    const pip = createClassClient("browser", new MockQmlRect(300, 200, 320, 180));
+    pip.caption = "Picture in picture";
+    (pip as any).skipTaskbar = true;
+    (pip as any).keepAbove = true;
+    workspaceMock.createWindows(pip);
+    world.do((clientManager, desktopManager) => {
+        Assert.notTiledClient(clientManager, pip);
+    });
+    Assert.equalRects(pip.getActualFrameGeometry(), new MockQmlRect(800 - 320 - 16, 600 - 180 - 16, 320, 180));
+
+    // without a position or size from a rule it keeps its own place
+    const other = createClassClient("other", new MockQmlRect(300, 200, 320, 180));
+    (other as any).skipTaskbar = true;
+    workspaceMock.createWindows(other);
+    Assert.equalRects(other.getActualFrameGeometry(), new MockQmlRect(300, 200, 320, 180));
+});
+
 tests.register("A window that never takes the keyboard focus floats instead of hiding in a column (xeyes)", 3, () => {
     const { workspaceMock, world } = init(getDefaultConfig());
     const eyes = createClassClient("XEyes");
