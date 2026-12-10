@@ -799,8 +799,6 @@ function withoutKiriLog<T>(f: () => T): T {
         }
     }
 
-    let ranOnce = false; // the test runner goes through the tests registered before main.ts twice
-
     function runSeed(seed: number, steps: number) {
         const original = Math.random;
         const originalScreen = screen;
@@ -858,10 +856,6 @@ function withoutKiriLog<T>(f: () => T): T {
     tests.register("Fuzz: random operations keep the layout consistent", 1, () => {
         const seeds = env("FUZZ_SEEDS", 30);
         const steps = env("FUZZ_STEPS", 300);
-        if (ranOnce) {
-            return;
-        }
-        ranOnce = true;
         const only = process.env.FUZZ_ONLY;
         if (only !== undefined && only !== "") {
             withoutKiriLog(() => runSeed(Number(only), steps));
