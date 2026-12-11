@@ -1185,6 +1185,10 @@ msgid "Color shown around a full-screen window that does not fill the screen"
 msgstr ""
 
 #: package/contents/ui/config.ui
+msgid "Colors of the attached tab bar and the titles: the color scheme's window colors, or its header colors (the toolbars of KDE apps like Dolphin and Kate), so the active tab blends into their toolbar"
+msgstr ""
+
+#: package/contents/ui/config.ui
 msgid "Column"
 msgstr ""
 
@@ -1580,6 +1584,10 @@ msgstr ""
 
 #: package/contents/ui/config.ui
 msgid "Gradient"
+msgstr ""
+
+#: package/contents/ui/config.ui
+msgid "Header"
 msgstr ""
 
 #: package/contents/ui/config.ui
@@ -2661,6 +2669,10 @@ msgstr ""
 
 #: package/contents/ui/config.ui
 msgid "Tab bar attached to the window"
+msgstr ""
+
+#: package/contents/ui/config.ui
+msgid "Tab bar colors"
 msgstr ""
 
 #: package/contents/ui/config.ui

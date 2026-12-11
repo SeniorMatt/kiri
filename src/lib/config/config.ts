@@ -48,6 +48,7 @@ interface Config {
     tabIndicatorStyle: string;
     tabIndicatorBarHeight: number;
     tabIndicatorBarPosition: string;
+    tabIndicatorBarColors: string;
     tabIndicatorTitleActiveColor: string;
     tabIndicatorTitleInactiveColor: string;
     tabIndicatorWidth: number;

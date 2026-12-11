@@ -124,6 +124,8 @@ struct Settings
     bool tabBar = false;
     // tabIndicatorStyle "attached": the bar is part of the shown window's frame, like a browser's tabs
     bool tabAttached = false;
+    // tabIndicatorBarColors "header": the bar in the colour scheme's Header colours (KDE apps' toolbars), not Window's
+    bool tabHeaderColors = false;
     // the tab bar's title colours; invalid: Plasma's text colours
     QColor tabTitleActive;
     QColor tabTitleInactive;
@@ -332,11 +334,15 @@ private:
     QHash<QUuid, TabLabel> m_tabLabels;
     QHash<QString, QString> m_appNames; // desktop file -> its Name
     QFont m_tabFont;
-    QColor m_tabText;
-    QColor m_tabTextInactive;
-    QColor m_tabWindow;
-    QColor m_tabStrip;
-    QColor m_tabSeparator;
+    struct TabPalette {
+        QColor text;
+        QColor textInactive;
+        QColor window;
+        QColor strip;
+        QColor separator;
+    };
+    TabPalette m_tabPalette;
+    TabPalette m_tabPaletteUnfocused; // a window out of focus: the scheme's inactive Header colours
     void loadTabLabelStyle();
     void dropTabLabels(const std::function<bool(const QUuid &)> &drop);
     QColor tabTextColor(const QColor &background) const;

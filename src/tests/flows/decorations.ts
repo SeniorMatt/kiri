@@ -239,6 +239,15 @@ tests.register("Decorations: tab bar on the left", 10, () => {
     Assert.equal(JSON.parse(lastDecorationsConfigJson).tabIndicatorTitleActiveColor, "#112233");
     Assert.equal(getDefaultConfig().tabIndicatorTitleInactiveColor, "");
     Assert.equal(LayoutProfiles.KEYS.test("tabIndicatorTitleActiveColor"), false);
+
+    // the bar's colour set goes to the effect, which reads it from the colour scheme
+    Assert.equal(getDefaultConfig().tabIndicatorBarColors, "window");
+    titled.tabIndicatorStyle = "attached";
+    titled.tabIndicatorBarColors = "header";
+    init(titled);
+    setRingConfig(titled);
+    Assert.equal(JSON.parse(lastDecorationsConfigJson).tabIndicatorBarColors, "header");
+    Assert.equal(LayoutProfiles.KEYS.test("tabIndicatorBarColors"), false);
 });
 
 tests.register("Decorations: niri config import", 5, () => {

@@ -1442,6 +1442,8 @@ Settings Effect::parseSettings(const QVariantMap &m, bool kiriEnabled) const
     const QString style = str(m, "tabIndicatorStyle");
     s.tabAttached = style == QLatin1String("attached") || style == QLatin1String("2");
     s.tabBar = s.tabAttached || style == QLatin1String("tabs") || style == QLatin1String("1");
+    const QString barColors = str(m, "tabIndicatorBarColors");
+    s.tabHeaderColors = barColors == QLatin1String("header") || barColors == QLatin1String("1");
     parseColor(str(m, "tabIndicatorTitleActiveColor"), s.tabTitleActive);
     parseColor(str(m, "tabIndicatorTitleInactiveColor"), s.tabTitleInactive);
     s.insertHintEnabled = flag(m, "insertHintEnabled", true);
@@ -1500,7 +1502,11 @@ void Effect::loadSettings()
     }
     const QString oldBinds = m_settings.pointerBinds;
     const bool oldEnabled = m_settings.kiriEnabled;
+    const bool oldHeaderColors = m_settings.tabHeaderColors;
     m_settings = parseSettings(map, enabled);
+    if (m_settings.tabHeaderColors != oldHeaderColors) {
+        loadTabLabelStyle();
+    }
     if (!m_pointerBindsRegistered || m_settings.pointerBinds != oldBinds || enabled != oldEnabled) {
         registerPointerBinds();
     }
@@ -2865,14 +2871,22 @@ void Effect::loadTabLabelStyle()
         m_tabFont = font;
     }
     const QPalette palette = QGuiApplication::palette();
-    const KConfigGroup colors = config->group(QStringLiteral("Colors:Window"));
-    m_tabText = colors.readEntry("ForegroundNormal", palette.windowText().color());
-    m_tabTextInactive = colors.readEntry("ForegroundInactive", palette.placeholderText().color());
-    m_tabWindow = colors.readEntry("BackgroundNormal", palette.window().color());
-    // the attached bar's strip is darker than the window: a light window's a little, a dark one's more, so the step shows in both
-    m_tabStrip = m_tabWindow.darker(luminance(m_tabWindow) > 0.18 ? 112 : 140);
-    m_tabSeparator = m_tabTextInactive;
-    m_tabSeparator.setAlphaF(m_tabSeparator.alphaF() * 0.35);
+    const KConfigGroup window = config->group(QStringLiteral("Colors:Window"));
+    auto read = [&](const KConfigGroup &colors) {
+        TabPalette p;
+        p.text = colors.readEntry("ForegroundNormal", window.readEntry("ForegroundNormal", palette.windowText().color()));
+        p.textInactive = colors.readEntry("ForegroundInactive", window.readEntry("ForegroundInactive", palette.placeholderText().color()));
+        p.window = colors.readEntry("BackgroundNormal", window.readEntry("BackgroundNormal", palette.window().color()));
+        // the attached bar's strip is darker than the window: a light window's a little, a dark one's more, so the step shows in both
+        p.strip = p.window.darker(luminance(p.window) > 0.18 ? 112 : 140);
+        p.separator = p.textInactive;
+        p.separator.setAlphaF(p.separator.alphaF() * 0.35);
+        return p;
+    };
+    const KConfigGroup header = config->group(QStringLiteral("Colors:Header"));
+    const bool useHeader = m_settings.tabHeaderColors && header.exists();
+    m_tabPalette = read(useHeader ? header : window);
+    m_tabPaletteUnfocused = useHeader && header.group(QStringLiteral("Inactive")).exists() ? read(header.group(QStringLiteral("Inactive"))) : m_tabPalette;
     m_appNames.clear();
 }
 
@@ -2893,7 +2907,7 @@ QColor Effect::tabTextColor(const QColor &background) const
         const double x = luminance(a), y = luminance(background);
         return (std::max(x, y) + 0.05) / (std::min(x, y) + 0.05);
     };
-    return contrast(m_tabText) >= contrast(m_tabWindow) ? m_tabText : m_tabWindow;
+    return contrast(m_tabPalette.text) >= contrast(m_tabPalette.window) ? m_tabPalette.text : m_tabPalette.window;
 }
 
 // the caption without a trailing " — <app>" naming the window's own app ("~ : dv@nuc:~ — Konsole"): the icon shows the app
@@ -3010,6 +3024,7 @@ void Effect::drawAttachedTabs(const KWin::RenderTarget &renderTarget, const KWin
         return;
     }
     const bool vertical = tabsVertical();
+    const TabPalette &colors = KWin::effects->activeWindow() == active ? m_tabPalette : m_tabPaletteUnfocused;
     const QRectF bar = vertical ? QRectF(frame.x() - thickness, frame.y(), thickness, frame.height()) : QRectF(frame.x(), frame.y() - thickness, frame.width(), thickness);
     auto snap = [scale](double v) { return std::round(v * scale) / scale; };
     // the tabs share the bar's length, in whole device pixels
@@ -3029,12 +3044,12 @@ void Effect::drawAttachedTabs(const KWin::RenderTarget &renderTarget, const KWin
     const double radius = std::min({radiusFor(active), thickness, length / 2});
     // top-left, top-right, bottom-right, bottom-left: the corners away from the window
     const QVector4D outer = vertical ? QVector4D(radius, 0, 0, radius) : QVector4D(radius, radius, 0, 0);
-    fillRounded(renderTarget, viewport, bar, outer, solid(m_tabStrip), deviceRegion, opacity);
+    fillRounded(renderTarget, viewport, bar, outer, solid(colors.strip), deviceRegion, opacity);
     const double line = 1 / scale;
     for (int i = 0; i < count; ++i) {
         KWin::EffectWindow *tabWindow = KWin::effects->findWindow(group.windows[i]);
         if (i == group.active) {
-            fillRounded(renderTarget, viewport, rects[i], outer, solid(m_tabWindow), deviceRegion, opacity);
+            fillRounded(renderTarget, viewport, rects[i], outer, solid(colors.window), deviceRegion, opacity);
         } else if (m_urgent.contains(group.windows[i])) {
             fillRounded(renderTarget, viewport, rects[i], outer, tabGradient(tabWindow ? lookOf(tabWindow) : m_settings.look, 2, 0.4), deviceRegion, opacity);
         }
@@ -3042,11 +3057,11 @@ void Effect::drawAttachedTabs(const KWin::RenderTarget &renderTarget, const KWin
             const KWin::RectF separator = vertical
                 ? KWin::RectF(bar.left() + snap(thickness * 0.25), snap(rects[i].top()) - line, snap(thickness * 0.5), line)
                 : KWin::RectF(snap(rects[i].left()) - line, bar.top() + snap(thickness * 0.25), line, snap(thickness * 0.5));
-            fillRect(renderTarget, viewport, separator, m_tabSeparator, deviceRegion, opacity);
+            fillRect(renderTarget, viewport, separator, colors.separator, deviceRegion, opacity);
         }
         if (tabWindow) {
-            drawTabLabel(renderTarget, viewport, tabWindow, rects[i], scale, i == group.active ? (m_settings.tabTitleActive.isValid() ? m_settings.tabTitleActive : m_tabText)
-                                                                                    : (m_settings.tabTitleInactive.isValid() ? m_settings.tabTitleInactive : m_tabTextInactive),
+            drawTabLabel(renderTarget, viewport, tabWindow, rects[i], scale, i == group.active ? (m_settings.tabTitleActive.isValid() ? m_settings.tabTitleActive : colors.text)
+                                                                                    : (m_settings.tabTitleInactive.isValid() ? m_settings.tabTitleInactive : colors.textInactive),
                          true, deviceRegion, opacity);
         }
     }

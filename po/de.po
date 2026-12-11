@@ -1200,6 +1200,10 @@ msgid "Color shown around a full-screen window that does not fill the screen"
 msgstr "Farbe rund um ein Vollbildfenster, das den Bildschirm nicht ausfüllt"
 
 #: package/contents/ui/config.ui
+msgid "Colors of the attached tab bar and the titles: the color scheme's window colors, or its header colors (the toolbars of KDE apps like Dolphin and Kate), so the active tab blends into their toolbar"
+msgstr "Farben der angesetzten Reiterleiste und der Titel: die Fensterfarben des Farbschemas oder seine Kopfzeilenfarben (die Werkzeugleisten von KDE-Programmen wie Dolphin und Kate), damit der aktive Reiter in deren Werkzeugleiste übergeht"
+
+#: package/contents/ui/config.ui
 msgid "Column"
 msgstr "Spalte"
 
@@ -1596,6 +1600,10 @@ msgstr "Zu {} wechseln"
 #: package/contents/ui/config.ui
 msgid "Gradient"
 msgstr "Verlauf"
+
+#: package/contents/ui/config.ui
+msgid "Header"
+msgstr "Kopfzeile"
 
 #: package/contents/ui/config.ui
 msgid "Height"
@@ -2677,6 +2685,10 @@ msgstr "Der Wechsel zur aktuellen Arbeitsfläche führt zur vorherigen zurück (
 #: package/contents/ui/config.ui
 msgid "Tab bar attached to the window"
 msgstr "Reiterleiste am Fenster angesetzt"
+
+#: package/contents/ui/config.ui
+msgid "Tab bar colors"
+msgstr "Farben der Reiterleiste"
 
 #: package/contents/ui/config.ui
 msgid "Tab bar height"

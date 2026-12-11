@@ -331,6 +331,13 @@ const configDef = [
         choices: ["top", "left"],
     },
     {
+        // the colour scheme group the attached bar and the titles take: Window, or Header (KDE apps' toolbars)
+        name: "tabIndicatorBarColors",
+        type: "Enum",
+        default: "window",
+        choices: ["window", "header"],
+    },
+    {
         name: "tabIndicatorWidth",
         type: "UInt",
         default: 4,

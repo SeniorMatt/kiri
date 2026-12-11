@@ -1201,6 +1201,10 @@ msgid "Color shown around a full-screen window that does not fill the screen"
 msgstr "Цвет вокруг полноэкранного окна, которое не заполняет экран"
 
 #: package/contents/ui/config.ui
+msgid "Colors of the attached tab bar and the titles: the color scheme's window colors, or its header colors (the toolbars of KDE apps like Dolphin and Kate), so the active tab blends into their toolbar"
+msgstr "Цвета прикреплённой панели вкладок и заголовков: цвета окна из цветовой схемы или её цвета заголовка (панели инструментов приложений KDE, например Dolphin и Kate), чтобы активная вкладка сливалась с их панелью инструментов"
+
+#: package/contents/ui/config.ui
 msgid "Column"
 msgstr "Столбец"
 
@@ -1597,6 +1601,10 @@ msgstr "Перейти на {}"
 #: package/contents/ui/config.ui
 msgid "Gradient"
 msgstr "Градиент"
+
+#: package/contents/ui/config.ui
+msgid "Header"
+msgstr "Заголовок"
 
 #: package/contents/ui/config.ui
 msgid "Height"
@@ -2678,6 +2686,10 @@ msgstr "Переключение на текущий рабочий стол в�
 #: package/contents/ui/config.ui
 msgid "Tab bar attached to the window"
 msgstr "Панель вкладок, примыкающая к окну"
+
+#: package/contents/ui/config.ui
+msgid "Tab bar colors"
+msgstr "Цвета панели вкладок"
 
 #: package/contents/ui/config.ui
 msgid "Tab bar height"
