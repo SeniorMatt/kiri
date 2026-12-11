@@ -174,6 +174,26 @@ $purge && delete_group "${XDG_STATE_HOME:-$HOME/.local/state}/kglobalshortcutsst
 command -v kbuildsycoca6 >/dev/null 2>&1 && kbuildsycoca6 --noincremental >/dev/null 2>&1 || true
 
 # ---- files -----------------------------------------------------------------------------------------------
+# the package a system file belongs to (the AUR's kwin-kiri, a distro package), empty when none: such files are not ours to delete
+pkg_owner() {
+    if command -v pacman >/dev/null 2>&1; then
+        pacman -Qqo "$1" 2>/dev/null || true
+    elif command -v rpm >/dev/null 2>&1; then
+        rpm -qf --qf '%{NAME}\n' "$1" 2>/dev/null | grep -v ' ' || true
+    elif command -v dpkg >/dev/null 2>&1; then
+        dpkg -S "$1" 2>/dev/null | cut -d: -f1 || true
+    fi
+}
+sudo_rm() {
+    for f; do
+        owner=$(pkg_owner "$f")
+        if [ -n "$owner" ]; then
+            echo "Leaving $f: it belongs to the package $owner, remove that package instead."
+            continue
+        fi
+        $SUDO rm -f "$f" || echo "Could not remove $f (sudo failed); remove it yourself." >&2
+    done
+}
 kpackagetool6 --type=KWin/Script --remove kiri >/dev/null 2>&1 || true
 kpackagetool6 --type=KWin/Effect --remove kiri_animations >/dev/null 2>&1 || true
 # the plugin dir of the Qt tools, plus the usual ones in case the dev tools are gone
@@ -181,15 +201,15 @@ plugins=$(find "$plugindir/kwin/effects/plugins" /usr/lib/qt6/plugins/kwin/effec
 if [ -n "$plugins" ]; then
     echo "Removing the compiled effects (sudo rm):"
     echo "$plugins"
-    for f in $plugins; do $SUDO rm -f "$f" || echo "Could not remove $f (sudo failed); remove it yourself." >&2; done
+    sudo_rm $plugins
     relogin=true
 fi
 settings_pages=$(find "$plugindir/kwin/effects/configs" /usr/lib/qt6/plugins/kwin/effects/configs /usr/lib64/qt6/plugins/kwin/effects/configs /usr/lib/*/qt6/plugins/kwin/effects/configs -name 'kcm_kiri.so' 2>/dev/null | sort -u || true)
-for f in $settings_pages; do $SUDO rm -f "$f" || echo "Could not remove $f (sudo failed); remove it yourself." >&2; done
+sudo_rm $settings_pages
 # the effects built into /usr (install.sh outside atomic distros) put their shaders there too; left behind, they block
 # a package (the AUR's kwin-kiri) from installing
 shaders=$(find /usr/share/kwin/shaders /usr/local/share/kwin/shaders -name 'kiri_*' 2>/dev/null || true)
-for f in $shaders; do $SUDO rm -f "$f" || echo "Could not remove $f (sudo failed); remove it yourself." >&2; done
+sudo_rm $shaders
 rm -rf "${XDG_CACHE_HOME:-$HOME/.cache}/kiri-build"
 # atomic distros: effects in the home dir, the plugin path files and the build container
 home_effects=$(find "$own_plugins/kwin" -name 'kiri_*.so' -o -name 'kcm_kiri.so' 2>/dev/null || true)

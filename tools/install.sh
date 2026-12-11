@@ -230,11 +230,36 @@ sysplugindir=$plugindir
 plugindir=$HOME/.local/lib/qt6/plugins
 $atomic && SUDO=
 effectdir=$plugindir/kwin/effects/plugins
+# the package a system file belongs to (the AUR's kwin-kiri, a distro package), empty when none: such files are not ours to delete
+pkg_owner() {
+    if command -v pacman >/dev/null 2>&1; then
+        pacman -Qqo "$1" 2>/dev/null || true
+    elif command -v rpm >/dev/null 2>&1; then
+        rpm -qf --qf '%{NAME}\n' "$1" 2>/dev/null | grep -v ' ' || true
+    elif command -v dpkg >/dev/null 2>&1; then
+        dpkg -S "$1" 2>/dev/null | cut -d: -f1 || true
+    fi
+}
 # effects and shaders of an older install in the system folders (removed once, with sudo; two copies would load twice)
 sys_old=
 if ! $atomic && ! $nixos; then
     sys_old=$(find "$sysplugindir/kwin/effects/plugins" "$sysplugindir/kwin/effects/configs" /usr/lib/qt6/plugins/kwin/effects /usr/lib64/qt6/plugins/kwin/effects /usr/lib/*/qt6/plugins/kwin/effects /usr/share/kwin/shaders /usr/local/share/kwin/shaders \( -name 'kiri_*' -o -name 'kcm_kiri.so' \) 2>/dev/null | sort -u) || sys_old=
 fi
+sys_pkgs=
+if [ -n "$sys_old" ]; then
+    unowned=
+    for f in $sys_old; do
+        owner=$(pkg_owner "$f")
+        if [ -n "$owner" ]; then
+            case " $sys_pkgs " in *" $owner "*) ;; *) sys_pkgs="${sys_pkgs:+$sys_pkgs }$owner" ;; esac
+        else
+            unowned="${unowned:+$unowned
+}$f"
+        fi
+    done
+    sys_old=$unowned
+fi
+[ -z "$sys_pkgs" ] || echo "install.sh: Kiri's effects are also installed by the package $sys_pkgs; they are left alone, remove the package so the effects don't load twice." >&2
 
 # which package manager line installs the build dependencies
 distro=
