@@ -25,6 +25,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      # msgfmt for the translations (i18n-check fails without it on ci)
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq gettext
       - run: make package
         env:
           CI: "true"
