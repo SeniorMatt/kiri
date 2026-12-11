@@ -261,7 +261,7 @@ class ClientManager {
             this.placeSettingsWindow(client);
             return;
         }
-        if (state instanceof ClientState.Floating && !Clients.placesItself(kwinClient)) {
+        if (state instanceof ClientState.Floating && !Clients.keepsOwnPlace(kwinClient)) {
             // a floating window opens on the focused output too (niri), centered there unless a rule says where
             const area = Workspace.clientArea(ClientAreaOption.PlacementArea, openOutput ?? kwinClient.output, openOutput !== undefined ? currentDesktopOn(openOutput) : Clients.getKwinDesktopApprox(kwinClient));
             let size = this.windowRuleEnforcer.getFloatingSize(kwinClient, area, open);
@@ -272,7 +272,8 @@ class ClientManager {
             }
             const limits = client.ruleLimits;
             const limited = limits.minWidth > 0 || limits.minHeight > 0 || limits.maxWidth > 0 || limits.maxHeight > 0;
-            if (size !== null || open.floatingPosition !== undefined || limited || openOutput !== undefined) {
+            const placedByRule = size !== null || open.floatingPosition !== undefined;
+            if (placedByRule || (!kwinClient.skipTaskbar && (limited || openOutput !== undefined))) {
                 const frame = kwinClient.frameGeometry;
                 const fit = (value: number, minimum: number, maximum: number) => {
                     value = Math.max(1, Math.round(value));

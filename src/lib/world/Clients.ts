@@ -12,7 +12,13 @@ namespace Clients {
     // belong, e.g. next to the panel, and the default window rules make them float, so Kiri must not move them.
     // So are windows hidden from the task bar (drop-down terminals like Yakuake): they sit where they chose.
     export function placesItself(kwinClient: KwinClient) {
-        return !(kwinClient.normalWindow || kwinClient.dialog) || !kwinClient.moveable || kwinClient.skipTaskbar ||
+        return keepsOwnPlace(kwinClient) || kwinClient.skipTaskbar;
+    }
+
+    // placesItself, but a window that is only hidden from the task bar (picture-in-picture) still follows a window
+    // rule's floating position and size
+    export function keepsOwnPlace(kwinClient: KwinClient) {
+        return !(kwinClient.normalWindow || kwinClient.dialog) || !kwinClient.moveable ||
             isPlasmaShell(kwinClient) || /^(org\.kde\.)?yakuake$/.test(kwinClient.resourceClass);
     }
 
