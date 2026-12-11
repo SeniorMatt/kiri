@@ -1,4 +1,4 @@
-const tabIndicatorsByDesktop = new Map<any, TabIndicator[]>();
+const tabIndicatorsByDesktop = new Map<Desktop, TabIndicator[]>();
 let lastWarpTime = 0;
 let lastWarpTarget: { x: number, y: number } | null = null;
 
@@ -166,22 +166,30 @@ interface TabIndicator {
 }
 
 let lastTabIndicatorsJson = "[]";
-function isOverTabIndicator(x: number, y: number) {
-    let over = false;
-    tabIndicatorsByDesktop.forEach(list => {
-        for (const indicator of list) {
-            if (x >= indicator.x && x < indicator.x + indicator.width && y >= indicator.y && y < indicator.y + indicator.height) {
-                over = true;
-            }
+// the indicators of the desktops that are shown now (one per output), not of the ones hidden behind them
+function shownTabIndicators() {
+    const shown: TabIndicator[] = [];
+    tabIndicatorsByDesktop.forEach((list, owner) => {
+        if (owner.isShown()) {
+            shown.push(...list);
         }
     });
-    return over;
+    return shown;
+}
+
+function isOverTabIndicator(x: number, y: number) {
+    for (const indicator of shownTabIndicators()) {
+        if (x >= indicator.x && x < indicator.x + indicator.width && y >= indicator.y && y < indicator.y + indicator.height) {
+            return true;
+        }
+    }
+    return false;
 }
 
 let lastTabGroupsJson = "[]";
 
 // `tabIndicators` for the script's fallback windows, `tabGroups` as JSON for the compiled effect
-function publishTabIndicators(owner: any, indicators: TabIndicator[], isCurrent = true) {
+function publishTabIndicators(owner: Desktop, indicators: TabIndicator[]) {
     if (typeof qmlBase === "undefined") {
         return;
     }
@@ -190,12 +198,12 @@ function publishTabIndicators(owner: any, indicators: TabIndicator[], isCurrent 
     } else {
         tabIndicatorsByDesktop.delete(owner);
     }
-    if (isCurrent) {
-        const json = JSON.stringify(indicators);
-        if (json !== lastTabIndicatorsJson) {
-            lastTabIndicatorsJson = json;
-            (qmlBase as any).tabIndicators = indicators;
-        }
+    // the fallback windows of the script show the indicators of every output
+    const shown = shownTabIndicators();
+    const json = JSON.stringify(shown);
+    if (json !== lastTabIndicatorsJson) {
+        lastTabIndicatorsJson = json;
+        (qmlBase as any).tabIndicators = shown;
     }
     const groups: { windows: string[]; active: number }[] = [];
     tabIndicatorsByDesktop.forEach(list => {
@@ -728,8 +736,9 @@ class Kiri {
     }
 
     // the layout and the view as JSON for the next run of the script
-    public saveState(): string {
-        return JSON.stringify(this.world.captureLayout());
+    // only the save at exit is stamped: a stamp in the periodic saves would make every one of them differ from the last
+    public saveState(atExit = false): string {
+        return JSON.stringify(this.world.captureLayout(atExit ? Date.now() : 0));
     }
 
     public static parseState(json: string): World.Layout | null {

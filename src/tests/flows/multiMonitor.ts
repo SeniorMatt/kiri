@@ -522,3 +522,72 @@
         swipe(2, [[1020, 0]], true);
     });
 }
+
+// tab indicators of the fallback windows and the hover test: the desktops that are shown, one per output
+{
+    const rightOutput = () => new MockQmlRect(800, 0, 800, 600);
+
+    function withQmlBase(run: (bridge: any) => void) {
+        const original = qmlBase;
+        const bridge: any = { tabIndicators: [], tabGroups: "[]", queryPointerButtons: (callback: (buttons: number) => void) => callback(0), queryX11Window: (id: string, callback: (x11: boolean) => void) => callback(false) };
+        qmlBase = new Proxy(bridge, { get: (target, property) => property in target ? target[property] : () => {} });
+        try {
+            run(bridge);
+        } finally {
+            qmlBase = original;
+            tabIndicatorsByDesktop.clear();
+            lastTabIndicatorsJson = "[]";
+            lastTabGroupsJson = "[]";
+        }
+    }
+
+    function tabbedPair(qtMock: MockQt, workspaceMock: MockWorkspace, first: MockKwinClient) {
+        workspaceMock.activeWindow = first;
+        qtMock.fireShortcut("window-consume-or-expel-right");
+    }
+
+    function setupTabs() {
+        const config = getDefaultConfig();
+        config.tabbedColumnsByDefault = true;
+        const result = init(config);
+        const { qtMock, workspaceMock } = result;
+        workspaceMock.setOutputs(["DP-1", screen], ["DP-2", rightOutput()]);
+        const [a, b] = workspaceMock.createClientsWithWidths(300, 300);
+        const [c] = workspaceMock.createClientsWithFrames(new MockQmlRect(900, 100, 300, 300));
+        const [d] = workspaceMock.createClientsWithFrames(new MockQmlRect(900, 100, 300, 300));
+        tabbedPair(qtMock, workspaceMock, a);
+        tabbedPair(qtMock, workspaceMock, c);
+        return { ...result, clients: [a, b, c, d] };
+    }
+
+    tests.register("Multi-monitor: the tab indicators of every output are shown, not only of the last arranged", 5, () => {
+        withQmlBase(bridge => {
+            setupTabs();
+            const onLeft = bridge.tabIndicators.filter((indicator: any) => indicator.x < 800);
+            const onRight = bridge.tabIndicators.filter((indicator: any) => indicator.x >= 800);
+            Assert.assert(onLeft.length > 0 && onRight.length > 0, { message: "an indicator on each output: " + JSON.stringify(bridge.tabIndicators) });
+            for (const indicator of bridge.tabIndicators) {
+                Assert.assert(isOverTabIndicator(indicator.x + 1, indicator.y + 1), { message: "the pointer over a shown indicator" });
+            }
+        });
+    });
+
+    tests.register("Tab indicators of a desktop that is not shown do not count for the pointer", 5, () => {
+        withQmlBase(bridge => {
+            const { qtMock, workspaceMock } = setupTabs();
+            const shown = bridge.tabIndicators.filter((indicator: any) => indicator.x < 800)[0];
+            const x = shown.x + 1, y = shown.y + 1;
+            Assert.assert(isOverTabIndicator(x, y), { message: "over the indicator of the shown desktop" });
+            // the column goes to the next desktop and that one is shown: the first desktop's indicator is hidden
+            qtMock.fireShortcut("column-move-to-next-desktop");
+            const hidden = [...tabIndicatorsByDesktop.keys()].filter(desktop => !desktop.isShown());
+            Assert.assert(hidden.length > 0 || workspaceMock.currentDesktop !== workspaceMock.desktops[0], { message: "a desktop is hidden now" });
+            for (const desktop of hidden) {
+                for (const indicator of tabIndicatorsByDesktop.get(desktop)!) {
+                    const covered = bridge.tabIndicators.some((shownIndicator: any) => shownIndicator.x === indicator.x && shownIndicator.y === indicator.y);
+                    Assert.assert(!covered, { message: "a hidden desktop's indicator is not in the shown list" });
+                }
+            }
+        });
+    });
+}

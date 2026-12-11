@@ -450,7 +450,12 @@ class Desktop {
             this.grid.arrange(this.tilingArea.x - this.scrollX, this.getCurrentVisibleRange());
             this.dirty = false;
         }
-        publishTabIndicators(this, this.tabIndicators, this.kwinDesktop === currentDesktopOn(this.getScreen()));
+        publishTabIndicators(this, this.tabIndicators);
+    }
+
+    // on screen now: the desktop its output shows
+    public isShown() {
+        return this.kwinDesktop === currentDesktopOn(this.getScreen());
     }
 
     public addTabIndicator(indicator: TabIndicator) {
@@ -473,7 +478,7 @@ class Desktop {
     }
 
     public destroy() {
-        publishTabIndicators(this, [], false);
+        publishTabIndicators(this, []);
         this.grid.destroy();
     }
 }

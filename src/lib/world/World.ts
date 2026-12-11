@@ -305,7 +305,7 @@ class World {
     }
 
     // the state that is not in the windows themselves, to rebuild the world after a reload
-    public captureLayout(): World.Layout {
+    public captureLayout(at = Date.now()): World.Layout {
         const columns: World.Layout["columns"] = [];
         const views: World.Layout["views"] = [];
         for (const [key, desktop] of this.desktopManager.getKeyedDesktops()) {
@@ -344,7 +344,7 @@ class World {
                     const own = ClientState.Tiled.ownFrames.get(id);
                     if (own !== undefined) {
                         const tile = roundQtRect(window.client.kwinClient.frameGeometry);
-                        ownFrames.push({ id, own: [own.x, own.y, own.width, own.height], tile: [tile.x, tile.y, tile.width, tile.height], at: Date.now() });
+                        ownFrames.push({ id, own: [own.x, own.y, own.width, own.height], tile: [tile.x, tile.y, tile.width, tile.height], at });
                     }
                 }
             }

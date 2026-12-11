@@ -24,6 +24,17 @@
         Assert.equalRects(b.getActualFrameGeometry(), frame);
     });
 
+    tests.register("State capture without a stamp repeats exactly, so the periodic save can tell nothing changed", 3, () => {
+        const config = getDefaultConfig();
+        const { workspaceMock, world } = init(config);
+        const clients = workspaceMock.createClientsWithWidths(300, 300);
+        // the windows are tiled somewhere other than where they were: they have an own frame
+        const first = JSON.stringify(world.captureLayout(0));
+        Assert.assert(world.captureLayout(0).ownFrames!.length > 0 && clients.length === 2, { message: "own frames to save" });
+        Assert.equal(JSON.stringify(world.captureLayout(0)), first);
+        Assert.assert(world.captureLayout().ownFrames!.every(frame => frame.at > 0), { message: "the save at exit is stamped" });
+    });
+
     tests.register("State reload keeps a column wider than the screen", 5, () => {
         const config = getDefaultConfig();
         const { qtMock, workspaceMock, world } = init(config, { width: 800, height: 600 });

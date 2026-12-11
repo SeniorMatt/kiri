@@ -1061,7 +1061,7 @@ Item {
     property string stateSaved: ""
     function saveState(atExit) {
         try {
-            const json = qmlBase.karouselInstance.saveState();
+            const json = qmlBase.karouselInstance.saveState(atExit === true);
             // the last write, at the end of the script, is made here and now; the file may have an older state by then
             if (atExit === true ? json === stateStore.state : json === qmlBase.stateSaved) {
                 return;
