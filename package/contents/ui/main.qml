@@ -422,11 +422,11 @@ Item {
     property bool decorationsWarned: false
     property int decorationsGeneration: -1
     property string desktopRows: ""
-    // the compiled effect not being there is normal on a script-only install; a KWin update can also break it. Warned only
+    // the compiled effect not being there is normal on a script-only install (the KDE Store build says nothing); a KWin update can also break it. Warned only
     // when loading it was tried and failed (healKiriEffects reloads one that went missing).
     function noteDecorationsEffect(loaded) {
         decorationsChecks++;
-        if (decorationsChecks >= 3 && !loaded && !decorationsWarned && (effectFailed["kiri_decorations"] || 0) > 0) {
+        if (decorationsChecks >= 3 && !loaded && !decorationsWarned && !edition.light && (effectFailed["kiri_decorations"] || 0) > 0) {
             decorationsWarned = true;
             console.warn("Kiri: the compiled effect kiri_decorations is not loaded, drawing the rings with the script. If you installed it, a KWin update may have broken it: run install.sh again.");
         }
