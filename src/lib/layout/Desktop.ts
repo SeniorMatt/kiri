@@ -114,6 +114,12 @@ class Desktop {
         const right = range.getRight();
         const initialVisibleRange = this.getCurrentVisibleRange();
 
+        // niri's compute_new_view_offset: a column that is not narrower than the view is always left-aligned
+        if (this.tilingArea.width <= range.getWidth()) {
+            this.setScroll(left, true);
+            return;
+        }
+
         let targetScrollX: number;
         if (left < initialVisibleRange.getLeft()) {
             targetScrollX = left;
@@ -157,6 +163,15 @@ class Desktop {
     public scrollCenterRange(range: Range) {
         const scrollAmount = Range.minus(range, this.getCurrentVisibleRange());
         this.adjustScroll(scrollAmount, true);
+    }
+
+    // niri's compute_new_view_offset_centered: a column that is not narrower than the view is left-aligned instead
+    public scrollCenterColumn(column: Column) {
+        if (this.tilingArea.width <= column.getWidth()) {
+            this.fitColumnInView(column);
+        } else {
+            this.scrollCenterRange(column);
+        }
     }
 
     public scrollCenterVisible(focusedColumn: Column) {
