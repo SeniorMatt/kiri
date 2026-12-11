@@ -3,13 +3,14 @@
 */
 
 #include "DesktopSwitchEffect.h"
+#include "KwinVersion.h"
 
 namespace KWin
 {
 
 KWIN_EFFECT_FACTORY_SUPPORTED(DesktopSwitchEffect,
                               "metadata.json",
-                              return DesktopSwitchEffect::supported();)
+                              return kiriKwinMatches() && DesktopSwitchEffect::supported();)
 
 } // namespace KWin
 

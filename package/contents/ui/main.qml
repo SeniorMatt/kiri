@@ -900,6 +900,7 @@ Item {
         effectCall("loadEffect", name, (ok) => {
             if (ok) {
                 qmlBase.effectEverLoaded[name] = true;
+                qmlBase.effectFailed[name] = 0;
                 if (name === "kiri_motion" && qmlBase.effectEverLoaded["kiri_animations"]) {
                     qmlBase.effectCall("unloadEffect", "kiri_animations", null); // the script effect was only the stand-in
                 }
@@ -923,7 +924,7 @@ Item {
 
     // While Kiri mode is on a kiri_* effect that is installed has to be loaded: one that went missing (a script of the mode
     // just left that unloads late, a KWin reload, a failed first load) is loaded again. An effect that never loaded is tried
-    // a few times only, so a script-only install does not retry for ever.
+    // a few times only, so a script-only install does not retry for ever; so is one that loaded before but KWin now refuses.
     function healKiriEffects() {
         if (healTicks++ < 1) {
             return; // the loads of enterKiriMode are still on their way
@@ -932,7 +933,8 @@ Item {
             if (name === "kiri_animations" && !effectEverLoaded[name]) {
                 continue;
             }
-            if (!effectEverLoaded[name] && (effectFailed[name] || 0) >= 3) {
+            // an effect KWin refuses (built for another KWin than the running one, issue 153) is not tried for ever either
+            if ((effectFailed[name] || 0) >= (effectEverLoaded[name] ? 5 : 3)) {
                 continue;
             }
             effectCall("isEffectLoaded", name, (loaded) => {
