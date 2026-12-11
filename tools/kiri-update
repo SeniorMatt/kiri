@@ -12,13 +12,16 @@ PROG=kiri-update
 # Texts shown in notifications are translated (po/, the "kiri" domain, installed as kiri.mo by install.sh):
 #   i18n "text"          the translation of text, or text itself when there is none (or no gettext)
 #   i18nf "text %1" ARG   the same with %1, %2 ... filled in (so a translation can put them anywhere)
-# Looks in the user's data folder first, then in XDG_DATA_DIRS (a distribution package, NixOS). Needs the user's locale to exist (LANGUAGE is only used by gettext then); nothing else changes when it does not.
+# Looks in the user's data folder first, then in XDG_DATA_DIRS (a distribution package, NixOS). Takes the first one that has kiri.mo. Needs the user's locale to exist (LANGUAGE is only used by gettext then); nothing else changes when it does not.
 i18n() {
     command -v gettext >/dev/null 2>&1 || { printf '%s' "$1"; return; }
     _dir=
     _oldifs=$IFS; IFS=:
     for _d in "${XDG_DATA_HOME:-$HOME/.local/share}" ${XDG_DATA_DIRS:-/usr/local/share:/usr/share}; do
-        if [ -d "$_d/locale" ]; then _dir=$_d/locale; break; fi
+        # the first folder that has kiri.mo (the user's folder usually has a locale/ without it)
+        for _f in "$_d"/locale/*/LC_MESSAGES/kiri.mo; do
+            if [ -f "$_f" ]; then _dir=$_d/locale; break 2; fi
+        done
     done
     IFS=$_oldifs
     if [ -n "$_dir" ]; then
