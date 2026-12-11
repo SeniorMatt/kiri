@@ -350,7 +350,6 @@ tests.register("Overview: 4-finger swipe follows the fingers and settles", 1, ()
     Assert.equal(open.settle, true);
     Assert.assert(open.v > 0, { message: "with the velocity of the swipe" });
 });
-tests.run();
 
 tests.register("Overview: Meta+O keeps working after cancelled swipes and early polls", 1, () => {
     const config = getDefaultConfig();
