@@ -1320,6 +1320,10 @@ msgid "Desktop color"
 msgstr "Farbe der Arbeitsfläche"
 
 #: package/contents/ui/config.ui
+msgid "Desktop corner radius"
+msgstr "Eckenradius der Arbeitsflächen"
+
+#: package/contents/ui/config.ui
 msgid "Desktop shadow"
 msgstr "Schatten der Arbeitsfläche"
 
@@ -2362,6 +2366,10 @@ msgstr "Ringfarbe, wenn der Bildschirm nicht aktiv ist"
 #: package/contents/ui/config.ui
 msgid "Rounding of each tab"
 msgstr "Rundung jedes Reiters"
+
+#: package/contents/ui/config.ui
+msgid "Rounds the corners of each desktop in the overview: its wallpaper and its shadow, and a full-screen window on it. In pixels of the normal view, so it shrinks with the zoom like the windows' corners; 0 keeps them square"
+msgstr "Rundet in der Übersicht die Ecken jeder Arbeitsfläche ab: ihr Hintergrundbild und ihren Schatten sowie ein Vollbildfenster darauf. In Pixeln der normalen Ansicht, er wird also wie die Ecken der Fenster mit dem Zoom kleiner; 0 lässt sie eckig"
 
 #: package/contents/ui/config.ui
 msgid "Rounds window corners, needs the Kiri decorations effect (0 = square, like niri's default)"

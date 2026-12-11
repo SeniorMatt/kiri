@@ -235,6 +235,11 @@ const configDef = [
         default: 48,
     },
     {
+        name: "overviewDesktopCornerRadius",
+        type: "UInt",
+        default: 0,
+    },
+    {
         name: "overviewShadowEnabled",
         type: "Bool",
         default: true,

@@ -184,3 +184,12 @@ tests.register("Decorations: Plasma accent color options", 10, () => {
     Assert.equal(rule.border.activeColor, "#112233");
     setWindowDecorations("{y}", null);
 });
+
+tests.register("Overview: rounded desktops option", 1, () => {
+    // square like niri by default; the radius goes to the overview effect with the rest of its look
+    const config = getDefaultConfig();
+    Assert.equal(getConfigDef().find(entry => entry.name === "overviewDesktopCornerRadius")!.default, 0);
+    setRingConfig(Object.assign({}, config, { overviewDesktopCornerRadius: 24 }));
+    Assert.equal(JSON.parse(lastDecorationsConfigJson).overviewDesktopCornerRadius, 24);
+    setRingConfig(config);
+});

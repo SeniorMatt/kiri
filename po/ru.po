@@ -1321,6 +1321,10 @@ msgid "Desktop color"
 msgstr "Цвет рабочего стола"
 
 #: package/contents/ui/config.ui
+msgid "Desktop corner radius"
+msgstr "Радиус углов рабочих столов"
+
+#: package/contents/ui/config.ui
 msgid "Desktop shadow"
 msgstr "Тень рабочего стола"
 
@@ -2363,6 +2367,10 @@ msgstr "Цвет рамки, когда экран не активен"
 #: package/contents/ui/config.ui
 msgid "Rounding of each tab"
 msgstr "Скругление каждой вкладки"
+
+#: package/contents/ui/config.ui
+msgid "Rounds the corners of each desktop in the overview: its wallpaper and its shadow, and a full-screen window on it. In pixels of the normal view, so it shrinks with the zoom like the windows' corners; 0 keeps them square"
+msgstr "Скругляет в обзоре углы каждого рабочего стола: его обои и его тень, а также полноэкранное окно на нём. В пикселях обычного вида, поэтому он уменьшается вместе с масштабом, как углы окон; 0 оставляет их прямыми"
 
 #: package/contents/ui/config.ui
 msgid "Rounds window corners, needs the Kiri decorations effect (0 = square, like niri's default)"
