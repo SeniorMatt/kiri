@@ -1045,6 +1045,9 @@ void DesktopSwitchEffect::swipeApplyRelease()
     if (target && kiriCurrentDesktop(output) != target) {
         kiriSetCurrentDesktop(target, output);
     }
+    if (effects->hasActiveFullScreenEffect() && effects->activeFullScreenEffect() != this) {
+        return;
+    }
     auto result = m_slideEffectScreens.tryEmplace(output, this, output);
     result.iterator->startNiriAnimation(release.from, release.target, release.velocity);
     effects->setActiveFullScreenEffect(this);
