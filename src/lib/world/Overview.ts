@@ -127,7 +127,8 @@ class Overview {
             if (dragged !== null && dragged.desktop === desktop && cols[dragged.col] !== undefined) {
                 cols[dragged.col].wins.splice(dragged.index, 0, dragged.win);
             }
-            const floats = this.clientManager.getFloatingOnDesktop(kwinDesktop, onlyThisOutput ? output : undefined).filter(kwinClient => !Clients.isInvisible(kwinClient) && (dragged === null || String(kwinClient.internalId) !== dragged.id)).map(kwinClient => {
+            // like Plasma's overview, a floating window hidden from the window switcher (picture-in-picture) is left out
+            const floats = this.clientManager.getFloatingOnDesktop(kwinDesktop, onlyThisOutput ? output : undefined).filter(kwinClient => !Clients.isInvisible(kwinClient) && !kwinClient.skipSwitcher && (dragged === null || String(kwinClient.internalId) !== dragged.id)).map(kwinClient => {
                 const g = kwinClient.frameGeometry;
                 return Overview.windowJson(kwinClient, [g.x, g.y, g.width, g.height]);
             });

@@ -216,6 +216,25 @@ tests.register("Overview: a dropped floating window stays floating under the poi
     Assert.equal(a.getActualFrameGeometry().x, x);
 });
 
+tests.register("Overview: a floating window hidden from the window switcher is left out (picture-in-picture)", 1, () => {
+    const config = getDefaultConfig();
+    const { qtMock, workspaceMock } = init(config);
+    overviewCalls.length = 0;
+
+    const [a, pip] = workspaceMock.createClientsWithWidths(300, 300);
+    workspaceMock.activeWindow = pip;
+    qtMock.fireShortcut("window-move-to-floating");
+    pip.desktops = [];
+    (pip as any).skipSwitcher = true;
+    qtMock.fireShortcut("overview");
+    const layout = overviewLastLayout();
+    for (const desktop of layout.desktops) {
+        Assert.equal(desktop.floats.length, 0);
+    }
+    Assert.equal(layout.desktops[0].cols.length, 1);
+    Assert.equal(layout.desktops[0].cols[0].wins[0].id, String(a.internalId));
+});
+
 tests.register("Overview: the drop index counts the column without the dragged window", 1, () => {
     const config = getDefaultConfig();
     config.centerGridWhenFits = false;
