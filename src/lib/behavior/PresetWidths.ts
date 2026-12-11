@@ -7,15 +7,19 @@ class PresetWidths {
 
     // like niri's toggle_width: after a preset was applied, the next press goes by index, however the client rounded
     // the size; otherwise the first preset that is more than 1 px (fractional scaling allowance) past the current width
+    // goes through the presets in the order they were configured, like niri (not sorted)
     public cycle(column: Column, forwards: boolean) {
-        const widths = this.getWidths(column.getMinWidth(), column.getMaxWidth(), column.grid.desktop.tilingArea.width);
+        const minWidth = column.getMinWidth();
+        const maxWidth = column.getMaxWidth();
+        const widths = this.getOrdered(column.grid.desktop.tilingArea.width).map(w => clamp(w, minWidth, maxWidth));
         const len = widths.length;
         if (len === 0) {
             return;
         }
         const current = column.getWidth();
-        let index = column.getPresetIndex();
-        if (index !== undefined && index < len) {
+        // the resizers keep an index into the sorted list, so find the preset again by its width
+        let index = column.getPresetIndex() === undefined ? undefined : widths.indexOf(column.getNominalWidth());
+        if (index !== undefined && index >= 0) {
             index = (index + (forwards ? 1 : len - 1)) % len;
         } else if (forwards) {
             index = widths.findIndex(width => current + 1 < width);
