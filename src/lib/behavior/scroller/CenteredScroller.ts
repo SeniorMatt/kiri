@@ -3,6 +3,6 @@ class CenteredScroller {
     public readonly alwaysScroll = true;
 
     public scrollToColumn(desktop: Desktop, column: Column, previous: Column|null) {
-        desktop.scrollCenterRange(column);
+        desktop.scrollCenterColumn(column);
     }
 }

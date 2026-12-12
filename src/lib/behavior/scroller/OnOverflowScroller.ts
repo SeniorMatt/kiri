@@ -23,7 +23,7 @@ class OnOverflowScroller {
         if (right - left <= desktop.getWorkingWidth() - 2 * grid.config.gapsInnerHorizontal) {
             desktop.scrollIntoView(column);
         } else {
-            desktop.scrollCenterRange(column);
+            desktop.scrollCenterColumn(column);
         }
     }
 }

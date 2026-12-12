@@ -304,6 +304,33 @@ if [ -n "$kwinver" ] && [ "$(printf '%s\n6.6.0\n' "$kwinver" | sort -V | head -1
     build=false
 fi
 
+# KDE Linux (and any atomic image) that already ships the compiler, cmake and the headers of its own KWin: build right here.
+# The toolbox container has the distro's KWin (Arch's), never the git KWin of KDE Linux, and an effect built for another KWin
+# is refused by the 153 check; the headers on the host are exactly the running KWin's. Only taken when they say the same version.
+hostbuild=false
+if $atomic && $build && [ -d "$cpp" ] && ! $nixos && [ "${KIRI_HOSTBUILD:-auto}" != 0 ]; then
+    hostver=
+    for c in /usr/lib*/cmake/KWin/KWinConfigVersion.cmake /usr/lib/*/cmake/KWin/KWinConfigVersion.cmake; do
+        [ -f "$c" ] && { hostver=$(sed -n 's/^set(PACKAGE_VERSION "\(.*\)")/\1/p' "$c" | head -1); break; }
+    done
+    runver=$({ kwin_wayland --version 2>/dev/null || /usr/bin/kwin_wayland --version 2>/dev/null; } | sed -n 's/^kwin[a-z_]* \([0-9][0-9.]*\).*/\1/p' | head -1)
+    if [ -n "$hostver" ] && [ "$hostver" = "${runver:-$hostver}" ] && [ -d /usr/share/ECM ] &&
+        [ -f /usr/include/kwin/effect/effecthandler.h ] && [ -f /usr/include/epoxy/gl.h ] &&
+        command -v cmake >/dev/null 2>&1 && { command -v g++ >/dev/null 2>&1 || command -v c++ >/dev/null 2>&1; }; then
+        hostbuild=true
+        atomic=false
+        kwinver=$hostver
+    fi
+fi
+
+# no host headers, so the toolbox would be used; but a KWin x.y.80 or higher is a development build (KDE Linux runs KWin from KDE
+# git) that no distro container has (Arch's is 6.8.4 while KDE Linux runs 6.8.80): skip at once instead of after a 1 GB download
+if $atomic && $build && [ -d "$cpp" ] && [ -n "$kwinver" ] && [ "${kwinver##*.}" -ge 80 ] 2>/dev/null &&
+    case " $distro " in *" kde-linux "*|*" kdelinux "*|*" arch "*) true ;; *) false ;; esac; then
+    echo "KWin $kwinver is a development build and this system has no headers for it (no container has them either): skipping the compiled effects; Kiri draws its rings itself." >&2
+    build=false
+fi
+
 # the KWin the effects are built for, as recorded for kiri-update (the running binary's version, else the headers')
 running_kwin() {
     v=$({ kwin_wayland --version 2>/dev/null || /usr/bin/kwin_wayland --version 2>/dev/null; } | sed -n 's/^kwin[a-z_]* \([0-9][0-9.]*\).*/\1/p' | head -1)

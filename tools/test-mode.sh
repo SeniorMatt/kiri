@@ -95,6 +95,12 @@ fi
 grp cli
 if [ "$GON" = 1 ]; then
 check "install: kiri-mode installed" test -x "$HOME/.local/bin/kiri-mode"
+# an atomic image that ships the headers of its own KWin (KDE Linux) builds on the host: no toolbox (whose Arch KWin differs from the
+# git KWin it runs, so the effects would never load), and the effects in the build tree are for exactly the running KWin
+case " $(. /etc/os-release; echo "$ID") " in *" kde-linux "*)
+    check "install (KDE Linux): built on the host, not in a toolbox container" sh -c '! grep -q "container named" "$HOME/install.log" && grep -q "Built and installed the compiled effects" "$HOME/install.log"'
+    check "install (KDE Linux): effects recorded for the running KWin" eq "$(cat "$HOME/.local/share/kiri/kwin-version")" "$(kwin_wayland --version | sed -n 's/^kwin[a-z_]* //p')" ;;
+esac
 check "install: ~/.local/bin in the session PATH" grep -qx "PATH=$HOME/.local/bin\${PATH:+:\$PATH}" "$HOME/.config/environment.d/kiri-path.conf"
 check "install: PATH env script adds ~/.local/bin once" eq "$(PATH=/usr/bin:$HOME/.local/bin sh -c ". $HOME/.config/plasma-workspace/env/kiri-path.sh; echo \$PATH")$(PATH=/usr/bin sh -c ". $HOME/.config/plasma-workspace/env/kiri-path.sh; echo \$PATH")" "/usr/bin:$HOME/.local/bin$HOME/.local/bin:/usr/bin"
 check "install: automatic updates on by default" test ! -e "$HOME/.local/share/kiri/updates-off"

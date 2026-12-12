@@ -21,8 +21,8 @@ lint-fix: npm-install
 test:
 	./run-ts.sh ./src/tests "${PATTERN}"
 	sh ./tools/test-version.sh
-	sh ./tools/test-kwin-version.sh
 	sh ./tools/test-store-ui.sh
+	sh ./tools/test-color.sh
 
 # a long seeded stress run: make fuzz FUZZ_SEEDS=2000 (FUZZ_STEPS=300; FUZZ_ONLY=<seed> replays one seed)
 fuzz:

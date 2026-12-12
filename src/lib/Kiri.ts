@@ -15,7 +15,7 @@ function loadConfig(): Config {
 // the appearance settings, the overview's look and the wheel and mouse button binds as JSON for the compiled effects
 function decorationsConfig(config: Config) {
     const out: Record<string, any> = {};
-    for (const [name, value] of Object.entries(config)) {
+    for (const [name, value] of Object.entries(resolveTabIndicator(config))) {
         if (/^(cornerRadius|tiledState|focusRing|border|shadow|insertHint|tabIndicator|fullscreenBackdropColor|backgroundColor|pointerBinds|overview(Zoom|Backdrop|Shadow|Desktop))/.test(name)) {
             out[name] = value;
         }
@@ -76,7 +76,7 @@ function setRingConfig(config: Config) {
         borderInactiveColor: config.borderInactiveColor,
         tabIndicatorEnabled: config.tabIndicatorEnabled,
         tabIndicatorHideWhenSingleTab: config.tabIndicatorHideWhenSingleTab,
-        tabIndicatorCornerRadius: config.tabIndicatorCornerRadius,
+        tabIndicatorCornerRadius: resolveTabIndicator(config).tabIndicatorCornerRadius,
         tabIndicatorActiveColor: config.tabIndicatorActiveColor !== "" ? config.tabIndicatorActiveColor : config.focusRingActiveColor,
         tabIndicatorInactiveColor: config.tabIndicatorInactiveColor !== "" ? config.tabIndicatorInactiveColor : config.focusRingInactiveColor,
     };

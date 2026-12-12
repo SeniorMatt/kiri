@@ -68,47 +68,52 @@ tests.register("Preset Widths custom", 5, () => {
     const [kwinClient] = workspaceMock.createClientsWithWidths(200);
     Assert.equalRects(kwinClient.getActualFrameGeometry(), getRect(200));
 
-    runOneOf(
-        () => qtMock.fireShortcut("cycle-preset-widths"),
-        () => qtMock.fireShortcut("column-width-fit-increase"),
-    );
+    // fit increase / decrease go by size
+    qtMock.fireShortcut("column-width-fit-increase");
     Assert.equalRects(kwinClient.getActualFrameGeometry(), getRect(250));
-
-    runOneOf(
-        () => qtMock.fireShortcut("cycle-preset-widths"),
-        () => qtMock.fireShortcut("column-width-fit-increase"),
-    );
+    qtMock.fireShortcut("column-width-fit-increase");
     Assert.equalRects(kwinClient.getActualFrameGeometry(), getRect(halfWidth));
-
-    runOneOf(
-        () => qtMock.fireShortcut("cycle-preset-widths"),
-        () => qtMock.fireShortcut("column-width-fit-increase"),
-    );
+    qtMock.fireShortcut("column-width-fit-increase");
     Assert.equalRects(kwinClient.getActualFrameGeometry(), getRect(500));
-
-    qtMock.fireShortcut("cycle-preset-widths");
-    Assert.equalRects(kwinClient.getActualFrameGeometry(), getRect(100));
-
-    runOneOf(
-        () => qtMock.fireShortcut("cycle-preset-widths"),
-        () => qtMock.fireShortcut("column-width-fit-increase"),
-    );
+    qtMock.fireShortcut("column-width-fit-decrease");
+    Assert.equalRects(kwinClient.getActualFrameGeometry(), getRect(halfWidth));
+    qtMock.fireShortcut("column-width-fit-decrease");
     Assert.equalRects(kwinClient.getActualFrameGeometry(), getRect(250));
-
-    runOneOf(
-        () => qtMock.fireShortcut("cycle-preset-widths-reverse"),
-        () => qtMock.fireShortcut("column-width-fit-decrease"),
-    );
+    qtMock.fireShortcut("column-width-fit-decrease");
     Assert.equalRects(kwinClient.getActualFrameGeometry(), getRect(100));
 
+    // cycling goes in the configured order, like niri's switch-preset-column-width; from a preset it goes by index
+    qtMock.fireShortcut("cycle-preset-widths");
+    Assert.equalRects(kwinClient.getActualFrameGeometry(), getRect(halfWidth));
+    qtMock.fireShortcut("cycle-preset-widths");
+    Assert.equalRects(kwinClient.getActualFrameGeometry(), getRect(500));
+    qtMock.fireShortcut("cycle-preset-widths");
+    Assert.equalRects(kwinClient.getActualFrameGeometry(), getRect(250));
     qtMock.fireShortcut("cycle-preset-widths-reverse");
     Assert.equalRects(kwinClient.getActualFrameGeometry(), getRect(500));
-
-    runOneOf(
-        () => qtMock.fireShortcut("cycle-preset-widths-reverse"),
-        () => qtMock.fireShortcut("column-width-fit-decrease"),
-    );
+    qtMock.fireShortcut("cycle-preset-widths-reverse");
     Assert.equalRects(kwinClient.getActualFrameGeometry(), getRect(halfWidth));
+});
+
+tests.register("Preset Widths custom: cycling from a width that is no preset (niri)", 1, () => {
+    const config = getDefaultConfig();
+    config.presetWidths = "500px, 250px, 100px, 50%";
+    const { qtMock, workspaceMock } = init(config);
+    const halfWidth = tilingArea.width/2 - config.gapsInnerHorizontal/2;
+    const rect = (w: number) => new MockQmlRect(tilingArea.x + (tilingArea.width - w) / 2, tilingArea.y, w, tilingArea.height);
+
+    // forwards: the first configured preset wider than the window
+    const [kwinClient] = workspaceMock.createClientsWithWidths(200);
+    qtMock.fireShortcut("cycle-preset-widths");
+    Assert.equalRects(kwinClient.getActualFrameGeometry(), rect(500));
+    qtMock.fireShortcut("cycle-preset-widths");
+    Assert.equalRects(kwinClient.getActualFrameGeometry(), rect(250));
+    qtMock.fireShortcut("cycle-preset-widths");
+    Assert.equalRects(kwinClient.getActualFrameGeometry(), rect(100));
+    qtMock.fireShortcut("cycle-preset-widths");
+    Assert.equalRects(kwinClient.getActualFrameGeometry(), rect(halfWidth));
+    qtMock.fireShortcut("cycle-preset-widths");
+    Assert.equalRects(kwinClient.getActualFrameGeometry(), rect(500));
 });
 
 tests.register("Preset Widths custom percentages", 5, () => {
@@ -205,7 +210,7 @@ tests.register("Preset Widths fill screen uniform", 1, () => {
 
 tests.register("Preset Widths fill screen non-uniform", 1, () => {
     const config = getDefaultConfig();
-    config.presetWidths = String("50%, 25%");
+    config.presetWidths = String("25%, 50%");
     const { qtMock, workspaceMock, world } = init(config);
 
     const [clientThin1] = workspaceMock.createClientsWithWidths(100);
