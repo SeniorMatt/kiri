@@ -321,6 +321,21 @@ double Effect::clock() const
     return std::chrono::duration<double>(std::chrono::steady_clock::now() - m_clockStart).count();
 }
 
+// setUniform by name asks the driver for the location each time; the locations of a shader never change, so they are asked once.
+// The key is the address of the name (the callers pass string literals), a shader of ours only.
+template<class T>
+void Effect::uni(KWin::GLShader *shader, const char *name, const T &value) const
+{
+    QHash<const char *, int> &locations = shader == m_ringShader.get() ? m_ringLocations : shader == m_shadowShader.get() ? m_shadowLocations : m_cornerLocations;
+    auto it = locations.find(name);
+    if (it == locations.end()) {
+        it = locations.insert(name, shader->uniformLocation(name));
+    }
+    if (*it >= 0) {
+        shader->setUniform(*it, value);
+    }
+}
+
 // like niri's expanded_progress: a spring from 0 to 1 when the window becomes full screen or reaches the screen edges
 double Effect::expandedProgress(KWin::EffectWindow *w) const
 {
@@ -383,6 +398,8 @@ void Effect::prePaintScreen(KWin::ScreenPrePaintData &data KIRI_PT_DECL)
     if (!m_screencastPass) {
         m_frameTime = clock();
     }
+    // asked once per frame, not once per window
+    m_blurLoaded = KWin::effects->isEffectLoaded(QStringLiteral("blur")) || KWin::effects->isEffectLoaded(QStringLiteral("better_blur_dx"));
     KWin::OffscreenEffect::prePaintScreen(data KIRI_PT_ARG);
 }
 
@@ -414,21 +431,21 @@ void Effect::warmShaders()
     glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
     KWin::ShaderManager::instance()->pushShader(m_cornerShader.get());
     m_cornerShader->setUniform(KWin::GLShader::Mat4Uniform::ModelViewProjectionMatrix, projection);
-    m_cornerShader->setUniform("radius", 8.0f);
-    m_cornerShader->setUniform("windowSize", QVector2D(64, 64));
-    m_cornerShader->setUniform("windowExpandedSize", QVector2D(64, 64));
-    m_cornerShader->setUniform("windowTopLeft", QVector2D(0, 0));
+    uni(m_cornerShader.get(), "radius", 8.0f);
+    uni(m_cornerShader.get(), "windowSize", QVector2D(64, 64));
+    uni(m_cornerShader.get(), "windowExpandedSize", QVector2D(64, 64));
+    uni(m_cornerShader.get(), "windowTopLeft", QVector2D(0, 0));
     texture->render(QSizeF(64, 64));
     KWin::ShaderManager::instance()->popShader();
     KWin::ShaderManager::instance()->pushShader(m_ringShader.get());
     m_ringShader->setColorspaceUniforms(KWin::ColorDescription::sRGB, KWin::ColorDescription::sRGB, KWin::RenderingIntent::Perceptual); // the texture is sRGB: no conversion
     m_ringShader->setUniform(KWin::GLShader::Mat4Uniform::ModelViewProjectionMatrix, projection);
-    m_ringShader->setUniform("rect", QVector4D(8, 8, 48, 48));
-    m_ringShader->setUniform("radii", QVector4D(8, 8, 8, 8));
-    m_ringShader->setUniform("bands", QVector2D(2, 2));
-    m_ringShader->setUniform("layers", QVector3D(1, 1, 1));
-    m_ringShader->setUniform("pixel", 1.0f);
-    m_ringShader->setUniform("alpha", 0.0f);
+    uni(m_ringShader.get(), "rect", QVector4D(8, 8, 48, 48));
+    uni(m_ringShader.get(), "radii", QVector4D(8, 8, 8, 8));
+    uni(m_ringShader.get(), "bands", QVector2D(2, 2));
+    uni(m_ringShader.get(), "layers", QVector3D(1, 1, 1));
+    uni(m_ringShader.get(), "pixel", 1.0f);
+    uni(m_ringShader.get(), "alpha", 0.0f);
     for (int i = 0; i < 3; ++i) {
         setGradient(m_ringShader.get(), i, Gradient(), QRectF(0, 0, 64, 64));
     }
@@ -441,14 +458,14 @@ void Effect::warmShaders()
     KWin::ShaderManager::instance()->pushShader(m_shadowShader.get());
     m_shadowShader->setColorspaceUniforms(KWin::ColorDescription::sRGB, KWin::ColorDescription::sRGB, KWin::RenderingIntent::Perceptual); // the texture is sRGB: no conversion
     m_shadowShader->setUniform(KWin::GLShader::Mat4Uniform::ModelViewProjectionMatrix, projection);
-    m_shadowShader->setUniform("box", QVector4D(8, 8, 48, 48));
-    m_shadowShader->setUniform("boxRadius", 8.0f);
-    m_shadowShader->setUniform("sigma", 4.0f);
-    m_shadowShader->setUniform("window", QVector4D(8, 8, 48, 48));
-    m_shadowShader->setUniform("windowRadii", QVector4D(8, 8, 8, 8));
-    m_shadowShader->setUniform("cutout", 1.0f);
-    m_shadowShader->setUniform("color", QVector4D(0, 0, 0, 0));
-    m_shadowShader->setUniform("pixel", 1.0f);
+    uni(m_shadowShader.get(), "box", QVector4D(8, 8, 48, 48));
+    uni(m_shadowShader.get(), "boxRadius", 8.0f);
+    uni(m_shadowShader.get(), "sigma", 4.0f);
+    uni(m_shadowShader.get(), "window", QVector4D(8, 8, 48, 48));
+    uni(m_shadowShader.get(), "windowRadii", QVector4D(8, 8, 8, 8));
+    uni(m_shadowShader.get(), "cutout", 1.0f);
+    uni(m_shadowShader.get(), "color", QVector4D(0, 0, 0, 0));
+    uni(m_shadowShader.get(), "pixel", 1.0f);
     vbo->reset();
     vbo->setVertices(vertices);
     vbo->render(GL_TRIANGLES);
@@ -963,7 +980,7 @@ bool Effect::blurredBehind(KWin::EffectWindow *w)
 // Blur effects round their blur with the window's corner radius; give them Kiri's while the blur effect is loaded
 void Effect::syncBlurRadius(KWin::EffectWindow *w)
 {
-    const bool blur = KWin::effects->isEffectLoaded(QStringLiteral("blur")) || KWin::effects->isEffectLoaded(QStringLiteral("better_blur_dx"));
+    const bool blur = m_blurLoaded;
     const double radius = blur ? radiusFor(w) : 0;
     KWin::Window *window = w->window();
     if (!window) {
@@ -1714,12 +1731,12 @@ void Effect::drawInsertHint(const KWin::RenderTarget &renderTarget, const KWin::
     KWin::ShaderManager::instance()->pushShader(m_ringShader.get());
     setOutputColorspace(m_ringShader.get(), renderTarget);
     m_ringShader->setUniform(KWin::GLShader::Mat4Uniform::ModelViewProjectionMatrix, logicalProjection(viewport));
-    m_ringShader->setUniform("rect", QVector4D(hint.x(), hint.y(), hint.width(), hint.height()));
-    m_ringShader->setUniform("radii", QVector4D(radius, radius, radius, radius));
-    m_ringShader->setUniform("bands", QVector2D(0, 0));
-    m_ringShader->setUniform("layers", QVector3D(0, 0, 1));
-    m_ringShader->setUniform("pixel", float(1.0 / viewport.scale()));
-    m_ringShader->setUniform("alpha", float(hintAlpha()));
+    uni(m_ringShader.get(), "rect", QVector4D(hint.x(), hint.y(), hint.width(), hint.height()));
+    uni(m_ringShader.get(), "radii", QVector4D(radius, radius, radius, radius));
+    uni(m_ringShader.get(), "bands", QVector2D(0, 0));
+    uni(m_ringShader.get(), "layers", QVector3D(0, 0, 1));
+    uni(m_ringShader.get(), "pixel", float(1.0 / viewport.scale()));
+    uni(m_ringShader.get(), "alpha", float(hintAlpha()));
     QRectF area(hint.x(), hint.y(), hint.width(), hint.height());
     if (m_settings.insertHint.viewRelative) {
         for (KWin::LogicalOutput *output : KWin::effects->screens()) {
@@ -1749,11 +1766,14 @@ void Effect::setGradient(KWin::GLShader *shader, int layer, const Gradient &g, c
     if (dir.y() < 0) {
         vec = -vec;
     }
-    const QByteArray n = QByteArray::number(layer);
-    shader->setUniform(("gFrom[" + n + "]").constData(), QVector4D(g.from.redF(), g.from.greenF(), g.from.blueF(), g.from.alphaF()));
-    shader->setUniform(("gTo[" + n + "]").constData(), QVector4D(g.to.redF(), g.to.greenF(), g.to.blueF(), g.to.alphaF()));
-    shader->setUniform(("gArea[" + n + "]").constData(), QVector4D(area.x(), area.y(), area.width(), area.height()));
-    shader->setUniform(("gMisc[" + n + "]").constData(), QVector4D(vec.x(), vec.y(), g.space, g.hue));
+    static const char *const kFrom[] = {"gFrom[0]", "gFrom[1]", "gFrom[2]"};
+    static const char *const kTo[] = {"gTo[0]", "gTo[1]", "gTo[2]"};
+    static const char *const kArea[] = {"gArea[0]", "gArea[1]", "gArea[2]"};
+    static const char *const kMisc[] = {"gMisc[0]", "gMisc[1]", "gMisc[2]"};
+    uni(shader, kFrom[layer], QVector4D(g.from.redF(), g.from.greenF(), g.from.blueF(), g.from.alphaF()));
+    uni(shader, kTo[layer], QVector4D(g.to.redF(), g.to.greenF(), g.to.blueF(), g.to.alphaF()));
+    uni(shader, kArea[layer], QVector4D(area.x(), area.y(), area.width(), area.height()));
+    uni(shader, kMisc[layer], QVector4D(vec.x(), vec.y(), g.space, g.hue));
 }
 
 // the hint is drawn under the dragged window, which stays on top of it like in niri
@@ -2396,7 +2416,10 @@ void Effect::prePaintWindow(KWin::RenderView *view, KWin::EffectWindow *w, KWin:
         // being forced then, skipped the window for that frame
         const bool still = !fullScreen && decoratable(w);
         if (still) {
-            w->setData(KWin::WindowForceBlurRole, QVariant(true));
+            // setData tells every listener, so only when it is not set yet
+            if (!w->data(KWin::WindowForceBlurRole).toBool()) {
+                w->setData(KWin::WindowForceBlurRole, QVariant(true));
+            }
             m_forcedBlur.insert(id);
         } else if (m_forcedBlur.contains(id) && !(fullScreen && w->data(KWin::WindowForceBackgroundContrastRole).toBool())) {
             m_forcedBlur.remove(id);
@@ -2508,17 +2531,17 @@ KIRI_PAINT_RET Effect::drawWindow(const KWin::RenderTarget &renderTarget, const 
         redirect(w);
         setShader(w, m_cornerShader.get());
         KWin::ShaderManager::instance()->pushShader(m_cornerShader.get());
-        m_cornerShader->setUniform("radius", float(radius * scale));
-        m_cornerShader->setUniform("windowSize", QVector2D(frame.width(), frame.height()));
-        m_cornerShader->setUniform("windowExpandedSize", QVector2D(expanded.width(), expanded.height()));
-        m_cornerShader->setUniform("windowTopLeft", QVector2D(frame.x() - expanded.x(), frame.y() - expanded.y()));
-        m_cornerShader->setUniform("outlineWidth", float(std::ceil(scale)));
-        m_cornerShader->setUniform("hideShadow", hideShadow ? 1.0f : 0.0f);
+        uni(m_cornerShader.get(), "radius", float(radius * scale));
+        uni(m_cornerShader.get(), "windowSize", QVector2D(frame.width(), frame.height()));
+        uni(m_cornerShader.get(), "windowExpandedSize", QVector2D(expanded.width(), expanded.height()));
+        uni(m_cornerShader.get(), "windowTopLeft", QVector2D(frame.x() - expanded.x(), frame.y() - expanded.y()));
+        uni(m_cornerShader.get(), "outlineWidth", float(std::ceil(scale)));
+        uni(m_cornerShader.get(), "hideShadow", hideShadow ? 1.0f : 0.0f);
         const bool attached = attachedBarOf(w) > 0;
-        m_cornerShader->setUniform("square", QVector2D(attached && tabsVertical() ? 1 : 0, attached && !tabsVertical() ? 1 : 0));
+        uni(m_cornerShader.get(), "square", QVector2D(attached && tabsVertical() ? 1 : 0, attached && !tabsVertical() ? 1 : 0));
         // a fading border or ring no longer covers the corner, which then has to end at the rounded edge
         const bool covered = radius > 0 && data.opacity() * w->opacity() * (1.0 - expandedProgress(w)) >= 0.999 && edgeCovered(w);
-        m_cornerShader->setUniform("grow", covered ? 1.0f : 0.0f);
+        uni(m_cornerShader.get(), "grow", covered ? 1.0f : 0.0f);
         {
             // the part of the frame the client declared opaque (one rectangle, the usual case): its alpha is not shown
             QVector4D opaque(0, 0, 0, 0);
@@ -2529,14 +2552,14 @@ KIRI_PAINT_RET Effect::drawWindow(const KWin::RenderTarget &renderTarget, const 
                     opaque = QVector4D(r.x() * scale, r.y() * scale, r.width() * scale, r.height() * scale);
                 }
             }
-            m_cornerShader->setUniform("opaqueRect", opaque);
-            m_cornerShader->setUniform("windowOpacity", float(w->opacity()));
-            m_cornerShader->setUniform("oldSampler", 1);
+            uni(m_cornerShader.get(), "opaqueRect", opaque);
+            uni(m_cornerShader.get(), "windowOpacity", float(w->opacity()));
+            uni(m_cornerShader.get(), "oldSampler", 1);
             if (mix && mix->old) {
-                m_cornerShader->setUniform("oldMatrix", mix->old->matrix(KWin::NormalizedCoordinates));
+                uni(m_cornerShader.get(), "oldMatrix", mix->old->matrix(KWin::NormalizedCoordinates));
             }
-            m_cornerShader->setUniform("mixEnabled", mix && mix->old ? 1.0f : 0.0f);
-            m_cornerShader->setUniform("mixProgress", mix ? float(mix->progress) : 1.0f);
+            uni(m_cornerShader.get(), "mixEnabled", mix && mix->old ? 1.0f : 0.0f);
+            uni(m_cornerShader.get(), "mixProgress", mix ? float(mix->progress) : 1.0f);
         }
         KWin::ShaderManager::instance()->popShader();
     } else {
@@ -2720,10 +2743,10 @@ void Effect::drawTabIndicator(const KWin::RenderTarget &renderTarget, const KWin
     KWin::ShaderManager::instance()->pushShader(m_ringShader.get());
     setOutputColorspace(m_ringShader.get(), renderTarget);
     m_ringShader->setUniform(KWin::GLShader::Mat4Uniform::ModelViewProjectionMatrix, logicalProjection(viewport));
-    m_ringShader->setUniform("bands", QVector2D(0, 0));
-    m_ringShader->setUniform("layers", QVector3D(0, 0, 1));
-    m_ringShader->setUniform("pixel", float(1.0 / viewport.scale()));
-    m_ringShader->setUniform("alpha", float(opacity));
+    uni(m_ringShader.get(), "bands", QVector2D(0, 0));
+    uni(m_ringShader.get(), "layers", QVector3D(0, 0, 1));
+    uni(m_ringShader.get(), "pixel", float(1.0 / viewport.scale()));
+    uni(m_ringShader.get(), "alpha", float(opacity));
     for (int i = 0; i < count; ++i) {
         const QRectF rect = rects[i];
         KWin::EffectWindow *tabWindow = KWin::effects->findWindow(group.windows[i]);
@@ -2750,8 +2773,8 @@ void Effect::drawTabIndicator(const KWin::RenderTarget &renderTarget, const KWin
         }
         const double reduction = std::min(1.0, std::min(std::min(rect.width() / std::max(tl + tr, 1e-6), rect.width() / std::max(bl + br, 1e-6)),
                                                         std::min(rect.height() / std::max(tl + bl, 1e-6), rect.height() / std::max(tr + br, 1e-6))));
-        m_ringShader->setUniform("rect", QVector4D(rect.x(), rect.y(), rect.width(), rect.height()));
-        m_ringShader->setUniform("radii", QVector4D(tl * reduction, tr * reduction, br * reduction, bl * reduction));
+        uni(m_ringShader.get(), "rect", QVector4D(rect.x(), rect.y(), rect.width(), rect.height()));
+        uni(m_ringShader.get(), "radii", QVector4D(tl * reduction, tr * reduction, br * reduction, bl * reduction));
         setGradient(m_ringShader.get(), 2, g, g.viewRelative ? viewArea : QRectF(frame.x(), frame.y(), frame.width(), frame.height()));
         std::vector<QVector2D> vertices;
         appendQuads(vertices, viewport, deviceRegion, KWin::RectF(rect).adjusted(-1, -1, 1, 1));
@@ -2915,12 +2938,12 @@ void Effect::fillRounded(const KWin::RenderTarget &renderTarget, const KWin::Ren
     KWin::ShaderManager::instance()->pushShader(m_ringShader.get());
     setOutputColorspace(m_ringShader.get(), renderTarget);
     m_ringShader->setUniform(KWin::GLShader::Mat4Uniform::ModelViewProjectionMatrix, logicalProjection(viewport));
-    m_ringShader->setUniform("bands", QVector2D(0, 0));
-    m_ringShader->setUniform("layers", QVector3D(0, 0, 1));
-    m_ringShader->setUniform("pixel", float(1.0 / viewport.scale()));
-    m_ringShader->setUniform("alpha", float(opacity));
-    m_ringShader->setUniform("rect", QVector4D(rect.x(), rect.y(), rect.width(), rect.height()));
-    m_ringShader->setUniform("radii", radii);
+    uni(m_ringShader.get(), "bands", QVector2D(0, 0));
+    uni(m_ringShader.get(), "layers", QVector3D(0, 0, 1));
+    uni(m_ringShader.get(), "pixel", float(1.0 / viewport.scale()));
+    uni(m_ringShader.get(), "alpha", float(opacity));
+    uni(m_ringShader.get(), "rect", QVector4D(rect.x(), rect.y(), rect.width(), rect.height()));
+    uni(m_ringShader.get(), "radii", radii);
     setGradient(m_ringShader.get(), 2, g, rect);
     std::vector<QVector2D> vertices;
     appendQuads(vertices, viewport, deviceRegion, KWin::RectF(rect).adjusted(-1, -1, 1, 1));
@@ -3308,12 +3331,12 @@ void Effect::drawRing(const KWin::RenderTarget &renderTarget, const KWin::Render
     KWin::ShaderManager::instance()->pushShader(m_ringShader.get());
     setOutputColorspace(m_ringShader.get(), renderTarget);
     m_ringShader->setUniform(KWin::GLShader::Mat4Uniform::ModelViewProjectionMatrix, logicalProjection(viewport));
-    m_ringShader->setUniform("rect", QVector4D(frame.x(), frame.y(), frame.width(), frame.height()));
-    m_ringShader->setUniform("radii", QVector4D(radius, radius, radius, radius));
-    m_ringShader->setUniform("bands", QVector2D(borderWidth, ringWidth));
-    m_ringShader->setUniform("layers", fill ? QVector3D(0, 0, 1) : QVector3D(border ? 1 : 0, ring ? 1 : 0, 0));
-    m_ringShader->setUniform("pixel", float(1.0 / viewport.scale()));
-    m_ringShader->setUniform("alpha", float(opacity));
+    uni(m_ringShader.get(), "rect", QVector4D(frame.x(), frame.y(), frame.width(), frame.height()));
+    uni(m_ringShader.get(), "radii", QVector4D(radius, radius, radius, radius));
+    uni(m_ringShader.get(), "bands", QVector2D(borderWidth, ringWidth));
+    uni(m_ringShader.get(), "layers", fill ? QVector3D(0, 0, 1) : QVector3D(border ? 1 : 0, ring ? 1 : 0, 0));
+    uni(m_ringShader.get(), "pixel", float(1.0 / viewport.scale()));
+    uni(m_ringShader.get(), "alpha", float(opacity));
     if (fill) {
         const Gradient &g = border ? look.border.colors[urgent ? 2 : (active ? 0 : 1)] : look.ring.colors[urgent ? 2 : 0];
         const int outer = border ? borderWidth : ringWidth;
@@ -3334,7 +3357,19 @@ void Effect::drawRing(const KWin::RenderTarget &renderTarget, const KWin::Render
         qCDebug(KIRI_PAINT).noquote() << "RING region" << r.x() << r.y() << r.width() << r.height() << "frame" << frame.x() << frame.y() << frame.width() << frame.height()
                                       << "expanded" << w->expandedGeometry().x() << w->expandedGeometry().y() << w->expandedGeometry().width() << w->expandedGeometry().height();
     }
-    appendQuads(vertices, viewport, deviceRegion, bounds);
+    // a border or a ring is only around the window: leave the inside out, like the shadow does (the fill covers all of it)
+    const double inset = std::ceil(radius) + 1;
+    const QRectF inner = frameF.adjusted(inset, inset, -inset, -inset);
+    const QRectF boundsF(bounds.x(), bounds.y(), bounds.width(), bounds.height());
+    const QRectF i = inner.intersected(boundsF);
+    if (fill || inner.width() <= 0 || inner.height() <= 0 || i.isEmpty()) {
+        appendQuads(vertices, viewport, deviceRegion, bounds);
+    } else {
+        appendQuads(vertices, viewport, deviceRegion, KWin::RectF(boundsF.left(), boundsF.top(), boundsF.width(), i.top() - boundsF.top()));
+        appendQuads(vertices, viewport, deviceRegion, KWin::RectF(boundsF.left(), i.bottom(), boundsF.width(), boundsF.bottom() - i.bottom()));
+        appendQuads(vertices, viewport, deviceRegion, KWin::RectF(boundsF.left(), i.top(), i.left() - boundsF.left(), i.height()));
+        appendQuads(vertices, viewport, deviceRegion, KWin::RectF(i.right(), i.top(), boundsF.right() - i.right(), i.height()));
+    }
     renderBlended(vertices);
     KWin::ShaderManager::instance()->popShader();
 }
@@ -3378,14 +3413,14 @@ void Effect::drawShadow(const KWin::RenderTarget &renderTarget, const KWin::Rend
     KWin::ShaderManager::instance()->pushShader(m_shadowShader.get());
     setOutputColorspace(m_shadowShader.get(), renderTarget);
     m_shadowShader->setUniform(KWin::GLShader::Mat4Uniform::ModelViewProjectionMatrix, logicalProjection(viewport));
-    m_shadowShader->setUniform("box", QVector4D(box.x(), box.y(), box.width(), box.height()));
-    m_shadowShader->setUniform("boxRadius", float(boxRadius));
-    m_shadowShader->setUniform("sigma", float(sigma));
-    m_shadowShader->setUniform("window", QVector4D(frame.x(), frame.y(), frame.width(), frame.height()));
-    m_shadowShader->setUniform("windowRadii", QVector4D(radius, radius, radius, radius));
-    m_shadowShader->setUniform("cutout", sh.drawBehindWindow ? 0.0f : 1.0f);
-    m_shadowShader->setUniform("color", QVector4D(color.redF() * alpha, color.greenF() * alpha, color.blueF() * alpha, alpha));
-    m_shadowShader->setUniform("pixel", float(1.0 / scale));
+    uni(m_shadowShader.get(), "box", QVector4D(box.x(), box.y(), box.width(), box.height()));
+    uni(m_shadowShader.get(), "boxRadius", float(boxRadius));
+    uni(m_shadowShader.get(), "sigma", float(sigma));
+    uni(m_shadowShader.get(), "window", QVector4D(frame.x(), frame.y(), frame.width(), frame.height()));
+    uni(m_shadowShader.get(), "windowRadii", QVector4D(radius, radius, radius, radius));
+    uni(m_shadowShader.get(), "cutout", sh.drawBehindWindow ? 0.0f : 1.0f);
+    uni(m_shadowShader.get(), "color", QVector4D(color.redF() * alpha, color.greenF() * alpha, color.blueF() * alpha, alpha));
+    uni(m_shadowShader.get(), "pixel", float(1.0 / scale));
 
     std::vector<QVector2D> vertices;
     if (sh.drawBehindWindow) {

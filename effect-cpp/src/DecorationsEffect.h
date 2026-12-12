@@ -284,6 +284,8 @@ private:
     void drawShadow(const KWin::RenderTarget &renderTarget, const KWin::RenderViewport &viewport, KWin::EffectWindow *w, const KWin::RectF &frame, const KWin::Region &deviceRegion, double opacity);
     void drawBackdrop(const KWin::RenderTarget &renderTarget, const KWin::RenderViewport &viewport, KWin::EffectWindow *w, const KWin::RectF &painted, const KWin::Region &deviceRegion, double opacity);
     void setGradient(KWin::GLShader *shader, int layer, const Gradient &gradient, const QRectF &area) const;
+    template<class T> void uni(KWin::GLShader *shader, const char *name, const T &value) const;
+    mutable QHash<const char *, int> m_ringLocations, m_shadowLocations, m_cornerLocations; // uniform locations, see uni()
     void clickOnTab(const QPointF &pos);
     void fillRect(const KWin::RenderTarget &renderTarget, const KWin::RenderViewport &viewport, const KWin::RectF &rect, const QColor &color, const KWin::Region &deviceRegion, double opacity);
     void drawRing(const KWin::RenderTarget &renderTarget, const KWin::RenderViewport &viewport, KWin::EffectWindow *w, const KWin::RectF &frame, const KWin::Region &deviceRegion, double opacity, bool fill = false);
@@ -294,6 +296,7 @@ private:
     bool m_haveConfig = false;
     QVariantMap m_kwinrcMap;         // [Script-kiri] as loadSettings last read it
     bool m_kwinrcEnabled = false;    // [Plugins] kiriEnabled, likewise
+    bool m_blurLoaded = false;       // a blur effect is loaded, asked once per frame
     QVariantMap m_overrides;
     bool m_anyBaba = false;
     QHash<QUuid, Look> m_looks;
