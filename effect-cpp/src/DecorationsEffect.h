@@ -253,6 +253,7 @@ private:
     QHash<QUuid, QRectF> m_lastRing;
     int m_generation = KiriDBus::newGeneration();
     void loadSettings();
+    void applySettings();
     Settings parseSettings(const QVariantMap &map, bool kiriEnabled) const;
     Look parseLook(const QVariantMap &map) const;
     void applyOverride(Look &look, const QVariantMap &rule) const;
@@ -291,6 +292,8 @@ private:
     double m_reach = 12;
     QVariantMap m_config;
     bool m_haveConfig = false;
+    QVariantMap m_kwinrcMap;         // [Script-kiri] as loadSettings last read it
+    bool m_kwinrcEnabled = false;    // [Plugins] kiriEnabled, likewise
     QVariantMap m_overrides;
     bool m_anyBaba = false;
     QHash<QUuid, Look> m_looks;

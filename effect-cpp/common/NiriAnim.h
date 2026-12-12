@@ -482,20 +482,9 @@ struct Config
     Config() { rebuild(); }
 };
 
-// Set by AnimConfig.h (not in a plain test build): looks whether kwinrc changed since the last load and reloads when it did,
-// so that no effect can read stale settings, whichever way (reconfigure, kconfig watcher, a settings page) the change arrives.
-inline void (*&refreshHook())()
-{
-    static void (*hook)() = nullptr;
-    return hook;
-}
-
 inline Config &config()
 {
     static Config c;
-    if (refreshHook()) {
-        refreshHook()();
-    }
     return c;
 }
 

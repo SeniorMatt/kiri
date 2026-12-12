@@ -15,12 +15,13 @@
 #include <KSharedConfig>
 
 #include <QFileInfo>
+#include <QFileSystemWatcher>
 #include <QObject>
 #include <QStandardPaths>
+#include <QTimer>
 #include <effect/effecthandler.h>
 
 #include <algorithm>
-#include <chrono>
 #include <functional>
 #include <vector>
 
@@ -41,7 +42,7 @@ inline void loadNow()
 {
     auto file = KSharedConfig::openConfig(QStringLiteral("kwinrc"));
     file->reparseConfiguration();
-    SettingsBackup::sync();
+    SettingsBackup::syncLater(); // off the compositor thread: it can write (and fsync) a file
     const KConfigGroup g = file->group(QStringLiteral("Script-kiri"));
     static const Config defaults;
     Config &c = config();
@@ -83,7 +84,6 @@ struct Reloads
     };
     std::vector<Listener> listeners;
     qint64 stamp = -1;
-    std::chrono::steady_clock::time_point lastCheck;
     bool busy = false;
 };
 inline Reloads &reloads()
@@ -110,11 +110,9 @@ inline void reload()
     if (r.busy) {
         return;
     }
-    refreshHook() = &refresh; // from the first load on, config() notices changes of kwinrc by itself
     r.busy = true;
     detail::loadNow();
     r.stamp = detail::kwinrcStamp();
-    r.lastCheck = std::chrono::steady_clock::now();
     const auto listeners = r.listeners;
     for (const auto &l : listeners) {
         l.run();
@@ -122,21 +120,46 @@ inline void reload()
     r.busy = false;
 }
 
-// reloads when kwinrc changed since the last load (checked at most every 40 ms); config() and timeFactor() call it
+// reloads when kwinrc changed since the last load; run by the timer of startPolling(), never from the paint path
 inline void refresh()
 {
     detail::Reloads &r = detail::reloads();
     if (r.busy) {
         return;
     }
-    const auto now = std::chrono::steady_clock::now();
-    if (r.stamp >= 0 && now - r.lastCheck < std::chrono::milliseconds(40)) {
-        return;
-    }
-    r.lastCheck = now;
     if (r.stamp < 0 || detail::kwinrcStamp() != r.stamp) {
         reload();
     }
+}
+
+// The safety net for a change of kwinrc that no notification and no reconfigure announced (kwriteconfig6, an editor): an
+// inotify watch on the file and its folder (KConfig replaces the file, so the watch on the file itself is made again each time),
+// with a stat of the file 20 ms after the last event, plus one stat every 2 s in case an event is missed. All from the event
+// loop; config() itself does no file access, it is called many times per window per frame. The objects belong to `parent`.
+inline void startPolling(QObject *parent)
+{
+    const QString file = QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + QStringLiteral("/kwinrc");
+    auto *watcher = new QFileSystemWatcher(parent);
+    auto *later = new QTimer(parent);
+    later->setSingleShot(true);
+    later->setInterval(20);
+    QObject::connect(later, &QTimer::timeout, later, [watcher, file] {
+        if (!watcher->files().contains(file) && QFileInfo::exists(file)) {
+            watcher->addPath(file);
+        }
+        refresh();
+    });
+    auto changed = [later] { later->start(); };
+    QObject::connect(watcher, &QFileSystemWatcher::fileChanged, later, changed);
+    QObject::connect(watcher, &QFileSystemWatcher::directoryChanged, later, changed);
+    watcher->addPath(QFileInfo(file).absolutePath());
+    if (QFileInfo::exists(file)) {
+        watcher->addPath(file);
+    }
+    auto *slow = new QTimer(parent);
+    slow->setInterval(2000);
+    QObject::connect(slow, &QTimer::timeout, slow, [] { refresh(); });
+    slow->start();
 }
 
 // Loads the settings now and again whenever they change (by a kconfig notification, a reconfigure, or kwinrc changing on disk);
@@ -152,6 +175,7 @@ inline KConfigWatcher::Ptr watch(QObject *parent, std::function<void()> changed 
         });
     }
     reload();
+    startPolling(parent);
     KConfigWatcher::Ptr watcher = KConfigWatcher::create(KSharedConfig::openConfig(QStringLiteral("kwinrc")));
     QObject::connect(watcher.data(), &KConfigWatcher::configChanged, parent, [](const KConfigGroup &group) {
         if (group.name() == QLatin1String("Script-kiri")) {

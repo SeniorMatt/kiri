@@ -775,6 +775,7 @@ Effect::Effect()
     if (!KiriDBus::registerObject(QStringLiteral("/KiriDecorations"), this)) {
         qCWarning(KIRI_DECO) << "could not register the debug D-Bus object";
     }
+    NiriAnim::startPolling(this); // animation settings of a kwinrc change that nobody announced (not from the paint path)
     m_watcher = KConfigWatcher::create(KSharedConfig::openConfig(QStringLiteral("kwinrc")));
     connect(m_watcher.data(), &KConfigWatcher::configChanged, this, [this](const KConfigGroup &group) {
         if (group.name() == QLatin1String("Script-kiri") || group.name() == QLatin1String("Plugins")) {
@@ -1405,12 +1406,26 @@ void Effect::loadSettings()
     NiriAnim::reload();
     auto config = KSharedConfig::openConfig(QStringLiteral("kwinrc"));
     config->reparseConfiguration();
-    const bool enabled = config->group(QStringLiteral("Plugins")).readEntry("kiriEnabled", false);
-    QVariantMap map = m_config;
-    if (!m_haveConfig) {
+    m_kwinrcEnabled = config->group(QStringLiteral("Plugins")).readEntry("kiriEnabled", false);
+    m_kwinrcMap.clear();
+    {
         const KConfigGroup kiri = config->group(QStringLiteral("Script-kiri"));
         for (const QString &key : kiri.keyList()) {
-            map.insert(key, kiri.readEntry(key, QString()));
+            m_kwinrcMap.insert(key, kiri.readEntry(key, QString()));
+        }
+    }
+    applySettings();
+}
+
+// Builds the settings and the per-window looks from what loadSettings read from kwinrc (or the script pushed with setConfig) and
+// the rules in m_overrides. The D-Bus setters that change only those call this, not loadSettings: kwinrc is not parsed again.
+void Effect::applySettings()
+{
+    const bool enabled = m_kwinrcEnabled;
+    QVariantMap map = m_config;
+    if (!m_haveConfig) {
+        for (auto it = m_kwinrcMap.cbegin(); it != m_kwinrcMap.cend(); ++it) {
+            map.insert(it.key(), it.value());
         }
     }
     const QString oldBinds = m_settings.pointerBinds;
@@ -1446,7 +1461,7 @@ void Effect::setConfig(const QString &json)
     }
     m_config = doc.object().toVariantMap();
     m_haveConfig = true;
-    loadSettings();
+    applySettings();
     KWin::effects->addRepaintFull();
 }
 
@@ -1454,7 +1469,7 @@ void Effect::setWindowDecorations(const QString &json)
 {
     const QJsonDocument doc = QJsonDocument::fromJson(json.toUtf8());
     m_overrides = doc.isObject() ? doc.object().toVariantMap() : QVariantMap();
-    loadSettings();
+    applySettings();
     KWin::effects->addRepaintFull();
 }
 

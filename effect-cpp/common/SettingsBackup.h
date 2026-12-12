@@ -13,6 +13,7 @@
 
 #include <QFile>
 #include <QStandardPaths>
+#include <QThreadPool>
 
 namespace SettingsBackup
 {
@@ -23,11 +24,9 @@ inline QString path()
 }
 
 // copies the group to the backup when it has keys and differs from the backup
-inline void sync()
+inline void syncFrom(const KConfig &rc)
 {
-    auto rc = KSharedConfig::openConfig(QStringLiteral("kwinrc"));
-    rc->reparseConfiguration();
-    const QMap<QString, QString> now = rc->group(QStringLiteral("Script-kiri")).entryMap();
+    const QMap<QString, QString> now = rc.group(QStringLiteral("Script-kiri")).entryMap();
     if (now.isEmpty()) {
         return;
     }
@@ -41,6 +40,23 @@ inline void sync()
         out.writeEntry(it.key(), it.value());
     }
     backup.sync();
+}
+
+inline void sync()
+{
+    auto rc = KSharedConfig::openConfig(QStringLiteral("kwinrc"));
+    rc->reparseConfiguration();
+    syncFrom(*rc);
+}
+
+// the same on a worker thread, from a config object of its own (the shared one belongs to the compositor thread): for the
+// effects, whose reloads run while the compositor paints. The pool is one thread per plugin and waits for its job when the
+// plugin unloads.
+inline void syncLater()
+{
+    static QThreadPool pool;
+    pool.setMaxThreadCount(1);
+    pool.start([] { syncFrom(KConfig(QStringLiteral("kwinrc"), KConfig::SimpleConfig)); });
 }
 
 inline void clear()
