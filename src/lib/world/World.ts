@@ -215,19 +215,20 @@ class World {
             }
         }
 
+        const tabs = resolveTabIndicator(config);
         const layout: LayoutConfig = {
             gapsInnerHorizontal: config.gapsInnerHorizontal,
             gapsInnerVertical: config.gapsInnerVertical,
             offScreenOpacity: config.offScreenOpacity / 100.0,
             tabbedColumnsByDefault: config.tabbedColumnsByDefault,
             tabIndicatorEnabled: config.tabIndicatorEnabled,
-            tabIndicatorWidth: config.tabIndicatorWidth,
-            tabIndicatorGap: config.tabIndicatorGap,
-            tabIndicatorLength: config.tabIndicatorLength,
-            tabIndicatorPosition: config.tabIndicatorPosition,
+            tabIndicatorWidth: tabs.tabIndicatorWidth,
+            tabIndicatorGap: tabs.tabIndicatorGap,
+            tabIndicatorLength: tabs.tabIndicatorLength,
+            tabIndicatorPosition: tabs.tabIndicatorPosition,
             tabIndicatorHideWhenSingleTab: config.tabIndicatorHideWhenSingleTab,
-            tabIndicatorPlaceWithinColumn: config.tabIndicatorPlaceWithinColumn,
-            tabIndicatorGapsBetweenTabs: config.tabIndicatorGapsBetweenTabs,
+            tabIndicatorPlaceWithinColumn: tabs.tabIndicatorPlaceWithinColumn,
+            tabIndicatorGapsBetweenTabs: tabs.tabIndicatorGapsBetweenTabs,
             resizeNeighborColumn: config.resizeNeighborColumn,
             reMaximize: config.reMaximize,
             tileMaximized: config.tileMaximized,

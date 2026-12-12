@@ -919,7 +919,7 @@ inline Schema layoutSchema(QWidget *anyWidgetOfThePage)
     static const QRegularExpression keys(QStringLiteral(
         "^(gapsInnerHorizontal|gapsInnerVertical|gapsOuter(Top|Bottom|Left|Right)|presetWidths|presetHeights|defaultColumnWidth|"
         "scrolling(Lazy|Centered|Grouped|OnOverflow)|alwaysCenterSingleColumn|maximizeSingleColumn|tabbedColumnsByDefault|"
-        "tabIndicator.*|focusRing.*|border.*|shadow.*|backgroundColor|fullscreenBackdropColor)$"));
+        "tabIndicator(?!Style|Bar|Title).*|focusRing.*|border.*|shadow.*|backgroundColor|fullscreenBackdropColor)$"));
     QWidget *page = anyWidgetOfThePage;
     while (page && page->parentWidget()) {
         page = page->parentWidget();

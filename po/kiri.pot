@@ -17,12 +17,12 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=INTEGER; plural=EXPRESSION;\n"
 
-#: JsonEditCommon.h:433 JsonEditCommon.h:616
-#: effect-cpp/config/JsonEditCommon.h:401
+#: JsonEditCommon.h:428 JsonEditCommon.h:611
+#: effect-cpp/config/JsonEditCommon.h:396
 msgid "Remove"
 msgstr ""
 
-#: KiriConfig.cpp:429 effect-cpp/config/KiriConfig.cpp:395
+#: KiriConfig.cpp:444 effect-cpp/config/KiriConfig.cpp:410
 msgid "Error loading the settings page: %1"
 msgstr ""
 
@@ -210,59 +210,59 @@ msgstr ""
 msgid "On release: the action runs when you let go past the threshold. At the threshold: it runs as soon as the travel passes it. Every: it runs again for every this many units of travel."
 msgstr ""
 
-#: effect-cpp/config/JsonEditCommon.h:370
+#: effect-cpp/config/JsonEditCommon.h:365
 msgid "(everything is set)"
 msgstr ""
 
-#: effect-cpp/config/JsonEditCommon.h:396
+#: effect-cpp/config/JsonEditCommon.h:391
 msgid "kept: %1 = %2"
 msgstr ""
 
-#: effect-cpp/config/JsonEditCommon.h:398
+#: effect-cpp/config/JsonEditCommon.h:393
 msgid "Kiri does not edit this value here; it stays as it is"
 msgstr ""
 
-#: effect-cpp/config/JsonEditCommon.h:481
+#: effect-cpp/config/JsonEditCommon.h:476
 msgid "no"
 msgstr ""
 
-#: effect-cpp/config/JsonEditCommon.h:481
+#: effect-cpp/config/JsonEditCommon.h:476
 msgid "yes"
 msgstr ""
 
-#: effect-cpp/config/JsonEditCommon.h:526
+#: effect-cpp/config/JsonEditCommon.h:521
 msgid "Pick a color"
 msgstr ""
 
-#: effect-cpp/config/JsonEditCommon.h:571
+#: effect-cpp/config/JsonEditCommon.h:566
 msgid "Add"
 msgstr ""
 
-#: effect-cpp/config/JsonEditCommon.h:606
+#: effect-cpp/config/JsonEditCommon.h:601
 msgid "Show or hide the details"
 msgstr ""
 
-#: effect-cpp/config/JsonEditCommon.h:615
+#: effect-cpp/config/JsonEditCommon.h:610
 msgid "Duplicate"
 msgstr ""
 
-#: effect-cpp/config/JsonEditCommon.h:688
+#: effect-cpp/config/JsonEditCommon.h:683
 msgid "The saved text is not valid here, so it cannot be shown as cards. It is kept as it is, shown below. Starting over clears it."
 msgstr ""
 
-#: effect-cpp/config/JsonEditCommon.h:696
+#: effect-cpp/config/JsonEditCommon.h:691
 msgid "Start over (clears it)"
 msgstr ""
 
-#: effect-cpp/config/JsonEditCommon.h:750
+#: effect-cpp/config/JsonEditCommon.h:745
 msgid "kept: "
 msgstr ""
 
-#: effect-cpp/config/KiriConfig.cpp:371
+#: effect-cpp/config/KiriConfig.cpp:386
 msgid "Could not locate the Kiri package"
 msgstr ""
 
-#: effect-cpp/config/KiriConfig.cpp:378
+#: effect-cpp/config/KiriConfig.cpp:393
 msgid ""
 "Could not read %1\n"
 "\n"
@@ -270,134 +270,134 @@ msgid ""
 "Install kiri_<version>.tar.gz from https://github.com/SeniorMatt/kiri/releases with ./install.sh."
 msgstr ""
 
-#: effect-cpp/config/KiriConfig.cpp:923
+#: effect-cpp/config/KiriConfig.cpp:938
 msgid "No shortcut matches"
 msgstr ""
 
-#: effect-cpp/config/KiriConfig.cpp:925
+#: effect-cpp/config/KiriConfig.cpp:940
 msgid "%1 more matches, type more to narrow them down"
 msgstr ""
 
-#: effect-cpp/config/KiriConfig.cpp:1108
+#: effect-cpp/config/KiriConfig.cpp:1123
 msgid "Programs with a shortcut in System Settings. The hotkey overlay lists the ones with a Meta key as \"Spawn <name>\"; tick or untick one to change that."
 msgstr ""
 
-#: effect-cpp/config/KiriConfig.cpp:1113
+#: effect-cpp/config/KiriConfig.cpp:1128
 msgid "Program"
 msgstr ""
 
-#: effect-cpp/config/KiriConfig.cpp:1138
+#: effect-cpp/config/KiriConfig.cpp:1153
 msgid "Programs"
 msgstr ""
 
-#: effect-cpp/config/KiriConfig.cpp:1208
+#: effect-cpp/config/KiriConfig.cpp:1223
 msgid "Windows of these classes are never tiled."
 msgstr ""
 
-#: effect-cpp/config/KiriConfig.cpp:1211
+#: effect-cpp/config/KiriConfig.cpp:1226
 msgid "Windows of these classes are always tiled."
 msgstr ""
 
-#: effect-cpp/config/KiriConfig.cpp:1215
+#: effect-cpp/config/KiriConfig.cpp:1230
 msgid "Desktops that always exist, at the top, in this order."
 msgstr ""
 
-#: effect-cpp/config/KiriConfig.cpp:1218
+#: effect-cpp/config/KiriConfig.cpp:1233
 msgid "The first name is what \"Desktop: focus named 1\" goes to, the second is for 2, and so on."
 msgstr ""
 
-#: effect-cpp/config/KiriConfig.cpp:1294
+#: effect-cpp/config/KiriConfig.cpp:1309
 msgid "Import niri config..."
 msgstr ""
 
-#: effect-cpp/config/KiriConfig.cpp:1295
+#: effect-cpp/config/KiriConfig.cpp:1310
 msgid "Convert a niri config.kdl into this dialog's settings, shortcuts and window rules, once. Nothing is saved until you press Apply. Things Kiri has no use for are listed afterwards."
 msgstr ""
 
-#: effect-cpp/config/KiriConfig.cpp:1330
+#: effect-cpp/config/KiriConfig.cpp:1345
 msgid "The converter niri2kiri was not found. It is installed by Kiri's install.sh (as ~/.local/bin/niri2kiri); run ./install.sh again from the release, or copy tools/niri2kiri.py to ~/.local/bin/niri2kiri."
 msgstr ""
 
-#: effect-cpp/config/KiriConfig.cpp:1338
+#: effect-cpp/config/KiriConfig.cpp:1353
 msgid "Import the config pasted in the box below (Yes), or choose a file (No)?"
 msgstr ""
 
-#: effect-cpp/config/KiriConfig.cpp:1347
+#: effect-cpp/config/KiriConfig.cpp:1362
 msgid "Choose a niri config"
 msgstr ""
 
-#: effect-cpp/config/KiriConfig.cpp:1348
+#: effect-cpp/config/KiriConfig.cpp:1363
 msgid "niri config (*.kdl);;All files (*)"
 msgstr ""
 
-#: effect-cpp/config/KiriConfig.cpp:1356
+#: effect-cpp/config/KiriConfig.cpp:1371
 msgid ""
 "niri2kiri failed:\n"
 "%1"
 msgstr ""
 
-#: effect-cpp/config/KiriConfig.cpp:1362
+#: effect-cpp/config/KiriConfig.cpp:1377
 msgid "niri2kiri printed something unexpected (%1)."
 msgstr ""
 
-#: effect-cpp/config/KiriConfig.cpp:1439
+#: effect-cpp/config/KiriConfig.cpp:1454
 msgid "Filled in %1 settings and %2 shortcut keys in this dialog (%3 of them already had that value). Press Apply to save them."
 msgstr ""
 
-#: effect-cpp/config/KiriConfig.cpp:1442
+#: effect-cpp/config/KiriConfig.cpp:1457
 msgid ""
 "\n"
 "\n"
 "%1 binds that start programs were not imported. To turn them into Plasma shortcuts, run: niri2kiri --apply <your config.kdl>"
 msgstr ""
 
-#: effect-cpp/config/KiriConfig.cpp:1444
+#: effect-cpp/config/KiriConfig.cpp:1459
 msgid ""
 "\n"
 "\n"
 "Skipped: %1 things Kiri has no use for (details below)."
 msgstr ""
 
-#: effect-cpp/config/KiriConfig.cpp:1445
+#: effect-cpp/config/KiriConfig.cpp:1460
 msgid ""
 "\n"
 "\n"
 "\"Use this niri config\" was switched off, so the pasted text no longer overrides your settings."
 msgstr ""
 
-#: effect-cpp/config/KiriConfig.cpp:1449
+#: effect-cpp/config/KiriConfig.cpp:1464
 msgid "%1: no setting on this page"
 msgstr ""
 
-#: effect-cpp/config/KiriConfig.cpp:1473
+#: effect-cpp/config/KiriConfig.cpp:1488
 msgid "focus=false only for numbers up to %1"
 msgstr ""
 
-#: effect-cpp/config/KiriConfig.cpp:1477
+#: effect-cpp/config/KiriConfig.cpp:1492
 msgid "more than %1 different sizes"
 msgstr ""
 
-#: effect-cpp/config/KiriConfig.cpp:1607
+#: effect-cpp/config/KiriConfig.cpp:1622
 msgid "The key System Settings has for this action"
 msgstr ""
 
-#: effect-cpp/config/KiriConfig.cpp:1717
+#: effect-cpp/config/KiriConfig.cpp:1732
 msgid "%1 is also %2"
 msgstr ""
 
-#: effect-cpp/config/KiriConfig.cpp:1733
+#: effect-cpp/config/KiriConfig.cpp:1748
 msgid "Both actions use this key; only one of them gets it. Change one of them in System Settings > Shortcuts."
 msgstr ""
 
-#: effect-cpp/config/KiriConfig.cpp:1825
+#: effect-cpp/config/KiriConfig.cpp:1840
 msgid "Reset page"
 msgstr ""
 
-#: effect-cpp/config/KiriConfig.cpp:1826
+#: effect-cpp/config/KiriConfig.cpp:1841
 msgid "Reset every setting on this page to its default"
 msgstr ""
 
-#: effect-cpp/config/KiriConfig.cpp:1852
+#: effect-cpp/config/KiriConfig.cpp:1867
 msgid "Reset to default"
 msgstr ""
 
@@ -997,11 +997,19 @@ msgid "A strip next to a tabbed column showing its windows"
 msgstr ""
 
 #: package/contents/ui/config.ui
+msgid "A thin strip beside the column, or a bar on top of it with a tab per window showing its icon and title: separate tiles in the tab indicator colors, or attached to the window like a browser's tabs, in the window's colors with the focus ring around bar and window. On the bar a click shows the window, a middle click closes it, the wheel switches tabs, and dragging a tab moves it along the bar or, dragged away, takes the window out of the column. The tab bar always sits inside the column, on top or on the left (Tab bar position), so position, length and placement below do not apply to it"
+msgstr ""
+
+#: package/contents/ui/config.ui
 msgid "Active color"
 msgstr ""
 
 #: package/contents/ui/config.ui
 msgid "Active gradient"
+msgstr ""
+
+#: package/contents/ui/config.ui
+msgid "Active title color"
 msgstr ""
 
 #: package/contents/ui/config.ui
@@ -1174,6 +1182,10 @@ msgstr ""
 
 #: package/contents/ui/config.ui
 msgid "Color shown around a full-screen window that does not fill the screen"
+msgstr ""
+
+#: package/contents/ui/config.ui
+msgid "Colors of the attached tab bar and the titles: the color scheme's window colors, or its header colors (the toolbars of KDE apps like Dolphin and Kate), so the active tab blends into their toolbar"
 msgstr ""
 
 #: package/contents/ui/config.ui
@@ -1573,7 +1585,15 @@ msgid "Gradient"
 msgstr ""
 
 #: package/contents/ui/config.ui
+msgid "Header"
+msgstr ""
+
+#: package/contents/ui/config.ui
 msgid "Height"
+msgstr ""
+
+#: package/contents/ui/config.ui
+msgid "Height of the tab bar, or its width on the left. Thickness is used by the thin strip only"
 msgstr ""
 
 #: package/contents/ui/config.ui
@@ -1710,6 +1730,10 @@ msgstr ""
 
 #: package/contents/ui/config.ui
 msgid "Inactive gradient"
+msgstr ""
+
+#: package/contents/ui/config.ui
+msgid "Inactive title color"
 msgstr ""
 
 #: package/contents/ui/config.ui
@@ -2349,7 +2373,7 @@ msgid "Ring color when the screen is not active"
 msgstr ""
 
 #: package/contents/ui/config.ui
-msgid "Rounding of each tab"
+msgid "Rounding of each tab. At 0 the tab bar is rounded like the windows"
 msgstr ""
 
 #: package/contents/ui/config.ui
@@ -2517,6 +2541,10 @@ msgid "Side of the column where the indicator is drawn"
 msgstr ""
 
 #: package/contents/ui/config.ui
+msgid "Side of the column where the tab bar sits. On the left the tabs share the column's height and their titles read upwards"
+msgstr ""
+
+#: package/contents/ui/config.ui
 msgid "Side width"
 msgstr ""
 
@@ -2577,6 +2605,10 @@ msgid "Step when making a window taller or shorter with the up/down resize keys"
 msgstr ""
 
 #: package/contents/ui/config.ui
+msgid "Style"
+msgstr ""
+
+#: package/contents/ui/config.ui
 msgid "Swap window left"
 msgstr ""
 
@@ -2618,6 +2650,26 @@ msgstr ""
 
 #: package/contents/ui/config.ui
 msgid "Switching to the desktop you are on goes back to the previous one (niri: workspace-auto-back-and-forth)"
+msgstr ""
+
+#: package/contents/ui/config.ui
+msgid "Tab bar attached to the window"
+msgstr ""
+
+#: package/contents/ui/config.ui
+msgid "Tab bar colors"
+msgstr ""
+
+#: package/contents/ui/config.ui
+msgid "Tab bar height"
+msgstr ""
+
+#: package/contents/ui/config.ui
+msgid "Tab bar position"
+msgstr ""
+
+#: package/contents/ui/config.ui
+msgid "Tab bar with titles"
 msgstr ""
 
 #: package/contents/ui/config.ui
@@ -2665,6 +2717,10 @@ msgid "Thickness of the ring"
 msgstr ""
 
 #: package/contents/ui/config.ui
+msgid "Thin strip"
+msgstr ""
+
+#: package/contents/ui/config.ui
 msgid "Three-finger swipe up/down changes the virtual desktop"
 msgstr ""
 
@@ -2694,6 +2750,14 @@ msgstr ""
 
 #: package/contents/ui/config.ui
 msgid "Time between further steps while the pointer stays at the edge"
+msgstr ""
+
+#: package/contents/ui/config.ui
+msgid "Title of the shown window on the tab bar. Empty uses Plasma's text color"
+msgstr ""
+
+#: package/contents/ui/config.ui
+msgid "Titles of the other windows on the tab bar. Empty uses Plasma's text color"
 msgstr ""
 
 #: package/contents/ui/config.ui
@@ -3073,17 +3137,17 @@ msgid "window's own width"
 msgstr ""
 
 #. i18n: a notification; the name in the text is the setting of the same name in Kiri's settings, translate it the same way
-#: package/contents/ui/main.qml:1172
+#: package/contents/ui/main.qml:1198
 msgid "Your Tiled Desktops regex is malformed, please review your Kiri configuration"
 msgstr ""
 
 #. i18n: a notification; the name in the text is the setting of the same name in Kiri's settings, translate it the same way
-#: package/contents/ui/main.qml:1183
+#: package/contents/ui/main.qml:1209
 msgid "Your Window Rules JSON is malformed, please review your Kiri configuration"
 msgstr ""
 
 #. i18n: a notification; the name in the text is the setting of the same name in Kiri's settings, translate it the same way
-#: package/contents/ui/main.qml:1194
+#: package/contents/ui/main.qml:1220
 msgid "Your preset widths are malformed, please review your Kiri configuration"
 msgstr ""
 
@@ -3881,111 +3945,111 @@ msgctxt "The ISO code of the language of this translation, two letters, keep it 
 msgid "en"
 msgstr ""
 
-#: tools/kiri-mode:1078
+#: tools/kiri-mode:1081
 msgid "Kiri mode"
 msgstr ""
 
-#: tools/kiri-mode:1114
+#: tools/kiri-mode:1117
 msgid "Plasma mode"
 msgstr ""
 
-#: tools/kiri-update:520
+#: tools/kiri-update:523
 msgid "Support"
 msgstr ""
 
-#: tools/kiri-update:522
+#: tools/kiri-update:525
 msgid "Later"
 msgstr ""
 
-#: tools/kiri-update:522
+#: tools/kiri-update:525
 msgid "Update"
 msgstr ""
 
-#: tools/kiri-update:528
+#: tools/kiri-update:531
 msgid "Run: kiri-update install"
 msgstr ""
 
-#: tools/kiri-update:588
+#: tools/kiri-update:591
 msgid "%1. Log: %2"
 msgstr ""
 
-#: tools/kiri-update:588
+#: tools/kiri-update:591
 msgid "Kiri update failed"
 msgstr ""
 
-#: tools/kiri-update:612
+#: tools/kiri-update:615
 msgid "Kiri %1 needs install.sh"
 msgstr ""
 
-#: tools/kiri-update:612
+#: tools/kiri-update:615
 msgid "Kiri %1 needs packages or a one-time cleanup that takes sudo. Run: cd %2 && ./install.sh"
 msgstr ""
 
-#: tools/kiri-update:619
+#: tools/kiri-update:622
 msgid "Kiri %1 is installed. Log out and in so KWin loads the new effects."
 msgstr ""
 
-#: tools/kiri-update:619
+#: tools/kiri-update:622
 msgid "Kiri updated"
 msgstr ""
 
-#: tools/kiri-update:637
+#: tools/kiri-update:640
 msgid "KWin %1 needs packages that take sudo. Run: %2"
 msgstr ""
 
-#: tools/kiri-update:637
+#: tools/kiri-update:640
 msgid "Kiri's effects need a rebuild"
 msgstr ""
 
-#: tools/kiri-update:642
+#: tools/kiri-update:645
 msgid "Kiri's effects were not rebuilt"
 msgstr ""
 
-#: tools/kiri-update:642
+#: tools/kiri-update:645
 msgid "Rebuilding for KWin %1 failed. Log: %2"
 msgstr ""
 
-#: tools/kiri-update:651
+#: tools/kiri-update:654
 msgid "Kiri's effects were rebuilt"
 msgstr ""
 
-#: tools/kiri-update:651
+#: tools/kiri-update:654
 msgid "Kiri's effects were rebuilt for KWin %1, log out and in"
 msgstr ""
 
-#: tools/kiri-update:666
+#: tools/kiri-update:669
 msgid "Its script is gone, so Kiri's effects, commands and updater are being removed too."
 msgstr ""
 
-#: tools/kiri-update:666
+#: tools/kiri-update:669
 msgid "Kiri was removed"
 msgstr ""
 
-#: tools/kiri-update:673
+#: tools/kiri-update:676
 msgid "Kiri could not be removed completely"
 msgstr ""
 
-#: tools/kiri-update:673
+#: tools/kiri-update:676
 msgid "Run the uninstaller yourself. Log: %1"
 msgstr ""
 
-#: tools/kiri-update:677
+#: tools/kiri-update:680
 msgid "Kiri was removed completely"
 msgstr ""
 
-#: tools/kiri-update:677
+#: tools/kiri-update:680
 msgid "Log out and in so KWin lets go of Kiri's effects."
 msgstr ""
 
-#: tools/kiri-update:698
+#: tools/kiri-update:701
 msgid "If you enjoyed using Kiri, consider supporting us! <3"
 msgstr ""
 
-#: tools/kiri-update:727
+#: tools/kiri-update:730
 msgid "Kiri %1 is out"
 msgstr ""
 
-#: tools/kiri-update:727
+#: tools/kiri-update:730
 msgid "You have Kiri %1. Update now?"
 msgstr ""
 

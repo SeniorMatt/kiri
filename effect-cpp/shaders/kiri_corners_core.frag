@@ -32,6 +32,7 @@ uniform vec4 opaqueRect;         // x, y, width, height of the area the client d
 uniform float windowOpacity;     // the window's own opacity in KWin, already in the texture
 uniform float hideShadow;        // 1: Kiri draws its own shadow, so the one in the texture (decoration's, client's) is dropped
 uniform float grow;              // device pixels the corner reaches past the frame's rounded edge, under an opaque border or ring drawn over it
+uniform vec2 square;             // 1: the left (x) or top (y) corners stay square: an attached tab bar there is rounded instead
 
 #ifdef HAS_POSITION0
 bool yInverted = true;
@@ -56,8 +57,9 @@ void main(void)
 
     // distance to the rounded frame, negative inside
     vec2 half_size = windowSize * 0.5;
-    vec2 d = abs(p - half_size) - (half_size - vec2(radius));
-    float dist = length(max(d, 0.0)) + min(max(d.x, d.y), 0.0) - radius;
+    float rad = (square.x > 0.5 && p.x < half_size.x) || (square.y > 0.5 && p.y < half_size.y) ? 0.0 : radius;
+    vec2 d = abs(p - half_size) - (half_size - vec2(rad));
+    float dist = length(max(d, 0.0)) + min(max(d.x, d.y), 0.0) - rad;
     bool inFrame = p.x >= 0.0 && p.y >= 0.0 && p.x < windowSize.x && p.y < windowSize.y;
 
     // what the client declared opaque is opaque, as in KWin's own painting: the alpha a client leaves in it (a GL window that
@@ -78,7 +80,7 @@ void main(void)
         // and its 1px outline, both drawn for the decoration's own small radius). niri has no outline, and its shadow
         // follows the corner radius. Paint what lies outside the shape as the shadow's profile a straight edge has at that
         // distance, taken past the outline, so the shadow wraps the rounded corner and the outline is gone.
-        vec2 c = clamp(p, vec2(radius), max(windowSize - vec2(radius), vec2(radius)));
+        vec2 c = clamp(p, vec2(rad), max(windowSize - vec2(rad), vec2(rad)));
         vec2 n = p - c;
         float len = length(n);
         n = len > 0.0001 ? n / len : vec2(0.0, -1.0);

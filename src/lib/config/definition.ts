@@ -311,6 +311,33 @@ const configDef = [
         default: false,
     },
     {
+        // "tabs": a tab bar with the icon and title of every window on top of the column, instead of the thin strip;
+        // "attached": the same bar as part of the window's frame, like a browser's tabs
+        name: "tabIndicatorStyle",
+        type: "Enum",
+        default: "indicator",
+        choices: ["indicator", "tabs", "attached"],
+    },
+    {
+        name: "tabIndicatorBarHeight",
+        type: "UInt",
+        default: 28,
+    },
+    {
+        // the tab bar's side of the column; on the left the titles read upwards
+        name: "tabIndicatorBarPosition",
+        type: "Enum",
+        default: "top",
+        choices: ["top", "left"],
+    },
+    {
+        // the colour scheme group the attached bar and the titles take: Window, or Header (KDE apps' toolbars)
+        name: "tabIndicatorBarColors",
+        type: "Enum",
+        default: "window",
+        choices: ["window", "header"],
+    },
+    {
         name: "tabIndicatorWidth",
         type: "UInt",
         default: 4,
@@ -358,6 +385,17 @@ const configDef = [
     },
     {
         name: "tabIndicatorInactiveColor",
+        type: "String",
+        default: "",
+    },
+    {
+        // the tab bar's titles; empty: Plasma's text colours
+        name: "tabIndicatorTitleActiveColor",
+        type: "String",
+        default: "",
+    },
+    {
+        name: "tabIndicatorTitleInactiveColor",
         type: "String",
         default: "",
     },
