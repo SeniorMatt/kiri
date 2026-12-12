@@ -41,6 +41,7 @@
 #include <cmath>
 #include <functional>
 
+#include "KiriColor.h"
 #include "ListEditorCommon.h"
 #include <memory>
 #include <vector>
@@ -243,17 +244,11 @@ struct Editor
 class ObjectRows;
 Editor makeEditor(const Field &f, const QJsonValue &v, const std::function<void()> &changed);
 
-// "#RRGGBBAA" (Kiri's form with alpha) or any QColor name to a color for the swatch
+// a colour value as the effects read it (KiriColor::parse) for the swatch; invalid when it does not parse
 inline QColor parseColor(const QString &text)
 {
-    static const QRegularExpression rrggbbaa(QStringLiteral("^#([0-9a-fA-F]{6})([0-9a-fA-F]{2})$"));
-    const auto m = rrggbbaa.match(text.trimmed());
-    if (m.hasMatch()) {
-        QColor c(QLatin1Char('#') + m.captured(1));
-        c.setAlpha(m.captured(2).toInt(nullptr, 16));
-        return c;
-    }
-    return QColor(text.trimmed());
+    [[maybe_unused]] static const bool paletteLoaded = (KiriColor::reload(), true);
+    return KiriColor::parseOr(text, QColor());
 }
 
 // a JSON object as rows: a key combo, the editor of its value type, a remove button. Keys outside the schema, and values

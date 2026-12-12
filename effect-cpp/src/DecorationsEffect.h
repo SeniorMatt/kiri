@@ -14,6 +14,7 @@
 
 #include <QAction>
 #include <QElapsedTimer>
+#include <QTimer>
 #include <QRegularExpression>
 #include <QStringList>
 #include <memory>
@@ -36,7 +37,7 @@
 
 #include "AnimConfig.h"
 #include "BlurMatch.h"
-#include "PlasmaAccent.h"
+#include "KiriColor.h"
 #include "KiriDBus.h"
 
 #include <memory>
@@ -233,7 +234,6 @@ private:
     QHash<QUuid, QRectF> m_lastRing;
     int m_generation = KiriDBus::newGeneration();
     void loadSettings();
-    void loadAccent();
     Settings parseSettings(const QVariantMap &map, bool kiriEnabled) const;
     Look parseLook(const QVariantMap &map) const;
     void applyOverride(Look &look, const QVariantMap &rule) const;
@@ -300,7 +300,7 @@ private:
     std::unique_ptr<KWin::GLShader> m_shadowShader;
     KConfigWatcher::Ptr m_watcher;
     KConfigWatcher::Ptr m_colorWatcher;
-    QColor m_accent;
+    QTimer m_colorReload;
     std::unique_ptr<KWin::GLShader> m_cornerShader;
     std::unique_ptr<KWin::GLShader> m_ringShader;
     KWin::EffectWindow *m_active = nullptr;

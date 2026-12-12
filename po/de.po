@@ -1420,6 +1420,10 @@ msgid "Equalize visible columns"
 msgstr "Sichtbare Spalten angleichen"
 
 #: package/contents/ui/config.ui
+msgid "Every color can be #RRGGBB[AA], a CSS color, or a role of the Plasma color scheme that follows it: accent, highlight, text, window, link, focus, positive... An opacity can follow: text 20%"
+msgstr "Jede Farbe kann #RRGGBB[AA], eine CSS-Farbe oder eine Rolle des Plasma-Farbschemas sein, die ihm folgt: accent, highlight, text, window, link, focus, positive... Eine Deckkraft kann folgen: text 20%"
+
+#: package/contents/ui/config.ui
 msgid "Every tiled window's shadow is drawn below all tiled windows, so it falls only on the gaps and the wallpaper, not on the neighbouring windows (niri lets the focused window's shadow fall on them). Floating windows still cast onto tiled ones"
 msgstr "Der Schatten jedes gekachelten Fensters wird unter allen gekachelten Fenstern gezeichnet und fällt daher nur auf die Lücken und das Hintergrundbild, nicht auf die Nachbarfenster (bei niri fällt der Schatten des Fensters mit Fokus auf sie). Schwebende Fenster werfen weiterhin Schatten auf gekachelte"
 
