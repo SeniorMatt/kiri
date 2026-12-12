@@ -11,7 +11,12 @@ set -e
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(dirname "$here")
 cd "$root"
-command -v msgfmt >/dev/null 2>&1 && command -v xgettext >/dev/null 2>&1 || { echo "i18n-check: gettext is not installed, nothing checked" >&2; exit 0; }
+# without gettext nothing can be checked: fine on a dev machine, but CI=true must not let a release go out unchecked
+command -v msgfmt >/dev/null 2>&1 && command -v xgettext >/dev/null 2>&1 || {
+    echo "i18n-check: gettext is not installed, nothing checked" >&2
+    [ "${CI:-}" = true ] && exit 1
+    exit 0
+}
 fail=0
 langs=${*:-$(ls po/*.po | sed 's#po/\(.*\)\.po#\1#')}
 

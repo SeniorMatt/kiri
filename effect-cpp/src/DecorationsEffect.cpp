@@ -115,77 +115,6 @@ QString shaderPath(const QString &name)
     return QStandardPaths::locate(QStandardPaths::GenericDataLocation, QStringLiteral("kwin/shaders/") + name);
 }
 
-// niri's colours are CSS ones: "#rgb", "#rgba", "#rrggbb", "#rrggbbaa" (alpha last), rgb()/rgba()/hsl()/hsla() and names
-bool parseColor(const QString &text, QColor &out)
-{
-    const QString s = text.trimmed().toLower();
-    if (s.isEmpty()) {
-        return false;
-    }
-    if (s.startsWith(QLatin1Char('#'))) {
-        QString h = s.mid(1);
-        bool ok = false;
-        if (h.size() == 3 || h.size() == 4) {
-            QString full;
-            for (const QChar c : h) {
-                full += c;
-                full += c;
-            }
-            h = full;
-        }
-        if (h.size() != 6 && h.size() != 8) {
-            return false;
-        }
-        const uint v = h.toUInt(&ok, 16);
-        if (!ok) {
-            return false;
-        }
-        if (h.size() == 6) {
-            out = QColor::fromRgb((v >> 16) & 0xff, (v >> 8) & 0xff, v & 0xff, 255);
-        } else {
-            out = QColor::fromRgb((v >> 24) & 0xff, (v >> 16) & 0xff, (v >> 8) & 0xff, v & 0xff);
-        }
-        return true;
-    }
-    static const QRegularExpression func(QStringLiteral("^(rgba?|hsla?)\\((.*)\\)$"));
-    if (const auto m = func.match(s); m.hasMatch()) {
-        static const QRegularExpression number(QStringLiteral("[\\d.]+%?"));
-        QList<double> values;
-        QList<bool> percent;
-        for (auto it = number.globalMatch(m.captured(2)); it.hasNext();) {
-            const QString n = it.next().captured(0);
-            percent.push_back(n.endsWith(QLatin1Char('%')));
-            values.push_back(QString(n).remove(QLatin1Char('%')).toDouble());
-        }
-        if (values.size() < 3) {
-            return false;
-        }
-        double alpha = 1;
-        if (values.size() > 3) {
-            alpha = std::clamp(percent[3] ? values[3] / 100 : values[3], 0.0, 1.0);
-        }
-        if (m.captured(1).startsWith(QLatin1String("rgb"))) {
-            auto channel = [&](int i) { return std::clamp(percent[i] ? values[i] * 2.55 : values[i], 0.0, 255.0); };
-            out = QColor::fromRgbF(channel(0) / 255, channel(1) / 255, channel(2) / 255, alpha);
-        } else {
-            out = QColor::fromHslF(std::fmod(std::fmod(values[0], 360) + 360, 360) / 360, std::clamp(values[1] / 100, 0.0, 1.0), std::clamp(values[2] / 100, 0.0, 1.0), alpha);
-        }
-        return true;
-    }
-    const QColor named(s);
-    if (named.isValid()) {
-        out = named;
-        return true;
-    }
-    return false;
-}
-
-QColor colorOr(const QString &text, const QColor &fallback)
-{
-    QColor c;
-    return parseColor(text, c) ? c : fallback;
-}
-
 Gradient solid(const QColor &color)
 {
     Gradient g;
@@ -212,24 +141,13 @@ double luminance(const QColor &c)
 
 bool parseGradient(const QString &text, Gradient &out)
 {
-    static const QRegularExpression key(QStringLiteral("(?:^|\\s)(from|to|angle|relative-to|in)="));
-    QList<std::pair<QString, QString>> parts;
-    QList<QRegularExpressionMatch> matches;
-    for (auto it = key.globalMatch(text); it.hasNext();) {
-        matches.push_back(it.next());
-    }
-    for (int i = 0; i < matches.size(); ++i) {
-        const int start = matches[i].capturedEnd(0);
-        const int end = i + 1 < matches.size() ? matches[i + 1].capturedStart(0) : text.size();
-        parts.push_back({matches[i].captured(1), text.mid(start, end - start).trimmed()});
-    }
     Gradient g;
     bool haveFrom = false, haveTo = false;
-    for (const auto &[name, value] : parts) {
+    for (const auto &[name, value] : KiriColor::gradientParts(text)) {
         if (name == QLatin1String("from")) {
-            haveFrom = parseColor(value, g.from);
+            haveFrom = KiriColor::parse(value, g.from);
         } else if (name == QLatin1String("to")) {
-            haveTo = parseColor(value, g.to);
+            haveTo = KiriColor::parse(value, g.to);
         } else if (name == QLatin1String("angle")) {
             g.angle = value.toDouble();
         } else if (name == QLatin1String("relative-to")) {
@@ -289,7 +207,7 @@ Gradient paint(const QVariantMap &m, const QString &colorKey, const QString &gra
     if (parseGradient(m.value(gradientKey).toString(), g)) {
         return g;
     }
-    return solid(colorOr(m.value(colorKey).toString(), fallback));
+    return solid(KiriColor::parseOr(m.value(colorKey).toString(), fallback));
 }
 
 // The vertices Kiri hands to its shaders are in logical pixels, but viewport.projectionMatrix() maps device pixels (KWin's
@@ -851,7 +769,7 @@ Effect::Effect()
         KWin::effects->setProperty("kiriCornerMix", QVariant::fromValue<QObject *>(this));
     }
 
-    loadAccent();
+    KiriColor::reload();
     loadTabLabelStyle();
     loadSettings();
     if (!KiriDBus::registerObject(QStringLiteral("/KiriDecorations"), this)) {
@@ -865,19 +783,20 @@ Effect::Effect()
         }
     });
 
-    // the Plasma accent colour changes in kdeglobals: the General key, and the colour scheme groups it rewrites
+    // the accent and the colour scheme roles change in kdeglobals: the General key, and the colour scheme groups
     m_colorWatcher = KConfigWatcher::create(KSharedConfig::openConfig(QStringLiteral("kdeglobals")));
+    // a scheme change notifies many groups at once: one reload for all of them
+    m_colorReload.setSingleShot(true);
+    connect(&m_colorReload, &QTimer::timeout, this, [this]() {
+        KiriColor::reload();
+        loadTabLabelStyle();
+        dropTabLabels([](const QUuid &) { return true; });
+        loadSettings();
+        KWin::effects->addRepaintFull();
+    });
     connect(m_colorWatcher.data(), &KConfigWatcher::configChanged, this, [this](const KConfigGroup &group) {
         if (PlasmaAccent::isAccentGroup(group.name())) {
-            loadTabLabelStyle();
-            dropTabLabels([](const QUuid &) { return true; });
-            KWin::effects->addRepaintFull();
-            const QColor old = m_accent;
-            loadAccent();
-            if (m_accent != old) {
-                loadSettings();
-                KWin::effects->addRepaintFull();
-            }
+            m_colorReload.start(0);
         }
     });
 
@@ -1313,7 +1232,7 @@ Look Effect::parseLook(const QVariantMap &m) const
         // the accent replaces the plain colour only; a gradient still wins
         Gradient unused;
         if (flag(m, qPrintable(prefix + QLatin1String("UseAccent")), false) && !parseGradient(m.value(prefix + QLatin1String("ActiveGradient")).toString(), unused)) {
-            b.colors[0] = solid(m_accent);
+            b.colors[0] = solid(KiriColor::accent());
         }
         b.colors[1] = paint(m, prefix + QLatin1String("InactiveColor"), prefix + QLatin1String("InactiveGradient"), QColor(QLatin1String(inactive)));
         b.colors[2] = paint(m, prefix + QLatin1String("UrgentColor"), prefix + QLatin1String("UrgentGradient"), QColor(0x9b, 0, 0));
@@ -1329,8 +1248,8 @@ Look Effect::parseLook(const QVariantMap &m) const
     sh.spread = real(m, "shadowSpread", 5);
     sh.drawBehindWindow = flag(m, "shadowDrawBehindWindow", false);
     sh.underTiled = flag(m, "shadowUnderTiled", false);
-    sh.color = colorOr(str(m, "shadowColor", QStringLiteral("#00000077")), QColor(0, 0, 0, 0x77));
-    sh.hasInactiveColor = parseColor(str(m, "shadowInactiveColor"), sh.inactiveColor);
+    sh.color = KiriColor::parseOr(str(m, "shadowColor", QStringLiteral("#00000077")), QColor(0, 0, 0, 0x77));
+    sh.hasInactiveColor = KiriColor::parse(str(m, "shadowInactiveColor"), sh.inactiveColor);
 
     static const char *states[3] = {"Active", "Inactive", "Urgent"};
     for (int i = 0; i < 3; ++i) {
@@ -1340,7 +1259,7 @@ Look Effect::parseLook(const QVariantMap &m) const
         if (parseGradient(m.value(gradient).toString(), g)) {
             look.tabColors.set[i] = true;
             look.tabColors.colors[i] = g;
-        } else if (QColor c; parseColor(m.value(color).toString(), c)) {
+        } else if (QColor c; KiriColor::parse(m.value(color).toString(), c)) {
             look.tabColors.set[i] = true;
             look.tabColors.colors[i] = solid(c);
         }
@@ -1350,7 +1269,7 @@ Look Effect::parseLook(const QVariantMap &m) const
 
 void Effect::applyOverride(Look &look, const QVariantMap &rule) const
 {
-    if (QColor c; parseColor(rule.value(QStringLiteral("fullscreenBackdropColor")).toString(), c)) {
+    if (QColor c; KiriColor::parse(rule.value(QStringLiteral("fullscreenBackdropColor")).toString(), c)) {
         look.fullscreenBackdrop = c;
     }
     if (rule.contains(QStringLiteral("cornerRadius"))) {
@@ -1359,7 +1278,7 @@ void Effect::applyOverride(Look &look, const QVariantMap &rule) const
     auto colors = [](const QVariantMap &g, const QString &state, bool &set, Gradient &target) {
         Gradient parsed;
         QColor c;
-        if (parseColor(g.value(state + QLatin1String("Color")).toString(), c)) {
+        if (KiriColor::parse(g.value(state + QLatin1String("Color")).toString(), c)) {
             set = true;
             target = solid(c);
         }
@@ -1377,7 +1296,7 @@ void Effect::applyOverride(Look &look, const QVariantMap &rule) const
         static const QString names[3] = {QStringLiteral("active"), QStringLiteral("inactive"), QStringLiteral("urgent")};
         // an explicit colour or gradient in the rule wins over the accent, in the rule or in the global setting
         if (flag(g, "useAccent", false)) {
-            b.colors[0] = solid(m_accent);
+            b.colors[0] = solid(KiriColor::accent());
         }
         for (int i = 0; i < 3; ++i) {
             bool set = false;
@@ -1404,10 +1323,10 @@ void Effect::applyOverride(Look &look, const QVariantMap &rule) const
         sh.softness = std::max(0.0, real(g, "softness", sh.softness));
         sh.spread = real(g, "spread", sh.spread);
         sh.drawBehindWindow = flag(g, "drawBehindWindow", sh.drawBehindWindow);
-        if (QColor c; parseColor(str(g, "color"), c)) {
+        if (QColor c; KiriColor::parse(str(g, "color"), c)) {
             sh.color = c;
         }
-        if (QColor c; parseColor(str(g, "inactiveColor"), c)) {
+        if (QColor c; KiriColor::parse(str(g, "inactiveColor"), c)) {
             sh.hasInactiveColor = true;
             sh.inactiveColor = c;
         }
@@ -1444,24 +1363,24 @@ Settings Effect::parseSettings(const QVariantMap &m, bool kiriEnabled) const
     s.tabBar = s.tabAttached || style == QLatin1String("tabs") || style == QLatin1String("1");
     const QString barColors = str(m, "tabIndicatorBarColors");
     s.tabHeaderColors = barColors == QLatin1String("header") || barColors == QLatin1String("1");
-    parseColor(str(m, "tabIndicatorTitleActiveColor"), s.tabTitleActive);
-    parseColor(str(m, "tabIndicatorTitleInactiveColor"), s.tabTitleInactive);
+    KiriColor::parse(str(m, "tabIndicatorTitleActiveColor"), s.tabTitleActive);
+    KiriColor::parse(str(m, "tabIndicatorTitleInactiveColor"), s.tabTitleInactive);
     s.insertHintEnabled = flag(m, "insertHintEnabled", true);
     s.insertHint = paint(m, QStringLiteral("insertHintColor"), QStringLiteral("insertHintGradient"), QColor(127, 200, 255, 128));
     // the accent gives the colour and the configured colour keeps its transparency; a gradient still wins
-    if (Gradient unused; flag(m, "insertHintUseAccent", false) && m_accent.isValid() && !parseGradient(str(m, "insertHintGradient"), unused)) {
-        QColor c = m_accent;
-        c.setAlpha(colorOr(str(m, "insertHintColor", QStringLiteral("#7fc8ff80")), QColor(127, 200, 255, 128)).alpha());
+    if (Gradient unused; flag(m, "insertHintUseAccent", false) && !parseGradient(str(m, "insertHintGradient"), unused)) {
+        QColor c = KiriColor::accent();
+        c.setAlpha(KiriColor::parseOr(str(m, "insertHintColor", QStringLiteral("#7fc8ff80")), QColor(127, 200, 255, 128)).alpha());
         s.insertHint = solid(c);
     }
-    s.fullscreenBackdrop = colorOr(str(m, "fullscreenBackdropColor", QStringLiteral("#000000")), QColor(Qt::black));
+    s.fullscreenBackdrop = KiriColor::parseOr(str(m, "fullscreenBackdropColor", QStringLiteral("#000000")), QColor(Qt::black));
     QColor background;
-    if (parseColor(str(m, "backgroundColor"), background)) {
+    if (KiriColor::parse(str(m, "backgroundColor"), background)) {
         s.background = background;
     }
     const QVariantMap backgrounds = m.value(QStringLiteral("outputBackgrounds")).toMap();
     for (auto it = backgrounds.constBegin(); it != backgrounds.constEnd(); ++it) {
-        if (QColor c; parseColor(it.value().toString(), c)) {
+        if (QColor c; KiriColor::parse(it.value().toString(), c)) {
             s.outputBackgrounds.insert(it.key(), c);
         }
     }
@@ -1479,12 +1398,6 @@ Settings Effect::parseSettings(const QVariantMap &m, bool kiriEnabled) const
         "Meta+Ctrl+Shift+WheelScrollDown=column-move-right\n"
         "Meta+Ctrl+Shift+WheelScrollUp=column-move-left"));
     return s;
-}
-
-void Effect::loadAccent()
-{
-    m_accent = PlasmaAccent::load();
-    qCDebug(KIRI_DECO) << "accent colour" << m_accent.name();
 }
 
 void Effect::loadSettings()

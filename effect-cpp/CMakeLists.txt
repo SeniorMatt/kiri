@@ -54,6 +54,8 @@ endif()
 if(KWin_VERSION VERSION_LESS 6.7.90)
     add_compile_definitions(KIRI_KWIN_OLD)
 endif()
+# common/KwinVersion.h: the plugins refuse to load into another KWin than this one
+add_compile_definitions(KIRI_KWIN_BUILT="${KWin_VERSION}")
 include_directories(${CMAKE_CURRENT_SOURCE_DIR}/common)
 # common/ModifierOnly.h: KWin 6.8 holds KGlobalAccelD itself; the effects call it through the copy KWin has loaded (dlsym), so
 # nothing is linked and no header package is needed

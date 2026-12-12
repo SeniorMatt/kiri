@@ -396,18 +396,20 @@ OverviewEffect::OverviewEffect()
         m_dndHoldTimer.setInterval(50);
         connect(&m_dndHoldTimer, &QTimer::timeout, this, &OverviewEffect::dndHoldTick);
     }
-    m_accent = PlasmaAccent::load();
+    KiriColor::reload();
     loadHotCorner();
     m_animWatch = NiriAnim::watch(this);
-    // the Plasma accent can change at any time
+    // the Plasma accent and the colour scheme can change at any time
     m_colorWatcher = KConfigWatcher::create(KSharedConfig::openConfig(QStringLiteral("kdeglobals")));
+    // a scheme change notifies many groups at once: one reload for all of them
+    m_colorReload.setSingleShot(true);
+    connect(&m_colorReload, &QTimer::timeout, this, [this]() {
+        KiriColor::reload();
+        loadHotCorner();
+    });
     connect(m_colorWatcher.data(), &KConfigWatcher::configChanged, this, [this](const KConfigGroup &group) {
         if (PlasmaAccent::isAccentGroup(group.name())) {
-            const QColor old = m_accent;
-            m_accent = PlasmaAccent::load();
-            if (m_accent != old) {
-                loadHotCorner();
-            }
+            m_colorReload.start(0);
         }
     });
     m_watcher = KConfigWatcher::create(KSharedConfig::openConfig(QStringLiteral("kwinrc")));
@@ -440,19 +442,15 @@ OverviewEffect::OverviewEffect()
 }
 
 // niri's hot corner: the 1x1 pixel at the top-left of an output toggles the overview once per entry; no button may be held, a full-screen window covers it; a pointer check, not KWin's screen edge; the toggle goes through Kiri's "overview" shortcut
-// "#RRGGBB" or "#RRGGBBAA" (Kiri's settings) -> QColor; `fallback` when it does not parse
-static QColor kiriColor(const QString &text, const QColor &fallback)
+// a gradient's first colour, standing in for it; `fallback` without one
+static QColor gradientFrom(const QString &gradient, const QColor &fallback)
 {
-    static const QRegularExpression re(QStringLiteral("^#([0-9a-fA-F]{6})([0-9a-fA-F]{2})?$"));
-    const auto m = re.match(text.trimmed());
-    if (!m.hasMatch()) {
-        return fallback;
+    for (const auto &[name, value] : KiriColor::gradientParts(gradient)) {
+        if (name == QLatin1String("from")) {
+            return KiriColor::parseOr(value, fallback);
+        }
     }
-    QColor c(QLatin1Char('#') + m.captured(1));
-    if (!m.captured(2).isEmpty()) {
-        c.setAlpha(m.captured(2).toInt(nullptr, 16));
-    }
-    return c;
+    return fallback;
 }
 
 void OverviewEffect::loadHotCorner()
@@ -472,7 +470,7 @@ void OverviewEffect::loadHotCorner()
         const QJsonObject entry = it.value().toObject();
         OutputOptions options;
         options.id = it.key().toLower();
-        options.backdrop = kiriColor(entry.value(QStringLiteral("backdropColor")).toString(), QColor());
+        options.backdrop = KiriColor::parseOr(entry.value(QStringLiteral("backdropColor")).toString(), QColor());
         if (entry.contains(QStringLiteral("hotCorners"))) {
             const QJsonObject corners = entry.value(QStringLiteral("hotCorners")).toObject();
             options.hasCorners = true;
@@ -497,7 +495,7 @@ void OverviewEffect::loadHotCorner()
         return m_styleSet && m_style.contains(QLatin1String(key)) ? m_style.value(QLatin1String(key)).toVariant() : kiri.readEntry(key, fallback);
     };
     const qreal zoom = std::clamp(style("overviewZoom", 0.5).toDouble(), 0.0, 1.0);
-    m_backdrop = kiriColor(style("overviewBackdropColor", QStringLiteral("#262626")).toString(), QColor(0x26, 0x26, 0x26));
+    m_backdrop = KiriColor::parseOr(style("overviewBackdropColor", QStringLiteral("#262626")).toString(), QColor(0x26, 0x26, 0x26));
     m_backdropBlur = style("overviewBackdropBlur", false).toBool();
     m_backdropBlurRadius = std::clamp(style("overviewBackdropBlurRadius", 48).toInt(), 0, 64);
     m_shadowOn = style("overviewShadowEnabled", true).toBool();
@@ -505,7 +503,7 @@ void OverviewEffect::loadHotCorner()
     m_shadowSpread = style("overviewShadowSpread", 10.0).toDouble();
     m_shadowOffsetX = style("overviewShadowOffsetX", 0.0).toDouble();
     m_shadowOffsetY = style("overviewShadowOffsetY", 10.0).toDouble();
-    m_shadowColor = kiriColor(style("overviewShadowColor", QStringLiteral("#00000050")).toString(), QColor(0, 0, 0, 0x50));
+    m_shadowColor = KiriColor::parseOr(style("overviewShadowColor", QStringLiteral("#00000050")).toString(), QColor(0, 0, 0, 0x50));
     // kiri_decorations' window shadow; an inactive window's is the configured colour at 3/4 of its alpha unless set
     m_winShadowOn = style("shadowEnabled", false).toBool();
     m_winShadowOffsetX = style("shadowOffsetX", 0).toDouble();
@@ -513,41 +511,34 @@ void OverviewEffect::loadHotCorner()
     m_winShadowSoftness = std::max(0.0, style("shadowSoftness", 30).toDouble());
     m_winShadowSpread = style("shadowSpread", 5).toDouble();
     m_winShadowBehind = style("shadowDrawBehindWindow", false).toBool();
-    m_winShadowColor = kiriColor(style("shadowColor", QStringLiteral("#00000077")).toString(), QColor(0, 0, 0, 0x77));
+    m_winShadowColor = KiriColor::parseOr(style("shadowColor", QStringLiteral("#00000077")).toString(), QColor(0, 0, 0, 0x77));
     m_winShadowInactive = m_winShadowColor;
     m_winShadowInactive.setAlphaF(m_winShadowColor.alphaF() * 0.75);
     if (const QString inactive = style("shadowInactiveColor", QString()).toString(); !inactive.isEmpty()) {
-        m_winShadowInactive = kiriColor(inactive, m_winShadowInactive);
+        m_winShadowInactive = KiriColor::parseOr(inactive, m_winShadowInactive);
     }
     m_ringOn = style("focusRingEnabled", true).toBool();
     m_ringWidth = style("focusRingWidth", 4).toInt();
-    m_ringColor = kiriColor(style("focusRingActiveColor", QStringLiteral("#7fc8ff")).toString(), QColor(0x7f, 0xc8, 0xff));
-    if (style("focusRingUseAccent", false).toBool() && m_accent.isValid()) {
-        m_ringColor = m_accent;
+    m_ringColor = KiriColor::parseOr(style("focusRingActiveColor", QStringLiteral("#7fc8ff")).toString(), QColor(0x7f, 0xc8, 0xff));
+    if (style("focusRingUseAccent", false).toBool()) {
+        m_ringColor = KiriColor::accent();
     }
-    static const QRegularExpression fromColor(QStringLiteral("from=(#[0-9a-fA-F]{6,8})"));
-    if (const auto g = fromColor.match(style("focusRingActiveGradient", QString()).toString()); g.hasMatch()) {
-        m_ringColor = kiriColor(g.captured(1), m_ringColor);
-    }
+    m_ringColor = gradientFrom(style("focusRingActiveGradient", QString()).toString(), m_ringColor);
     m_borderOn = style("borderEnabled", false).toBool();
     m_borderWidth = std::max(0, style("borderWidth", 4).toInt());
-    m_borderActive = kiriColor(style("borderActiveColor", QStringLiteral("#ffc87f")).toString(), QColor(0xff, 0xc8, 0x7f));
-    if (style("borderUseAccent", false).toBool() && m_accent.isValid()) {
-        m_borderActive = m_accent;
+    m_borderActive = KiriColor::parseOr(style("borderActiveColor", QStringLiteral("#ffc87f")).toString(), QColor(0xff, 0xc8, 0x7f));
+    if (style("borderUseAccent", false).toBool()) {
+        m_borderActive = KiriColor::accent();
     }
-    if (const auto g = fromColor.match(style("borderActiveGradient", QString()).toString()); g.hasMatch()) {
-        m_borderActive = kiriColor(g.captured(1), m_borderActive);
-    }
-    m_borderInactive = kiriColor(style("borderInactiveColor", QStringLiteral("#505050")).toString(), QColor(0x50, 0x50, 0x50));
-    if (const auto g = fromColor.match(style("borderInactiveGradient", QString()).toString()); g.hasMatch()) {
-        m_borderInactive = kiriColor(g.captured(1), m_borderInactive);
-    }
+    m_borderActive = gradientFrom(style("borderActiveGradient", QString()).toString(), m_borderActive);
+    m_borderInactive = KiriColor::parseOr(style("borderInactiveColor", QStringLiteral("#505050")).toString(), QColor(0x50, 0x50, 0x50));
+    m_borderInactive = gradientFrom(style("borderInactiveGradient", QString()).toString(), m_borderInactive);
     m_cornerRadius = std::max(0, style("cornerRadius", 0).toInt());
-    m_hintColor = kiriColor(style("insertHintColor", QStringLiteral("#7fc8ff80")).toString(), QColor(127, 200, 255, 128));
+    m_hintColor = KiriColor::parseOr(style("insertHintColor", QStringLiteral("#7fc8ff80")).toString(), QColor(127, 200, 255, 128));
     // the accent gives the colour, the configured colour keeps its transparency; a gradient still wins
-    if (style("insertHintUseAccent", false).toBool() && m_accent.isValid() && style("insertHintGradient", QString()).toString().isEmpty()) {
+    if (style("insertHintUseAccent", false).toBool() && style("insertHintGradient", QString()).toString().isEmpty()) {
         const int alpha = m_hintColor.alpha();
-        m_hintColor = m_accent;
+        m_hintColor = KiriColor::accent();
         m_hintColor.setAlpha(alpha);
     }
     qCInfo(KIRI_OVERVIEW) << "overview ring" << m_ringOn << m_ringWidth << m_ringColor.name();

@@ -17,8 +17,8 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
 
-#: JsonEditCommon.h:433 JsonEditCommon.h:616
-#: effect-cpp/config/JsonEditCommon.h:401
+#: JsonEditCommon.h:428 JsonEditCommon.h:611
+#: effect-cpp/config/JsonEditCommon.h:396
 msgid "Remove"
 msgstr "Удалить"
 
@@ -210,51 +210,51 @@ msgstr "Действие следует за пальцами; если отпу
 msgid "On release: the action runs when you let go past the threshold. At the threshold: it runs as soon as the travel passes it. Every: it runs again for every this many units of travel."
 msgstr "При отпускании: действие выполняется, когда вы отпускаете палец за порогом. По порогу: выполняется, как только ход пройдёт порог. Каждые: выполняется снова через каждые столько единиц хода."
 
-#: effect-cpp/config/JsonEditCommon.h:370
+#: effect-cpp/config/JsonEditCommon.h:365
 msgid "(everything is set)"
 msgstr "(всё задано)"
 
-#: effect-cpp/config/JsonEditCommon.h:396
+#: effect-cpp/config/JsonEditCommon.h:391
 msgid "kept: %1 = %2"
 msgstr "сохранено: %1 = %2"
 
-#: effect-cpp/config/JsonEditCommon.h:398
+#: effect-cpp/config/JsonEditCommon.h:393
 msgid "Kiri does not edit this value here; it stays as it is"
 msgstr "Kiri не изменяет это значение здесь; оно остаётся как есть"
 
-#: effect-cpp/config/JsonEditCommon.h:481
+#: effect-cpp/config/JsonEditCommon.h:476
 msgid "no"
 msgstr "нет"
 
-#: effect-cpp/config/JsonEditCommon.h:481
+#: effect-cpp/config/JsonEditCommon.h:476
 msgid "yes"
 msgstr "да"
 
-#: effect-cpp/config/JsonEditCommon.h:526
+#: effect-cpp/config/JsonEditCommon.h:521
 msgid "Pick a color"
 msgstr "Выберите цвет"
 
-#: effect-cpp/config/JsonEditCommon.h:571
+#: effect-cpp/config/JsonEditCommon.h:566
 msgid "Add"
 msgstr "Добавить"
 
-#: effect-cpp/config/JsonEditCommon.h:606
+#: effect-cpp/config/JsonEditCommon.h:601
 msgid "Show or hide the details"
 msgstr "Показать или скрыть подробности"
 
-#: effect-cpp/config/JsonEditCommon.h:615
+#: effect-cpp/config/JsonEditCommon.h:610
 msgid "Duplicate"
 msgstr "Дублировать"
 
-#: effect-cpp/config/JsonEditCommon.h:688
+#: effect-cpp/config/JsonEditCommon.h:683
 msgid "The saved text is not valid here, so it cannot be shown as cards. It is kept as it is, shown below. Starting over clears it."
 msgstr "Сохранённый текст здесь недопустим, поэтому его нельзя показать карточками. Он сохраняется как есть и показан ниже. «Начать заново» очистит его."
 
-#: effect-cpp/config/JsonEditCommon.h:696
+#: effect-cpp/config/JsonEditCommon.h:691
 msgid "Start over (clears it)"
 msgstr "Начать заново (очистит)"
 
-#: effect-cpp/config/JsonEditCommon.h:750
+#: effect-cpp/config/JsonEditCommon.h:745
 msgid "kept: "
 msgstr "сохранено: "
 
@@ -1253,17 +1253,14 @@ msgid "Column to end, keep the focus in place"
 msgstr "Столбец в конец, фокус остаётся"
 
 #: package/contents/ui/config.ui
-#, c++-format
 msgid "Column to position {}"
 msgstr "Столбец на позицию {}"
 
 #: package/contents/ui/config.ui
-#, c++-format
 msgid "Column to position {}, keep focus"
 msgstr "Столбец на позицию {}, фокус остаётся"
 
 #: package/contents/ui/config.ui
-#, c++-format
 msgid "Column to position {}, keep the focus in place"
 msgstr "Столбец на позицию {}, фокус остаётся"
 
@@ -1284,7 +1281,6 @@ msgid "Column width"
 msgstr "Ширина столбца"
 
 #: package/contents/ui/config.ui
-#, c++-format
 msgid "Column {}"
 msgstr "Столбец {}"
 
@@ -1437,6 +1433,10 @@ msgid "Equalize visible columns"
 msgstr "Выровнять видимые столбцы"
 
 #: package/contents/ui/config.ui
+msgid "Every color can be #RRGGBB[AA], a CSS color, or a role of the Plasma color scheme that follows it: accent, highlight, text, window, link, focus, positive... An opacity can follow: text 20%"
+msgstr "Любой цвет может быть #RRGGBB[AA], цветом CSS или ролью цветовой схемы Plasma, которая следует за ней: accent, highlight, text, window, link, focus, positive... Можно добавить непрозрачность: text 20%"
+
+#: package/contents/ui/config.ui
 msgid "Every tiled window's shadow is drawn below all tiled windows, so it falls only on the gaps and the wallpaper, not on the neighbouring windows (niri lets the focused window's shadow fall on them). Floating windows still cast onto tiled ones"
 msgstr "Тень каждого окна в мозаике рисуется под всеми окнами в мозаике, поэтому она падает только на промежутки и обои, а не на соседние окна (в niri тень окна в фокусе падает на них). Плавающие окна по-прежнему отбрасывают тень на окна в мозаике"
 
@@ -1581,7 +1581,6 @@ msgid "Go to last used"
 msgstr "К последнему использованному"
 
 #: package/contents/ui/config.ui
-#, c++-format
 msgid "Go to named desktop {}"
 msgstr "Рабочий стол: перейти на именованный {}"
 
@@ -1594,7 +1593,6 @@ msgid "Go to previous"
 msgstr "Предыдущий"
 
 #: package/contents/ui/config.ui
-#, c++-format
 msgid "Go to {}"
 msgstr "Перейти на {}"
 
@@ -1979,7 +1977,6 @@ msgid "Move column right"
 msgstr "Столбец на экран справа"
 
 #: package/contents/ui/config.ui
-#, c++-format
 msgid "Move column to named desktop {}"
 msgstr "Рабочий стол: столбец на именованный {}"
 
@@ -2024,17 +2021,14 @@ msgid "Move column to previous, stay on this one"
 msgstr "Столбец на предыдущий, остаться на этом"
 
 #: package/contents/ui/config.ui
-#, c++-format
 msgid "Move column to {}"
 msgstr "Столбец на {}"
 
 #: package/contents/ui/config.ui
-#, c++-format
 msgid "Move column to {}, stay here"
 msgstr "Столбец на {}, остаться здесь"
 
 #: package/contents/ui/config.ui
-#, c++-format
 msgid "Move column to {}, stay on this one"
 msgstr "Столбец на {}, остаться на этом"
 
@@ -2047,7 +2041,6 @@ msgid "Move down"
 msgstr "Переместить вниз"
 
 #: package/contents/ui/config.ui
-#, c++-format
 msgid "Move the current desktop to position {}"
 msgstr "Рабочий стол: переместить текущий на позицию {}"
 
@@ -2068,7 +2061,6 @@ msgid "Move this and later columns to previous"
 msgstr "Этот и следующие столбцы на предыдущий"
 
 #: package/contents/ui/config.ui
-#, c++-format
 msgid "Move this and later columns to {}"
 msgstr "Этот и следующие столбцы на {}"
 
@@ -2081,7 +2073,6 @@ msgid "Move this and later to previous"
 msgstr "Этот и следующие столбцы на предыдущий"
 
 #: package/contents/ui/config.ui
-#, c++-format
 msgid "Move this and later to {}"
 msgstr "Этот и следующие столбцы на {}"
 
@@ -2118,7 +2109,6 @@ msgid "Move window right"
 msgstr "Окно на экран справа"
 
 #: package/contents/ui/config.ui
-#, c++-format
 msgid "Move window to named desktop {}"
 msgstr "Рабочий стол: окно на именованный {}"
 
@@ -2163,17 +2153,14 @@ msgid "Move window to previous, stay on this one"
 msgstr "Окно на предыдущий, остаться на этом"
 
 #: package/contents/ui/config.ui
-#, c++-format
 msgid "Move window to {}"
 msgstr "Окно на {}"
 
 #: package/contents/ui/config.ui
-#, c++-format
 msgid "Move window to {}, stay here"
 msgstr "Окно на {}, остаться здесь"
 
 #: package/contents/ui/config.ui
-#, c++-format
 msgid "Move window to {}, stay on this one"
 msgstr "Окно на {}, остаться на этом"
 
@@ -2182,7 +2169,6 @@ msgid "Move window up"
 msgstr "Окно на экран выше"
 
 #: package/contents/ui/config.ui
-#, c++-format
 msgid "Name this desktop with name {}"
 msgstr "Рабочий стол: дать этому имя {}"
 
@@ -2327,7 +2313,6 @@ msgid "Preset widths"
 msgstr "Предустановленные ширины"
 
 #: package/contents/ui/config.ui
-#, c++-format
 msgid "Preset {}"
 msgstr "Вариант {}"
 
@@ -3040,7 +3025,6 @@ msgid "Window rules like niri's window-rule"
 msgstr "Правила окон, как window-rule в niri"
 
 #: package/contents/ui/config.ui
-#, c++-format
 msgid "Window to column {}"
 msgstr "Окно в столбец {}"
 
@@ -3089,7 +3073,6 @@ msgid "Window up, keep the focus in place"
 msgstr "Окно вверх, фокус остаётся"
 
 #: package/contents/ui/config.ui
-#, c++-format
 msgid "Window {} in column"
 msgstr "Окно {} в столбце"
 
@@ -3170,17 +3153,17 @@ msgid "window's own width"
 msgstr "собственная ширина окна"
 
 #. i18n: a notification; the name in the text is the setting of the same name in Kiri's settings, translate it the same way
-#: package/contents/ui/main.qml:1172
+#: package/contents/ui/main.qml:1198
 msgid "Your Tiled Desktops regex is malformed, please review your Kiri configuration"
 msgstr "Регулярное выражение в параметре «Рабочие столы с мозаикой» некорректно. Проверьте настройки Kiri."
 
 #. i18n: a notification; the name in the text is the setting of the same name in Kiri's settings, translate it the same way
-#: package/contents/ui/main.qml:1183
+#: package/contents/ui/main.qml:1209
 msgid "Your Window Rules JSON is malformed, please review your Kiri configuration"
 msgstr "JSON в параметре «Правила окон» некорректен. Проверьте настройки Kiri."
 
 #. i18n: a notification; the name in the text is the setting of the same name in Kiri's settings, translate it the same way
-#: package/contents/ui/main.qml:1194
+#: package/contents/ui/main.qml:1220
 msgid "Your preset widths are malformed, please review your Kiri configuration"
 msgstr "Заданные ширины столбцов некорректны. Проверьте настройки Kiri."
 
@@ -3978,111 +3961,111 @@ msgctxt "The ISO code of the language of this translation, two letters, keep it 
 msgid "en"
 msgstr "ru"
 
-#: tools/kiri-mode:1078
+#: tools/kiri-mode:1081
 msgid "Kiri mode"
 msgstr "Режим Kiri"
 
-#: tools/kiri-mode:1114
+#: tools/kiri-mode:1117
 msgid "Plasma mode"
 msgstr "Режим Plasma"
 
-#: tools/kiri-update:520
+#: tools/kiri-update:523
 msgid "Support"
 msgstr "Поддержать"
 
-#: tools/kiri-update:522
+#: tools/kiri-update:525
 msgid "Later"
 msgstr "Позже"
 
-#: tools/kiri-update:522
+#: tools/kiri-update:525
 msgid "Update"
 msgstr "Обновить"
 
-#: tools/kiri-update:528
+#: tools/kiri-update:531
 msgid "Run: kiri-update install"
 msgstr "Выполните: kiri-update install"
 
-#: tools/kiri-update:588
+#: tools/kiri-update:591
 msgid "%1. Log: %2"
 msgstr "%1. Журнал: %2"
 
-#: tools/kiri-update:588
+#: tools/kiri-update:591
 msgid "Kiri update failed"
 msgstr "Не удалось обновить Kiri"
 
-#: tools/kiri-update:612
+#: tools/kiri-update:615
 msgid "Kiri %1 needs install.sh"
 msgstr "Для Kiri %1 нужен install.sh"
 
-#: tools/kiri-update:612
+#: tools/kiri-update:615
 msgid "Kiri %1 needs packages or a one-time cleanup that takes sudo. Run: cd %2 && ./install.sh"
 msgstr "Для Kiri %1 нужны пакеты или разовая очистка с правами sudo. Выполните: cd %2 && ./install.sh"
 
-#: tools/kiri-update:619
+#: tools/kiri-update:622
 msgid "Kiri %1 is installed. Log out and in so KWin loads the new effects."
 msgstr "Kiri %1 установлен. Завершите сеанс и войдите снова, чтобы KWin загрузил новые эффекты."
 
-#: tools/kiri-update:619
+#: tools/kiri-update:622
 msgid "Kiri updated"
 msgstr "Kiri обновлён"
 
-#: tools/kiri-update:637
+#: tools/kiri-update:640
 msgid "KWin %1 needs packages that take sudo. Run: %2"
 msgstr "Для KWin %1 нужны пакеты, требующие sudo. Выполните: %2"
 
-#: tools/kiri-update:637
+#: tools/kiri-update:640
 msgid "Kiri's effects need a rebuild"
 msgstr "Эффекты Kiri нужно пересобрать"
 
-#: tools/kiri-update:642
+#: tools/kiri-update:645
 msgid "Kiri's effects were not rebuilt"
 msgstr "Не удалось пересобрать эффекты Kiri"
 
-#: tools/kiri-update:642
+#: tools/kiri-update:645
 msgid "Rebuilding for KWin %1 failed. Log: %2"
 msgstr "Не удалось пересобрать под KWin %1. Журнал: %2"
 
-#: tools/kiri-update:651
+#: tools/kiri-update:654
 msgid "Kiri's effects were rebuilt"
 msgstr "Эффекты Kiri пересобраны"
 
-#: tools/kiri-update:651
+#: tools/kiri-update:654
 msgid "Kiri's effects were rebuilt for KWin %1, log out and in"
 msgstr "Эффекты Kiri пересобраны под KWin %1. Завершите сеанс и войдите снова."
 
-#: tools/kiri-update:666
+#: tools/kiri-update:669
 msgid "Its script is gone, so Kiri's effects, commands and updater are being removed too."
 msgstr "Его скрипта больше нет, поэтому эффекты, команды и средство обновления Kiri тоже удаляются."
 
-#: tools/kiri-update:666
+#: tools/kiri-update:669
 msgid "Kiri was removed"
 msgstr "Kiri удалён"
 
-#: tools/kiri-update:673
+#: tools/kiri-update:676
 msgid "Kiri could not be removed completely"
 msgstr "Kiri не удалось удалить полностью"
 
-#: tools/kiri-update:673
+#: tools/kiri-update:676
 msgid "Run the uninstaller yourself. Log: %1"
 msgstr "Запустите деинсталлятор сами. Журнал: %1"
 
-#: tools/kiri-update:677
+#: tools/kiri-update:680
 msgid "Kiri was removed completely"
 msgstr "Kiri удалён полностью"
 
-#: tools/kiri-update:677
+#: tools/kiri-update:680
 msgid "Log out and in so KWin lets go of Kiri's effects."
 msgstr "Выйдите из сеанса и войдите снова, чтобы KWin отпустил эффекты Kiri."
 
-#: tools/kiri-update:698
+#: tools/kiri-update:701
 msgid "If you enjoyed using Kiri, consider supporting us! <3"
 msgstr "Если вам нравится Kiri, поддержите нас! <3"
 
-#: tools/kiri-update:727
+#: tools/kiri-update:730
 msgid "Kiri %1 is out"
 msgstr "Вышел Kiri %1"
 
-#: tools/kiri-update:727
+#: tools/kiri-update:730
 msgid "You have Kiri %1. Update now?"
 msgstr "У вас Kiri %1. Обновить сейчас?"
 

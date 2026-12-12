@@ -73,6 +73,28 @@ Scripts.
 Kiri checks for a new release once a day and asks before installing it. Its effects are built against your KWin, so
 after a KWin update it rebuilds them by itself (then log out and in). `kiri-update off` turns this off; `kiri-update status` shows it.
 
+### Colors from the Plasma color scheme
+
+Every color setting (focus ring, border, shadow, tab indicator, insert hint, backgrounds, overview, and the `from=`/`to=`
+of a gradient) takes a color scheme role instead of a hex value, optionally with an opacity: `accent`, `text 20%`,
+`from=accent to=link angle=45`. Kiri follows the scheme when it changes (light/dark switch, a new accent), no relogin.
+
+| Role | Color scheme entry |
+| --- | --- |
+| `accent` | the accent color (System Settings > Colors), else the selection color |
+| `highlight`, `highlighted-text` | Selection background / text |
+| `window`, `window-text` | Window background / text |
+| `view`, `text`, `inactive-text` | View background / text / inactive text |
+| `link`, `visited-link` | View link / visited link |
+| `focus`, `hover` | View focus / hover decoration |
+| `positive`, `neutral`, `negative` | View positive / neutral / negative text |
+| `button`, `button-text`, `header`, `header-text` | Button and Header background / text |
+| `titlebar`, `titlebar-text`, `inactive-titlebar`, `inactive-titlebar-text` | Window Manager title bar colors |
+
+The opacity is a percentage (`text 20%`) or 0 to 1 (`text 0.2`). Hex and CSS colors work as before. Without Kiri's
+effects (the KDE Store version), the plain focus ring, border and tab indicator use the nearest color of the system
+palette: the header and title bar roles there are the window colors.
+
 ## Build
 
     make package

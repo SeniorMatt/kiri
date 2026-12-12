@@ -5,6 +5,7 @@ kcoreaddons_add_plugin(kiri_decorations
 target_link_libraries(kiri_decorations PRIVATE
     KWin::kwin
     KF6::ConfigCore
+    KF6::ConfigGui
     KF6::CoreAddons
     Qt6::Gui
     Qt6::DBus
