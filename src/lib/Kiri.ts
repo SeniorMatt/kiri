@@ -23,6 +23,40 @@ function decorationsConfig(config: Config) {
     return out;
 }
 
+// What the compiled effects are told goes in one message per channel and event loop turn: the setters below only note
+// that a channel changed, World.update() sends every changed channel once when it is done (and a timer does it for a
+// setter that no update follows). A channel whose content is the same as the last send is not sent at all.
+const dirtyChannels = new Set<() => void>();
+let channelFlushTimer: Delayer | null | undefined;
+
+function markChannelDirty(send: () => void) {
+    const wasClean = dirtyChannels.size === 0;
+    dirtyChannels.add(send);
+    if (typeof qmlBase === "undefined") {
+        flushEffectChannels(); // no effects to batch for (the tests look at what would have been sent)
+        return;
+    }
+    if (!wasClean) {
+        return;
+    }
+    if (channelFlushTimer === undefined) {
+        channelFlushTimer = new Delayer(0, () => flushEffectChannels());
+    }
+    channelFlushTimer?.run();
+}
+
+function flushEffectChannels() {
+    if (dirtyChannels.size === 0) {
+        return;
+    }
+    channelFlushTimer?.stop();
+    const sends = Array.from(dirtyChannels);
+    dirtyChannels.clear();
+    for (const send of sends) {
+        send();
+    }
+}
+
 let lastDecorationsConfigJson = "";
 
 // niri's layout.background-color per output: output name -> colour
@@ -117,6 +151,10 @@ function setWindowFloating(id: string, floating: boolean) {
 }
 
 function publishWindowDecorations() {
+    markChannelDirty(sendWindowDecorations);
+}
+
+function sendWindowDecorations() {
     const obj: Record<string, WindowDecorationRule> = {};
     windowDecorations.forEach((v, k) => { obj[k] = v; });
     floatingWindows.forEach(id => { obj[id] = Object.assign({}, obj[id], { floating: true }); });
@@ -147,9 +185,16 @@ function setWindowUrgent(id: string, urgent: boolean) {
     } else {
         urgentWindows.delete(id);
     }
-    lastUrgentWindowsJson = JSON.stringify(Array.from(urgentWindows));
-    if (typeof qmlBase !== "undefined") {
-        (qmlBase as any).urgentWindows = lastUrgentWindowsJson;
+    markChannelDirty(sendUrgentWindows);
+}
+
+function sendUrgentWindows() {
+    const json = JSON.stringify(Array.from(urgentWindows));
+    if (json !== lastUrgentWindowsJson) {
+        lastUrgentWindowsJson = json;
+        if (typeof qmlBase !== "undefined") {
+            (qmlBase as any).urgentWindows = json;
+        }
     }
 }
 
@@ -198,6 +243,13 @@ function publishTabIndicators(owner: Desktop, indicators: TabIndicator[]) {
     } else {
         tabIndicatorsByDesktop.delete(owner);
     }
+    markChannelDirty(sendTabIndicators);
+}
+
+function sendTabIndicators() {
+    if (typeof qmlBase === "undefined") {
+        return;
+    }
     // the fallback windows of the script show the indicators of every output
     const shown = shownTabIndicators();
     const json = JSON.stringify(shown);
@@ -240,6 +292,10 @@ function setWindowOutput(id: string, name: string | null) {
     } else {
         windowOutputs.set(id, name);
     }
+    markChannelDirty(sendWindowOutputs);
+}
+
+function sendWindowOutputs() {
     if (typeof qmlBase === "undefined") {
         return;
     }
@@ -270,6 +326,10 @@ function setWindowOpacity(id: string, opacity: number | null) {
     } else {
         windowOpacities.set(id, opacity);
     }
+    markChannelDirty(sendWindowOpacities);
+}
+
+function sendWindowOpacities() {
     if (typeof qmlBase === "undefined") {
         return;
     }
@@ -296,6 +356,10 @@ function setParkedPosition(id: string, position: [number, number] | null) {
     } else {
         parkedPositions.set(id, position);
     }
+    markChannelDirty(sendParkedPositions);
+}
+
+function sendParkedPositions() {
     if (typeof qmlBase === "undefined") {
         return;
     }
@@ -318,6 +382,10 @@ function setVisualPosition(id: string, position: [number, number] | null) {
     } else {
         visualPositions.set(id, position);
     }
+    markChannelDirty(sendVisualPositions);
+}
+
+function sendVisualPositions() {
     if (typeof qmlBase === "undefined") {
         return;
     }
@@ -788,6 +856,7 @@ function resetModuleStateForTests() {
     lastParkedPositionsJson = "{}";
     lastWindowOutputsJson = "{}";
     lastWindowOpacitiesJson = "{}";
+    dirtyChannels.clear();
     lastTabIndicatorsJson = "[]";
     lastTabGroupsJson = "[]";
     lastInsertHintJson = "null";

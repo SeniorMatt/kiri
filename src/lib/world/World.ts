@@ -470,6 +470,10 @@ class World {
         this.dynamicDesktops.onWindowRemoved(kwinClient);
     }
 
+    // do() calls that are running: KWin signals fired inside one run do() again on a half-done state, and the effects are
+    // told once the outermost one is done
+    private nesting = 0;
+
     private update() {
         const focusedOutput = this.getFocusedTileOutput();
         if (focusedOutput !== null) {
@@ -484,6 +488,7 @@ class World {
         }
         this.updateOutputBackgrounds();
         if (this.arrangeHeld) {
+            this.flushChannels();
             return;
         }
         const currentDesktop = this.desktopManager.getCurrentDesktop();
@@ -498,6 +503,7 @@ class World {
             }
         }
         flushCursorWarp();
+        this.flushChannels();
         // the overview shows the change on the frame it happens, not after its next poll
         if (overviewActive()) {
             try {
@@ -505,6 +511,12 @@ class World {
             } catch (error) {
                 // a desktop KWin is removing: the next poll sends the layout
             }
+        }
+    }
+
+    private flushChannels() {
+        if (this.nesting === 0) {
+            flushEffectChannels();
         }
     }
 
@@ -541,7 +553,12 @@ class World {
     }
 
     public do(f: (clientManager: ClientManager, desktopManager: DesktopManager) => void) {
-        f(this.clientManager, this.desktopManager);
+        this.nesting++;
+        try {
+            f(this.clientManager, this.desktopManager);
+        } finally {
+            this.nesting--;
+        }
         this.update();
     }
 
@@ -555,7 +572,12 @@ class World {
         }
         const column = window.column;
         const grid = column.grid;
-        f(this.clientManager, this.desktopManager, window, column, grid);
+        this.nesting++;
+        try {
+            f(this.clientManager, this.desktopManager, window, column, grid);
+        } finally {
+            this.nesting--;
+        }
         this.update();
     }
 
