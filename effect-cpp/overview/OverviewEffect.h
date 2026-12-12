@@ -60,6 +60,8 @@ class OverviewEffect : public QuickSceneEffect
     Q_PROPERTY(int backdropBlurRadius READ backdropBlurRadius NOTIFY optionsChanged)
     // the corner radius of the normal view (the Kiri setting), in layout px
     Q_PROPERTY(qreal cornerRadius READ cornerRadius NOTIFY optionsChanged)
+    // overviewDesktopCornerRadius: the desktops' corners, in pixels of the normal view (0: square)
+    Q_PROPERTY(qreal desktopCornerRadius READ desktopCornerRadius NOTIFY optionsChanged)
     Q_PROPERTY(qreal shadowSoftness READ shadowSoftness NOTIFY optionsChanged)
     Q_PROPERTY(qreal shadowSpread READ shadowSpread NOTIFY optionsChanged)
     Q_PROPERTY(qreal shadowOffsetX READ shadowOffsetX NOTIFY optionsChanged)
@@ -114,6 +116,7 @@ public:
     bool backdropBlur() const { return m_backdropBlur; }
     int backdropBlurRadius() const { return m_backdropBlurRadius; }
     qreal cornerRadius() const { return m_cornerRadius; }
+    qreal desktopCornerRadius() const { return m_desktopCornerRadius; }
     // How the normal view draws one window: {blur: a blur effect blurs what is behind it, round: it has rounded corners
     // (not full screen or maximized)}
     Q_INVOKABLE QVariantMap tileLook(const QString &windowId);
@@ -356,6 +359,7 @@ private:
     bool m_backdropBlur = false;
     int m_backdropBlurRadius = 48;
     qreal m_cornerRadius = 0;
+    qreal m_desktopCornerRadius = 0;
     BlurMatch m_blur;
     qreal m_shadowSoftness = 40, m_shadowSpread = 10, m_shadowOffsetX = 0, m_shadowOffsetY = 10;
     QColor m_shadowColor = QColor(0, 0, 0, 0x50);

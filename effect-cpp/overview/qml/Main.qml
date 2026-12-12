@@ -59,6 +59,31 @@ FocusScope {
         }
     }
 
+    // a piece of a desktop's shadow (niri's workspace-shadow): the shadowed desktop `box`, cut to px, py, pw, ph of it
+    component WsShadowPart: Item {
+        id: part
+        required property Item box
+        required property real px
+        required property real py
+        required property real pw
+        required property real ph
+        x: px; y: py; width: pw; height: ph
+        clip: true
+        Kirigami.ShadowedRectangle {
+            x: -part.px
+            y: -part.py
+            width: part.box.width
+            height: part.box.height
+            // only the shadow: a filling would show through the wallpaper's antialiased rounded corners as a dark ring
+            color: "transparent"
+            radius: root.deskRadius
+            shadow.size: Math.max(0, root.effect.shadowSoftness + root.effect.shadowSpread) * root.shadowK
+            shadow.xOffset: root.effect.shadowOffsetX * root.shadowK
+            shadow.yOffset: root.effect.shadowOffsetY * root.shadowK
+            shadow.color: Qt.rgba(root.effect.shadowColor.r, root.effect.shadowColor.g, root.effect.shadowColor.b, root.effect.shadowColor.a * root.pc)
+        }
+    }
+
     // The window shadow of the normal view, drawn the same (kiri_decorations' shader, its size, offset and spread scaled with the
     // tile): it is there in every frame of the opening and closing, so the hand-over has nothing to pop in. Put in an item that
     // has the window's frame size; it lies under the item's other children.
@@ -141,6 +166,11 @@ FocusScope {
         && Math.round(targetScreen.geometry.x) === Math.round(lay.screen.x)
         && Math.round(targetScreen.geometry.y) === Math.round(lay.screen.y)
     readonly property string query: effect.searchText.toLowerCase()
+    // the desktop shadow's scale: niri's values are for 1080 px, sized for the open zoom
+    readonly property real shadowK: (height / 1080) * effect.zoom
+    // overviewDesktopCornerRadius, scaled with the zoom like the windows' corners and grown from square with the opening, so the
+    // hand-over to the real (square) screen does not pop
+    readonly property real deskRadius: Math.min(effect.desktopCornerRadius * zm * pc, Math.min(wsW, wsH) / 2)
 
     function wsY(i) {
         return (height - wsH) / 2 + (i - wsIndex) * (wsH + gap);
@@ -1019,6 +1049,30 @@ FocusScope {
         }
     }
 
+    // rounded desktops: the shadow in the corners the rounding cuts off, under the wallpaper, which covers the rest of each piece
+    Repeater {
+        model: root.mine && root.effect.shadowOn && root.effect.desktopCornerRadius > 0 ? desktopModel : null
+        delegate: Item {
+            id: cornerShadow
+            required property int index
+            x: root.x0
+            y: root.wsY(index)
+            width: root.wsW
+            height: root.wsH
+            visible: y < root.height && y + height > 0
+            readonly property real r: Math.ceil(root.deskRadius)
+            component Corner: WsShadowPart {
+                box: cornerShadow
+                pw: cornerShadow.r
+                ph: cornerShadow.r
+            }
+            Corner { px: 0; py: 0 }
+            Corner { px: cornerShadow.width - cornerShadow.r; py: 0 }
+            Corner { px: 0; py: cornerShadow.height - cornerShadow.r }
+            Corner { px: cornerShadow.width - cornerShadow.r; py: cornerShadow.height - cornerShadow.r }
+        }
+    }
+
     Repeater {
         id: wsRows
         model: root.mine ? desktopModel : null
@@ -1036,6 +1090,13 @@ FocusScope {
                 id: wallpaper
                 anchors.fill: parent
                 desk: ws.desktop
+                layer.enabled: root.effect.desktopCornerRadius > 0
+                layer.smooth: true
+                layer.effect: ShaderEffect {
+                    property vector2d itemSize: Qt.vector2d(wallpaper.width, wallpaper.height)
+                    property real radius: root.deskRadius
+                    fragmentShader: "desk.frag.qsb"
+                }
             }
             // The wallpaper of this desktop blurred the way KWin's blur effect blurs what is behind a window, for the windows it
             // blurs in the normal view: each of their tiles shows its part of it. The passes are KWin's (dual Kawase at the
@@ -1112,28 +1173,10 @@ FocusScope {
             width: root.wsW
             height: root.wsH
             visible: y - ext < root.height && y + height + ext > 0
-            readonly property real k: (root.height / 1080) * root.effect.zoom
-            readonly property real ext: Math.ceil(Math.max(0, root.effect.shadowSoftness + root.effect.shadowSpread) * k
-                                                  + Math.max(Math.abs(root.effect.shadowOffsetX), Math.abs(root.effect.shadowOffsetY)) * k) + 2
-            component Part: Item {
-                id: part
-                required property real px
-                required property real py
-                required property real pw
-                required property real ph
-                x: px; y: py; width: pw; height: ph
-                clip: true
-                Kirigami.ShadowedRectangle {
-                    x: -part.px
-                    y: -part.py
-                    width: wsShadow.width
-                    height: wsShadow.height
-                    color: "black"
-                    shadow.size: Math.max(0, root.effect.shadowSoftness + root.effect.shadowSpread) * wsShadow.k
-                    shadow.xOffset: root.effect.shadowOffsetX * wsShadow.k
-                    shadow.yOffset: root.effect.shadowOffsetY * wsShadow.k
-                    shadow.color: Qt.rgba(root.effect.shadowColor.r, root.effect.shadowColor.g, root.effect.shadowColor.b, root.effect.shadowColor.a * root.pc)
-                }
+            readonly property real ext: Math.ceil(Math.max(0, root.effect.shadowSoftness + root.effect.shadowSpread) * root.shadowK
+                                                  + Math.max(Math.abs(root.effect.shadowOffsetX), Math.abs(root.effect.shadowOffsetY)) * root.shadowK) + 2
+            component Part: WsShadowPart {
+                box: wsShadow
             }
             Part { px: -wsShadow.ext; py: -wsShadow.ext; pw: wsShadow.width + 2 * wsShadow.ext; ph: wsShadow.ext }
             Part { px: -wsShadow.ext; py: wsShadow.height; pw: wsShadow.width + 2 * wsShadow.ext; ph: wsShadow.ext }

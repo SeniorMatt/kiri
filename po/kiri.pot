@@ -1317,6 +1317,10 @@ msgid "Desktop color"
 msgstr ""
 
 #: package/contents/ui/config.ui
+msgid "Desktop corner radius"
+msgstr ""
+
+#: package/contents/ui/config.ui
 msgid "Desktop shadow"
 msgstr ""
 
@@ -2374,6 +2378,10 @@ msgstr ""
 
 #: package/contents/ui/config.ui
 msgid "Rounding of each tab. At 0 the tab bar is rounded like the windows"
+msgstr ""
+
+#: package/contents/ui/config.ui
+msgid "Rounds the corners of each desktop in the overview: its wallpaper and its shadow, and a full-screen window on it. In pixels of the normal view, so it shrinks with the zoom like the windows' corners; 0 keeps them square"
 msgstr ""
 
 #: package/contents/ui/config.ui

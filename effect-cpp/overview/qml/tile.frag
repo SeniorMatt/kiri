@@ -34,6 +34,9 @@ layout(std140, binding = 0) uniform buf {
 layout(binding = 1) uniform sampler2D source;
 layout(binding = 2) uniform sampler2D blurred;
 
+#extension GL_GOOGLE_include_directive : require
+#include "rounded.glsl"
+
 // KWin's onscreen pass (plugins/blur/shaders/onscreen.frag): the last upsample from level 1, then the colour matrix
 vec3 blurAt(vec2 uv)
 {
@@ -90,8 +93,7 @@ void main()
     vec2 P = qt_TexCoord0 * itemSize - pad;      // in the tile's px
     vec2 f = P / tileSize;                       // in the tile, 0..1
     vec2 half_ = tileSize * 0.5;
-    vec2 q = abs(P - half_) - (half_ - vec2(radius));
-    float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - radius;
+    float d = roundedRectDist(P - half_, half_, radius);
     bool inFrame = P.x >= 0.0 && P.y >= 0.0 && P.x < tileSize.x && P.y < tileSize.y;
     float cover = inFrame ? clamp(0.5 - d, 0.0, 1.0) : 0.0;
     vec4 behind = vec4(0.0);
