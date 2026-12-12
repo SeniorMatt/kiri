@@ -74,8 +74,9 @@ FocusScope {
             y: -part.py
             width: part.box.width
             height: part.box.height
-            // only the shadow: a filling would show through the wallpaper's antialiased rounded corners as a dark ring
-            color: "transparent"
+            // square desktops keep the old black filling; rounded ones get only the shadow, a filling would show through the
+            // wallpaper's antialiased rounded corners as a dark ring
+            color: root.effect.desktopCornerRadius > 0 ? "transparent" : "black"
             radius: root.deskRadius
             shadow.size: Math.max(0, root.effect.shadowSoftness + root.effect.shadowSpread) * root.shadowK
             shadow.xOffset: root.effect.shadowOffsetX * root.shadowK
