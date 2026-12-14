@@ -784,7 +784,8 @@ FocusScope {
         const h = hint;
         const floating = dragFloating;
         const ox = dragX - grabbed.grabX, oy = dragY - grabbed.grabY;
-        const fdi = floating && dragInside ? desktopAt(dragY) : -1;
+        const mi = minimapIndex;
+        const fdi = floating && dragInside && mi < 0 ? desktopAt(dragY) : -1;
         // let go over another output: its scene has published where the drop goes
         const away = dragInside ? {} : effect.dropTarget();
         tile.settleAnim = false;
@@ -804,7 +805,20 @@ FocusScope {
             tile.offX = 0;
             tile.offY = 0;
         };
-        if (floating && away.did !== undefined) {
+        // a minimap card: the window goes to the end of that desktop, a floating one keeps its place on the screen
+        const md = mi >= 0 ? lay.desktops[mi] : null;
+        if (md && md.id === tile.did) {
+            if (!floating) {
+                effect.dragCancelled(wid, outName);
+            }
+            back();
+        } else if (md && floating) {
+            hold();
+            effect.dropFloating(wid, md.id, tile.rx + lay.screen.x, tile.ry + lay.screen.y, outName);
+        } else if (md) {
+            hold();
+            effect.dropWindow(wid, md.id, md.cols.length, -1, outName);
+        } else if (floating && away.did !== undefined) {
             hold();
             effect.dropFloating(wid, away.did, away.x, away.y, away.out);
         } else if (floating) {
@@ -934,7 +948,8 @@ FocusScope {
         const g = targetScreen ? targetScreen.geometry : null;
         const px = fd ? fd.x - g.x : dragX;
         const py = fd ? fd.y - g.y : dragY;
-        const di = (own || (fd && mine && px >= 0 && px < width && py >= 0 && py < height)) ? desktopAt(py) : -1;
+        // over the minimap its cards are the targets, not the desktop behind it
+        const di = minimapIndex < 0 && (own || (fd && mine && px >= 0 && px < width && py >= 0 && py < height)) ? desktopAt(py) : -1;
         const target = di < 0 ? {} : { out: outName, did: lay.desktops[di].id, floating: floating };
         if (di >= 0 && floating) {
             if (fd) {
@@ -1545,6 +1560,11 @@ FocusScope {
             const t = Date.now();
             const dt = (t - last) / 1000;
             last = t;
+            if (root.minimapIndex >= 0) {
+                viewSince = 0;
+                wsSince = 0;
+                return;
+            }
             const o = root.effect.dnd;
             const speed = 1 / root.zm;
             let moved = false;
@@ -1577,7 +1597,8 @@ FocusScope {
             }
             const di = root.desktopAt(root.dragY);
             if (!root.dragFloating && di >= 0 && root.dragInside) {
-                const w = root.width;
+                // beside the minimap the right edge zone ends where the minimap starts
+                const w = minimap.shown ? minimap.restX : root.width;
                 const x = Math.max(0, Math.min(w, root.dragX));
                 const trig = Math.max(0, Math.min(o.viewWidth, w / 2));
                 let d = 0;
@@ -1778,6 +1799,210 @@ FocusScope {
         width: root.hint && root.hint.rect ? root.hint.rect.w * root.zm : 0
         height: root.hint && root.hint.rect ? root.hint.rect.h * root.zm : 0
         z: 50
+    }
+
+    // the minimap's card under the dragged window, -1 when it is not over one
+    readonly property int minimapIndex: dragWid !== "" && dragInside ? minimap.indexAt(dragX, dragY) : -1
+
+    // the pointer at the right edge brings the minimap out
+    Item {
+        anchors.right: parent.right
+        width: Kirigami.Units.smallSpacing
+        height: parent.height
+        visible: root.mine
+        z: 149
+        HoverHandler { id: edgeHover }
+    }
+
+    // Every desktop as a small card at the right edge, shown while a window is dragged or the pointer is at that edge: a window
+    // dropped on a card goes to the end of that desktop however far away it is, a click on a card brings the overview there
+    Item {
+        id: minimap
+        readonly property real pad: Kirigami.Units.largeSpacing
+        readonly property real spacing: Kirigami.Units.largeSpacing
+        readonly property real cardRadius: Kirigami.Units.smallSpacing * 1.5
+        readonly property int count: Math.max(1, root.lay.desktops.length)
+        readonly property real aspect: root.width / Math.max(1, root.height)
+        // smaller with many desktops, so all of them fit
+        readonly property real cardH: Math.max(1, Math.min(Kirigami.Units.gridUnit * 5, (root.height - 2 * pad - 4 * spacing - (count - 1) * spacing) / count))
+        readonly property real cardW: cardH * aspect
+        readonly property bool wanted: root.mine && !root.effect.closing && root.p > 0
+            && (root.dragWid !== "" || edgeHover.hovered || panelHover.hovered)
+        property bool shown: false
+        onWantedChanged: {
+            if (wanted) {
+                hideTimer.stop();
+                shown = true;
+            } else if (root.effect.closing) {
+                shown = false;
+            } else {
+                hideTimer.restart();
+            }
+        }
+        // stays a moment after the pointer leaves it, so it does not hide on the way back to it
+        Timer {
+            id: hideTimer
+            interval: 400
+            onTriggered: minimap.shown = false
+        }
+        property real appear: shown ? 1 : 0
+        Behavior on appear { NumberAnimation { duration: Math.max(0, root.effect.animMs(150)); easing.type: Easing.OutCubic } }
+
+        // where it is when fully out
+        readonly property real restX: root.width - width - spacing
+        width: cardW + 2 * pad
+        height: cards.implicitHeight + 2 * pad
+        x: restX + (1 - appear) * (width + spacing)
+        y: (root.height - height) / 2
+        visible: appear > 0
+        opacity: appear * root.pc
+        z: 150
+
+        // the card at (px, py) in the scene's coordinates, -1 outside the minimap; the spacing counts as the nearest card's
+        function indexAt(px, py) {
+            if (!shown || px < restX || px >= restX + width || py < y || py >= y + height) {
+                return -1;
+            }
+            const i = Math.floor((py - y - pad + spacing / 2) / (cardH + spacing));
+            return Math.max(0, Math.min(root.lay.desktops.length - 1, i));
+        }
+
+        HoverHandler { id: panelHover }
+        // takes the clicks, so none reaches a window under it
+        MouseArea {
+            anchors.fill: parent
+            onClicked: mouse => {
+                const i = minimap.indexAt(minimap.x + mouse.x, minimap.y + mouse.y);
+                if (i >= 0) {
+                    root.effect.goToDesktop(i, root.outName);
+                }
+            }
+        }
+
+        Rectangle {
+            anchors.fill: parent
+            radius: minimap.cardRadius + minimap.pad
+            color: Qt.rgba(0, 0, 0, 0.35)
+        }
+
+        Column {
+            id: cards
+            x: minimap.pad
+            y: minimap.pad
+            spacing: minimap.spacing
+
+            Repeater {
+                model: root.mine ? desktopModel : null
+                delegate: Item {
+                    id: card
+                    required property var desktop
+                    required property int index
+                    readonly property var d: root.lay.desktops[index] ?? null
+                    readonly property bool target: root.minimapIndex === index
+                    readonly property bool current: index === Math.round(root.wsIndex)
+                    // screen px to card px
+                    readonly property real k: width / Math.max(1, root.width)
+                    width: minimap.cardW
+                    height: minimap.cardH
+                    // while one card is the target the others step back
+                    opacity: root.minimapIndex >= 0 && !target ? 0.55 : 1
+                    Behavior on opacity { NumberAnimation { duration: Math.max(0, root.effect.animMs(150)) } }
+
+                    Item {
+                        id: face
+                        anchors.fill: parent
+                        layer.enabled: true
+                        layer.smooth: true
+                        layer.effect: ShaderEffect {
+                            property vector2d itemSize: Qt.vector2d(face.width, face.height)
+                            property real radius: minimap.cardRadius
+                            fragmentShader: "desk.frag.qsb"
+                        }
+                        Rectangle {
+                            anchors.fill: parent
+                            color: Kirigami.Theme.backgroundColor
+                        }
+                        DeskWall {
+                            width: root.width
+                            height: root.height
+                            scale: card.k
+                            transformOrigin: Item.TopLeft
+                            desk: card.desktop
+                        }
+                        // the windows where Kiri has them on that desktop, in the theme's colours with their app's icon
+                        Repeater {
+                            model: {
+                                const d = card.d;
+                                if (!d) {
+                                    return [];
+                                }
+                                const out = [];
+                                d.cols.forEach(c => c.wins.forEach(w => {
+                                    if (w.id !== root.dragWid && (!c.tab || w.top === true)) {
+                                        out.push(w);
+                                    }
+                                }));
+                                (d.floats || []).forEach(w => {
+                                    if (w.id !== root.dragWid) {
+                                        out.push(w);
+                                    }
+                                });
+                                return out;
+                            }
+                            delegate: Rectangle {
+                                required property var modelData
+                                readonly property QtObject win: root.windowById[modelData.id] || null
+                                x: (modelData.x - root.lay.screen.x) * card.k
+                                y: (modelData.y - root.lay.screen.y) * card.k
+                                width: modelData.w * card.k
+                                height: modelData.h * card.k
+                                radius: 2
+                                color: Qt.rgba(Kirigami.Theme.backgroundColor.r, Kirigami.Theme.backgroundColor.g, Kirigami.Theme.backgroundColor.b, 0.9)
+                                border.width: 1
+                                border.color: modelData.id === root.lay.active ? root.ringColor
+                                    : Qt.rgba(Kirigami.Theme.textColor.r, Kirigami.Theme.textColor.g, Kirigami.Theme.textColor.b, 0.3)
+                                Kirigami.Icon {
+                                    anchors.centerIn: parent
+                                    width: Math.min(minimap.cardH * 0.35, Math.min(parent.width, parent.height) * 0.8)
+                                    height: width
+                                    source: parent.win ? parent.win.icon : ""
+                                }
+                            }
+                        }
+                    }
+
+                    // the desktop the overview is on, and, thicker, where the dragged window would go
+                    Rectangle {
+                        anchors.fill: parent
+                        anchors.margins: -border.width - 2
+                        radius: minimap.cardRadius + border.width + 2
+                        color: "transparent"
+                        border.width: card.target ? 3 : 2
+                        border.color: Kirigami.Theme.highlightColor
+                        visible: card.target || card.current
+                        opacity: card.target ? 1 : 0.6
+                    }
+
+                    // the desktop's number, with its name while the dragged window is over it
+                    Rectangle {
+                        x: Kirigami.Units.smallSpacing
+                        y: Kirigami.Units.smallSpacing
+                        width: Math.max(height, label.implicitWidth + Kirigami.Units.smallSpacing * 2)
+                        height: label.implicitHeight
+                        radius: height / 2
+                        color: card.target ? Kirigami.Theme.highlightColor : Qt.rgba(0, 0, 0, 0.6)
+                        Text {
+                            id: label
+                            anchors.centerIn: parent
+                            text: card.target ? (card.index + 1) + "  " + card.desktop.name : card.index + 1
+                            color: card.target ? Kirigami.Theme.highlightedTextColor : "white"
+                            font.pointSize: Kirigami.Theme.smallFont.pointSize
+                            font.bold: card.target
+                        }
+                    }
+                }
+            }
+        }
     }
 
     // the panels, fading out as the overview opens. Over the tiles, like over windows in the normal view, but under the
