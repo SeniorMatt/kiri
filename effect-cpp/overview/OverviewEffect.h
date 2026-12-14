@@ -380,8 +380,8 @@ private:
     QColor m_borderActive = QColor(0xff, 0xc8, 0x7f);
     QColor m_borderInactive = QColor(0x50, 0x50, 0x50);
     QColor m_hintColor = QColor(127, 200, 255, 128);
-    bool m_windowIcons = true;
-    QString m_windowTitles = QStringLiteral("hover");
+    bool m_windowIcons = false;
+    QString m_windowTitles = QStringLiteral("off");
     // niri's hot-corners: top-left, top-right, bottom-left, bottom-right
     bool m_corners[4] = {true, false, false, false};
     bool m_cornersOn = true; // the global hot-corners are not off

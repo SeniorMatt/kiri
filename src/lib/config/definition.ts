@@ -242,12 +242,12 @@ const configDef = [
     {
         name: "overviewWindowIcons",
         type: "Bool",
-        default: true,
+        default: false,
     },
     {
         name: "overviewWindowTitles",
         type: "Enum",
-        default: "hover",
+        default: "off",
         choices: ["off", "hover", "always"],
     },
     {

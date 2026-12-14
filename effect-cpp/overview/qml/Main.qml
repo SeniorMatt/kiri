@@ -1507,7 +1507,9 @@ FocusScope {
             // the app's icon and the window's title; hidden at once on a click or a close instead of shrinking with the zoom
             Rectangle {
                 id: caption
-                readonly property bool attention: root.attentionIds[tile.wid] === true
+                // only with icons or titles turned on: both off draws no pill at all
+                readonly property bool attention: (root.effect.windowIcons || root.effect.windowTitles !== "off")
+                    && root.attentionIds[tile.wid] === true
                 readonly property bool showIcon: root.effect.windowIcons || attention
                 readonly property bool showTitle: root.effect.windowTitles === "always" || attention
                     || (root.effect.windowTitles === "hover" && hover.hovered && root.dragWid === "")

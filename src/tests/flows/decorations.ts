@@ -343,14 +343,14 @@ tests.register("Overview: rounded desktops option", 1, () => {
 });
 
 tests.register("Overview: window icons and titles options", 1, () => {
-    // icons on and titles on hover by default; both go to the overview effect with the rest of its look
+    // both off by default; both go to the overview effect with the rest of its look
     const config = getDefaultConfig();
     const defaults = (name: string) => getConfigDef().find(entry => entry.name === name)!.default;
-    Assert.equal(defaults("overviewWindowIcons"), true);
-    Assert.equal(defaults("overviewWindowTitles"), "hover");
-    setRingConfig(Object.assign({}, config, { overviewWindowIcons: false, overviewWindowTitles: "always" }));
+    Assert.equal(defaults("overviewWindowIcons"), false);
+    Assert.equal(defaults("overviewWindowTitles"), "off");
+    setRingConfig(Object.assign({}, config, { overviewWindowIcons: true, overviewWindowTitles: "always" }));
     const json = JSON.parse(lastDecorationsConfigJson);
-    Assert.equal(json.overviewWindowIcons, false);
+    Assert.equal(json.overviewWindowIcons, true);
     Assert.equal(json.overviewWindowTitles, "always");
     setRingConfig(config);
 });
