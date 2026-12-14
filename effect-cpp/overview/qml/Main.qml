@@ -439,6 +439,11 @@ FocusScope {
         // the dropped window is still where the pointer let go: the offset that keeps it there eases away with the layout's animation
         const held = dropHold !== "" ? tileOf(dropHold) : null;
         const hx = held ? held.x : 0, hy = held ? held.y : 0;
+        // one dropped on a minimap card is hidden: its springs jump to the new place, and it fades in there
+        const landing = held !== null && dropPending && cardDrop === dropHold;
+        if (landing) {
+            held.ready = false;
+        }
         try {
             let l = JSON.parse(effect.layout);
             if (l.screens) {
@@ -464,7 +469,16 @@ FocusScope {
         } catch (e) {
             console.warn("kiri overview: bad layout", e);
         }
-        if (held && dropPending) {
+        if (landing) {
+            cardDrop = "";
+            dropPending = false;
+            holdTimer.interval = 350;
+            holdTimer.restart();
+            Qt.callLater(() => {
+                held.ready = true;
+                held.fadeIn();
+            });
+        } else if (held && dropPending) {
             held.settleAnim = false;
             held.offX = hx - (held.x - held.shownOffX);
             held.offY = hy - (held.y - held.shownOffY);
@@ -647,12 +661,39 @@ FocusScope {
             const t = root.dropHold !== "" ? root.tileOf(root.dropHold) : null;
             root.dropPending = false;
             root.dropHold = "";
+            root.cardDrop = "";
             if (t) {
                 t.settleAnim = true;
                 t.offX = 0;
                 t.offY = 0;
+                t.fadeIn();
             }
         }
+    }
+    // a window dropped on a minimap card, until its new layout has come: then it jumps there instead of flying across the rows
+    property string cardDrop: ""
+    // the held window shrinking and fading into the card it was dropped on, from where the pointer let go to the card's middle
+    property string sinkWid: ""
+    property real sinkDX: 0
+    property real sinkDY: 0
+    property real sinkT: 0
+    function sinkInto(i) {
+        sinkAnim.stop();
+        sinkDX = minimap.restX + minimap.pad + minimap.cardW / 2 - dragX;
+        sinkDY = minimap.y + minimap.pad + i * (minimap.cardH + minimap.spacing) + minimap.cardH / 2 - dragY;
+        sinkT = 0;
+        sinkWid = dragWid;
+        sinkAnim.start();
+    }
+    NumberAnimation {
+        id: sinkAnim
+        target: root
+        property: "sinkT"
+        from: 0
+        to: 1
+        duration: Math.max(0, root.effect.animMs(200))
+        easing.type: Easing.InCubic
+        onFinished: root.sinkWid = ""
     }
     property bool dragFloating: false
     // The held tiled window's opacity: it fades to moveAlpha as the drag starts and back as it ends, with the spring the normal
@@ -725,6 +766,10 @@ FocusScope {
         if (dragCancelled || dragWid !== "" || !mine) {
             return;
         }
+        if (sinkWid !== "") {
+            sinkAnim.stop();
+            sinkWid = "";
+        }
         const p = pointerHere();
         pressFromMinimap = fromMinimap === true;
         pressTile = tile;
@@ -795,9 +840,19 @@ FocusScope {
         const fdi = floating && dragInside && mi < 0 ? desktopAt(dragY) : -1;
         // let go over another output: its scene has published where the drop goes
         const away = dragInside ? {} : effect.dropTarget();
+        // a minimap card: the window goes to the end of that desktop, a floating one keeps its place on the screen
+        const md = mi >= 0 ? lay.desktops[mi] : null;
         tile.settleAnim = false;
-        tile.offX = ox - tile.baseX;
-        tile.offY = oy - tile.baseY;
+        if (md) {
+            // the small held window sinks into the card; the tile, hidden, waits at its place and jumps to the new one
+            sinkInto(mi);
+            tile.landA = 0;
+            tile.offX = 0;
+            tile.offY = 0;
+        } else {
+            tile.offX = ox - tile.baseX;
+            tile.offY = oy - tile.baseY;
+        }
         dragWid = "";
         hint = null;
         effect.setDrag({});
@@ -812,18 +867,18 @@ FocusScope {
             tile.offX = 0;
             tile.offY = 0;
         };
-        // a minimap card: the window goes to the end of that desktop, a floating one keeps its place on the screen
-        const md = mi >= 0 ? lay.desktops[mi] : null;
         if (md && md.id === tile.did) {
             if (!floating) {
                 effect.dragCancelled(wid, outName);
             }
-            back();
+            tile.fadeIn();
         } else if (md && floating) {
             hold();
+            cardDrop = wid;
             effect.dropFloating(wid, md.id, tile.rx + lay.screen.x, tile.ry + lay.screen.y, outName);
         } else if (md) {
             hold();
+            cardDrop = wid;
             effect.dropWindow(wid, md.id, md.cols.length, -1, outName);
         } else if (floating && away.did !== undefined) {
             hold();
@@ -1375,6 +1430,18 @@ FocusScope {
 
             readonly property bool dragging: root.dragWid === wid
             readonly property bool held: root.dropHold === wid
+            // 0 while a window dropped on a minimap card is on its way to its new place
+            property real landA: 1
+            NumberAnimation on landA {
+                id: landAnim
+                running: false
+                to: 1
+                duration: Math.max(0, root.effect.animMs(150))
+                easing.type: Easing.OutCubic
+            }
+            function fadeIn() {
+                landAnim.restart();
+            }
             property real offX: 0
             property real offY: 0
             property bool settleAnim: false
@@ -1446,6 +1513,7 @@ FocusScope {
             z: held ? 100 : (overDocks ? 45 : (floating ? 10 : 0) + stackZ)
             // the held window is drawn by the overlay; this one stays (opacity, never visible) so its place and handlers live on
             opacity: dragging || root.pressWid === wid ? 0 : (held && !floating ? root.dragAlpha : 1) * openT * (1 - closeT) * filterAlpha
+                * (root.effect.closing ? 1 : landA)
             // the search: tiles that do not match fade to a fifth, and back, in a short ease instead of snapping on each key; a tile
             // that is pressed, dragged or on its way to the desktop is never dimmed, and at the closed end of the zoom every tile is
             // fully opaque whatever the query, so the close ends on the real desktop with nothing to pop in
@@ -1701,7 +1769,8 @@ FocusScope {
         id: grabbed
         property real grabX: 0
         property real grabY: 0
-        readonly property string wid: root.dragWid !== "" ? root.dragWid : root.pressWid
+        readonly property string wid: root.dragWid !== "" ? root.dragWid : root.pressWid !== "" ? root.pressWid : root.sinkWid
+        readonly property bool sinking: root.dragWid === "" && root.pressWid === "" && root.sinkWid !== ""
         readonly property Item src: { tiles.count; return wid !== "" ? root.tileOf(wid) : null; }
         readonly property bool shaded: src !== null && (src.rad > 0 || blurOn || src.nativeShadow)
         // the desktop under the window's middle: its blurred wallpaper is what is behind the window, as in the normal view
@@ -1711,20 +1780,27 @@ FocusScope {
             return wsRows.itemAt(Math.max(0, Math.min(wsRows.count - 1, i)));
         }
         readonly property bool blurOn: src !== null && src.blur && under !== null && under.blurReady
-        x: root.dragWid !== "" ? root.dragX - grabX : root.pressX0 + root.pressOffX
-        y: root.dragWid !== "" ? root.dragY - grabY : root.pressY0 + root.pressOffY
+        x: root.dragWid !== "" || sinking ? root.dragX - grabX : root.pressX0 + root.pressOffX
+        y: root.dragWid !== "" || sinking ? root.dragY - grabY : root.pressY0 + root.pressOffY
         visible: wid !== "" && root.mine && x < root.width && x + width > 0 && y < root.height && y + height > 0
-        opacity: (root.dragFloating ? 1 : root.dragAlpha) * (src ? src.filterAlpha : 1)
+        opacity: (root.dragFloating ? 1 : root.dragAlpha) * (src ? src.filterAlpha : 1) * (sinking ? 1 - root.sinkT : 1)
         z: 1000
         // over the minimap it shrinks around the pointer, so it does not hide the cards
-        property real ghostScale: wid !== "" && minimap.covers(root.dragX, root.dragY) ? 0.3 : 1
+        property real ghostScale: wid !== "" && (sinking || minimap.covers(root.dragX, root.dragY)) ? 0.3 : 1
         Behavior on ghostScale { NumberAnimation { duration: Math.max(0, root.effect.animMs(150)); easing.type: Easing.OutCubic } }
-        transform: Scale {
-            origin.x: root.dragX - grabbed.x
-            origin.y: root.dragY - grabbed.y
-            xScale: grabbed.ghostScale
-            yScale: grabbed.ghostScale
-        }
+        readonly property real sinkScale: sinking ? 1 - 0.8 * root.sinkT : 1
+        transform: [
+            Scale {
+                origin.x: root.dragX - grabbed.x
+                origin.y: root.dragY - grabbed.y
+                xScale: grabbed.ghostScale * grabbed.sinkScale
+                yScale: grabbed.ghostScale * grabbed.sinkScale
+            },
+            Translate {
+                x: grabbed.sinking ? root.sinkDX * root.sinkT : 0
+                y: grabbed.sinking ? root.sinkDY * root.sinkT : 0
+            }
+        ]
         // built afresh for every press, so a thumbnail never keeps the previous window
         Loader {
             anchors.fill: parent
