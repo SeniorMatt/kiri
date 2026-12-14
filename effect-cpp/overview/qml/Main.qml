@@ -1501,6 +1501,52 @@ FocusScope {
                 border.color: root.ringColor
             }
 
+            HoverHandler { id: hover }
+            // the app's icon and the window's title; hidden at once on a click or a close instead of shrinking with the zoom,
+            // and while a touchpad gesture drives the opening
+            Rectangle {
+                id: caption
+                readonly property bool showIcon: root.effect.windowIcons
+                readonly property bool showTitle: root.effect.windowTitles === "always" || (root.effect.windowTitles === "hover" && hover.hovered)
+                readonly property real maxWidth: tile.width - 2 * Kirigami.Units.smallSpacing
+                Kirigami.Theme.colorSet: Kirigami.Theme.Tooltip
+                Kirigami.Theme.inherit: false
+                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.bottom: parent.bottom
+                anchors.bottomMargin: Kirigami.Units.smallSpacing
+                width: Math.min(captionRow.implicitWidth + 2 * Kirigami.Units.smallSpacing, maxWidth)
+                height: captionRow.implicitHeight + Kirigami.Units.smallSpacing
+                radius: height / 2
+                color: Qt.alpha(Kirigami.Theme.backgroundColor, 0.85)
+                opacity: root.pc
+                visible: (showIcon || showTitle) && maxWidth > Kirigami.Units.iconSizes.small + Kirigami.Units.smallSpacing
+                    && !root.effect.closing && !root.effect.gesturing && !tile.closing && !tile.dragging && !tile.held
+                    && root.pressWid !== tile.wid
+
+                Row {
+                    id: captionRow
+                    anchors.centerIn: parent
+                    spacing: Kirigami.Units.smallSpacing
+
+                    Kirigami.Icon {
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: Kirigami.Units.iconSizes.small
+                        height: width
+                        source: tile.kwinWindow?.icon ?? ""
+                        visible: caption.showIcon
+                    }
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: Math.min(implicitWidth, caption.maxWidth - 2 * Kirigami.Units.smallSpacing
+                            - (caption.showIcon ? Kirigami.Units.iconSizes.small + parent.spacing : 0))
+                        text: tile.title
+                        elide: Text.ElideRight
+                        color: Kirigami.Theme.textColor
+                        visible: caption.showTitle
+                    }
+                }
+            }
+
             TapHandler {
                 gesturePolicy: TapHandler.ReleaseWithinBounds
                 acceptedButtons: Qt.LeftButton
