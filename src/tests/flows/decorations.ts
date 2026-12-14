@@ -341,3 +341,12 @@ tests.register("Overview: rounded desktops option", 1, () => {
     Assert.equal(JSON.parse(lastDecorationsConfigJson).overviewDesktopCornerRadius, 24);
     setRingConfig(config);
 });
+
+tests.register("Overview: desktop minimap option", 1, () => {
+    // off by default; it goes to the overview effect with the rest of its look
+    const config = getDefaultConfig();
+    Assert.equal(getConfigDef().find(entry => entry.name === "overviewMinimap")!.default, false);
+    setRingConfig(Object.assign({}, config, { overviewMinimap: true }));
+    Assert.equal(JSON.parse(lastDecorationsConfigJson).overviewMinimap, true);
+    setRingConfig(config);
+});

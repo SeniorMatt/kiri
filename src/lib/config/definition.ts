@@ -240,6 +240,11 @@ const configDef = [
         default: 0,
     },
     {
+        name: "overviewMinimap",
+        type: "Bool",
+        default: false,
+    },
+    {
         name: "overviewShadowEnabled",
         type: "Bool",
         default: true,

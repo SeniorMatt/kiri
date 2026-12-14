@@ -1915,7 +1915,7 @@ FocusScope {
         anchors.right: parent.right
         width: Kirigami.Units.gridUnit
         height: parent.height
-        visible: root.mine
+        visible: root.mine && root.effect.minimap
         z: 149
         HoverHandler { id: edgeHover }
     }
@@ -1941,7 +1941,7 @@ FocusScope {
         readonly property real cardW: cardH * aspect
         // where the dragged window, or something dragged from an app, would go
         readonly property int dropIndex: root.minimapTarget >= 0 ? root.minimapTarget : dndHold.card
-        readonly property bool wanted: root.mine && !root.effect.closing && root.p > 0
+        readonly property bool wanted: root.effect.minimap && root.mine && !root.effect.closing && root.p > 0
             && (root.dragWid !== "" || root.effect.seatDrag || edgeHover.hovered || panelHover.hovered)
         property bool shown: false
         onWantedChanged: {
@@ -2013,7 +2013,7 @@ FocusScope {
             spacing: minimap.spacing
 
             Repeater {
-                model: root.mine ? desktopModel : null
+                model: root.mine && root.effect.minimap ? desktopModel : null
                 delegate: Item {
                     id: card
                     required property var desktop
