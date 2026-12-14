@@ -88,8 +88,6 @@ class OverviewEffect : public QuickSceneEffect
     // "off", "hover" or "always"
     Q_PROPERTY(QString windowTitles READ windowTitles NOTIFY optionsChanged)
     Q_PROPERTY(bool closing READ isClosing NOTIFY closingChanged)
-    // a touchpad gesture drives the progress
-    Q_PROPERTY(bool gesturing READ isGesturing NOTIFY closingChanged)
     // window id -> rect where kiri_motion paints it at the moment the overview opens (see acquire())
     Q_PROPERTY(QVariantMap startRects READ startRects NOTIFY startRectsChanged)
     // KWin's seat has a drag-and-drop going on (a file, text, ... dragged between clients)
@@ -170,7 +168,6 @@ public:
     QColor hintColor() const { return m_hintColor; }
     bool windowIcons() const { return m_windowIcons; }
     QString windowTitles() const { return m_windowTitles; }
-    bool isGesturing() const { return m_gesture; }
     bool isClosing() const { return !m_open; }
     QVariantMap startRects() const { return m_startRects; }
     void setSearchText(const QString &text);
