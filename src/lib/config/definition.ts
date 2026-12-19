@@ -662,6 +662,11 @@ const configDef = [
         default: false,
     },
     {
+        name: "rememberColumnWidth",
+        type: "Bool",
+        default: false,
+    },
+    {
         name: "cornerRadius",
         type: "UInt",
         default: 0,
