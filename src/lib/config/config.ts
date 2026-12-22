@@ -106,6 +106,8 @@ interface Config {
     tiledKeepBelow: boolean;
     floatingKeepAbove: boolean;
     rememberColumnWidth: boolean;
+    closeFocusLastActive: boolean;
+    closeFocusFullWidth: boolean;
     cornerRadius: number;
     focusRingEnabled: boolean;
     focusRingWidth: number;

@@ -816,7 +816,15 @@ class Column {
     public onWindowRemoved(window: Window, passFocus: FocusPassing.Type) {
         const lastWindow = this.windows.length() === 1;
         const windowToFocus = this.getBelowWindow(window) ?? this.getAboveWindow(window);
-        const widthBefore = this.getWidth();
+        // a full-screen or horizontally maximized window fills the tiling area even when Kiri keeps it out of the grid
+        const mode = window.client.getMaximizedMode() ?? MaximizedMode.Unmaximized;
+        const fillsWidth = (window.client.kwinClient.fullScreen && !window.client.leavingFullScreen &&
+            !window.client.windowedFullScreen) || mode === MaximizedMode.Horizontally || mode === MaximizedMode.Maximized;
+        // KWin's pre-close pick may restore the window from full-screen or maximized before the removal is reported
+        const saved = window.focusedState;
+        const pickedWide = Grid.closingKwinPick && ((saved.fullScreen && !window.client.windowedFullScreen) ||
+            saved.maximizedMode === MaximizedMode.Horizontally || saved.maximizedMode === MaximizedMode.Maximized);
+        const widthBefore = fillsWidth || pickedWide ? this.grid.desktop.tilingArea.width : this.getWidth();
         const overflowBefore = this.getOverflow();
 
         this.windows.remove(window);
@@ -834,7 +842,7 @@ class Column {
 
         if (lastWindow) {
             console.assert(this.isEmpty());
-            this.destroy(passFocus);
+            this.destroy(passFocus, widthBefore);
         } else {
             if (this.windows.length() === 1) {
                 const remaining = this.getFirstWindow();
@@ -863,8 +871,8 @@ class Column {
         this.grid.desktop.onLayoutChanged();
     }
 
-    public onWindowFocused(window: Window) {
-        this.grid.onColumnFocused(this, window);
+    public onWindowFocused(window: Window, synthetic = false) {
+        this.grid.onColumnFocused(this, window, synthetic);
         this.focusTaker = window;
         if (this.tabbed) {
             this.grid.desktop.forceArrange();
@@ -878,7 +886,7 @@ class Column {
         }
     }
 
-    private destroy(passFocus: FocusPassing.Type) {
-        this.grid.onColumnRemoved(this, passFocus);
+    private destroy(passFocus: FocusPassing.Type, widthBefore = this.getWidth()) {
+        this.grid.onColumnRemoved(this, passFocus, widthBefore);
     }
 }

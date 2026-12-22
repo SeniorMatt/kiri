@@ -247,6 +247,8 @@ class World {
             tiledKeepBelow: config.tiledKeepBelow,
             maximizedKeepAbove: config.floatingKeepAbove,
             untileOnDrag: config.untileOnDrag,
+            closeFocusLastActive: config.closeFocusLastActive,
+            closeFocusFullWidth: config.closeFocusFullWidth,
         };
         return {
             desktop: {
