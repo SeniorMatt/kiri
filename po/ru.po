@@ -1013,6 +1013,10 @@ msgid "A strip next to a tabbed column showing its windows"
 msgstr "Полоса рядом со столбцом с вкладками, показывающая его окна"
 
 #: package/contents/ui/config.ui
+msgid "A strip of desktops at the right edge of the overview, shown while a window is dragged or when the pointer reaches the edge. Drop a window on a desktop there to send it to that desktop, or click one to scroll to it"
+msgstr "Полоса рабочих столов у правого края обзора, видна, пока перетаскивается окно или когда указатель доходит до края. Отпустите окно на рабочем столе в ней, чтобы перенести его туда, или щёлкните по столу, чтобы прокрутить к нему"
+
+#: package/contents/ui/config.ui
 msgid "A thin strip beside the column, or a bar on top of it with a tab per window showing its icon and title: separate tiles in the tab indicator colors, or attached to the window like a browser's tabs, in the window's colors with the focus ring around bar and window. On the bar a click shows the window, a middle click closes it, the wheel switches tabs, and dragging a tab moves it along the bar or, dragged away, takes the window out of the column. The tab bar always sits inside the column, on top or on the left (Tab bar position), so position, length and placement below do not apply to it"
 msgstr "Тонкая полоска рядом со столбцом или панель над ней с вкладкой для каждого окна, показывающей его значок и заголовок: отдельные плитки в цветах индикатора вкладок или, как вкладки браузера, примыкающая к окну панель в цветах окна, с кольцом фокуса вокруг панели и окна. На панели щелчок показывает окно, щелчок средней кнопкой закрывает его, колесо переключает вкладки, а перетаскивание вкладки перемещает её по панели или, если унести её в сторону, вынимает окно из столбца. Панель вкладок всегда находится внутри столбца, сверху или слева (положение панели вкладок), поэтому положение, длина и размещение ниже к ней не применяются"
 
@@ -2189,6 +2193,10 @@ msgid "Natural scrolling"
 msgstr "Естественная прокрутка"
 
 #: package/contents/ui/config.ui
+msgid "Never"
+msgstr "Никогда"
+
+#: package/contents/ui/config.ui
 msgid "New columns are tabbed"
 msgstr "Новые столбцы с вкладками"
 
@@ -2227,6 +2235,10 @@ msgstr "Смещение X"
 #: package/contents/ui/config.ui
 msgid "Offset Y"
 msgstr "Смещение Y"
+
+#: package/contents/ui/config.ui
+msgid "On hover"
+msgstr "При наведении"
 
 #: package/contents/ui/config.ui
 msgid "One class=width per line, like firefox=66.667%"
@@ -2521,8 +2533,16 @@ msgid "Show a border around every window"
 msgstr "Показывать границу вокруг каждого окна"
 
 #: package/contents/ui/config.ui
+msgid "Show a desktop minimap at the right edge"
+msgstr "Показывать мини-карту рабочих столов у правого края"
+
+#: package/contents/ui/config.ui
 msgid "Show a focus ring around the focused window"
 msgstr "Показывать рамку фокуса вокруг окна в фокусе"
+
+#: package/contents/ui/config.ui
+msgid "Show app icons on windows"
+msgstr "Показывать значки приложений на окнах"
 
 #: package/contents/ui/config.ui
 msgid "Show hotkey overlay"
@@ -2709,12 +2729,20 @@ msgid "The active color follows the accent color chosen in System Settings. A gr
 msgstr "Цвет активного следует акцентному цвету из системных параметров. Градиент ниже всё равно важнее"
 
 #: package/contents/ui/config.ui
+msgid "The app's icon at the bottom of every window in the overview"
+msgstr "Значок приложения внизу каждого окна в обзоре"
+
+#: package/contents/ui/config.ui
 msgid "The color follows the accent color chosen in System Settings, keeping the transparency set below. A gradient below still wins"
 msgstr "Цвет следует акцентному цвету из системных параметров, сохраняя заданную ниже прозрачность. Градиент ниже всё равно важнее"
 
 #: package/contents/ui/config.ui
 msgid "The names the \"Desktop: focus named N\" shortcuts go to, Nth name for N (a JSON list). The niri import fills it"
 msgstr "Имена, на которые ведут сочетания «Рабочий стол: перейти на именованный N», N-е имя для N (JSON-список). Заполняется при импорте из niri"
+
+#: package/contents/ui/config.ui
+msgid "The window's title at the bottom of every window in the overview: never, only on the window under the pointer, or on every window"
+msgstr "Заголовок окна внизу каждого окна в обзоре: никогда, только на окне под указателем или на каждом окне"
 
 #: package/contents/ui/config.ui
 msgid "They stay in their column and fill the screen; you can scroll past them"
@@ -3031,6 +3059,10 @@ msgstr "Окно вправо"
 #: package/contents/ui/config.ui
 msgid "Window rules like niri's window-rule"
 msgstr "Правила окон, как window-rule в niri"
+
+#: package/contents/ui/config.ui
+msgid "Window titles"
+msgstr "Заголовки окон"
 
 #: package/contents/ui/config.ui
 msgid "Window to column {}"

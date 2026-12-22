@@ -62,6 +62,7 @@ class OverviewEffect : public QuickSceneEffect
     Q_PROPERTY(qreal cornerRadius READ cornerRadius NOTIFY optionsChanged)
     // overviewDesktopCornerRadius: the desktops' corners, in pixels of the normal view (0: square)
     Q_PROPERTY(qreal desktopCornerRadius READ desktopCornerRadius NOTIFY optionsChanged)
+    Q_PROPERTY(bool minimap READ minimap NOTIFY optionsChanged)
     Q_PROPERTY(qreal shadowSoftness READ shadowSoftness NOTIFY optionsChanged)
     Q_PROPERTY(qreal shadowSpread READ shadowSpread NOTIFY optionsChanged)
     Q_PROPERTY(qreal shadowOffsetX READ shadowOffsetX NOTIFY optionsChanged)
@@ -84,6 +85,9 @@ class OverviewEffect : public QuickSceneEffect
     Q_PROPERTY(QColor borderActiveColor READ borderActiveColor NOTIFY optionsChanged)
     Q_PROPERTY(QColor borderInactiveColor READ borderInactiveColor NOTIFY optionsChanged)
     Q_PROPERTY(QColor hintColor READ hintColor NOTIFY optionsChanged)
+    Q_PROPERTY(bool windowIcons READ windowIcons NOTIFY optionsChanged)
+    // "off", "hover" or "always"
+    Q_PROPERTY(QString windowTitles READ windowTitles NOTIFY optionsChanged)
     Q_PROPERTY(bool closing READ isClosing NOTIFY closingChanged)
     // window id -> rect where kiri_motion paints it at the moment the overview opens (see acquire())
     Q_PROPERTY(QVariantMap startRects READ startRects NOTIFY startRectsChanged)
@@ -96,6 +100,10 @@ class OverviewEffect : public QuickSceneEffect
     Q_PROPERTY(bool leftHeld READ leftHeld NOTIFY leftHeldChanged)
     Q_PROPERTY(bool debugDrag READ debugDrag CONSTANT)
     Q_PROPERTY(QString searchText MEMBER m_searchText WRITE setSearchText NOTIFY searchTextChanged)
+    // the primary output (System Settings > Display): only its scene shows the search field and KRunner's results
+    Q_PROPERTY(QString mainScreen READ mainScreen NOTIFY mainScreenChanged)
+    // the main screen's scene lists KRunner's results: the arrows and Enter are for them, on whatever screen the keys arrive
+    Q_PROPERTY(bool searchResults MEMBER m_searchResults NOTIFY searchResultsChanged)
 
 public:
     OverviewEffect();
@@ -117,6 +125,7 @@ public:
     int backdropBlurRadius() const { return m_backdropBlurRadius; }
     qreal cornerRadius() const { return m_cornerRadius; }
     qreal desktopCornerRadius() const { return m_desktopCornerRadius; }
+    bool minimap() const { return m_minimap; }
     // How the normal view draws one window: {blur: a blur effect blurs what is behind it, round: it has rounded corners
     // (not full screen or maximized)}
     Q_INVOKABLE QVariantMap tileLook(const QString &windowId);
@@ -163,9 +172,12 @@ public:
     QColor borderActiveColor() const { return m_borderActive; }
     QColor borderInactiveColor() const { return m_borderInactive; }
     QColor hintColor() const { return m_hintColor; }
+    bool windowIcons() const { return m_windowIcons; }
+    QString windowTitles() const { return m_windowTitles; }
     bool isClosing() const { return !m_open; }
     QVariantMap startRects() const { return m_startRects; }
     void setSearchText(const QString &text);
+    QString mainScreen() const;
     bool seatDrag() const { return m_seatDrag; }
     QVariantMap drag() const { return m_drag; }
 
@@ -288,6 +300,11 @@ Q_SIGNALS:
     void closingChanged();
     void startRectsChanged();
     void searchTextChanged();
+    void mainScreenChanged();
+    void searchResultsChanged();
+    // KWin gives the keys to the scene of the active screen; it hands those for the results to the main screen's scene
+    void searchMove(bool down);
+    void searchRun(int modifiers);
     void optionsChanged();
     // a window's frame or shadow changed: its tile's crop needs another look
     void windowLookChanged(const QString &windowId);
@@ -360,6 +377,7 @@ private:
     int m_backdropBlurRadius = 48;
     qreal m_cornerRadius = 0;
     qreal m_desktopCornerRadius = 0;
+    bool m_minimap = false;
     BlurMatch m_blur;
     qreal m_shadowSoftness = 40, m_shadowSpread = 10, m_shadowOffsetX = 0, m_shadowOffsetY = 10;
     QColor m_shadowColor = QColor(0, 0, 0, 0x50);
@@ -375,6 +393,8 @@ private:
     QColor m_borderActive = QColor(0xff, 0xc8, 0x7f);
     QColor m_borderInactive = QColor(0x50, 0x50, 0x50);
     QColor m_hintColor = QColor(127, 200, 255, 128);
+    bool m_windowIcons = false;
+    QString m_windowTitles = QStringLiteral("off");
     // niri's hot-corners: top-left, top-right, bottom-left, bottom-right
     bool m_corners[4] = {true, false, false, false};
     bool m_cornersOn = true; // the global hot-corners are not off
@@ -445,6 +465,7 @@ private:
 
     QString m_layout;
     QString m_searchText;
+    bool m_searchResults = false;
     QStringList m_events;
 
     bool m_open = false;

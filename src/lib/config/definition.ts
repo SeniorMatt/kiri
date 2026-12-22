@@ -240,6 +240,22 @@ const configDef = [
         default: 0,
     },
     {
+        name: "overviewWindowIcons",
+        type: "Bool",
+        default: false,
+    },
+    {
+        name: "overviewWindowTitles",
+        type: "Enum",
+        default: "off",
+        choices: ["off", "hover", "always"],
+    },
+    {
+        name: "overviewMinimap",
+        type: "Bool",
+        default: false,
+    },
+    {
         name: "overviewShadowEnabled",
         type: "Bool",
         default: true,

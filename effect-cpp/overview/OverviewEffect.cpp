@@ -7,6 +7,7 @@
 #include "effect/effecthandler.h"
 #include "effect/effectwindow.h"
 #include "window.h"
+#include "workspace.h"
 
 #include "core/output.h"
 #include "scene/workspacescene.h"
@@ -396,6 +397,7 @@ OverviewEffect::OverviewEffect()
     }
     connect(effects, &EffectsHandler::screenAdded, this, watchOutput);
 #endif
+    connect(workspace(), &Workspace::outputOrderChanged, this, &OverviewEffect::mainScreenChanged);
     m_clock.start();
     KiriDBus::registerObject(QStringLiteral("/KiriOverview"), this);
     setSource(QUrl(QStringLiteral("qrc:/kiri/overview/qml/Main.qml")));
@@ -537,6 +539,7 @@ void OverviewEffect::loadHotCorner()
     m_backdropBlur = style("overviewBackdropBlur", false).toBool();
     m_backdropBlurRadius = std::clamp(style("overviewBackdropBlurRadius", 48).toInt(), 0, 64);
     m_desktopCornerRadius = std::max(0, style("overviewDesktopCornerRadius", 0).toInt());
+    m_minimap = style("overviewMinimap", false).toBool();
     m_shadowOn = style("overviewShadowEnabled", true).toBool();
     m_shadowSoftness = style("overviewShadowSoftness", 40.0).toDouble();
     m_shadowSpread = style("overviewShadowSpread", 10.0).toDouble();
@@ -580,6 +583,8 @@ void OverviewEffect::loadHotCorner()
         m_hintColor = KiriColor::accent();
         m_hintColor.setAlpha(alpha);
     }
+    m_windowIcons = style("overviewWindowIcons", false).toBool();
+    m_windowTitles = style("overviewWindowTitles", QStringLiteral("off")).toString();
     qCInfo(KIRI_OVERVIEW) << "overview ring" << m_ringOn << m_ringWidth << m_ringColor.name();
     m_dnd = {
         {QStringLiteral("viewWidth"), kiri.readEntry("dndEdgeViewScrollTriggerWidth", 30.0)},
@@ -894,6 +899,12 @@ void OverviewEffect::setDrag(const QVariantMap &drag)
 void OverviewEffect::setDropTarget(const QVariantMap &target)
 {
     m_dropTarget = target;
+}
+
+QString OverviewEffect::mainScreen() const
+{
+    const auto outputs = workspace()->outputOrder();
+    return outputs.isEmpty() ? QString() : outputs.first()->name();
 }
 
 void OverviewEffect::setSearchText(const QString &text)
