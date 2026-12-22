@@ -127,6 +127,11 @@ class Window {
     }
 
     public onFocused() {
+        if (!this.column.grid.config.reMaximize) {
+            // without re-maximizing, an earlier full-screen or maximized mode must not outlive the restore
+            this.focusedState.fullScreen = this.client.kwinClient.fullScreen;
+            this.focusedState.maximizedMode = this.getMaximizedMode();
+        }
         this.updateLayering();
         if (this.shouldReMaximize()) {
             // We need to maximize/fullscreen this window, but we can't do it here.

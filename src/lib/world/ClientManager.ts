@@ -612,7 +612,7 @@ class ClientManager {
         if (kwinPicked) {
             const window = this.findTiledWindow(kwinClient);
             if (window !== null) {
-                window.column.onWindowFocused(window);
+                window.column.onWindowFocused(window, true);
             }
         }
         // like niri, the topmost floating window that is left gets the focus, else the tiling layer's active window
@@ -628,10 +628,12 @@ class ClientManager {
         }
         const held = mayReturn && this.rememberClosed(kwinClient, client, kwinPicked);
         Grid.closingWindow = true;
+        Grid.closingKwinPick = kwinPicked;
         try {
             client.destroy(held ? FocusPassing.Type.None : passFocus);
         } finally {
             Grid.closingWindow = false;
+            Grid.closingKwinPick = false;
             // the window is gone from KWin whatever went wrong: no stale entry
             this.clientMap.delete(kwinClient);
         }
