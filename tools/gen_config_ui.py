@@ -79,6 +79,7 @@ EFFECT_ONLY = {
     "dndEdgeWorkspaceSwitchTriggerHeight", "dndEdgeWorkspaceSwitchDelay", "dndEdgeWorkspaceSwitchMaxSpeed",
     "gestureOverview", "gestureBinds", "gestureDiscreteThreshold", "hotCorner", "hotCornerTopLeft", "hotCornerTopRight", "hotCornerBottomLeft", "hotCornerBottomRight",
     "overviewZoom", "overviewBackdropColor", "overviewBackdropBlur", "overviewBackdropBlurRadius", "overviewDesktopCornerRadius",
+    "overviewWindowIcons", "overviewWindowTitles",
     "overviewMinimap",
     "overviewShadowEnabled", "overviewShadowSoftness", "overviewShadowSpread", "overviewShadowOffsetX", "overviewShadowOffsetY", "overviewShadowColor",
 }
@@ -237,6 +238,8 @@ FIELDS = [
     F("overviewBackdropBlur", "Gestures & Overview", "Overview", "", "Shows this screen's wallpaper, blurred and enlarged to fill the screen, behind the desktops. The backdrop color then tints it when it has an alpha (#RRGGBBAA). The wallpaper is blurred once, at a quarter of the screen size, and kept while the overview is open; the cost is one small texture per screen and one blur each time the overview opens", label_text="Blurred wallpaper behind the desktops (instead of the plain backdrop color)"),
     F("overviewBackdropBlurRadius", "Gestures & Overview", "Overview", "Wallpaper blur radius", "How strong the wallpaper blur is, 0 to 64 (about that many pixels at a quarter of the screen size, so 48 is a strong blur)", suffix="px", hi=64),
     F("overviewDesktopCornerRadius", "Gestures & Overview", "Overview", "Desktop corner radius", "Rounds the corners of each desktop in the overview: its wallpaper and its shadow, and a full-screen window on it. In pixels of the normal view, so it shrinks with the zoom like the windows' corners; 0 keeps them square", suffix="px", hi=256),
+    F("overviewWindowIcons", "Gestures & Overview", "Overview", "", "The app's icon at the bottom of every window in the overview", label_text="Show app icons on windows"),
+    F("overviewWindowTitles", "Gestures & Overview", "Overview", "Window titles", "The window's title at the bottom of every window in the overview: never, only on the window under the pointer, or on every window", labels=["Never", "On hover", "Always"]),
     F("overviewMinimap", "Gestures & Overview", "Overview", "", "A strip of desktops at the right edge of the overview, shown while a window is dragged or when the pointer reaches the edge. Drop a window on a desktop there to send it to that desktop, or click one to scroll to it", label_text="Show a desktop minimap at the right edge"),
     F("overviewShadowEnabled", "Gestures & Overview", "Desktop shadow", "", "A shadow under every desktop in the overview (niri's workspace-shadow)", label_text="Draw desktop shadows in the overview"),
     F("overviewShadowSoftness", "Gestures & Overview", "Desktop shadow", "Softness", "Blur radius of the shadow", suffix="px", hi=1024),
